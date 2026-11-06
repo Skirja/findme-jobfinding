@@ -1,0 +1,14 @@
+go 1.27.3
+
+use (
+	./packages/contracts-go
+	./packages/go-kit
+	./services/admin
+	./services/ai
+	./services/auth
+	./services/chat
+	./services/job
+	./services/notification
+	./services/payment
+	./services/user
+)
