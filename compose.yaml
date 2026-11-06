@@ -41,7 +41,7 @@ services:
     restart: unless-stopped
 
   valkey:
-    image: valkey/valkey:9.0
+    image: valkey/valkey:9.1
     profiles: [infra, all]
     # Ephemeral data only (ADR-0011): no RDB snapshots, no AOF.
     command: ["valkey-server", "--save", "", "--appendonly", "no"]
