@@ -85,7 +85,7 @@ These rules let two slices work in the same service without merge conflicts:
 **Done when**
 - [x] `pnpm install && pnpm infra:up && pnpm build && pnpm test && pnpm lint` all pass on a clean clone.
 - [x] `pnpm dev` starts Vite and every Go service. Each service answers `GET /healthz` (a stub is acceptable at this point).
-- [ ] CI is green on the first PR.
+- [x] CI is green on the first PR.
 
 ---
 
