@@ -169,3 +169,33 @@ Report honestly. If something is not done or not verified, say exactly what and 
 - Use Conventional Commits with the slice and FR in the scope: `feat(job): S6 publish job with entitlement reservation [FR-304, FR-522]`.
 - Make small commits in workflow order: contract → tests → migration → backend → frontend.
 - Never commit to `main` directly. Never force-push shared branches. Never skip hooks.
+- **One PR per slice, opened once, at the end.** Finish the whole slice first: commit as you go on the slice branch, and do not push or open a PR halfway. Open the PR only when the slice's Definition of Done (§7) is met locally, so CI is expected to run once.
+- **Ask the owner before opening the PR.** Report what is done and verified, then wait for an explicit go-ahead before pushing the branch and creating the PR.
+- **After the PR is open, watch CI until it finishes.** If a check fails, find the root cause, fix it in a new commit on the same branch, push, and keep watching until CI is green. Report the final result honestly.
+- CI runs `e2e` only for a PR labelled `e2e` (or a manual run). Add the label when the slice changes a user journey.
+
+---
+
+You are able to use the Svelte MCP server, where you have access to comprehensive Svelte 5 and SvelteKit documentation. Here's how to use the available tools effectively:
+
+## Available Svelte MCP Tools:
+
+### 1. list-sections
+
+Use this FIRST to discover all available documentation sections. Returns a structured list with titles, use_cases, and paths.
+When asked about Svelte or SvelteKit topics, ALWAYS use this tool at the start of the chat to find relevant sections.
+
+### 2. get-documentation
+
+Retrieves full documentation content for specific sections. Accepts single or multiple sections.
+After calling the list-sections tool, you MUST analyze the returned documentation sections (especially the use_cases field) and then use the get-documentation tool to fetch ALL documentation sections that are relevant for the user's task.
+
+### 3. svelte-autofixer
+
+Analyzes Svelte code and returns issues and suggestions.
+You MUST use this tool whenever writing Svelte code before sending it to the user. Keep calling it until no issues or suggestions are returned.
+
+### 4. playground-link
+
+Generates a Svelte Playground link with the provided code.
+After completing the code, ask the user if they want a playground link. Only call this tool after user confirmation and NEVER if code was written to files in their project.
