@@ -18,7 +18,7 @@ Quality gates must run on every change. Releases must produce versioned images. 
   A separate security job runs alongside (govulncheck, pnpm audit, gitleaks). Turborepo `--affected` limits the work, and caches speed it up.
 - **`release.yml`** runs on tags `v*.*.*`. It builds all images in a matrix, pushes them to GHCR with semver and sha tags, attaches SBOM and provenance, and creates a GitHub Release.
 - **`deploy.yml`** runs by `workflow_dispatch`, in environment `production` with a required reviewer. It calls the Coolify deploy webhook (Bearer API token with deploy permission) for the chosen version, then smoke-checks `/readyz`.
-- Action versions are pinned to a major tag ([TDD §10](../TDD.md#10-toolchain-and-versions)), and Dependabot updates them.
+- Action versions are pinned to a major tag ([TDD §10](../TDD.md#10-toolchain-and-versions)). They are upgraded deliberately (no automated update bot).
 - Branch protection on `main` requires every CI job to pass.
 
 ## Consequences

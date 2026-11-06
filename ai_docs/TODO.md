@@ -79,7 +79,7 @@ These rules let two slices work in the same service without merge conflicts:
 - [x] `compose.yaml`, profile `infra`: postgres:18, valkey:9, nats:2.15 (JetStream, file store), garage v2 + bucket init, traefik:v3 (file provider, :8080, dashboard :8081) and mailpit. Add health checks and named volumes.
 - [x] `infra/postgres/init/00-roles-schemas.sql` creates the 8 schemas and 8 roles. Each role owns only its schema, and the extensions `pg_trgm` and `unaccent` are installed.
 - [x] `.env.example` lists every variable from [TDD §17](TDD.md#17-configuration).
-- [x] GitHub: `ci.yml` skeleton with the jobs from [TDD §14.1](TDD.md#141-ciyml--on-pull-request-and-push-to-main), all wired even if suites are empty. Add `dependabot.yml` (npm, gomod, github-actions, docker) and a PR template carrying the DoD checklist.
+- [x] GitHub: `ci.yml` skeleton with the jobs from [TDD §14.1](TDD.md#141-ciyml--on-pull-request-and-push-to-main), all wired even if suites are empty. Add a PR template carrying the DoD checklist. No automated dependency-update bot (owner decision): versions come from the official CLIs and are upgraded deliberately.
 - [x] Root `README.md` covers quick start, prerequisites (Go, Node, pnpm, Docker), and links to `ai_docs/` and `AGENTS.md`.
 
 **Done when**
