@@ -1,0 +1,760 @@
+# FINDME — Technical Design Document (TDD)
+
+| | |
+|---|---|
+| Version | 1.0 |
+| Date | 2026-11-06 |
+| Owner | Muhammad Irza Arifin |
+| Status | Baseline for implementation |
+| Related | [SRS](SRS.md) · [ERD](ERD.md) · [API](API.md) · [ADRs](adr/) · [TODO](TODO.md) · [Traceability](TRACEABILITY.md) |
+
+This document describes **how** FINDME is built: runtime architecture, service boundaries, communication, security flows, repository layout, toolchain, local development, testing, CI/CD and deployment. *What* the system must do lives in the [SRS](SRS.md). Every non-obvious choice links to an ADR.
+
+---
+
+## 1. System context
+
+FINDME is a web job portal for internships and entry-level jobs in Indonesia with four roles: **seeker**, **employer** (company organization member), **campus** (campus organization member) and **admin**.
+
+```mermaid
+graph TB
+    subgraph Users
+        SEEKER[Seeker]
+        EMPLOYER[Employer]
+        CAMPUS[Campus staff]
+        ADMIN[Admin]
+    end
+
+    subgraph Edge
+        TRAEFIK["Traefik gateway<br/>routing · TLS · rate limit · headers"]
+    end
+
+    WEB["Web app (static)<br/>SvelteKit + adapter-static"]
+
+    subgraph Services["Go microservices"]
+        AUTH[Auth]
+        USER[User]
+        JOB[Job]
+        CHAT[Chat]
+        PAY[Payment]
+        AI[AI]
+        ADM[Admin]
+        NOTIF[Notification]
+    end
+
+    subgraph Data
+        PG[("PostgreSQL 18<br/>schema per service")]
+        REDIS[("Redis protocol (Valkey)<br/>cache · presence · tickets")]
+        NATS[("NATS JetStream<br/>domain events")]
+        S3[("Garage<br/>S3 object storage")]
+    end
+
+    subgraph External
+        OAUTH[Google / LinkedIn OAuth]
+        XENDIT[Xendit Payments v3]
+        BREVO[Brevo email]
+        LLM[OpenAI-compatible LLM]
+    end
+
+    SEEKER & EMPLOYER & CAMPUS & ADMIN --> TRAEFIK
+    TRAEFIK -->|"/"| WEB
+    TRAEFIK -->|"/api/v1/*"| Services
+    TRAEFIK -->|"/ws"| CHAT
+    Services --> PG
+    AUTH & JOB & CHAT & NOTIF --> REDIS
+    Services <--> NATS
+    USER & JOB & CHAT & AI --> S3
+    AUTH --> OAUTH
+    PAY --> XENDIT
+    NOTIF --> BREVO
+    AI --> LLM
+```
+
+Everything is served from **one origin**. The browser loads static files from `/` and calls the API at `/api/v1/...` and the WebSocket at `/ws`. Because the origin is the same, CORS is unnecessary and the refresh cookie can be `SameSite=Strict`.
+
+---
+
+## 2. Architectural principles
+
+1. **Microservices with strict ownership** ([ADR-0001](adr/0001-microservices-architecture.md)). There are 8 services. Each one owns its schema, its contracts and its behaviour.
+2. **Contract first** ([ADR-0005](adr/0005-chi-and-openapi-first.md), [ADR-0006](adr/0006-grpc-with-buf.md), [ADR-0007](adr/0007-nats-jetstream-events.md)). OpenAPI, Protobuf and event/WebSocket JSON Schemas are written before code. Server stubs and clients are generated from them.
+3. **Test first** ([ADR-0018](adr/0018-test-first-strategy.md)). Tests derive from SRS acceptance criteria and contracts, never from implementation.
+4. **Layered (clean) services.** Dependencies point inward: transport → application → domain. Adapters implement ports declared by the application layer.
+5. **No speculative infrastructure.** Kubernetes, service mesh, Kafka, a second broker, CQRS/event sourcing, saga orchestrators, a vector DB, an external search engine and a shared business-logic library all need a demonstrated requirement first.
+
+---
+
+## 3. Services
+
+| Service | HTTP port | gRPC port | Schema | Responsibility |
+|---|---|---|---|---|
+| **Auth** | 8001 | 9001 | `auth` | Registration, login, OAuth (Google, LinkedIn), JWT issuing + JWKS, refresh-token rotation, password reset, email verification, account state (suspend/ban/restore/delete), RBAC claims |
+| **User** | 8002 | 9002 | `user_profile` | Seeker profile, education, experience, skills, resumes (upload + parse), portfolio, video CV, student affiliation + campus verification |
+| **Job** | 8003 | 9003 | `job` | Organizations (`company` \| `campus`), members, jobs, applications/ATS pipeline, applicant search projection, saved jobs, saved searches + alerts, talent pool/invites, company reviews, analytics, sitemap |
+| **Chat** | 8004 | — | `chat` | Conversations, messages, attachments, read receipts, presence, WebSocket gateway |
+| **Payment** | 8005 | 9005 | `payment` | Plans, subscriptions, free trial, pay-per-post credits, invoices, Xendit Payment Requests + webhooks, job-publish entitlements |
+| **AI** | 8006 | — | `ai` | Job recommendations, resume ATS analysis, career guide, skill assessments + badges, job-description generation |
+| **Admin** | 8007 | — | `admin` | User administration, organization verification, job/review moderation, reports, CMS/blog, platform analytics |
+| **Notification** | 8008 | 9008 | `notification` | In-app notifications, email (Brevo), transactional email RPC (verification/reset/invite links), preferences, delivery log |
+
+Only services that **provide** gRPC RPCs expose a gRPC port. gRPC ports are reachable on the internal Docker network only and are never routed by Traefik.
+
+Each service also exposes `GET /healthz` (liveness) and `GET /readyz` (readiness: DB, NATS and Redis reachable) on its HTTP port. These paths are not routed publicly.
+
+### 3.1 Internal layout of a service
+
+```
+services/<name>/
+├── cmd/<name>/main.go              # wiring only: config → adapters → app → transports
+├── internal/
+│   ├── config/                     # env parsing + validation
+│   ├── domain/                     # entities, value objects, domain errors (no I/O imports)
+│   ├── app/                        # use cases; declares ports (interfaces) it needs
+│   ├── transport/
+│   │   ├── http/                   # chi router, strict-server handlers, middleware
+│   │   │   └── gen/                # oapi-codegen output (generated, committed)
+│   │   ├── grpc/                   # gRPC server implementation (providers only)
+│   │   └── events/                 # NATS consumers → app use cases
+│   └── adapter/
+│       ├── postgres/
+│       │   ├── queries/*.sql       # sqlc input
+│       │   └── sqlc/               # sqlc output (generated, committed)
+│       ├── outbox/                 # outbox writer (in-tx) + dispatcher
+│       ├── grpcclient/             # clients for other services
+│       └── <external>/             # redis, s3, xendit, brevo, llm, oauth …
+├── migrations/                     # goose SQL migrations, embedded with go:embed
+├── sqlc.yaml
+├── oapi-codegen.yaml
+├── Dockerfile
+├── package.json                    # turbo task wrappers (dev/build/test/lint/gen)
+└── go.mod
+```
+
+Rules:
+- `domain` imports nothing from `app`, `transport` or `adapter`.
+- `app` depends only on `domain` and its own port interfaces.
+- A service never imports another service's `internal/`. Go enforces this because each service is a separate module.
+- Only generated contract code (`packages/contracts-go`) and non-business utilities (`packages/go-kit`) are shared.
+
+---
+
+## 4. Communication
+
+### 4.1 Overview
+
+| Path | Protocol | Contract | Auth |
+|---|---|---|---|
+| Browser → service | REST/JSON over HTTPS via Traefik | `contracts/openapi` | none (public) or Bearer access JWT |
+| Browser → Chat realtime | WebSocket `/ws` via Traefik | `contracts/websocket/v1` | one-time ticket |
+| Service → service (sync) | gRPC (HTTP/2, internal network) | `contracts/proto` | service token + caller allowlist ([ADR-0006](adr/0006-grpc-with-buf.md)) |
+| Service → service (async) | NATS JetStream, CloudEvents JSON | `contracts/events` | NATS user per service |
+| Xendit → Payment | HTTPS webhook `/webhooks/xendit` | `contracts/openapi/payment.yaml` | `x-callback-token` + `webhook-id` |
+
+### 4.2 gRPC (synchronous)
+
+Use gRPC only when the caller **needs an answer now**. Prefer events for everything else.
+
+| Caller → Provider | RPCs | Purpose (FR) |
+|---|---|---|
+| Job → User | `GetUserProfile`, `GetApplicationResume`, `CheckCampusAudienceAccess`, `ListCampusStudentIds` | apply snapshot (FR-209, FR-331, FR-332, FR-341); campus-only visibility (FR-802); campus statistics (FR-801, FR-805) |
+| AI → User | `GetUserProfile`, `GetResumeForAnalysis`, `MarkUserSkillVerified` | recommendations, ATS analysis (FR-611), assessment result (FR-635) |
+| Chat → User | `GetUserSummaries` (batch name + avatar, cached 10 min) | conversation participants (FR-402) |
+| AI → Job | `ListActiveJobs`, `GetApplications` | matching input; excludes jobs already applied to (FR-601) |
+| Chat → Job | `GetOrganizationSummaries` (batch) | employer participant display (FR-402) |
+| Payment → Job | `GetOrganizationBillingInfo` | invoice data |
+| Job → Payment | `ReserveJobPublishEntitlement`, `CommitJobPublishEntitlement`, `ReleaseJobPublishEntitlement`, `GetOrganizationEntitlements` (cached 60 s) | quota hold before publish (FR-522); plan feature gates (FR-307, FR-308, FR-363, FR-514) |
+| Auth → Notification | `SendTransactionalEmail` | verification and reset links (FR-103, FR-111); one-time tokens never travel through NATS |
+| Job → Notification | `SendTransactionalEmail` | organization member invitations (FR-226) |
+| Admin → Auth | `GetAllUsers`, `GetUser`, `SuspendUser`, `BanUser`, `RestoreUser`, `DeleteUser`, `GetDailyStats` | FR-701–FR-707, FR-722 |
+| Admin → Job | `GetAllJobs`, `ListOrganizationsForAdmin`, `ModerateJob`, `ReviewOrganization`, `ListCompanyReviewsForModeration`, `ModerateCompanyReview`, `GetDailyStats` | FR-708–FR-713, FR-1104, FR-722 |
+| Admin → Payment | `GetAllSubscriptions`, `GetAllTransactions`, `CreatePlan`, `UpdatePlan`, `DeletePlan`, `GetDailyStats` | FR-717–FR-719, FR-722 |
+
+This table is an **allowlist**. A provider rejects any caller/RPC pair that is not listed:
+
+| Situation | gRPC status |
+|---|---|
+| Missing or invalid service token | `Unauthenticated` |
+| Valid service, RPC not in its allowlist | `PermissionDenied` |
+| Actor context missing, not permitted, or resource outside scope (existence not leaked) | `PermissionDenied` |
+| Malformed context/arguments | `InvalidArgument` |
+| Resource visible to caller but absent | `NotFound` |
+
+Every RPC carries the actor/resource context declared in its `.proto` (for example `actor_user_id`, `organization_id`). The provider still runs its own ownership and permission checks. Deadlines are mandatory: the default is 2 s, set by the caller. Retries are only allowed for idempotent RPCs.
+
+Chat, AI and Admin **provide** no gRPC API; they are clients only. Admin builds its dashboard and `platform_stats` from the `GetDailyStats` RPCs and never reads other schemas.
+
+### 4.3 Events (asynchronous)
+
+- **Broker:** NATS JetStream. One stream per producing service (`FINDME_AUTH`, `FINDME_USER`, `FINDME_JOB`, `FINDME_PAYMENT`, `FINDME_AI`, `FINDME_CHAT`), with subjects `findme.<aggregate>.<action>.v1`.
+- **Envelope:** CloudEvents 1.0 structured JSON. `id` is a UUIDv7 that stays stable across retries, `source` is `findme/<service>`, `type` equals the subject, and `data` is validated against JSON Schema 2020-12 in `contracts/events`.
+- **Publishing:** always through the **transactional outbox**. The domain change and the `<schema>.outbox_events` row are written in the same DB transaction. A dispatcher goroutine publishes with `Nats-Msg-Id = event id` (JetStream deduplication) and marks the row sent.
+- **Consuming:** durable pull consumers with explicit ack. Handlers are idempotent through `<schema>.processed_events (event_id PK)`, inserted in the same transaction as the side effect. A message goes to the dead-letter subject `findme.dlq.<consumer>` after the configured max deliveries.
+
+| Subject | Producer | Consumers |
+|---|---|---|
+| `findme.user.registered.v1` | Auth | User (create profile), Notification (contact projection, welcome) |
+| `findme.user.deleted.v1` | Auth | User, Job, Chat, AI, Notification, Payment (anonymize/erase per retention) |
+| `findme.auth.session_revoked.v1` | Auth | Chat (close WebSocket connections of that `sid`) |
+| `findme.user.skill_profile_updated.v1` | User | Job (applicant projection) |
+| `findme.job.posted.v1` | Job | AI (recommendation refresh), Job alert matcher |
+| `findme.job.alert_triggered.v1` | Job | Notification |
+| `findme.application.submitted.v1` | Job | Notification |
+| `findme.application.status_changed.v1` | Job | Notification |
+| `findme.organization.verification_updated.v1` | Job | Notification |
+| `findme.resume.analysis_completed.v1` | AI | Job (applicant projection) |
+| `findme.skill.badge_issued.v1` | AI | Job (applicant projection) |
+| `findme.payment.completed.v1` | Payment | Notification |
+| `findme.subscription.expiring.v1` | Payment | Notification |
+| `findme.subscription.expired.v1` | Payment | Notification, Job (unfeature listings) |
+| `findme.message.unread.v1` | Chat | Notification |
+
+The full payload catalog is in [API §Events](API.md).
+
+### 4.4 Versioning
+
+- REST: `/api/v1`. A breaking change creates `/api/v2` and both run in parallel until clients migrate.
+- Protobuf: package `findme.<service>.v1`. A breaking change creates `.v2`, and `buf breaking` runs in CI against `main`.
+- Events and WebSocket: a breaking change gets a new `.v2` subject or schema, and producers dual-publish during migration.
+
+### 4.5 REST conventions (summary — full detail in [API](API.md))
+
+- JSON uses `snake_case`. IDs are UUIDv7 strings. Timestamps are RFC 3339 UTC.
+- Success envelope: `{ "success": true, "data": …, "meta"?: { pagination } }`.
+- Error envelope: `{ "success": false, "message": "...", "error": { "code": "..." }, "errors"?: [{ "field", "code", "message" }] }`.
+- Status codes: `400` for malformed syntax or encoding, `422` for semantic validation failures, `401` for unauthenticated, `403` for forbidden, `404`, `409` for conflicts, `429` with `Retry-After`.
+- Pagination: cursor-based for feeds and search, page/limit for admin tables (per endpoint in OpenAPI).
+- Idempotency: payment and apply mutations accept an `Idempotency-Key` header.
+
+---
+
+## 5. Security design
+
+### 5.1 Authentication ([ADR-0009](adr/0009-auth-tokens.md))
+
+- **Access token:** RS256 JWT with a 15-minute lifetime. Claims are `iss=findme-auth`, `aud=findme-api`, plus `sub`, `sid`, `role`, `iat`, `nbf`, `exp`, `jti`. The access token is held in memory in the SPA only, never in `localStorage`.
+- **JWKS:** `GET /.well-known/jwks.json`, served by Auth through Traefik. Each service verifies tokens **locally** with `packages/go-kit/authjwt` (cached JWKS refreshed on unknown `kid`), so there is no per-request call to Auth. Keys rotate with overlapping `kid`s.
+- **Refresh token:** opaque, 256-bit random, lifetime 7 days. Sent only as the cookie `__Host-findme_rt` (`HttpOnly; Secure; SameSite=Strict; Path=/`). The database stores only its SHA-256 hash. Each refresh **consumes** the token and issues a successor in the same family within one transaction (`SELECT … FOR UPDATE`). Reusing a consumed token revokes the whole family (RFC 9700).
+- **SPA bootstrap:** on load the app calls `POST /api/v1/auth/refresh`. A `200` restores the session; a `401` means anonymous.
+- **Logout:** revokes the session identified by the JWT `sid` and clears the cookie.
+- **OAuth (Google, LinkedIn):** authorization code flow, redirect-based so it fits the SPA.
+  1. `GET /api/v1/auth/oauth/{provider}?role=…&next=…` stores a random `state` in Redis (300 s, single use, together with the role and next path). It sets the binding cookie `__Host-findme_oauth` (`HttpOnly; Secure; SameSite=Lax`, 300 s) and redirects with `302` to the provider.
+  2. The callback validates the state and the cookie **before** the code exchange. It then finds or creates the user, using the stored role for a first login (default `seeker`), sets the refresh cookie, and redirects with `302` to the web route `/oauth/callback?next=…`.
+  3. The SPA then calls `/auth/refresh`.
+  4. On any error the callback redirects to `/login?error=<code>`.
+- **Transactional emails** (verification, reset, invites) are sent through the Notification `SendTransactionalEmail` RPC, so one-time tokens never enter the event stream.
+- **Age:** registration requires confirming the user is at least 17 (`auth.users.age_confirmed_at`).
+- **Passwords:** bcrypt (cost ≥ 12). Reset tokens are single use, hashed, and expire after 30 minutes.
+
+```mermaid
+sequenceDiagram
+    participant SPA
+    participant GW as Traefik
+    participant AUTH as Auth
+    participant DB as PostgreSQL
+    SPA->>GW: POST /api/v1/auth/login {email,password}
+    GW->>AUTH: forward (rate limit 10/min/IP)
+    AUTH->>DB: verify user + bcrypt
+    AUTH->>DB: INSERT session (refresh hash, family)
+    AUTH-->>SPA: 200 {access_token} + Set-Cookie __Host-findme_rt
+    Note over SPA: later, access token expires
+    SPA->>GW: POST /api/v1/auth/refresh (cookie)
+    GW->>AUTH: forward
+    AUTH->>DB: BEGIN; SELECT session FOR UPDATE
+    alt active token
+        AUTH->>DB: consume + insert successor; COMMIT
+        AUTH-->>SPA: 200 {access_token} + rotated cookie
+    else consumed token replayed
+        AUTH->>DB: revoke family; COMMIT
+        AUTH-->>SPA: 401 + clear cookie
+    end
+```
+
+### 5.2 Authorization
+
+- Roles: `seeker`, `employer`, `campus`, `admin`. Organization membership roles (`owner`, `admin`, `recruiter`/`staff`) are owned by Job.
+- **Every service enforces authorization itself** in its application layer. Traefik never makes authorization decisions.
+- Public registration accepts only `seeker`, `employer` and `campus`. Admin accounts are created by the protected bootstrap command `auth admin create`.
+- Reading a seeker profile (`GET /users/{id}`) requires an employer, campus or admin role **and** the `seeker_profile:read` permission. Anonymous reads are forbidden.
+- Campus-only jobs are visible only to seekers whose verified affiliation matches `audience_organization_id`. Job checks this through User `CheckCampusAudienceAccess`.
+
+| Role | Auth | User | Job | Chat | Payment | AI | Admin |
+|---|---|---|---|---|---|---|---|
+| Guest | register, login | — | public listing/detail | — | view plans | — | — |
+| Seeker | session | own profile CRUD | search, save, apply, review | with employers | — | all seeker AI | — |
+| Employer | session | read seeker profile (permission) | org, jobs, applicants, talent pool | with seekers | subscribe, pay | job-description generation | — |
+| Campus | session | read student profile (permission), verify affiliation | campus org, exclusive internships, stats | — | — | — | — |
+| Admin | session | read/administer | moderate | — | manage plans | — | full |
+
+### 5.3 Rate limiting
+
+Two layers:
+1. **Traefik** `ratelimit` middleware, coarse and per source IP, protects all of `/api` from floods.
+2. **Service level** (`go-kit/ratelimit`, Redis sliding window). The limit is 100 req/min per authenticated user and per IP when anonymous. Login, register, apply and quick-apply are limited to 10 req/min. Rejections return `429` with `Retry-After` (seconds).
+
+### 5.4 WebSocket
+
+1. `POST /api/v1/chat/ws-ticket` (Bearer) → Chat stores `ws_ticket:<random>` = `{user_id, session_id, origin}` in Redis with `SET NX EX 30`.
+2. Browser opens `wss://<host>/ws?ticket=…`. Chat consumes the ticket atomically (`GETDEL`), checks the `Origin` header against the bound origin and the allowlist, then upgrades the connection.
+3. Every frame is authorized against the current conversation membership. Logout, revoke-all, ban/suspend or session expiry closes the connection: Chat consumes `findme.auth.session_revoked.v1` and also checks the `auth:revoked_sid:<sid>` marker on every frame.4. Frames use `{ "type", "request_id"?, "data" }` and are validated against `contracts/websocket/v1`.
+5. Multi-instance fan-out uses Redis Pub/Sub on `chat:<conversation_id>`. This is ephemeral. Durable history is always written to PostgreSQL first.
+6. In-app notifications are **not** pushed over this socket. The SPA polls them (30 s refetch plus refetch on window focus).
+
+### 5.5 Files
+
+- Uploads go to Garage through **presigned PUT URLs** issued by the owning service after validating type and size. The service confirms the upload with a `HEAD` request and checks the magic bytes before persisting metadata.
+- Limits: resume PDF/DOCX ≤ 5 MB; images ≤ 2 MB; video CV ≤ 50 MB (per SRS).
+- Downloads use short-lived presigned GET URLs issued after an ownership check.
+- Buckets: `findme-resumes`, `findme-media`, `findme-chat`, `findme-video`. All are private. Public images are served through presigned or cached URLs.
+
+### 5.6 Other controls
+
+- Security headers are set by a Traefik middleware: HSTS (prod), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and a strict `Content-Security-Policy` (self + Xendit checkout redirect).
+- All SQL goes through sqlc-generated parameterized queries.
+- Secrets come only from env, never from the repo. `.env.example` documents every variable.
+- Logs never contain tokens, passwords, cookies or full PII. A redaction helper in `go-kit/log` enforces this.
+- Baselines: OWASP Top 10 (2025), OWASP ASVS 5.0 (level 2 for auth/session/access control), WCAG 2.2 AA, Indonesian PDP law (UU 27/2022).
+
+---
+
+## 6. Key flows
+
+### 6.1 Apply to a job
+
+```mermaid
+sequenceDiagram
+    participant SPA
+    participant JOB as Job
+    participant USER as User
+    participant DB as PostgreSQL (job)
+    participant NATS
+    SPA->>JOB: POST /api/v1/jobs/{id}/apply (Bearer, Idempotency-Key)
+    JOB->>JOB: verify JWT, per-user rate limit, validate
+    JOB->>USER: gRPC GetApplicationResume(user_id, resume_id)
+    USER-->>JOB: immutable resume snapshot metadata
+    JOB->>DB: TX insert application (UNIQUE job_id,user_id) + outbox(application.submitted)
+    JOB-->>SPA: 201 {application_id,status}
+    JOB->>NATS: dispatcher publishes application.submitted
+    NATS-->>NOTIF: notify employer + seeker
+```
+
+### 6.2 Publish a job (entitlement)
+
+Campus organizations automatically hold the campus partnership plan (FR-517: unlimited campus-only postings, no payment), so they follow the same path and the reservation always succeeds. Job calls `ReserveJobPublishEntitlement(organization_id, job_id)` and receives a monotonic `generation`. Job then stores the job as active. If that succeeds it calls `CommitJobPublishEntitlement(generation)`; if it fails it calls `ReleaseJobPublishEntitlement(generation)`. Payment expires orphaned reservations. An append-only request ledger rejects stale generations, which prevents ABA problems. Subscription quota is used before purchased pay-per-post credits.
+
+### 6.3 Payment (Xendit Payments API v3)
+
+1. `POST /api/v1/payment/subscribe` with an `Idempotency-Key`. Payment records an idempotency row, then a pending subscription, an invoice and an attempt with a stable `reference_id`, **before** calling Xendit `POST /v3/payment_requests`.
+2. An ambiguous timeout puts the attempt in `reconciling` and it is **never auto-retried**. It waits for a webhook or explicit reconciliation.
+3. On success the response returns `checkout_url` and the SPA redirects to it.
+4. Webhook `POST /webhooks/xendit`: Payment compares `x-callback-token` in constant time, then dedups on `webhook-id` + payload hash. The same ID with the same hash is a no-op `200`; the same ID with a different hash returns `409`. Payment validates the amount, currency and references, then **in one TX** writes the receipt, the state change, the transaction and the outbox `payment.completed`.
+5. `paid` is terminal against later failure/expiry. A valid capture may promote an earlier failed or expired invoice (handles webhook reordering).
+6. A daily scheduler emits `subscription.expiring` (deterministic ID per subscription + window) and `subscription.expired`.
+
+### 6.4 Resume upload and AI analysis
+
+- User stores the validated file, then parses it. Success applies `parsed_data` atomically. Failure keeps the file with `parse_failed` and writes **no** partial profile data; the seeker can retry or edit manually.
+- AI analysis: AI calls User `GetResumeForAnalysis` (owner-checked, presigned URL), extracts text, prompts the LLM through an OpenAI-compatible client with JSON-schema output, stores `ai.resume_analyses`, and emits `resume.analysis_completed`.
+- LLM calls have timeouts and retries with backoff. Results are cached by input hash. The AI Service runs tests against a deterministic stub provider.
+
+### 6.5 Search and SEO
+
+- Search uses PostgreSQL full-text search (a stored generated `tsvector` with weights title > skills > description, using the language-neutral `simple` config because postings mix Indonesian and English) plus `pg_trgm` for fuzzy title/company matching. Both use GIN indexes ([ADR-0014](adr/0014-postgres-search.md)).
+- SEO with a static frontend ([ADR-0004](adr/0004-sveltekit-adapter-static.md)):
+  - Marketing pages (landing, about, pricing copy, FAQ/help, legal) are **prerendered** at build time.
+  - Job detail, organization profile and blog pages are SPA routes. They set `<title>`, meta description, canonical URL, Open Graph and **JSON-LD** (`JobPosting`, `Organization`, `Article`) client-side through `<svelte:head>`.
+  - `GET /sitemap.xml` is a sitemap index served by Job. It points to `/sitemaps/jobs.xml` and `/sitemaps/organizations.xml` (Job) and `/sitemaps/blog.xml` (Admin). `GET /robots.txt` is served by Job. Expired or closed jobs are removed from the sitemap and get `validThrough` in JSON-LD.
+
+---
+
+## 7. Frontend design
+
+### 7.1 Rendering model
+
+- SvelteKit 3: configure the kit in the `sveltekit()` plugin options in `vite.config.ts`, because `svelte.config.js` is no longer used. Use `@sveltejs/adapter-static` with `fallback: '200.html'` and `strict: true`. Use `#lib` imports, and use `$app/state` instead of the removed `$app/stores`.
+- `src/routes/+layout.ts`: `export const ssr = false; export const prerender = false;`, so the app is a SPA by default.
+- `src/routes/(marketing)/+layout.ts`: `export const ssr = true; export const prerender = true;`. These pages may not fetch authenticated data at build time.
+- The app has no `+page.server.ts`, `+layout.server.ts`, `hooks.server.ts` or form actions. The static build has no server at runtime.
+
+### 7.2 Route groups
+
+```
+src/routes/
+├── (marketing)/          # prerendered: /, /about, /pricing, /help, /legal/*
+├── (public)/             # SPA: /jobs, /jobs/[slug], /organizations/[slug], /blog, /blog/[slug]
+├── (auth)/               # /login, /register, /forgot-password, /reset-password, /verify-email, /oauth/callback
+├── seeker/               # seeker dashboard area (guarded)
+├── employer/             # company organization area (guarded)
+├── campus/               # campus organization area (guarded)
+└── admin/                # admin area (guarded)
+```
+
+Route guards live in each area's `+layout.ts`. They wait for session bootstrap, check the role and otherwise redirect to `/login?next=…`.
+
+### 7.3 Libraries
+
+| Concern | Choice |
+|---|---|
+| UI kit | Tailwind CSS v4 (`@tailwindcss/vite`, CSS-first config), shadcn-svelte (Bits UI primitives), `@lucide/svelte` icons (not the legacy `lucide-svelte`) |
+| State | Svelte 5 runes (`$state`, `$derived`) in `.svelte.ts` modules; no global store library |
+| Server data | `@tanstack/svelte-query` over a typed client (`openapi-fetch` + types from `openapi-typescript`) |
+| Forms | `sveltekit-superforms` in **SPA mode** (`SPA: true`, `defaults()`, client validators, `use:enhance`) + Zod 4 schemas that mirror the OpenAPI constraints; the API always validates again |
+| i18n | Paraglide JS (`sv add paraglide`), locales `id` (default) and `en` |
+| Theme | `mode-watcher` (light/dark/system) |
+| Feedback | `svelte-sonner` toasts |
+| Charts | LayerChart |
+| Tests | Vitest + `@testing-library/svelte` (unit/component), Playwright (e2e in `tests/e2e`) |
+
+### 7.4 API client
+
+- `pnpm gen` bundles `contracts/openapi` into `contracts/openapi/dist/findme.yaml` (Redocly CLI). It then runs `openapi-typescript` to produce `apps/web/src/lib/api/schema.d.ts`.
+- `src/lib/api/client.ts` creates one `openapi-fetch` client with base URL `/api/v1`. Middleware attaches the in-memory access token, retries once after a single-flight `/auth/refresh` on `401`, and maps the error envelope to typed errors.
+- Development: Vite's `server.proxy` forwards `/api`, `/ws`, `/.well-known`, `/webhooks`, `/sitemap.xml`, `/sitemaps` and `/robots.txt` to Traefik at `http://localhost:8080`.
+
+### 7.5 Mandatory UI states
+
+Every page or feature implements, when relevant: loading (skeleton), empty, error with retry, validation, permission-denied/disabled, success feedback, mobile layout (from 320 px), long content, partial data, and pagination/filter state persisted in the URL query.
+
+---
+
+## 8. Data
+
+Full model in [ERD](ERD.md). Summary:
+
+- One PostgreSQL 18 instance with schemas `auth`, `user_profile`, `job`, `chat`, `payment`, `ai`, `admin`, `notification`.
+- Each service connects with **its own DB role**, which has `USAGE` and DML rights only on its own schema. Cross-schema access is therefore impossible at runtime. CI verifies this with a test that tries to read across schemas and must fail.
+- Primary keys are `uuid DEFAULT uuidv7()`.
+- Data access uses sqlc and pgx v5. Every query lives in `queries/*.sql` and there is no ORM.
+- Migrations use goose: SQL files in `services/<name>/migrations`, embedded and run by `<service> migrate up` (one binary subcommand) and by `pnpm db:migrate`. Each migration has `-- +goose Up` and `-- +goose Down` sections, and the down migration must work.
+- Seeds are deterministic SQL/Go fixtures per service, run by `pnpm db:seed`.
+- Services never use cross-schema foreign keys. A reference to another service's entity is a logical UUID column. Data needed for queries (for example the applicant search projection in Job) is kept as a **local projection** fed by events.
+
+---
+
+## 9. Repository layout
+
+Monorepo with Turborepo and pnpm workspaces ([ADR-0002](adr/0002-monorepo-turborepo-pnpm.md)).
+
+```
+findme/
+├── AGENTS.md                    # rules for AI coding agents (CLAUDE.md imports it)
+├── README.md
+├── package.json                 # root scripts → turbo
+├── pnpm-workspace.yaml          # apps/*, packages/*, services/*, tests/*
+├── turbo.json
+├── go.work                      # all Go modules
+├── .env.example
+├── compose.yaml                 # local dev (profiles)
+├── compose.prod.yaml            # production (Coolify)
+├── apps/
+│   └── web/                     # SvelteKit (created with `sv create`)
+├── services/
+│   ├── auth/  user/  job/  chat/  payment/  ai/  admin/  notification/
+├── packages/
+│   ├── go-kit/                  # Go module: log, config, httpx, grpcx, authjwt, ratelimit, outbox, natsx, s3x, testkit
+│   ├── contracts-go/            # Go module: buf-generated protobuf/gRPC code (generated)
+│   └── tsconfig/                # shared TS config (if needed)
+├── contracts/
+│   ├── openapi/                 # <service>.yaml + shared/*.yaml → dist/findme.yaml (bundled)
+│   ├── proto/findme/<service>/v1/*.proto
+│   ├── events/<aggregate>/<action>.v1.schema.json
+│   ├── websocket/v1/*.schema.json
+│   ├── buf.yaml  buf.gen.yaml
+│   └── package.json             # turbo tasks: lint, gen, breaking
+├── infra/
+│   ├── traefik/                 # static + dynamic config (dev)
+│   ├── postgres/init/           # roles + schemas bootstrap SQL
+│   ├── nats/                    # server config, accounts/users
+│   └── garage/                  # garage.toml + bucket bootstrap script
+├── tests/
+│   └── e2e/                     # Playwright project (package.json)
+├── docs/
+└── .github/workflows/           # ci.yml, release.yml, deploy.yml
+```
+
+Each Go service and `contracts/` has a tiny `package.json` so that Turborepo can orchestrate it. Its scripts call `go`/`buf` directly:
+
+```json
+{
+  "name": "@findme/svc-auth",
+  "private": true,
+  "scripts": {
+    "gen": "go tool sqlc generate && go tool oapi-codegen -config oapi-codegen.yaml ../../contracts/openapi/dist/auth.yaml",
+    "dev": "go tool air -c .air.toml",
+    "build": "go build -trimpath -o bin/auth ./cmd/auth",
+    "test": "go test -race ./...",
+    "lint": "golangci-lint run ./...",
+    "typecheck": "go vet ./..."
+  }
+}
+```
+
+---
+
+## 10. Toolchain and versions
+
+Version policy: **use the latest stable version at init time and pin it**. Go modules pin through `go.mod`/`go.sum`, and Go CLIs pin through the `tool` directive (`go get -tool …`, run with `go tool <name>`). JS dependencies pin through `pnpm-lock.yaml`, the root `packageManager` field and `engines`. Images pin a major.minor tag. Dependabot raises update PRs.
+
+The baseline below was verified against official release sources on **2026-11-06**. If a newer stable version exists at init time, use it, provided the major version matches. A new major version needs a check of its migration notes and a TDD update.
+
+**Developer machine (verified):** Go 1.27.3 · Node 26.12.1 · pnpm 12.15.0 · Docker 29.8.1. `buf` and `sqlc` are not installed globally because they run through `go tool` / `buf` (pnpm or Go tool).
+
+| Area | Component | Baseline | Notes |
+|---|---|---|---|
+| Runtime | Go | 1.27.x | go.work at the root; `tool` directive for CLIs |
+| Runtime | Node.js | 26 LTS | SvelteKit 3 needs ≥ 22.17 |
+| Monorepo | pnpm | 12.x | pinned in `packageManager` |
+| Monorepo | Turborepo | 2.11.x | `tasks` key; `--affected` needs `fetch-depth: 0` in CI |
+| Web | SvelteKit | 3.1.x | config inside `vite.config.ts`; `#lib`; `$app/state` |
+| Web | Svelte | 5.57.x | runes |
+| Web | Vite | 8.x | |
+| Web | `sv` CLI | 1.3.x | `pnpm dlx sv create` / `sv add` |
+| Web | @sveltejs/adapter-static | 4.0.x | `fallback: '200.html'` |
+| Web | Tailwind CSS | 4.3.x | via `sv add tailwindcss` |
+| Web | shadcn-svelte / Bits UI | 1.8.x / 2.20.x | `shadcn-svelte@latest init` |
+| Web | @lucide/svelte · svelte-sonner · LayerChart | 1.x · 1.2.x · 2.9.x | |
+| Web | sveltekit-superforms · Zod | 3.1.x · 4.x | SPA mode |
+| Web | @tanstack/svelte-query | 6.x | |
+| Web | openapi-typescript · openapi-fetch | 7.13.x · 0.17.x | pin openapi-fetch exactly (pre-1.0) |
+| Web | Paraglide JS · mode-watcher | latest via `sv add` | |
+| Test | Vitest · Playwright | latest via `sv add` · 1.65.x | |
+| Go | go-chi/chi | v5.5.x | |
+| Go | oapi-codegen | v2.8.x | OpenAPI 3.1 support (initial) since v2.8.0 |
+| Go | kin-openapi | latest v0 | request/response validation |
+| Go | buf CLI | v1.75.x | `buf.gen.yaml` v2; Protobuf Edition 2024 |
+| Go | protobuf-go · grpc-go | v1.36.x · v1.85.x | |
+| Go | nats.go | v1.55.x | `jetstream` package |
+| Go | pgx · sqlc · goose | v5.11.x · v1.31.x · v3.29.x | |
+| Go | coder/websocket | v1.8.x | |
+| Go | go-redis | v9 | against Valkey |
+| Go | aws-sdk-go-v2 (s3) | latest | Garage, path-style |
+| Go | testcontainers-go · testify | v0.45.x · v1 | |
+| Go | golangci-lint | v2.15.x | config `version: "2"` |
+| Go | OpenTelemetry Go (optional) | v1.47.x | |
+| Infra | PostgreSQL | 18.x (`postgres:18`) | `uuidv7()` |
+| Infra | Valkey | 9.x (`valkey/valkey:9`) | Redis protocol, BSD-3 |
+| Infra | NATS server | 2.15.x (`nats:2.15`) | `-js` |
+| Infra | Garage | v2.x (`dxflrs/garage:v2.5.0`) | confirm the tag at init |
+| Infra | Traefik | v3.7.x | matches Coolify's bundled 3.7 |
+| Infra | Caddy | 2.x | static web image |
+| Infra | Coolify | v4.x | production |
+| Contracts | OpenAPI | 3.1.2 | 3.2 exists but tooling support is unproven |
+| Contracts | CloudEvents | 1.0.2 | |
+| Contracts | JSON Schema | 2020-12 | |
+| Contracts | Redocly CLI | 2.x | lint + bundle |
+| CI | actions/checkout · setup-go · setup-node · cache | v7 · v7 · v7 · v6 | |
+| CI | pnpm/action-setup | v6 | |
+| CI | docker/login · setup-buildx · metadata · build-push | v4 · v4 · v6 · v7 | |
+| CI | bufbuild/buf-action · golangci-lint-action | v1 · v9 | |
+| External | Xendit Payments API | v3, `api-version: 2024-11-11` | |
+| External | Brevo | API v3 (`POST /v3/smtp/email`) | |
+| Standards | ISO/IEC 25010:2023 · OWASP Top 10:2025 · ASVS 5.0 · WCAG 2.2 · RFC 9700 | | |
+
+---
+
+## 11. Project initialization (official CLIs)
+
+Every part is created with **its own official CLI** so the defaults follow upstream best practice ([ADR-0003](adr/0003-init-with-official-clis.md)). These are the exact commands (also slice F0 in [TODO](TODO.md)):
+
+```bash
+# 0. root
+mkdir findme && cd findme && git init
+pnpm init                                   # then set "private": true, "packageManager", "engines"
+pnpm add -Dw turbo
+# create pnpm-workspace.yaml + turbo.json (see §12)
+
+# 1. web app (SvelteKit 3)
+pnpm dlx sv create apps/web --template minimal --types ts --install pnpm \
+  --add tailwindcss eslint prettier vitest playwright sveltekit-adapter="adapter:static"
+cd apps/web
+pnpm dlx sv add paraglide          # answer the prompts: languages id, en (default id)
+pnpm dlx shadcn-svelte@latest init
+cd ../..
+
+# 2. Go services (repeat for auth user job chat payment ai admin notification)
+mkdir -p services/auth && cd services/auth
+go mod init github.com/<owner>/findme/services/auth
+go get -tool github.com/sqlc-dev/sqlc/cmd/sqlc
+go get -tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
+go get -tool github.com/pressly/goose/v3/cmd/goose
+go get -tool github.com/air-verse/air
+cd ../..
+
+# 3. shared Go modules
+(cd packages/go-kit && go mod init github.com/<owner>/findme/packages/go-kit)
+(cd packages/contracts-go && go mod init github.com/<owner>/findme/packages/contracts-go)
+
+# 4. Go workspace
+go work init ./packages/go-kit ./packages/contracts-go \
+  ./services/auth ./services/user ./services/job ./services/chat \
+  ./services/payment ./services/ai ./services/admin ./services/notification
+
+# 5. contracts
+cd contracts && buf config init && cd ..
+
+# 6. e2e
+pnpm create playwright tests/e2e --lang=ts --quiet   # or move the project generated by sv add playwright
+```
+
+Commands and flags are checked against current CLI docs during F0. If a flag changed, follow the CLI's interactive prompt with the same choices.
+
+---
+
+## 12. Local development
+
+### 12.1 Root scripts
+
+| Command | Does |
+|---|---|
+| `pnpm dev` | `docker compose --profile infra up -d --wait` then `turbo run dev`. Infra runs in Docker; web (Vite) and all services run natively with hot reload (air) |
+| `pnpm dev:docker` | `docker compose --profile all up --build --watch`: everything in containers |
+| `pnpm dev --filter=@findme/svc-job...` | one service plus its dependencies (turbo filter) |
+| `pnpm infra:up` / `infra:down` / `infra:logs` / `infra:ps` | manage infra containers |
+| `pnpm db:migrate` / `db:seed` / `db:reset` | run migrations, seeds, or drop + migrate + seed for all services |
+| `pnpm gen` | bundle OpenAPI → generate TS types, oapi-codegen, sqlc, buf generate |
+| `pnpm build` · `test` · `lint` · `typecheck` | turbo across all workspaces (cached) |
+| `pnpm test:e2e` | Playwright against the running stack |
+
+### 12.2 `turbo.json`
+
+```json
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "gen":       { "inputs": ["$TURBO_ROOT$/contracts/**", "queries/**", "sqlc.yaml", "oapi-codegen.yaml"], "outputs": ["**/gen/**", "**/sqlc/**", "src/lib/api/schema.d.ts"] },
+    "build":     { "dependsOn": ["^build", "gen"], "outputs": ["bin/**", "build/**"] },
+    "dev":       { "dependsOn": ["gen"], "cache": false, "persistent": true },
+    "test":      { "dependsOn": ["gen"] },
+    "lint":      { "dependsOn": ["gen"] },
+    "typecheck": { "dependsOn": ["gen"] }
+  }
+}
+```
+
+### 12.3 Docker Compose (dev) — `compose.yaml`
+
+| Profile | Containers |
+|---|---|
+| `infra` | `postgres` (18), `valkey` (Redis protocol), `nats` (JetStream enabled), `garage` + bucket init job, `traefik` (:8080 HTTP, :8081 dashboard), `mailpit` (dev email sink :8025) |
+| `services` | the 8 service images built from their Dockerfiles, with `develop.watch` rebuild |
+| `web` | static web image (Caddy) |
+| `all` | all of the above |
+
+In dev, Traefik uses its **file provider** (`infra/traefik/dynamic/*.yml`). Upstreams are templated by `FINDME_UPSTREAM` = `host` (services run natively → `host.docker.internal:800x`) or `docker` (service containers). In dev, Notification sends email to Mailpit, Payment can use a Xendit test key or the stub adapter (`PAYMENT_PROVIDER=stub`), and AI can use Ollama or the stub (`AI_PROVIDER=stub`).
+
+### 12.4 Gateway routes (dev and prod identical)
+
+| Match | Upstream | Middlewares |
+|---|---|---|
+| `PathPrefix(/api/v1/auth)`, `Path(/.well-known/jwks.json)` | auth:8001 | ratelimit-ip, headers |
+| `PathPrefix(/api/v1/users)`, `PathPrefix(/api/v1/campus)` | user:8002 | ratelimit-ip, headers, body-limit |
+| `PathPrefix(/api/v1/organizations)`, `/api/v1/jobs`, `/api/v1/public/jobs`, `/api/v1/applications`, `/api/v1/saved-jobs`, `/api/v1/saved-searches`, `/api/v1/categories`, `/api/v1/talent-pool`, `/api/v1/analytics`; `Path(/sitemap.xml)`, `Path(/sitemaps/jobs.xml)`, `Path(/sitemaps/organizations.xml)`, `Path(/robots.txt)` | job:8003 | ratelimit-ip, headers |
+| `PathPrefix(/api/v1/chat)`, `Path(/ws)` | chat:8004 | ratelimit-ip, headers |
+| `PathPrefix(/api/v1/payment)`, `Path(/webhooks/xendit)` | payment:8005 | ratelimit-ip, headers |
+| `PathPrefix(/api/v1/ai)` | ai:8006 | ratelimit-ip, headers |
+| `PathPrefix(/api/v1/admin)`, `PathPrefix(/api/v1/content)`, `Path(/sitemaps/blog.xml)` | admin:8007 | ratelimit-ip, headers |
+| `PathPrefix(/api/v1/notifications)` | notification:8008 | ratelimit-ip, headers |
+| everything else | web | headers, compress |
+
+This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authoritative.
+
+---
+
+## 13. Testing strategy ([ADR-0018](adr/0018-test-first-strategy.md))
+
+| Level | Tooling | Scope | Where |
+|---|---|---|---|
+| Unit (Go) | `testing` + testify | domain + app use cases with fake ports | `services/*/internal/**/*_test.go` |
+| Integration (Go) | testcontainers-go (Postgres 18, NATS, Redis, Garage/MinIO-compatible) | sqlc queries, migrations up/down, outbox/inbox, consumers | `services/*/internal/adapter/**` (`//go:build integration`) |
+| API contract | real HTTP server + kin-openapi response validation | every endpoint, auth matrix, error envelopes | `services/*/test/api` |
+| gRPC contract | bufconn in-process server | allowlist outcomes, happy/error paths | `services/*/test/grpc` |
+| Event contract | JSON Schema validation of produced/consumed CloudEvents | each event producer + consumer | `services/*/test/events` |
+| Frontend unit | Vitest + Testing Library | components, stores, form schemas | `apps/web/src/**/*.test.ts` |
+| E2E | Playwright (Chromium, Firefox, WebKit, mobile viewport) | user journeys per slice | `tests/e2e` |
+| Security | targeted tests + `govulncheck`, `pnpm audit`, Trivy image scan | IDOR matrix, token replay, webhook replay, upload abuse | CI |
+| Performance | k6 scripts | p95 targets from SRS NFR | `tests/perf` (run before release) |
+
+Test IDs follow `TC-<DOMAIN>-<FR number>` (for example `TC-AUTH-101`) and appear in the test name, so `go test -run TC-AUTH-101` and `playwright test -g TC-AUTH-101` work. The [Traceability](TRACEABILITY.md) matrix maps every FR to its tests.
+
+---
+
+## 14. CI/CD ([ADR-0017](adr/0017-github-actions-ci-cd.md))
+
+### 14.1 `ci.yml` — on pull request and push to `main`
+
+| Job | Steps | Needs |
+|---|---|---|
+| `setup` | checkout (fetch-depth 0), compute affected workspaces (`turbo ls --affected` / `--filter=...[origin/main]`) | — |
+| `contracts` | `buf lint`, `buf breaking --against .git#branch=main`, Redocly lint of OpenAPI, JSON Schema meta-validation, `pnpm gen` and **fail if generated code differs** (`git diff --exit-code`) | setup |
+| `lint` | `turbo run lint typecheck --affected` (ESLint, svelte-check, golangci-lint, go vet) | contracts |
+| `unit` | `turbo run test --affected` (Go `-race`, Vitest) with coverage upload | contracts |
+| `integration` | Go integration tests with testcontainers (Docker available on `ubuntu-latest`) | unit |
+| `build` | `turbo run build --affected`, docker build of affected images (no push), Trivy scan | lint, unit |
+| `e2e` | `docker compose --profile all up -d --wait`, `pnpm db:reset`, Playwright; upload report and traces on failure | build |
+| `security` | `govulncheck ./...` per module, `pnpm audit --prod`, secret scan (gitleaks) | setup |
+
+Caching: the pnpm store via `actions/setup-node` cache, the Go build/mod cache via `actions/setup-go`, the Turborepo cache in `.turbo` via `actions/cache`, and Docker layers through the `gha` cache backend.
+
+Branch protection on `main`: all jobs green, one review, linear history.
+
+### 14.2 `release.yml` — on tag `v*.*.*`
+
+A matrix over `web` plus the 8 services runs `docker/metadata-action` (tags `vX.Y.Z`, `X.Y`, `sha`), then `docker/build-push-action` (linux/amd64, provenance + SBOM) to **GHCR** `ghcr.io/<owner>/findme-<component>`. It then creates a GitHub Release with a changelog.
+
+### 14.3 `deploy.yml` — manual (`workflow_dispatch`)
+
+Inputs are `version` (an image tag) and `components` (`all` or a list). The job sets `FINDME_VERSION` for the Coolify resource and calls the **Coolify deploy webhook** (`curl -H "Authorization: Bearer $COOLIFY_API_TOKEN" "$COOLIFY_WEBHOOK_URL"`), then polls `/readyz` through the public domain. Secrets are stored in the GitHub environment `production` with a required reviewer.
+
+Deployment is the **last** work slice. CI and release exist from F0 onward.
+
+---
+
+## 15. Deployment ([ADR-0016](adr/0016-docker-and-coolify-deployment.md))
+
+- **Target:** a single VPS running **Coolify**. Coolify's built-in **Traefik** proxy is the gateway (TLS via Let's Encrypt) ([ADR-0010](adr/0010-traefik-gateway.md)).
+- **Resource:** one Coolify *Docker Compose* resource using `compose.prod.yaml`. Images are pulled from GHCR by tag `${FINDME_VERSION}`, and routing is expressed as **Traefik labels** that mirror §12.4.
+- **Selectable components:** each service is its own image and compose service. Profiles (`core`, `ai`, `payments`, `chat`) make it possible to start a subset, for example without AI when no LLM key exists.
+- **Stateful services** use named volumes: Postgres (with a daily `pg_dump` to Garage/off-site via a Coolify scheduled task), NATS JetStream file store, Garage data/meta, and Redis (AOF off; cache only).
+- **Images:** Go services use a multi-stage build (`golang:<ver>` → `gcr.io/distroless/static-debian12:nonroot`), `CGO_ENABLED=0`, `-trimpath`, and a `HEALTHCHECK` via the `/<bin> healthcheck` subcommand. The web image is a multi-stage build (`node:<lts>` + pnpm build → `caddy:<ver>-alpine` serving `build/`, with `try_files {path} {path}.html /200.html`, immutable caching for `/_app/immutable/*`, and `no-cache` for HTML).
+- **Docker build context** is the repo root, so `go.work`, `packages/*` and the service module are available. Each Dockerfile first copies every `go.mod`/`go.sum` for layer caching, then the sources it needs.
+- **Migrations** run as a one-shot `migrate` command per service in compose (`depends_on: condition: service_completed_successfully`) before the service starts.
+- **Rollback:** redeploy the previous tag through `deploy.yml`. Migrations must be backward compatible for one release (expand → migrate → contract).
+
+---
+
+## 16. Observability
+
+- Logs are structured JSON via `log/slog` (`go-kit/log`) and always include `service`, `request_id`, `trace_id`, `user_id` (when known) and `event_id` (when in a consumer).
+- W3C `traceparent` is propagated across HTTP, gRPC metadata and CloudEvents extensions, so logs can be correlated without a tracing backend. OpenTelemetry export is **optional** and off by default.
+- Health: `/healthz` and `/readyz` per service, plus a Coolify health check.
+- Errors: optional error tracker (Sentry-compatible DSN) enabled only in production.
+
+---
+
+## 17. Configuration
+
+All configuration comes from env vars, parsed and validated at startup (the service fails fast on invalid config). The naming pattern is `FINDME_<SERVICE>_<KEY>` for service-specific values and `FINDME_<KEY>` for shared ones. The full list is in `.env.example`. Examples: `FINDME_DATABASE_URL`, `FINDME_NATS_URL`, `FINDME_REDIS_URL`, `FINDME_S3_ENDPOINT`, `FINDME_AUTH_JWT_PRIVATE_KEY_PATH`, `FINDME_JWKS_URL`, `FINDME_SERVICE_TOKEN`, `FINDME_PAYMENT_XENDIT_SECRET_KEY`, `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN`, `FINDME_NOTIFICATION_BREVO_API_KEY`, `FINDME_AI_BASE_URL`, `FINDME_AI_API_KEY`, `FINDME_AI_MODEL`.
+
+---
+
+## 18. ADR index
+
+| # | Decision |
+|---|---|
+| [0001](adr/0001-microservices-architecture.md) | Eight microservices with schema ownership |
+| [0002](adr/0002-monorepo-turborepo-pnpm.md) | Monorepo: Turborepo + pnpm workspaces + Go workspace |
+| [0003](adr/0003-init-with-official-clis.md) | Initialize every part with its official CLI |
+| [0004](adr/0004-sveltekit-adapter-static.md) | SvelteKit with adapter-static: prerendered marketing + SPA |
+| [0005](adr/0005-chi-and-openapi-first.md) | chi router + oapi-codegen, OpenAPI first |
+| [0006](adr/0006-grpc-with-buf.md) | gRPC + Protobuf managed by buf; service-token allowlist |
+| [0007](adr/0007-nats-jetstream-events.md) | NATS JetStream + CloudEvents + transactional outbox |
+| [0008](adr/0008-postgres-schema-per-service.md) | PostgreSQL 18, schema per service, uuidv7, sqlc, goose |
+| [0009](adr/0009-auth-tokens.md) | RS256 access JWT + JWKS, rotating refresh cookie, WS tickets |
+| [0010](adr/0010-traefik-gateway.md) | Traefik as the only gateway (Coolify-aligned) |
+| [0011](adr/0011-redis-scope.md) | Redis limited to cache, rate limits, presence, tickets, chat fan-out |
+| [0012](adr/0012-garage-object-storage.md) | Garage S3-compatible object storage with presigned URLs |
+| [0013](adr/0013-websocket-library.md) | coder/websocket for the Chat gateway |
+| [0014](adr/0014-postgres-search.md) | PostgreSQL FTS + pg_trgm for search |
+| [0015](adr/0015-xendit-payments-v3.md) | Xendit Payments API v3 with idempotent webhooks |
+| [0016](adr/0016-docker-and-coolify-deployment.md) | Docker images + Coolify on a VPS |
+| [0017](adr/0017-github-actions-ci-cd.md) | GitHub Actions CI, GHCR release, manual deploy |
+| [0018](adr/0018-test-first-strategy.md) | Test-first with stable test IDs |

@@ -1,0 +1,621 @@
+# FINDME — TODO (Work Slices)
+
+| | |
+|---|---|
+| Version | 1.0 |
+| Date | 2026-11-06 |
+| Rule | Work happens **only** in the slices below, in dependency order. A slice is done only when its **Done when** list is fully checked. |
+
+How to read this file:
+- **F** slices build the foundation. Run them in order: F0 → F1 → F2 → F3.
+- **S** slices are **vertical feature slices**. Each one delivers a set of FRs end to end: contract → tests → migration → service → UI → e2e.
+- **Q** slices are quality gates over the whole system.
+- **D** slices handle deployment and **always come last**.
+- Every FR in the [SRS](SRS.md) belongs to exactly one slice. Coverage is listed in [TRACEABILITY.md](TRACEABILITY.md).
+- Agents follow the per-slice workflow in [AGENTS.md](../AGENTS.md).
+
+---
+
+## 0. Dependency graph and parallel lanes
+
+```mermaid
+graph LR
+    F0 --> F1 --> F2 --> F3 --> S1
+    S1 --> S2 & S3 & S4 & S11
+    S3 --> S5
+    S5 --> S6
+    S3 --> S6
+    S6 --> S7 --> S9
+    S2 & S6 --> S8
+    S2 & S3 & S6 --> S10
+    S2 --> S12
+    S2 & S7 --> S13
+    S2 & S8 --> S14
+    S6 --> S15
+    S2 & S5 & S6 --> S16
+    S1 & S3 & S6 --> S17 --> S18 --> S19
+    S3 & S17 --> S20
+    S8 & S12 & S14 --> S14b[S14 includes FR-340]
+    S20 & S19 & S16 & S15 & S14 & S13 & S10 & S9 & S11 & S4 --> Q1 --> Q2 --> Q3 --> Q4 --> D1 --> D2
+```
+
+Parallel lanes after S1. Different agents or sessions can take these at the same time:
+
+| Lane | Slices (in order) | Main paths |
+|---|---|---|
+| A — Seeker & AI | S2 → S12 → S13 → S14 | `services/user`, `services/ai` |
+| B — Organizations & Jobs | S3 → S5 → S6 → S7 → S8 → S9 | `services/job`, `services/payment` |
+| C — Realtime | S11 | `services/chat` |
+| D — Notification | S4 (then one consumer file per event, added by the producing slice) | `services/notification` |
+| E — Admin & content | S17 → S18 → S19 → S20 (after S3 + S6) | `services/admin` |
+
+### 0.1 Conflict-free rules for parallel slices
+
+These rules let two slices work in the same service without merge conflicts:
+1. **OpenAPI is split per sub-domain**, for example `contracts/openapi/job/organizations.yaml`, `jobs.yaml`, `applications.yaml`, `saved.yaml` and `talent.yaml`. Each slice edits only its own files. `<service>.yaml` is the root and only `$ref`s paths, so a slice may add **one line** there.
+2. **Proto:** one file per RPC group, `contracts/proto/findme/<svc>/v1/<group>.proto`.
+3. **Events:** one schema file per event, `contracts/events/<aggregate>/<action>.v1.schema.json`, matching the subject `findme.<aggregate>.<action>.v1`.
+4. **Go code is split per sub-domain package** inside a service: `internal/app/<subdomain>/`, `internal/adapter/postgres/queries/<subdomain>.sql`, and `internal/transport/http/<subdomain>_handlers.go`.
+5. **Migrations use goose timestamp versions** (`goose create <name> sql`, the default timestamp mode), so two slices never collide on a number.
+6. **Notification consumers use one file per event**: `services/notification/internal/transport/events/<event>.go`. The slice that **produces** the event also adds its Notification consumer and template.
+7. **Frontend routes are owned per slice** (listed in each slice). Shared UI components go in `apps/web/src/lib/components/ui` (shadcn) and are added only with `shadcn-svelte add`. Feature components go in `apps/web/src/lib/features/<feature>/`.
+8. **i18n messages use one file per feature namespace**: `apps/web/messages/{id,en}/<feature>.json`. If the Paraglide setup requires a single file, keys are prefixed by feature.
+9. **Seeds use one file per slice**: `services/<svc>/seeds/<slice>.sql`.
+
+---
+
+## F0 — Repository and toolchain bootstrap
+
+**Goal:** an empty but runnable monorepo, created with the official CLIs. The full command list is in [TDD §11](TDD.md#11-project-initialization-official-clis).
+
+- [ ] `git init`, `.gitignore` (Node, Go, env, build, `.turbo`), `.editorconfig`, `.gitattributes` (LF), MIT/owner license.
+- [ ] Root `pnpm init`. Set `"private": true`, `"packageManager": "pnpm@<installed>"` and `"engines": { "node": ">=22.17" }`.
+- [ ] `pnpm add -Dw turbo`. Create `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `services/*`, `contracts`, `tests/*`) and `turbo.json` ([TDD §12.2](TDD.md#122-turbojson)).
+- [ ] Web: `pnpm dlx sv create apps/web` with TypeScript, Tailwind, ESLint, Prettier, Vitest, Playwright and **adapter-static**. Then `sv add paraglide` and `shadcn-svelte init`. Commit the CLI output unchanged.
+- [ ] Go: run `go mod init` for the 8 services and for `packages/go-kit` and `packages/contracts-go`. Run `go work init` at the root with all 10 modules. Run `go get -tool` for sqlc, oapi-codegen, goose and air in each service.
+- [ ] Contracts: create `contracts/` and run `buf config init`, with `buf.yaml` lint `STANDARD` and breaking `FILE`. Add `buf.gen.yaml` v2 that outputs to `packages/contracts-go`. Add `contracts/package.json` with `gen`, `lint` and `breaking` scripts.
+- [ ] Add a wrapper `package.json` to every Go module ([TDD §9](TDD.md#9-repository-layout)).
+- [ ] Root scripts: `dev`, `dev:docker`, `build`, `test`, `test:e2e`, `lint`, `typecheck`, `gen`, `infra:up|down|logs|ps`, `db:migrate|seed|reset`.
+- [ ] `compose.yaml`, profile `infra`: postgres:18, valkey:9, nats:2.15 (JetStream, file store), garage v2 + bucket init, traefik:v3 (file provider, :8080, dashboard :8081) and mailpit. Add health checks and named volumes.
+- [ ] `infra/postgres/init/00-roles-schemas.sql` creates the 8 schemas and 8 roles. Each role owns only its schema, and the extensions `pg_trgm` and `unaccent` are installed.
+- [ ] `.env.example` lists every variable from [TDD §17](TDD.md#17-configuration).
+- [ ] GitHub: `ci.yml` skeleton with the jobs from [TDD §14.1](TDD.md#141-ciyml--on-pull-request-and-push-to-main), all wired even if suites are empty. Add `dependabot.yml` (npm, gomod, github-actions, docker) and a PR template carrying the DoD checklist.
+- [ ] Root `README.md` covers quick start, prerequisites (Go, Node, pnpm, Docker), and links to `ai_docs/` and `AGENTS.md`.
+
+**Done when**
+- [ ] `pnpm install && pnpm infra:up && pnpm build && pnpm test && pnpm lint` all pass on a clean clone.
+- [ ] `pnpm dev` starts Vite and every Go service. Each service answers `GET /healthz` (a stub is acceptable at this point).
+- [ ] CI is green on the first PR.
+
+---
+
+## F1 — Contract skeleton and codegen pipeline
+
+**Goal:** writing a contract immediately produces compile-checked Go and TS code.
+
+- [ ] `contracts/openapi/shared/` holds the components: `ErrorEnvelope`, `ValidationError`, `SuccessEnvelope`, `PaginationMeta`/cursor meta, the `bearerAuth` security scheme, and the common parameters and headers (`Idempotency-Key`, `Retry-After`, `X-Request-Id`). Use OpenAPI **3.1**, and avoid multi-type unions ([ADR-0005](adr/0005-chi-and-openapi-first.md)).
+- [ ] One root spec per service (`contracts/openapi/<svc>.yaml`) containing only `info` and a health-free `paths` placeholder. Add `redocly.yaml` that bundles per service (`dist/<svc>.yaml`) and globally (`dist/findme.yaml`).
+- [ ] `oapi-codegen.yaml` per service generates the chi strict server and models into `internal/transport/http/gen`.
+- [ ] `contracts/events/_envelope/cloudevent.v1.schema.json`, plus a validator test helper.
+- [ ] `contracts/websocket/v1/frame.schema.json` (`{type, request_id?, data}`).
+- [ ] `contracts/proto/findme/common/v1/context.proto`: actor context and pagination messages.
+- [ ] `pnpm gen` runs Redocly bundle → oapi-codegen (all services) → `openapi-typescript` (web) → `buf generate` → sqlc (all services).
+- [ ] CI job `contracts` runs: Redocly lint, `buf lint`, `buf breaking` (against `main`), JSON Schema meta-validation, then `pnpm gen && git diff --exit-code`.
+
+**Done when:** an example endpoint added to a spec breaks the Go build until it is implemented, the TS type appears in `schema.d.ts`, and CI catches contract drift.
+
+---
+
+## F2 — Shared Go kit, service template, infra bootstrap
+
+**Goal:** all 8 services share the same skeleton, so S-slices write only domain code.
+
+- [ ] `packages/go-kit`. Each package below ships with unit tests:
+  - `log`: slog JSON, request/trace IDs, and a redaction helper.
+  - `config`: env parsing, validation and fail-fast startup.
+  - `httpx`: chi base router; middleware for request ID, recover, logging, body limit and OpenAPI request validation; the error envelope writer with `400`/`422` mapping; health handlers.
+  - `authjwt`: JWKS fetch and cache, RS256 verification, claims (`iss`, `aud`, `sub`, `sid`, `role`, `nbf`, `exp`), the context accessor, and a `RequireRole` helper.
+  - `ratelimit`: Redis sliding window, per-user or per-IP key, `429` + `Retry-After`.
+  - `grpcx`: server and client with a service-token interceptor, per-RPC allowlist, deadlines, and the status-code mapping from [TDD §4.2](TDD.md#42-grpc-synchronous).
+  - `outbox`: in-transaction writer plus dispatcher, `Nats-Msg-Id`.
+  - `natsx`: stream and consumer provisioning, an idempotent consumer wrapper backed by `processed_events`, and DLQ.
+  - `s3x`: presign PUT/GET, HEAD confirmation, magic-byte sniffing.
+  - `testkit`: testcontainers helpers for Postgres 18, NATS, Valkey and MinIO/Garage; an RSA test key and a JWT minting helper.
+- [ ] Service template applied to all 8 services:
+  - `cmd/<svc>` with subcommands `serve`, `migrate up|down|status`, `seed` and `healthcheck`;
+  - config;
+  - `/healthz` and `/readyz`;
+  - goose embed;
+  - the `outbox_events` and `processed_events` migrations (in services that produce or consume events);
+  - `sqlc.yaml` (`pgx/v5`);
+  - `.air.toml`;
+  - a multi-stage distroless `Dockerfile` (build context = repo root).
+- [ ] `compose.yaml` profiles `services`, `web` and `all`, with `develop.watch`. Traefik dynamic config implements every route in [TDD §12.4](TDD.md#124-gateway-routes-dev-and-prod-identical), templated by `FINDME_UPSTREAM`.
+- [ ] NATS: stream definitions per domain created at service start (idempotent). Garage: bucket bootstrap script.
+- [ ] Test: each service role **cannot** read another schema (integration test in `packages/go-kit/testkit` or `tests/integration`).
+- [ ] `pnpm db:migrate|seed|reset` iterate over all services.
+
+**Done when:** `pnpm dev:docker` brings the full stack up healthy, `curl :8080/api/v1/<svc>/…` reaches each service through Traefik, and the cross-schema test passes in CI.
+
+---
+
+## F3 — Web application shell
+
+**Goal:** the SPA frame that every feature slice plugs into. Covers FR-1201, FR-1203 and FR-1204.
+
+- [ ] SvelteKit 3 config in `vite.config.ts`: adapter-static `{ fallback: '200.html', strict: true }`. Root `+layout.ts` sets `ssr=false, prerender=false`. The `(marketing)` group sets `ssr=true, prerender=true`.
+- [ ] Route groups and empty guarded areas: `(marketing)`, `(public)`, `(auth)`, `seeker`, `employer`, `campus`, `admin` ([TDD §7.2](TDD.md#72-route-groups)).
+- [ ] Design tokens in the Tailwind v4 CSS theme. Base shadcn-svelte components: button, input, form, card, dialog, dropdown, table, tabs, badge, skeleton, toast (sonner), pagination.
+- [ ] Shared state components: `<Loading>`, `<Empty>`, `<ErrorState retry>`, `<Forbidden>`, plus a form error mapping from `ValidationError[]`.
+- [ ] `src/lib/api/client.ts`: openapi-fetch with the auth middleware (in-memory token, single-flight refresh on `401`) and error envelope mapping. Add the TanStack Query provider.
+- [ ] `src/lib/session.svelte.ts`: session bootstrap through `/auth/refresh`, the current user, role, and a `logout()` function. The calls are stubbed until S1.
+- [ ] i18n with Paraglide, `id` (default) and `en`, plus a language switcher (FR-1201). Theme toggle with mode-watcher, stored in localStorage (FR-1203, FR-1204).
+- [ ] Prerendered marketing pages: landing, about, pricing (static copy; plan data loaded client-side in S5), help/FAQ, terms and privacy. Each has meta and Open Graph tags.
+- [ ] Vite dev proxy ([TDD §7.4](TDD.md#74-api-client)).
+- [ ] Web `Dockerfile` (Node build → Caddy) and `Caddyfile` with SPA fallback and cache headers.
+- [ ] Tests: Vitest for the client middleware and the session store. Playwright `TC-UI-1201`, `TC-UI-1203` and `TC-UI-1204`, plus a smoke test that marketing pages are prerendered HTML (fetching the raw HTML shows the content).
+
+**Done when:** `pnpm --filter web build` outputs static files, marketing pages contain their full HTML, every guarded area redirects anonymous users to `/login`, and the language and theme toggles persist.
+
+---
+
+## Slice template (every S-slice follows this)
+
+1. **Read:** the FRs listed in the SRS, the matching API and ERD sections, and the relevant ADRs.
+2. **Contract:** write or extend OpenAPI, proto and event schemas for this slice only. Run `pnpm gen`.
+3. **Tests first**, with names containing `TC-<DOMAIN>-<FR>`:
+   - API contract tests (happy path, `400`, `422`, `401`, `403`, `404`, `409`, `429` where relevant);
+   - app-layer unit tests;
+   - repository integration tests;
+   - gRPC and event tests;
+   - Playwright journey tests.
+
+   The new tests must **fail** (red) before implementation starts.
+4. **Migrations** (goose, Up and Down sections), then sqlc queries.
+5. **Backend:** domain → app → adapters → transport. Outbox for every event produced.
+6. **Frontend:** routes, feature components, Zod schemas that mirror the contract, query hooks, and every mandatory UI state ([TDD §7.5](TDD.md#75-mandatory-ui-states)). Add `id` and `en` messages.
+7. **Seeds** for the slice's demo data.
+8. **Run** `pnpm gen && pnpm lint && pnpm typecheck && pnpm test`, the integration tests for touched services, and `pnpm test:e2e --grep <slice tests>`. Fix the **code**, not the tests.
+9. Update [TRACEABILITY.md](TRACEABILITY.md) status to ✅ for the delivered FRs. If behaviour clarified a requirement, update SRS/API/ERD in the same PR.
+
+**Done when (every slice):** all FRs listed are implemented and their tests pass in CI; authorization is verified for every role; all UI states exist; there are no TODOs or placeholders in shipped code; docs are in sync.
+
+---
+
+## S1 — Authentication and sessions
+
+- **FRs:** FR-101 → FR-121 (21)
+- **Depends on:** F3
+- **Owns:** `services/auth/**`, `contracts/openapi/auth/**`, `contracts/proto/findme/auth/v1/**`, `contracts/events/auth/**`, `contracts/events/user/{registered,deleted}.v1.schema.json`, `services/notification/internal/transport/grpc/**`, `apps/web/src/routes/(auth)/**`, `apps/web/src/lib/features/auth/**`, `services/notification/internal/transport/events/user_registered.go` (contact projection only)
+- **Data:** `auth.users`, `auth.sessions`, `auth.oauth_accounts`, the email verification and password reset token tables (see ERD), `auth.outbox_events`
+- **Events produced:** `findme.user.registered.v1`, `findme.auth.session_revoked.v1`, `findme.user.deleted.v1`
+
+Tasks
+- [ ] Contract: register, login, refresh, logout, verify email, resend verification, forgot password, reset password, change password, `/auth/me`, OAuth start and callback (Google, LinkedIn), JWKS, and revoke-all sessions.
+- [ ] Contract: proto `AdminUserService` (for S17: `GetAllUsers`, `GetUser`, `SuspendUser`, `BanUser`, `RestoreUser`, `DeleteUser`). Define it now, implement it in S17.
+- [ ] Tests. These must include:
+  - refresh rotation and reuse revokes the token family;
+  - concurrent refreshes, where only one succeeds;
+  - cookie flags;
+  - `iss`/`aud`/`nbf` rejection;
+  - the login rate limit (10/min);
+  - registering as `admin` is rejected;
+  - OAuth `state` replay, expiry and mismatch.
+- [ ] RSA key loading, a JWKS endpoint with `kid`, and a documented key rotation procedure.
+- [ ] Email verification and password reset tokens (`auth.email_verification_tokens`, `auth.password_reset_tokens`): hashed, single use and with a TTL. Mail is sent through the Notification `SendTransactionalEmail` gRPC call. Implement the RPC in `services/notification/internal/transport/grpc/` in this slice; tokens never go through NATS.
+- [ ] Age confirmation at registration (`age_confirmed_at`, users must be 17 or older). Registration via email or first OAuth sign-up without the confirmation is rejected with `422` (test under `TC-AUTH-101`).
+- [ ] OAuth redirect flow exactly as in [TDD §5.1](TDD.md#51-authentication-adr-0009): `role` and `next` parameters, the Lax binding cookie, a 302 to `/oauth/callback`, and a 302 to `/login?error=` on failure.
+- [ ] Emit `findme.auth.session_revoked.v1` on logout, revoke-all, ban and suspend. Also emit `findme.user.deleted.v1` on deletion (consumers are added by the owning slices, or in Q1 for erasure).
+- [ ] `auth admin create` bootstrap command (FR-101 admin provisioning).
+- [ ] Multi-device sessions (FR-119) and revoke-all (FR-120), which sets the `auth:revoked_sid:*` markers.
+- [ ] Web: login, register (role choice seeker/employer/campus), forgot/reset password, verify email, the OAuth callback page, change password (in the account settings shell) and a session list with revoke-all. Real session bootstrap and guards.
+- [ ] Playwright: register → verify (via Mailpit API) → login → refresh after reload → logout.
+
+**Done when:** template DoD, plus every protected endpoint of every later service can rely on `go-kit/authjwt` with zero calls to Auth.
+
+---
+
+## S2 — Seeker profile
+
+- **FRs:** FR-201 → FR-214, FR-1202 (15)
+- **Depends on:** S1
+- **Owns:** `services/user/**` (except the `affiliation` sub-domain), `contracts/openapi/user/profile*.yaml`, `contracts/proto/findme/user/v1/profile.proto`, `contracts/events/user/skill_profile_updated.v1.schema.json`, `apps/web/src/routes/seeker/profile/**`, `apps/web/src/routes/seeker/settings/**`, `apps/web/src/lib/features/profile/**`
+- **Data:**
+  - `user_profile.profiles`, `educations`, `experiences`, `skills`, `user_skills`, `resumes`, `portfolios`, `video_cvs`
+  - `user_profile.processed_events` and `outbox_events`
+- **Events:** consumes `findme.user.registered.v1` (create the empty profile). Produces `findme.user.skill_profile_updated.v1`.
+
+Tasks
+- [ ] Contract:
+  - profile `GET`/`PATCH`;
+  - avatar presign + confirm;
+  - CRUD for educations, experiences, portfolios and user skills;
+  - skills master search;
+  - resumes: presign/confirm, list, delete, set primary, retry parse;
+  - video CV: presign/confirm, list, delete;
+  - the authorized seeker profile read `GET /users/{id}`;
+  - preferences, including the language preference.
+- [ ] Contract: proto `GetUserProfile`, `GetApplicationResume`, `GetResumeForAnalysis`, `MarkUserSkillVerified`, `CheckCampusAudienceAccess` (the last one is implemented in S10). Implement the first three here; `MarkUserSkillVerified` is implemented in S14.
+- [ ] Tests:
+  - profile completeness calculation;
+  - upload type, size and magic-byte rejection;
+  - an atomic resume parse, where a failure writes **nothing** to the profile;
+  - the primary resume is unique;
+  - an anonymous `GET /users/{id}` returns `403`, as does a reader without `seeker_profile:read`;
+  - a seeker can only access their own records (IDOR).
+- [ ] Resume parser (PDF/DOCX text extraction + heuristics; LLM-assisted parsing is optional behind an interface).
+- [ ] Skills master seed (IT, design, business, etc.).
+- [ ] Web: the profile editor (sections, completeness meter), the skills picker, the resume manager (parse status, retry), portfolio, video CV recorder/upload, the public profile preview, and the preferences and language preference (FR-1202 syncs to the profile when logged in).
+
+---
+
+## S3 — Organizations (company and campus)
+
+- **FRs:** FR-221 → FR-228 (8)
+- **Depends on:** S1
+- **Owns:** `services/job/internal/**/organization*`, `contracts/openapi/job/organizations.yaml`, `contracts/proto/findme/job/v1/organization.proto`, `contracts/events/organization/**`, `apps/web/src/routes/employer/organization/**`, `apps/web/src/routes/campus/organization/**`, `apps/web/src/routes/(public)/organizations/**`, `services/notification/internal/transport/events/organization_verification_updated.go`
+- **Data:** `job.organizations`, `job.organization_members` (plus photo and culture extension tables per the ERD)
+- **Events:** `findme.organization.verification_updated.v1` (emitted when an admin verifies or rejects, in S17; the schema and consumer are defined here)
+
+Tasks
+- [ ] Contract:
+  - create organization (`company` | `campus`);
+  - get my organization and update;
+  - logo and photos presign/confirm;
+  - culture and benefits;
+  - public profile by slug;
+  - members: list, invite by email (with Notification email), accept invite, remove.
+- [ ] Proto (implemented in S17): `ListOrganizationsForAdmin` and `ReviewOrganization`. Proto implemented here: `GetOrganizationBillingInfo`, `GetOrganizationSummaries` (for Chat), and `SendTransactionalEmail` usage for member invites.
+- [ ] Tests:
+  - slug uniqueness;
+  - a member's role limits (only owner/admin can manage members);
+  - the verification badge appears only when `verification_status = verified`;
+  - the campus type rejects company-only fields.
+- [ ] Web: onboarding wizard after register (employer → company, campus → campus), the organization profile editor, the photo gallery, member management and the public organization page (SPA + JSON-LD `Organization`).
+
+---
+
+## S4 — Notification core
+
+- **FRs:** FR-901 → FR-909 (9)
+- **Depends on:** S1
+- **Owns:** `services/notification/**` (core; event consumer files are added by producing slices), `contracts/openapi/notification/**`, `apps/web/src/routes/*/notifications/**`, `apps/web/src/lib/features/notifications/**`
+- **Data:** `notification.notifications`, `recipient_contacts`, `notification_preferences`, `email_logs`, `processed_events`
+
+Tasks
+- [ ] Contract: list (filter `is_read`, type), mark read, mark all read, delete, and get/update preferences.
+- [ ] Email adapter interface with Brevo (`POST /v3/smtp/email`) and Mailpit/SMTP (dev) implementations. Templates are localized `id`/`en`.
+- [ ] Event dispatch framework: consumer → preference check → in-app row and/or email → `email_logs`. Delivery is idempotent on the event ID.
+- [ ] The `findme.user.registered.v1` consumer builds the contact projection (with S1). Add `GET` and `PATCH` for preferences; the bell polls every 30 s (no WebSocket push).
+- [ ] Tests: preference opt-out is respected; a duplicate event is delivered only once; a Brevo failure is logged and retried with backoff; a user cannot read another user's notifications.
+- [ ] Web: the notification bell with an unread count (poll or query refetch), the notification center page and the preferences page.
+
+---
+
+## S5 — Plans, subscriptions, payments, entitlements
+
+- **FRs:** FR-501 → FR-522 (22)
+- **Depends on:** S3
+- **Owns:** `services/payment/**`, `contracts/openapi/payment/**`, `contracts/proto/findme/payment/v1/**`, `contracts/events/{payment,subscription}/**`, `apps/web/src/routes/employer/billing/**`, `apps/web/src/lib/features/billing/**`, the pricing data in `apps/web/src/routes/(marketing)/pricing/**`, `services/notification/internal/transport/events/{payment_completed,subscription_expiring,subscription_expired}.go`
+- **Data:** `payment.plans`, `subscriptions`, `post_purchases`, `invoices`, `transactions`, `free_trials`, `idempotency_records`, `entitlement_reservations`, `entitlement_reservation_requests`, `webhook_receipts`, `outbox_events`
+
+Tasks
+- [ ] Contract:
+  - list plans (public), current subscription, subscribe and start free trial;
+  - list invoices and invoice detail, cancel subscription;
+  - pay-per-post pricing, purchase credits, list purchases;
+  - the Xendit webhook `POST /webhooks/xendit`.
+- [ ] Proto: `ReserveJobPublishEntitlement`, `CommitJobPublishEntitlement`, `ReleaseJobPublishEntitlement` and `GetOrganizationEntitlements` (Job → Payment). Campus organizations get the campus partnership plan automatically (FR-517). Admin RPCs are implemented in S18.
+- [ ] Xendit adapter (Payments API v3, `api-version: 2024-11-11`) and a stub adapter.
+- [ ] Tests, required:
+  - idempotent subscribe with the same key returns the same result;
+  - an ambiguous timeout leads to `reconciling` with no retry;
+  - webhook token mismatch returns `401`;
+  - the same `webhook-id` with the same hash is a no-op;
+  - the same `webhook-id` with a different hash returns `409`;
+  - an amount or currency mismatch is rejected;
+  - `paid` is terminal against a later failure;
+  - capture after expiry promotes the invoice;
+  - the free trial is allowed once per organization;
+  - entitlement: subscription quota is consumed before credits, generation-checked commit/release, a stale generation is rejected, an orphaned reservation expires;
+  - premium features are disabled after expiry (FR-514);
+  - the campus plan (FR-517).
+- [ ] Schedulers: reservation expiry; the daily `findme.subscription.expiring.v1` (7 days before) and `findme.subscription.expired.v1` (Job consumes it to unfeature listings).
+- [ ] Web: the pricing page plan cards (client-loaded), the checkout redirect, the payment result page (polls the invoice status), the billing dashboard (plan, usage `posts_used/posts_limit`, invoices, credits) and cancellation.
+- [ ] Playwright with the stub provider: subscribe → webhook simulated → active subscription shown.
+
+---
+
+## S6 — Job posting and management
+
+- **FRs:** FR-301 → FR-310 (10)
+- **Depends on:** S3, S5 (entitlement RPCs)
+- **Owns:** `services/job/internal/**/jobs*`, `contracts/openapi/job/jobs.yaml`, `contracts/proto/findme/job/v1/jobs.proto`, `contracts/events/job/posted.v1.schema.json`, `apps/web/src/routes/employer/jobs/**`, `apps/web/src/lib/features/jobs-manage/**`
+- **Data:** `job.jobs`, `job.job_categories`, `outbox_events`
+- **Events:** `findme.job.posted.v1`
+
+Tasks
+- [ ] Contract: create (draft), update (PATCH), soft delete, publish, close, duplicate, list my jobs (status filter and sort), and categories.
+- [ ] Proto (implemented here): `ListActiveJobs` (for S13) and `GetApplications` (for S13/S12; may return empty until S8). Proto for admin moderation is implemented in S17.
+- [ ] Publish flow: Reserve → persist active + `posted_at` + outbox → Commit, with Release on failure ([TDD §6.2](TDD.md#62-publish-a-job-entitlement)). Featured and sponsored flags only with an entitled plan (FR-307, FR-308).
+- [ ] Validation rules (FR-310) in both the contract and the domain.
+- [ ] Tests: the state machine (`draft→active→closed`, invalid transitions return `409`); entitlement failure leaves the job as a draft; a duplicate is created as a draft without counts; only organization members can manage the organization's jobs.
+- [ ] Web: the job editor (rich text description, skills, salary range, location/remote, type/level, deadline, visibility), the my-jobs table (filters, actions) and the publish confirmation showing remaining quota.
+
+---
+
+## S7 — Job search, detail and SEO
+
+- **FRs:** FR-311 → FR-320 (10)
+- **Depends on:** S6
+- **Owns:** `services/job/internal/**/search*`, `services/job/internal/**/seo*`, `contracts/openapi/job/search.yaml`, `apps/web/src/routes/(public)/jobs/**`, `apps/web/src/lib/features/job-search/**`
+- **Data:** the `job.jobs` tsvector column + GIN, `pg_trgm` indexes, view counter
+
+Tasks
+- [ ] Contract: list/search jobs (keyword, filters, sort, cursor/page pagination, audience-aware), job detail by slug (increments `view_count`, dedup per viewer/IP per day), `GET /sitemap.xml`, `GET /sitemaps/jobs.xml`, `GET /sitemaps/organizations.xml` and `GET /robots.txt`.
+- [ ] Migration: generated weighted `tsvector`, GIN index, and trigram indexes on title and organization name.
+- [ ] Tests: relevance order; typo tolerance ("enginer" finds "engineer"); every filter and combination; the page size cap of 100; closed or expired jobs are excluded from search and from the sitemap; the sitemap XML validates against the schema; p95 < NFR target on the seeded 10k jobs (perf test).
+- [ ] Web: the search page (filters in the URL query, infinite or paged results, empty state), the job detail (organization card, apply CTA placeholder until S8, share), JSON-LD `JobPosting` with `validThrough`, a canonical URL and Open Graph tags through `<svelte:head>`.
+
+---
+
+## S8 — Applications and applicant tracking
+
+- **FRs:** FR-331 → FR-339, FR-341 (10). FR-340 is delivered in S14.
+- **Depends on:** S2, S6
+- **Owns:** `services/job/internal/**/application*`, `contracts/openapi/job/applications.yaml`, `contracts/openapi/job/analytics.yaml`, `contracts/events/application/**`, `apps/web/src/routes/seeker/applications/**`, `apps/web/src/routes/employer/applicants/**`, `apps/web/src/routes/employer/analytics/**`, `services/notification/internal/transport/events/application_{submitted,status_changed}.go`
+- **Data:** `job.applications`, `job.applicant_search_projection` (skills portion, fed by `user.skill_profile_updated`)
+- **Events:** produces `findme.application.submitted.v1` and `findme.application.status_changed.v1`; consumes `findme.user.skill_profile_updated.v1`
+
+Tasks
+- [ ] Contract: apply (cover letter + resume choice, `Idempotency-Key`), quick apply, seeker list/detail, employer list applicants (filters, skills, sort), update status, bulk update, and the employer analytics (listing performance, hiring funnel, profile analytics) behind the premium gate.
+- [ ] Apply calls User `GetApplicationResume` and stores an immutable snapshot (FR-341).
+- [ ] Tests: a duplicate apply returns `409` (unique constraint, and also under concurrency); the apply rate limit is 10/min; an invalid status transition returns `409`; a seeker cannot read another seeker's application; an employer cannot read another organization's applicants; status changes produce an email (FR-338) via a Notification consumer test; a resume change after apply does not alter the snapshot.
+- [ ] Web: the apply dialog and quick apply on the job detail, the seeker application tracker (timeline), the employer applicant pipeline (kanban or table, bulk actions, filters) and the analytics dashboard (LayerChart).
+
+---
+
+## S9 — Saved jobs, saved searches, job alerts
+
+- **FRs:** FR-351 → FR-356 (6)
+- **Depends on:** S7
+- **Owns:** `services/job/internal/**/saved*`, `services/job/internal/**/alert*`, `contracts/openapi/job/saved.yaml`, `contracts/events/job/alert_triggered.v1.schema.json`, `apps/web/src/routes/seeker/saved/**`, `services/notification/internal/transport/events/job_alert_triggered.go`
+- **Data:** `job.saved_jobs`, `job.saved_searches`, `job.job_alerts`
+- **Events:** `findme.job.alert_triggered.v1`
+
+Tasks
+- [ ] Contract: save, unsave, list saved jobs; saved search CRUD with `filter_params` and `alert_frequency` (`instant` | `daily` | `weekly`).
+- [ ] Alert matcher: on `findme.job.posted.v1` (instant) and on a scheduled digest (daily/weekly). Job evaluates the criteria; Notification only delivers.
+- [ ] Tests: idempotent save; frequency windows; the same job is never alerted twice to the same search.
+- [ ] Web: the bookmark toggle on cards and detail, the saved jobs page, "save this search" from the search page, and saved-search management.
+
+---
+
+## S10 — Campus integration
+
+- **FRs:** FR-801 → FR-805 (5)
+- **Depends on:** S2, S3, S6
+- **Owns:** `services/user/internal/**/affiliation*`, `services/job/internal/**/campus*`, `contracts/openapi/user/affiliations.yaml`, `contracts/openapi/job/campus.yaml`, `apps/web/src/routes/campus/**` (except organization), `apps/web/src/routes/seeker/campus/**`
+- **Data:** `user_profile.student_affiliations`; `job.jobs.visibility` / `audience_organization_id`
+
+Tasks
+- [ ] Contract: the seeker requests affiliation (student ID, campus organization, evidence upload); campus staff list, approve and reject affiliation; the campus dashboard; campus internship statistics; creating campus-only jobs.
+- [ ] Implement User `CheckCampusAudienceAccess` and `ListCampusStudentIds`. Job search and detail enforce `campus_only` visibility, and campus statistics in Job use `ListCampusStudentIds`.
+- [ ] Tests: anonymous users and non-affiliated seekers never see campus-only jobs in list, detail or sitemap; only staff of that campus can verify; the verified badge shows on the profile (FR-804).
+- [ ] Web: the seeker affiliation request page, the campus dashboard (students, verification queue, internship stats) and the campus job creation flow (reuses the S6 editor with visibility fixed).
+
+---
+
+## S11 — Chat (realtime)
+
+- **FRs:** FR-401 → FR-415 (15)
+- **Depends on:** S1 (S6 is optional, for job context)
+- **Owns:** `services/chat/**`, `contracts/openapi/chat/**`, `contracts/websocket/v1/**`, `contracts/events/message/**`, `apps/web/src/routes/*/messages/**`, `apps/web/src/lib/features/chat/**`, `services/notification/internal/transport/events/message_unread.go`
+- **Data:** `chat.conversations`, `chat.messages`, `chat.presence` (+ Redis presence keys)
+- **Events:** `findme.message.unread.v1`; consumes `findme.auth.session_revoked.v1`
+
+Tasks
+- [ ] Contract: WS ticket, list conversations (`last_message`, `unread_count`, presence), create conversation (optional `job_id`), messages (cursor), REST send fallback, mark read, archive, block, presence. WebSocket frame schemas: `message`, `read`, `typing`, `ping`/`pong`, `presence`, `read_receipt`, `error`.
+- [ ] Participant display via User `GetUserSummaries` and Job `GetOrganizationSummaries` (cached). coder/websocket server, ticket consume + origin check, per-frame authorization, Redis Pub/Sub fan-out, presence TTL of 30 s, attachments via presigned upload.
+- [ ] Unread policy: `findme.message.unread.v1` after N minutes unread (FR-413).
+- [ ] Tests: ticket reuse, expiry and wrong origin are rejected; a non-member cannot send or read; a blocked conversation rejects sends; the connection closes on logout/session revoke; messages are ordered; the REST fallback is equivalent to the WS path.
+- [ ] Web: the inbox with presence dots, the conversation view (infinite history, read receipts, typing indicator, attachment upload), auto-reconnect with a fresh ticket, and the REST fallback when WS fails.
+
+---
+
+## S12 — AI resume analyzer and career guide
+
+- **FRs:** FR-611 → FR-617, FR-621 → FR-625 (12)
+- **Depends on:** S2
+- **Owns:** `services/ai/internal/**/{resume,career,llm}*`, `contracts/openapi/ai/{resume,career}.yaml`, `contracts/events/resume/analysis_completed.v1.schema.json`, `apps/web/src/routes/seeker/ai/{resume,career}/**`
+- **Data:** `ai.resume_analyses`, `ai.career_paths`
+- **Events:** `findme.resume.analysis_completed.v1` (consumed by Job for the applicant projection, wired in S14)
+
+Tasks
+- [ ] LLM client (OpenAI-compatible, configurable base URL and model, JSON-schema structured output, timeout, retry, cost/size limits) and a deterministic stub provider for tests.
+- [ ] Contract: analyze resume, analysis history, career guide (target role), career path history, skill gap analysis.
+- [ ] ATS scoring: deterministic sub-scores (keywords, format, length, sections) combined with LLM suggestions. The algorithm is documented in code docs.
+- [ ] Tests: ownership is enforced through `GetResumeForAnalysis`; an LLM timeout returns a graceful `503` with a retry hint; the output is schema-validated (an invalid LLM JSON is retried once, then fails cleanly); history is scoped to its owner.
+- [ ] Web: the ATS analyzer (pick a resume → score gauge, suggestions by severity, found/missing keywords, format issues, history) and the career guide (target role → gap skills with priority/time, step path, resources, history).
+
+---
+
+## S13 — AI job recommendations
+
+- **FRs:** FR-601 → FR-607 (7)
+- **Depends on:** S2, S7
+- **Owns:** `services/ai/internal/**/recommend*`, `contracts/openapi/ai/recommendations.yaml`, `apps/web/src/routes/seeker/recommendations/**`, the dashboard widget in `apps/web/src/lib/features/recommendations/**`
+- **Data:** `ai.job_recommendations`
+
+Tasks
+- [ ] Contract: get recommendations (paginated, with match score, reasons, matched and gap skills) and dismiss.
+- [ ] Matching: rule/feature score (skills overlap, level, location/remote, type, preferences), with optional LLM/embedding assistance behind an interface. Recommendations are cached and regenerated every 24 h, on `findme.job.posted.v1`, or on a profile change. Already-applied jobs are excluded through Job `GetApplications`.
+- [ ] Tests: a deterministic score for fixture profiles and jobs; dismissed jobs never reappear; closed jobs are excluded.
+- [ ] Web: the recommendations page and the seeker dashboard widget, with an explanation popover.
+
+---
+
+## S14 — Skill assessments, badges, and the applicant AI signals
+
+- **FRs:** FR-631 → FR-638, FR-340 (9)
+- **Depends on:** S2, S8, S12
+- **Owns:** `services/ai/internal/**/assessment*`, `contracts/openapi/ai/assessments.yaml`, `contracts/events/skill/badge_issued.v1.schema.json`, `services/user/internal/**/verification*`, `services/job/internal/**/projection*`, `apps/web/src/routes/seeker/assessments/**`, the applicant list badge/ATS columns in `apps/web/src/lib/features/applicants/**`
+- **Data:** `ai.skill_assessments`, `ai.skill_badges`, `user_profile.skill_verification_requests`, `job.applicant_search_projection` (ATS + badges)
+- **Events:** `findme.skill.badge_issued.v1`. Job consumes `findme.resume.analysis_completed.v1` and `findme.skill.badge_issued.v1`.
+
+Tasks
+- [ ] Contract: list assessments, start (generated questions, time limit), submit, list badges.
+- [ ] Implement User `MarkUserSkillVerified` (idempotent).
+- [ ] Tests: `max_attempts` (3) is enforced; a submission after the time limit is rejected; a pass issues the badge exactly once; the badge appears on the public profile and in the applicant list; the projection updates from events (FR-340).
+- [ ] Web: the assessment catalog, the timed test runner, the result page and the badges on the profile. Employer applicant list columns: ATS score and badges with sort and filter.
+
+---
+
+## S15 — AI job description generator
+
+- **FRs:** FR-641, FR-642 (2)
+- **Depends on:** S6, S12 (LLM client)
+- **Owns:** `services/ai/internal/**/jobdesc*`, `contracts/openapi/ai/jobdesc.yaml`, the "Generate with AI" control in `apps/web/src/lib/features/jobs-manage/ai-generate.svelte`
+
+Tasks
+- [ ] Contract, tests (employer only, rate limited, stub-provider determinism), and an editor button that fills the description and requirements as an editable draft.
+
+---
+
+## S16 — Talent pool and candidate invitations
+
+- **FRs:** FR-361 → FR-363 (3)
+- **Depends on:** S2, S5, S6
+- **Owns:** `services/job/internal/**/talent*`, `contracts/openapi/job/talent.yaml`, `apps/web/src/routes/employer/talent/**`
+- **Data:** `job.candidate_invitations`, `job.applicant_search_projection` (search)
+
+Tasks
+- [ ] Contract: candidate search (skill, location, education, badges), invite a candidate to a job, and the seeker's view of invitations.
+- [ ] The plan gate uses `has_talent_pool` (via a Payment entitlement/plan read).
+- [ ] Tests: a non-entitled employer gets `403`; only seekers who opted in to discoverability appear (per SRS); invitations are idempotent per candidate+job.
+- [ ] Web: the talent search with filters, candidate cards (profile via the authorized read), an invite dialog, and invitations shown on the seeker dashboard with an apply CTA.
+
+---
+
+## S17 — Admin: users, organization verification, job moderation
+
+- **FRs:** FR-701 → FR-713, FR-721 (14)
+- **Depends on:** S1, S3, S6
+- **Owns:** `services/admin/**` (core), `contracts/openapi/admin/{dashboard,users,organizations,jobs,logs}.yaml`, the gRPC servers for `AdminUserService` (auth), and the admin RPCs in the job proto. The edits in `services/auth` and `services/job` are limited to `internal/transport/grpc/admin*` and `internal/app/admin*`. Also owns `apps/web/src/routes/admin/{dashboard,users,organizations,jobs,logs}/**`.
+- **Data:** `admin.moderation_logs`
+
+Tasks
+- [ ] Contract: the dashboard overview; users (list, detail, suspend with reason and duration, ban, restore, soft delete); pending organizations, verify, reject with reason; job moderation list, approve, flag/remove with reason (notifies the employer); moderation logs.
+- [ ] Every admin mutation writes `admin.moderation_logs` (audit trail).
+- [ ] Ban and suspend revoke sessions immediately (Auth sets the revoked-sid markers). Verifying or rejecting an organization emits `findme.organization.verification_updated.v1`.
+- [ ] Tests: only `admin` can call these endpoints; every action is logged; the gRPC allowlist rejects non-admin callers; a suspended user cannot log in and active tokens stop working within the revocation check.
+- [ ] Web: the admin dashboard (KPIs), the user table with filters and an action dialog, the organization verification queue with document preview, the job moderation queue and the audit log viewer.
+
+---
+
+## S18 — Admin: reports, analytics, billing administration, CMS
+
+- **FRs:** FR-714 → FR-720, FR-722 (8)
+- **Depends on:** S17, S5
+- **Owns:** `services/admin/internal/**/{reports,analytics,cms,stats}*`, `contracts/openapi/admin/{reports,analytics,billing,cms}.yaml`, the admin RPCs in `services/payment/internal/transport/grpc/admin*`, `apps/web/src/routes/admin/{reports,analytics,billing,cms}/**`, and the user-facing "Report" action in `apps/web/src/lib/features/report/**`
+- **Data:** `admin.reports`, `admin.cms_content`, `admin.platform_stats`
+
+Tasks
+- [ ] Contract: create a report (any authenticated user, targeting a job, organization, review, user or message), list and resolve reports, platform analytics (date range, metrics), list all subscriptions and transactions, plan CRUD (through Payment gRPC), and CMS CRUD (page, blog, faq, terms, privacy).
+- [ ] Daily stats aggregator (FR-722): a scheduled job, idempotent per date, that calls `GetDailyStats` on Auth, Job and Payment (implement those RPCs here). The admin dashboard (S17) reads `platform_stats` plus live counts from the same RPCs.
+- [ ] Tests: resolving a report applies the chosen action and logs it; plan deletion is blocked while active subscriptions use the plan; CMS slugs are unique; published/draft status.
+- [ ] Web: the reports queue, the analytics charts, the billing admin tables, the plan editor, the CMS editor (markdown + preview), and the "Report" button on jobs, organizations, reviews and profiles.
+
+---
+
+## S19 — Blog and career resources (public)
+
+- **FRs:** FR-1001 → FR-1003 (3)
+- **Depends on:** S18
+- **Owns:** `services/admin/internal/**/blog*`, `contracts/openapi/admin/blog.yaml`, `apps/web/src/routes/(public)/blog/**`
+- [ ] Contract: the public blog list and detail by slug, plus `GET /sitemaps/blog.xml`. The CMS CRUD from S18 covers FR-1003.
+- [ ] Tests: only published posts are public; the sitemap lists only published posts.
+- [ ] Web: the blog index (categories, pagination) and the article page with JSON-LD `Article`, canonical URL and Open Graph tags.
+
+---
+
+## S20 — Company reviews
+
+- **FRs:** FR-1101 → FR-1104 (4)
+- **Depends on:** S3, S17
+- **Owns:** `services/job/internal/**/review*`, `contracts/openapi/job/reviews.yaml`, the review moderation in `contracts/openapi/admin/reviews.yaml` + `apps/web/src/routes/admin/reviews/**`, the review section in `apps/web/src/routes/(public)/organizations/[slug]/reviews/**`
+- **Data:** `job.company_reviews`
+- [ ] Implement Job `ListCompanyReviewsForModeration` and `ModerateCompanyReview` (Admin → Job).
+- [ ] Contract: write a review (only seekers with an eligible application/work history per SRS, one per organization), list approved reviews (public), the rating aggregate by category, and admin approve/reject.
+- [ ] Tests: eligibility; one review per seeker per organization; pending reviews are not public; the aggregate is recomputed on approval.
+- [ ] Web: the review form, the reviews list with rating breakdown on the organization page, and the admin moderation queue.
+
+---
+
+## Q1 — Full end-to-end journeys and regression
+
+- [ ] Playwright journeys (all roles, desktop + mobile viewport) against `pnpm dev:docker` with seeded data:
+  - **Seeker:** register → verify → profile + resume → search → apply → track status → chat → notifications → ATS analysis → career guide → assessment → badge → campus affiliation.
+  - **Employer:** register → organization → subscribe (stub) → post job → review applicants → status changes → talent pool invite → analytics → chat.
+  - **Campus:** organization → verify students → campus-only internship → statistics.
+  - **Admin:** verify organization → moderate job → handle report → manage plan → CMS post → review moderation → user suspend/restore.
+- [ ] A fresh database (`pnpm db:reset`) passes the full suite. Migrations run down then up for every service.
+- [ ] Contract conformance: all API tests validate responses against the bundled OpenAPI spec.
+
+## Q2 — Security gate
+
+- [ ] OWASP Top 10 (2025) review checklist filled in `ai_docs/security-review.md`.
+- [ ] ASVS 5.0 L2 controls for authentication, session, access control, validation, files and API, each verified with a test or evidence.
+- [ ] IDOR/authorization matrix test: every endpoint × every role × own/other resource.
+- [ ] Refresh-token replay, WS ticket replay, webhook replay, upload abuse (polyglot files, oversize, wrong MIME), rate limits.
+- [ ] Secrets/log leakage scan; `govulncheck`, `pnpm audit`, Trivy images: no high or critical findings unaddressed.
+
+## Q3 — Performance and accessibility gate
+
+- [ ] k6: the critical read p95 and write p95 targets from the SRS NFRs on seeded data (10k jobs, 50k applications); search p95; concurrent apply; WebSocket basic concurrency; AI latency measured separately.
+- [ ] Lighthouse/Core Web Vitals (LCP, INP, CLS) on the landing, search and job detail pages meet the NFRs.
+- [ ] WCAG 2.2 AA: axe-core checks in Playwright on every page, keyboard-only walkthrough, contrast in light and dark modes, `id`/`en` completeness (no missing keys).
+
+## Q4 — Owner UAT
+
+- [ ] The owner runs every journey manually. Issues are logged as GitHub issues labelled `uat`, fixed with a regression test each, and the owner signs off.
+
+---
+
+## D1 — Production build artifacts
+
+- [ ] Finalize the Dockerfiles (non-root, health checks, labels, small images) and `release.yml` (GHCR matrix, semver tags, SBOM/provenance).
+- [ ] `compose.prod.yaml`:
+  - images pinned by `${FINDME_VERSION}`;
+  - Traefik labels mirroring the gateway routes;
+  - named volumes;
+  - one-shot `migrate` jobs;
+  - health checks;
+  - profiles (`core`, `chat`, `payments`, `ai`) so components are selectable.
+- [ ] Production `.env` template, a secret list and a key generation script (RSA JWT keys, service tokens, Xendit callback token).
+- [ ] Backup: a scheduled `pg_dump` with retention, a Garage snapshot procedure and a documented restore test.
+- [ ] Tag `v1.0.0-rc.1` → images published to GHCR.
+
+## D2 — Coolify deployment (last)
+
+- [ ] Provision the VPS and do baseline hardening (SSH keys, firewall 22/80/443, unattended upgrades). Install Coolify.
+- [ ] Coolify: connect GHCR (registry login), create a Docker Compose resource from `compose.prod.yaml`, set the domain(s), env/secrets and persistent volumes.
+- [ ] `deploy.yml`: `workflow_dispatch` → Coolify deploy webhook (Bearer API token with deploy permission) → `/readyz` smoke check. Use the GitHub environment `production` with a required reviewer.
+- [ ] Production smoke:
+  - HTTPS web, API and WSS;
+  - auth, search and apply;
+  - NATS → notification email;
+  - file upload;
+  - the Xendit test-mode callback;
+  - the AI provider;
+  - backup and restore.
+- [ ] Rollback drill: redeploy the previous tag.
+
+---
+
+## Definition of Done — project
+
+- [ ] Every FR in the SRS has the status ✅ in [TRACEABILITY.md](TRACEABILITY.md) with passing tests.
+- [ ] All NFR gates (Q2, Q3) pass. UAT (Q4) is signed off.
+- [ ] CI is green on `main`, and release images exist for the final tag.
+- [ ] The deployment artifacts (D1) exist. D2 has run successfully if the owner chooses to deploy.
