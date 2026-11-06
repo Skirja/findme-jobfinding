@@ -1,8 +1,9 @@
 # gitleaks configuration: default rules plus an allowlist for the documented
 # dev-only placeholder values in the env template and the dev compose file.
+# Uses the [allowlist] table so it also works with gitleaks 8.24 (gitleaks-action v3).
 [extend]
 useDefault = true
 
-[[allowlists]]
+[allowlist]
 description = "Dev-only placeholder credentials (never used in production)"
 paths = ['''^\.env\.example$''', '''^compose\.yaml$''']
