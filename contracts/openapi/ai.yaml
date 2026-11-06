@@ -1,0 +1,33 @@
+# Root OpenAPI spec of the AI service. Paths live in sub-domain files
+# (contracts/openapi/ai/<subdomain>.yaml) and are added here as $ref lines,
+# one per path, by the slice that owns them (TODO.md §0.1).
+openapi: 3.1.2
+info:
+  title: FINDME AI API
+  version: 1.0.0
+  description: REST API of the FINDME AI service. Base path /api/v1 behind the Traefik gateway.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths: {}
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: ./shared/components.yaml#/components/securitySchemes/bearerAuth
+  schemas:
+    ValidationError:
+      $ref: ./shared/components.yaml#/components/schemas/ValidationError
+    ErrorDetail:
+      $ref: ./shared/components.yaml#/components/schemas/ErrorDetail
+    ErrorEnvelope:
+      $ref: ./shared/components.yaml#/components/schemas/ErrorEnvelope
+    SuccessEnvelope:
+      $ref: ./shared/components.yaml#/components/schemas/SuccessEnvelope
+    PageMeta:
+      $ref: ./shared/components.yaml#/components/schemas/PageMeta
+    CursorMeta:
+      $ref: ./shared/components.yaml#/components/schemas/CursorMeta

@@ -1,0 +1,31 @@
+# Redocly CLI config (ADR-0005): lint and bundle every service root spec.
+# `pnpm gen` bundles each api into openapi/dist/<svc>.yaml and joins them into
+# openapi/dist/findme.yaml (TDD §7.4). dist/ is generated and gitignored.
+extends:
+  - recommended
+
+apis:
+  auth:
+    root: openapi/auth.yaml
+    output: openapi/dist/auth.yaml
+  user:
+    root: openapi/user.yaml
+    output: openapi/dist/user.yaml
+  job:
+    root: openapi/job.yaml
+    output: openapi/dist/job.yaml
+  chat:
+    root: openapi/chat.yaml
+    output: openapi/dist/chat.yaml
+  payment:
+    root: openapi/payment.yaml
+    output: openapi/dist/payment.yaml
+  ai:
+    root: openapi/ai.yaml
+    output: openapi/dist/ai.yaml
+  admin:
+    root: openapi/admin.yaml
+    output: openapi/dist/admin.yaml
+  notification:
+    root: openapi/notification.yaml
+    output: openapi/dist/notification.yaml
