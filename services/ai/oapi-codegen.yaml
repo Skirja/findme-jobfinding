@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/HEAD/configuration-schema.json
+# Generates the chi strict server and models from the bundled spec
+# (contracts/openapi/dist/ai.yaml) into internal/transport/http/gen (ADR-0005).
+package: gen
+output: internal/transport/http/gen/api.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+  embedded-spec: true
