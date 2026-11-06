@@ -1,12 +1,15 @@
-# CI (TDD §14.1). Every job is wired from F0; suites that do not exist yet
-# (Dockerfiles, OpenAPI, protos, integration tests) are no-ops until their
-# slice adds them.
+# CI (TDD §14.1), economy mode: one runner does contracts, lint, typecheck,
+# unit tests and build for the affected workspaces only. The expensive suites
+# run only when they are worth it:
+#   - e2e:      push to main, a PR labelled "e2e", or a manual run
+#   - security: weekly schedule or a manual run (govulncheck per module)
+# Documentation-only changes (any Markdown file or anything under ai_docs/)
+# and draft PRs do not run CI.
 name: CI
 
-# Documentation-only changes (any Markdown file or anything under ai_docs/)
-# do not run CI.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths-ignore:
       - "**/*.md"
       - "ai_docs/**"
@@ -15,6 +18,9 @@ on:
     paths-ignore:
       - "**/*.md"
       - "ai_docs/**"
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -28,144 +34,104 @@ env:
   TURBO_CACHE_DIR: .turbo/cache
 
 jobs:
-  setup:
-    name: setup
+  ci:
+    name: ci
+    if: >-
+      github.event_name != 'schedule' &&
+      !(github.event_name == 'pull_request' && github.event.pull_request.draft) &&
+      !(github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name != 'e2e')
     runs-on: ubuntu-latest
-    outputs:
-      affected: ${{ steps.affected.outputs.packages }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
-        with:
-          go: "false"
-      - name: Compute affected workspaces
-        id: affected
-        run: |
-          packages=$(pnpm exec turbo ls --affected --output=json | jq -c '[.packages.items[].name]')
-          echo "Affected: ${packages}"
-          echo "packages=${packages}" >> "$GITHUB_OUTPUT"
 
-  contracts:
-    name: contracts
-    needs: setup
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup
+      # contracts
       - name: Make main available for buf breaking
         if: github.event_name == 'pull_request'
         run: git fetch --no-tags origin main:main
-      - name: buf lint
-        run: pnpm --filter @findme/contracts lint
+      - name: Contracts lint (buf, Redocly, JSON Schema)
+        run: |
+          pnpm --filter @findme/contracts lint
+          pnpm --filter @findme/contracts run --if-present lint:openapi
+          pnpm --filter @findme/contracts run --if-present validate:schemas
       - name: buf breaking (against main)
         if: github.event_name == 'pull_request'
         run: pnpm --filter @findme/contracts breaking
-      - name: OpenAPI lint (Redocly)
-        run: pnpm --filter @findme/contracts run --if-present lint:openapi
-      - name: JSON Schema meta-validation
-        run: pnpm --filter @findme/contracts run --if-present validate:schemas
-      - name: Generate code
-        run: pnpm gen
-      - name: Fail on generated-code drift
+      - name: Generate code and fail on drift
         run: |
-          git status --porcelain
-          test -z "$(git status --porcelain)" || { git diff; echo "::error::Generated code is out of date. Run pnpm gen and commit the result."; exit 1; }
+          pnpm gen
+          test -z "$(git status --porcelain)" || { git status --porcelain; git diff; echo "::error::Generated code is out of date. Run pnpm gen and commit the result."; exit 1; }
 
-  lint:
-    name: lint
-    needs: contracts
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup
+      # lint, typecheck, unit tests, build (affected only)
       - name: Install golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
           install-only: true
-      - name: Lint and typecheck (affected)
-        run: pnpm exec turbo run lint typecheck --affected
-
-  unit:
-    name: unit
-    needs: contracts
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
         with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup
-      - name: Install Playwright Chromium (Vitest browser mode)
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium (Vitest browser mode)
         run: pnpm --filter @findme/web exec playwright install --with-deps chromium
-      - name: Unit tests (affected)
-        run: pnpm exec turbo run test --affected
+      - name: Lint, typecheck, test and build (affected)
+        run: pnpm exec turbo run lint typecheck test build --affected
 
-  integration:
-    name: integration
-    needs: unit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-        with:
-          node: "false"
+      # integration tests and images: only once they exist
       - name: Go integration tests (testcontainers)
         run: |
+          if ! grep -rlq --include='*_test.go' '^//go:build.*integration' services packages; then
+            echo "No integration tests yet; skipping."
+            exit 0
+          fi
           for dir in $(go list -m -f '{{.Dir}}'); do
-            echo "::group::${dir#"$PWD"/}"
             (cd "$dir" && go test -race -tags=integration ./...)
-            echo "::endgroup::"
           done
-
-  build:
-    name: build
-    needs: [lint, unit]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup
-      - name: Build (affected)
-        run: pnpm exec turbo run build --affected
-      - name: Set up Docker Buildx
-        if: hashFiles('services/*/Dockerfile', 'apps/web/Dockerfile') != ''
-        uses: docker/setup-buildx-action@v4
       - name: Set up Trivy
         if: hashFiles('services/*/Dockerfile', 'apps/web/Dockerfile') != ''
         uses: aquasecurity/setup-trivy@v0.3.1
       - name: Build images (no push) and scan with Trivy
+        if: hashFiles('services/*/Dockerfile', 'apps/web/Dockerfile') != ''
         run: |
           shopt -s nullglob
-          dockerfiles=(services/*/Dockerfile apps/web/Dockerfile)
-          if [ ${#dockerfiles[@]} -eq 0 ]; then
-            echo "No Dockerfiles yet; skipping image build."
-            exit 0
-          fi
-          for df in "${dockerfiles[@]}"; do
+          for df in services/*/Dockerfile apps/web/Dockerfile; do
             name=$(basename "$(dirname "$df")")
-            image="findme-${name}:ci"
-            echo "::group::${image}"
-            docker buildx build --load -f "$df" -t "$image" \
-              --cache-from "type=gha,scope=${name}" --cache-to "type=gha,scope=${name},mode=max" .
-            trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "$image"
-            echo "::endgroup::"
+            docker build -f "$df" -t "findme-${name}:ci" .
+            trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "findme-${name}:ci"
           done
+
+      # cheap security checks on every run
+      - name: pnpm audit (production dependencies)
+        run: pnpm audit --prod
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   e2e:
     name: e2e
-    needs: build
+    needs: ci
+    if: >-
+      github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e'))
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - name: Install Playwright browsers
+        with:
+          go: "false"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
         run: pnpm --filter @findme/e2e exec playwright install --with-deps chromium
       - name: Start stack
         run: docker compose --profile all up -d --wait
@@ -183,30 +149,20 @@ jobs:
           path: |
             tests/e2e/playwright-report
             tests/e2e/test-results
-          retention-days: 7
-      - name: Stop stack
-        if: always()
-        run: docker compose --profile all down -v
+          retention-days: 3
 
   security:
     name: security
-    needs: setup
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: ./.github/actions/setup
+        with:
+          node: "false"
       - name: govulncheck (per module)
         run: |
           for dir in $(go list -m -f '{{.Dir}}'); do
-            echo "::group::${dir#"$PWD"/}"
             (cd "$dir" && go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...)
-            echo "::endgroup::"
           done
-      - name: pnpm audit (production dependencies)
-        run: pnpm audit --prod
-      - name: Secret scan (gitleaks)
-        uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

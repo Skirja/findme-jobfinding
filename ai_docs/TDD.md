@@ -679,22 +679,19 @@ Test IDs follow `TC-<DOMAIN>-<FR number>` (for example `TC-AUTH-101`) and appear
 
 ## 14. CI/CD ([ADR-0017](adr/0017-github-actions-ci-cd.md))
 
-### 14.1 `ci.yml` — on pull request and push to `main`
+### 14.1 `ci.yml` — on pull request and push to `main` (economy mode)
 
-| Job | Steps | Needs |
+The repository is private, so CI minutes are budgeted. One runner does all the per-change checks, and the expensive suites run only when they are worth it. Documentation-only changes (`**/*.md`, `ai_docs/**`) and draft PRs do not run CI.
+
+| Job | Steps | Runs when |
 |---|---|---|
-| `setup` | checkout (fetch-depth 0), compute affected workspaces (`turbo ls --affected` / `--filter=...[origin/main]`) | — |
-| `contracts` | `buf lint`, `buf breaking --against .git#branch=main`, Redocly lint of OpenAPI, JSON Schema meta-validation, `pnpm gen` and **fail if generated code differs** (`git diff --exit-code`) | setup |
-| `lint` | `turbo run lint typecheck --affected` (ESLint, svelte-check, golangci-lint, go vet) | contracts |
-| `unit` | `turbo run test --affected` (Go `-race`, Vitest) with coverage upload | contracts |
-| `integration` | Go integration tests with testcontainers (Docker available on `ubuntu-latest`) | unit |
-| `build` | `turbo run build --affected`, docker build of affected images (no push), Trivy scan | lint, unit |
-| `e2e` | `docker compose --profile all up -d --wait`, `pnpm db:reset`, Playwright; upload report and traces on failure | build |
-| `security` | `govulncheck ./...` per module, `pnpm audit --prod`, secret scan (gitleaks) | setup |
+| `ci` | checkout (fetch-depth 0), then:<br>• contracts: `buf lint`, `buf breaking --against .git#branch=main`, Redocly lint of OpenAPI, JSON Schema meta-validation, `pnpm gen` and **fail if generated code differs**<br>• `turbo run lint typecheck test build --affected` (ESLint, svelte-check, golangci-lint, go vet, Go `-race`, Vitest)<br>• Go integration tests with testcontainers, once tests tagged `integration` exist<br>• docker build of the images (no push) and Trivy scan, once Dockerfiles exist<br>• `pnpm audit --prod`, secret scan (gitleaks) | every PR update and push to `main` |
+| `e2e` | `docker compose --profile all up -d --wait`, `pnpm db:reset`, Playwright; upload report and traces on failure | after `ci`, on push to `main`, on a PR labelled `e2e`, or manually |
+| `security` | `govulncheck ./...` per module | weekly schedule or manually |
 
-Caching: the pnpm store via `actions/setup-node` cache, the Go build/mod cache via `actions/setup-go`, the Turborepo cache in `.turbo` via `actions/cache`, and Docker layers through the `gha` cache backend.
+Caching: the pnpm store via `actions/setup-node` cache, the Go build/mod cache via `actions/setup-go`, the Turborepo cache in `.turbo` via `actions/cache`, and Playwright browsers via `actions/cache`.
 
-Branch protection on `main`: all jobs green, one review, linear history.
+Branch protection on `main`: `ci` green, one review, linear history. Label a PR `e2e` before merging when it changes a user journey.
 
 ### 14.2 `release.yml` — on tag `v*.*.*`
 
