@@ -10,7 +10,7 @@
     "dev:docker": "docker compose --profile all up --build --watch",
     "build": "turbo run build",
     "test": "turbo run test",
-    "test:e2e": "pnpm --filter @findme/e2e test",
+    "test:e2e": "pnpm --filter @findme/e2e test:e2e",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "gen": "turbo run gen",
