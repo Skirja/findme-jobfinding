@@ -492,7 +492,7 @@ Each Go service and `contracts/` has a tiny `package.json` so that Turborepo can
 
 ## 10. Toolchain and versions
 
-Version policy: **use the latest stable version at init time and pin it**. Go modules pin through `go.mod`/`go.sum`, and Go CLIs pin through the `tool` directive (`go get -tool …`, run with `go tool <name>`). JS dependencies pin through `pnpm-lock.yaml`, the root `packageManager` field and `engines`. Images pin a major.minor tag. Dependabot raises update PRs.
+Version policy: **use the latest stable version at init time and pin it**. Go modules pin through `go.mod`/`go.sum`, and Go CLIs pin through the `tool` directive (`go get -tool …`, run with `go tool <name>`). JS dependencies pin through `pnpm-lock.yaml`, the root `packageManager` field and `engines`. Images pin a major.minor tag. There is no automated dependency-update bot. Dependencies come from the official CLIs at init time and are upgraded deliberately, in a slice, after checking migration notes.
 
 The baseline below was verified against official release sources on **2026-11-06**. If a newer stable version exists at init time, use it, provided the major version matches. A new major version needs a check of its migration notes and a TDD update.
 

@@ -1,12 +1,14 @@
 # Current State
 
-**Diperbarui:** 2026-11-06 16:00 WIB
+**Diperbarui:** 2026-11-06 16:30 WIB
 
 ## Sedang dikerjakan
-- F0 — Repository and toolchain bootstrap: **completed**. PR #1 (branch `slice/F0-bootstrap`) sudah hijau dan menunggu review serta merge owner.
+- F0 — Repository and toolchain bootstrap: **completed**. PR #1 di-squash merge ke `main` (`a5429b2`).
+- Chore: hapus Dependabot (branch `chore/remove-dependabot`). Sudah di-commit lokal dan menunggu izin owner untuk PR.
 
 ## Terakhir selesai
-- Monorepo F0: web (sv, paraglide, shadcn), 8 stub service Go dan 2 package Go, `go.work`, contracts (buf), infra compose, CI mode hemat, dependabot, PR template, README, sv ai-tools.
+- Monorepo F0: web (sv, paraglide, shadcn), 8 stub service Go dan 2 package Go, `go.work`, contracts (buf), infra compose, CI mode hemat, PR template, README, sv ai-tools.
+- Dependabot dihapus. 6 PR-nya (#2–#7) ditutup dan branch-nya dihapus. `.github/dependabot.yml` dihapus, dan TDD §10, ADR-0017 serta TODO F0 disesuaikan.
 - Kode tersentuh: root config, `apps/web`, `tests/e2e`, `services/*`, `packages/*`, `contracts/`, `infra/`, `.github/`, `.claude/`, `AGENTS.md`, `ai_docs/TODO.md`, `ai_docs/TDD.md` §14.1.
 
 ## Keputusan yang dikunci
@@ -37,11 +39,12 @@
   - tanya owner sebelum push atau buka PR;
   - satu PR per slice, dibuka sekali di akhir;
   - setelah PR dibuka, pantau CI dan perbaiki sampai hijau.
+- **Tanpa bot update dependency** (Dependabot dan sejenisnya). Versi berasal dari CLI resmi saat init dan hanya dinaikkan secara sengaja di sebuah slice. Ini keputusan owner.
 - **Bahasa**: balas owner dalam Bahasa Indonesia.
 - **Penutupan slice**: jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- tidak ada. CI PR #1 run 42190719266: success.
+- tidak ada.
 
 ## Batasan yang diketahui
 - Service masih stub `/healthz`. go-kit, `/readyz`, Dockerfile, route Traefik dan user NATS per service dikerjakan di F2.
@@ -49,7 +52,7 @@
 - Required check di branch protection dan `paths-ignore` bisa membuat PR yang isinya dokumen saja tertahan.
 
 ## Next action
-- Owner me-review dan merge PR #1, lalu mulai F1 (contract skeleton dan codegen pipeline).
+- Buka PR untuk `chore/remove-dependabot` setelah owner mengizinkan, lalu mulai F1 (contract skeleton dan codegen pipeline).
 
 ## Arsip terakhir
 - ai_docs/steps_done/01-f0-repository-bootstrap.md
