@@ -1,0 +1,204 @@
+# CI (TDD §14.1). Every job is wired from F0; suites that do not exist yet
+# (Dockerfiles, OpenAPI, protos, integration tests) are no-ops until their
+# slice adds them.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  TURBO_CACHE_DIR: .turbo/cache
+
+jobs:
+  setup:
+    name: setup
+    runs-on: ubuntu-latest
+    outputs:
+      affected: ${{ steps.affected.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          go: "false"
+      - name: Compute affected workspaces
+        id: affected
+        run: |
+          packages=$(pnpm exec turbo ls --affected --output=json | jq -c '[.packages.items[].name]')
+          echo "Affected: ${packages}"
+          echo "packages=${packages}" >> "$GITHUB_OUTPUT"
+
+  contracts:
+    name: contracts
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Make main available for buf breaking
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags origin main:main
+      - name: buf lint
+        run: pnpm --filter @findme/contracts lint
+      - name: buf breaking (against main)
+        if: github.event_name == 'pull_request'
+        run: pnpm --filter @findme/contracts breaking
+      - name: OpenAPI lint (Redocly)
+        run: pnpm --filter @findme/contracts run --if-present lint:openapi
+      - name: JSON Schema meta-validation
+        run: pnpm --filter @findme/contracts run --if-present validate:schemas
+      - name: Generate code
+        run: pnpm gen
+      - name: Fail on generated-code drift
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)" || { git diff; echo "::error::Generated code is out of date. Run pnpm gen and commit the result."; exit 1; }
+
+  lint:
+    name: lint
+    needs: contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          install-only: true
+      - name: Lint and typecheck (affected)
+        run: pnpm exec turbo run lint typecheck --affected
+
+  unit:
+    name: unit
+    needs: contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Install Playwright Chromium (Vitest browser mode)
+        run: pnpm --filter @findme/web exec playwright install --with-deps chromium
+      - name: Unit tests (affected)
+        run: pnpm exec turbo run test --affected
+
+  integration:
+    name: integration
+    needs: unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          node: "false"
+      - name: Go integration tests (testcontainers)
+        run: |
+          for dir in $(go list -m -f '{{.Dir}}'); do
+            echo "::group::${dir#"$PWD"/}"
+            (cd "$dir" && go test -race -tags=integration ./...)
+            echo "::endgroup::"
+          done
+
+  build:
+    name: build
+    needs: [lint, unit]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Build (affected)
+        run: pnpm exec turbo run build --affected
+      - name: Set up Docker Buildx
+        if: hashFiles('services/*/Dockerfile', 'apps/web/Dockerfile') != ''
+        uses: docker/setup-buildx-action@v4
+      - name: Set up Trivy
+        if: hashFiles('services/*/Dockerfile', 'apps/web/Dockerfile') != ''
+        uses: aquasecurity/setup-trivy@v0.3.1
+      - name: Build images (no push) and scan with Trivy
+        run: |
+          shopt -s nullglob
+          dockerfiles=(services/*/Dockerfile apps/web/Dockerfile)
+          if [ ${#dockerfiles[@]} -eq 0 ]; then
+            echo "No Dockerfiles yet; skipping image build."
+            exit 0
+          fi
+          for df in "${dockerfiles[@]}"; do
+            name=$(basename "$(dirname "$df")")
+            image="findme-${name}:ci"
+            echo "::group::${image}"
+            docker buildx build --load -f "$df" -t "$image" \
+              --cache-from "type=gha,scope=${name}" --cache-to "type=gha,scope=${name},mode=max" .
+            trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "$image"
+            echo "::endgroup::"
+          done
+
+  e2e:
+    name: e2e
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Install Playwright browsers
+        run: pnpm --filter @findme/e2e exec playwright install --with-deps chromium
+      - name: Start stack
+        run: docker compose --profile all up -d --wait
+      - name: Reset databases
+        run: pnpm db:reset
+      - name: Playwright
+        run: pnpm test:e2e
+        env:
+          CI: "true"
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+          retention-days: 7
+      - name: Stop stack
+        if: always()
+        run: docker compose --profile all down -v
+
+  security:
+    name: security
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: govulncheck (per module)
+        run: |
+          for dir in $(go list -m -f '{{.Dir}}'); do
+            echo "::group::${dir#"$PWD"/}"
+            (cd "$dir" && go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...)
+            echo "::endgroup::"
+          done
+      - name: pnpm audit (production dependencies)
+        run: pnpm audit --prod
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
