@@ -1,0 +1,24 @@
+# FINDME Traefik static configuration (dev). Routes live in dynamic/*.yml
+# (file provider) and are added in slice F2 (TDD §12.4).
+entryPoints:
+  web:
+    address: ":8080"
+  traefik:
+    address: ":8081"
+
+api:
+  dashboard: true
+  insecure: true
+
+ping:
+  entryPoint: traefik
+
+providers:
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+log:
+  level: INFO
+
+accessLog: {}
