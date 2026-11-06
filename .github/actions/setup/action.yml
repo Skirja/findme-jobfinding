@@ -1,0 +1,45 @@
+name: Setup toolchain
+description: Install pnpm, Node, Go and workspace dependencies, and restore the Turborepo cache.
+
+inputs:
+  go:
+    description: Set up Go
+    default: "true"
+  node:
+    description: Set up pnpm and Node and install workspace dependencies
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up pnpm
+      if: inputs.node == 'true'
+      uses: pnpm/action-setup@v6
+
+    - name: Set up Node
+      if: inputs.node == 'true'
+      uses: actions/setup-node@v7
+      with:
+        node-version: 26
+        cache: pnpm
+
+    - name: Set up Go
+      if: inputs.go == 'true'
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: go.work
+        cache-dependency-path: "**/go.sum"
+
+    - name: Install dependencies
+      if: inputs.node == 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Restore Turborepo cache
+      if: inputs.node == 'true'
+      uses: actions/cache@v6
+      with:
+        path: .turbo/cache
+        key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+        restore-keys: |
+          turbo-${{ runner.os }}-${{ github.job }}-

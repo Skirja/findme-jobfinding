@@ -1,0 +1,151 @@
+# FINDME local development stack (TDD §12.3).
+#   pnpm infra:up     -> profile "infra": postgres, valkey, nats, garage (+ init), traefik, mailpit
+#   pnpm dev:docker   -> profile "all": infra + service and web images (added in F2/F3)
+# Values come from .env when present; the defaults below are dev-only.
+name: findme
+
+x-db-role-passwords: &db-role-passwords
+  FINDME_DB_AUTH_PASSWORD: ${FINDME_DB_AUTH_PASSWORD:-findme_auth_dev}
+  FINDME_DB_USER_PASSWORD: ${FINDME_DB_USER_PASSWORD:-findme_user_dev}
+  FINDME_DB_JOB_PASSWORD: ${FINDME_DB_JOB_PASSWORD:-findme_job_dev}
+  FINDME_DB_CHAT_PASSWORD: ${FINDME_DB_CHAT_PASSWORD:-findme_chat_dev}
+  FINDME_DB_PAYMENT_PASSWORD: ${FINDME_DB_PAYMENT_PASSWORD:-findme_payment_dev}
+  FINDME_DB_AI_PASSWORD: ${FINDME_DB_AI_PASSWORD:-findme_ai_dev}
+  FINDME_DB_ADMIN_PASSWORD: ${FINDME_DB_ADMIN_PASSWORD:-findme_admin_dev}
+  FINDME_DB_NOTIFICATION_PASSWORD: ${FINDME_DB_NOTIFICATION_PASSWORD:-findme_notification_dev}
+
+x-garage-secrets: &garage-secrets
+  GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0d8e6c2f4b1a39577e2c5d9f8a1b3c4d6e7f8091a2b3c4d5e6f708192a3b4c5d}
+  GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-findme-dev-garage-admin-token}
+
+services:
+  postgres:
+    image: postgres:18.6
+    profiles: [infra, all]
+    environment:
+      POSTGRES_USER: ${FINDME_POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${FINDME_POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${FINDME_POSTGRES_DB:-findme}
+      <<: *db-role-passwords
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:9.0
+    profiles: [infra, all]
+    # Ephemeral data only (ADR-0011): no RDB snapshots, no AOF.
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  nats:
+    image: nats:2.15-alpine
+    profiles: [infra, all]
+    command: ["-c", "/etc/nats/nats.conf"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - ./infra/nats/nats.conf:/etc/nats/nats.conf:ro
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8222/healthz?js-enabled-only=true"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  garage:
+    image: dxflrs/garage:v2.5.0
+    profiles: [infra, all]
+    environment:
+      <<: *garage-secrets
+    ports:
+      - "3900:3900"
+      - "3903:3903"
+    volumes:
+      - ./infra/garage/garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  garage-init:
+    image: alpine:3.22
+    profiles: [infra, all]
+    depends_on:
+      garage:
+        condition: service_healthy
+    environment:
+      <<: *garage-secrets
+      GARAGE_ADMIN_URL: http://garage:3903
+      FINDME_S3_ACCESS_KEY_ID: ${FINDME_S3_ACCESS_KEY_ID:-GK0a1b2c3d4e5f60718293a4b5}
+      FINDME_S3_SECRET_ACCESS_KEY: ${FINDME_S3_SECRET_ACCESS_KEY:-6f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0}
+    volumes:
+      - ./infra/garage/init.sh:/init.sh:ro
+    entrypoint: ["/bin/sh", "-c", "apk add --no-cache curl jq >/dev/null && sh /init.sh"]
+    restart: "no"
+
+  traefik:
+    image: traefik:v3.7
+    profiles: [infra, all]
+    environment:
+      FINDME_UPSTREAM: ${FINDME_UPSTREAM:-host}
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/traefik/dynamic:/etc/traefik/dynamic:ro
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.33
+    profiles: [infra, all]
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    volumes:
+      - mailpit-data:/data
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  nats-data:
+  garage-meta:
+  garage-data:
+  mailpit-data:

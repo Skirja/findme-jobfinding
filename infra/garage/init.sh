@@ -1,0 +1,59 @@
+#!/bin/sh
+# Bootstraps the single-node dev Garage cluster through the admin API v2:
+# assigns the node layout, imports the dev S3 key and creates the private
+# buckets from ADR-0012 with read/write access for that key. Idempotent.
+set -eu
+
+ADMIN="${GARAGE_ADMIN_URL:-http://garage:3903}"
+AUTH="Authorization: Bearer ${GARAGE_ADMIN_TOKEN}"
+BUCKETS="findme-resumes findme-media findme-chat findme-video"
+
+api() { # method path [json]
+  if [ $# -ge 3 ]; then
+    curl -fsS -X "$1" -H "$AUTH" -H 'Content-Type: application/json' -d "$3" "$ADMIN$2"
+  else
+    curl -fsS -X "$1" -H "$AUTH" "$ADMIN$2"
+  fi
+}
+
+echo "waiting for garage admin API"
+i=0
+until curl -fsS "$ADMIN/health" >/dev/null 2>&1 || curl -fsS -H "$AUTH" "$ADMIN/v2/GetClusterStatus" >/dev/null 2>&1; do
+  i=$((i + 1))
+  [ "$i" -ge 60 ] && { echo "garage did not become reachable" >&2; exit 1; }
+  sleep 1
+done
+
+layout=$(api GET /v2/GetClusterLayout)
+if [ "$(echo "$layout" | jq '.roles | length')" -eq 0 ]; then
+  node_id=$(api GET /v2/GetClusterStatus | jq -r '.nodes[0].id')
+  echo "assigning layout to node ${node_id}"
+  api POST /v2/UpdateClusterLayout \
+    "{\"roles\":[{\"id\":\"${node_id}\",\"zone\":\"dc1\",\"capacity\":10737418240,\"tags\":[\"dev\"]}]}" >/dev/null
+  version=$(echo "$layout" | jq '.version')
+  api POST /v2/ApplyClusterLayout "{\"version\":$((version + 1))}" >/dev/null
+else
+  echo "layout already assigned"
+fi
+
+if api GET "/v2/GetKeyInfo?id=${FINDME_S3_ACCESS_KEY_ID}" >/dev/null 2>&1; then
+  echo "key already present"
+else
+  echo "importing dev S3 key"
+  api POST /v2/ImportKey \
+    "{\"accessKeyId\":\"${FINDME_S3_ACCESS_KEY_ID}\",\"secretAccessKey\":\"${FINDME_S3_SECRET_ACCESS_KEY}\",\"name\":\"findme-dev\"}" >/dev/null
+fi
+
+for bucket in $BUCKETS; do
+  if info=$(api GET "/v2/GetBucketInfo?globalAlias=${bucket}" 2>/dev/null); then
+    echo "bucket ${bucket} exists"
+  else
+    echo "creating bucket ${bucket}"
+    info=$(api POST /v2/CreateBucket "{\"globalAlias\":\"${bucket}\"}")
+  fi
+  bucket_id=$(echo "$info" | jq -r '.id')
+  api POST /v2/AllowBucketKey \
+    "{\"bucketId\":\"${bucket_id}\",\"accessKeyId\":\"${FINDME_S3_ACCESS_KEY_ID}\",\"permissions\":{\"read\":true,\"write\":true,\"owner\":true}}" >/dev/null
+done
+
+echo "garage bootstrap complete"

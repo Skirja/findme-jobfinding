@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+  - services/*
+  - contracts
+  - tests/*
+
+engineStrict: true
+
+allowBuilds:
+  '@bufbuild/buf': true
+  esbuild: true

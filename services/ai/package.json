@@ -1,0 +1,11 @@
+{
+  "name": "@findme/svc-ai",
+  "private": true,
+  "scripts": {
+    "dev": "go tool air -c .air.toml",
+    "build": "go build -trimpath -o bin/ai ./cmd/ai",
+    "test": "go test -race ./...",
+    "lint": "golangci-lint run ./...",
+    "typecheck": "go vet ./..."
+  }
+}

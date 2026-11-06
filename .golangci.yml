@@ -1,0 +1,22 @@
+version: "2"
+
+run:
+  # turbo lints every Go module at the same time
+  allow-parallel-runners: true
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - revive
+    - unconvert
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

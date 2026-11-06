@@ -68,24 +68,24 @@ These rules let two slices work in the same service without merge conflicts:
 
 **Goal:** an empty but runnable monorepo, created with the official CLIs. The full command list is in [TDD §11](TDD.md#11-project-initialization-official-clis).
 
-- [ ] `git init`, `.gitignore` (Node, Go, env, build, `.turbo`), `.editorconfig`, `.gitattributes` (LF), MIT/owner license.
-- [ ] Root `pnpm init`. Set `"private": true`, `"packageManager": "pnpm@<installed>"` and `"engines": { "node": ">=22.17" }`.
-- [ ] `pnpm add -Dw turbo`. Create `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `services/*`, `contracts`, `tests/*`) and `turbo.json` ([TDD §12.2](TDD.md#122-turbojson)).
-- [ ] Web: `pnpm dlx sv create apps/web` with TypeScript, Tailwind, ESLint, Prettier, Vitest, Playwright and **adapter-static**. Then `sv add paraglide` and `shadcn-svelte init`. Commit the CLI output unchanged.
-- [ ] Go: run `go mod init` for the 8 services and for `packages/go-kit` and `packages/contracts-go`. Run `go work init` at the root with all 10 modules. Run `go get -tool` for sqlc, oapi-codegen, goose and air in each service.
-- [ ] Contracts: create `contracts/` and run `buf config init`, with `buf.yaml` lint `STANDARD` and breaking `FILE`. Add `buf.gen.yaml` v2 that outputs to `packages/contracts-go`. Add `contracts/package.json` with `gen`, `lint` and `breaking` scripts.
-- [ ] Add a wrapper `package.json` to every Go module ([TDD §9](TDD.md#9-repository-layout)).
-- [ ] Root scripts: `dev`, `dev:docker`, `build`, `test`, `test:e2e`, `lint`, `typecheck`, `gen`, `infra:up|down|logs|ps`, `db:migrate|seed|reset`.
-- [ ] `compose.yaml`, profile `infra`: postgres:18, valkey:9, nats:2.15 (JetStream, file store), garage v2 + bucket init, traefik:v3 (file provider, :8080, dashboard :8081) and mailpit. Add health checks and named volumes.
-- [ ] `infra/postgres/init/00-roles-schemas.sql` creates the 8 schemas and 8 roles. Each role owns only its schema, and the extensions `pg_trgm` and `unaccent` are installed.
-- [ ] `.env.example` lists every variable from [TDD §17](TDD.md#17-configuration).
-- [ ] GitHub: `ci.yml` skeleton with the jobs from [TDD §14.1](TDD.md#141-ciyml--on-pull-request-and-push-to-main), all wired even if suites are empty. Add `dependabot.yml` (npm, gomod, github-actions, docker) and a PR template carrying the DoD checklist.
-- [ ] Root `README.md` covers quick start, prerequisites (Go, Node, pnpm, Docker), and links to `ai_docs/` and `AGENTS.md`.
+- [x] `git init`, `.gitignore` (Node, Go, env, build, `.turbo`), `.editorconfig`, `.gitattributes` (LF), MIT/owner license.
+- [x] Root `pnpm init`. Set `"private": true`, `"packageManager": "pnpm@<installed>"` and `"engines": { "node": ">=22.17" }`.
+- [x] `pnpm add -Dw turbo`. Create `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `services/*`, `contracts`, `tests/*`) and `turbo.json` ([TDD §12.2](TDD.md#122-turbojson)).
+- [x] Web: `pnpm dlx sv create apps/web` with TypeScript, Tailwind, ESLint, Prettier, Vitest, Playwright and **adapter-static**. Then `sv add paraglide` and `shadcn-svelte init`. Commit the CLI output unchanged.
+- [x] Go: run `go mod init` for the 8 services and for `packages/go-kit` and `packages/contracts-go`. Run `go work init` at the root with all 10 modules. Run `go get -tool` for sqlc, oapi-codegen, goose and air in each service.
+- [x] Contracts: create `contracts/` and run `buf config init`, with `buf.yaml` lint `STANDARD` and breaking `FILE`. Add `buf.gen.yaml` v2 that outputs to `packages/contracts-go`. Add `contracts/package.json` with `gen`, `lint` and `breaking` scripts.
+- [x] Add a wrapper `package.json` to every Go module ([TDD §9](TDD.md#9-repository-layout)).
+- [x] Root scripts: `dev`, `dev:docker`, `build`, `test`, `test:e2e`, `lint`, `typecheck`, `gen`, `infra:up|down|logs|ps`, `db:migrate|seed|reset`.
+- [x] `compose.yaml`, profile `infra`: postgres:18, valkey:9, nats:2.15 (JetStream, file store), garage v2 + bucket init, traefik:v3 (file provider, :8080, dashboard :8081) and mailpit. Add health checks and named volumes.
+- [x] `infra/postgres/init/00-roles-schemas.sql` creates the 8 schemas and 8 roles. Each role owns only its schema, and the extensions `pg_trgm` and `unaccent` are installed.
+- [x] `.env.example` lists every variable from [TDD §17](TDD.md#17-configuration).
+- [x] GitHub: `ci.yml` skeleton with the jobs from [TDD §14.1](TDD.md#141-ciyml--on-pull-request-and-push-to-main), all wired even if suites are empty. Add `dependabot.yml` (npm, gomod, github-actions, docker) and a PR template carrying the DoD checklist.
+- [x] Root `README.md` covers quick start, prerequisites (Go, Node, pnpm, Docker), and links to `ai_docs/` and `AGENTS.md`.
 
 **Done when**
-- [ ] `pnpm install && pnpm infra:up && pnpm build && pnpm test && pnpm lint` all pass on a clean clone.
-- [ ] `pnpm dev` starts Vite and every Go service. Each service answers `GET /healthz` (a stub is acceptable at this point).
-- [ ] CI is green on the first PR.
+- [x] `pnpm install && pnpm infra:up && pnpm build && pnpm test && pnpm lint` all pass on a clean clone.
+- [x] `pnpm dev` starts Vite and every Go service. Each service answers `GET /healthz` (a stub is acceptable at this point).
+- [x] CI is green on the first PR.
 
 ---
 

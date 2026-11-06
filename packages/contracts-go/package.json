@@ -1,0 +1,10 @@
+{
+  "name": "@findme/contracts-go",
+  "private": true,
+  "scripts": {
+    "build": "go build ./...",
+    "test": "go test -race ./...",
+    "lint": "golangci-lint run ./...",
+    "typecheck": "go vet ./..."
+  }
+}
