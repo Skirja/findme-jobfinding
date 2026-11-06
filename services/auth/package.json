@@ -2,10 +2,14 @@
   "name": "@findme/svc-auth",
   "private": true,
   "scripts": {
+    "gen": "node ../../contracts/scripts/gen-go-service.mjs auth",
     "dev": "go tool air -c .air.toml",
     "build": "go build -trimpath -o bin/auth ./cmd/auth",
     "test": "go test -race ./...",
     "lint": "golangci-lint run ./...",
     "typecheck": "go vet ./..."
+  },
+  "devDependencies": {
+    "@findme/contracts": "workspace:*"
   }
 }
