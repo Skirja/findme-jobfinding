@@ -137,13 +137,14 @@ Error:
   "errors": [
     {
       "field": "email",
+      "code": "required",
       "message": "Email is required"
     }
   ]
 }
 ```
 
-`errors` is optional and carries field-level details. `meta` appears on list responses; its shape depends on the pagination style of the endpoint.
+`errors` is optional and carries field-level details; each item has `field`, `code` and `message` (TDD §4.5, `ValidationError` in `contracts/openapi/shared/components.yaml`). `meta` appears on list responses; its shape depends on the pagination style of the endpoint.
 
 Unless an endpoint states otherwise, successful reads and actions return `200` and successful creations return `201`, both with the envelope.
 
@@ -2752,6 +2753,8 @@ Contracts: `contracts/proto/`, managed with `buf`; packages `findme.<service>.v1
 
 Chat, AI, and Admin provide no gRPC API; they are clients only. The caller-to-RPC pairs in 13.2 are the complete allowlist; any pair not listed is rejected.
 
+Shared messages live in `contracts/proto/findme/common/v1/context.proto` (package `findme.common.v1`): `ActorContext` (`user_id`, `role`) for the acting end user, and `PageRequest` (`page_size`, `page_token`) / `PageResponse` (`next_page_token`) for token-paginated RPCs such as `ListCampusStudentIds`. An RPC may still declare its own actor fields (for example `admin_user_id`) as listed in 13.2.
+
 ### 13.1 Caller authorization
 
 The allowed-caller column is an allowlist enforced by the provider. Each request carries the actor/resource context defined in its `.proto` message (for example `user_id`, `admin_user_id`, `organization_id`, `job_id`), and the provider still performs its own ownership, role/permission, and scope checks.
@@ -2903,6 +2906,7 @@ Example:
   "errors": [
     {
       "field": "email",
+      "code": "invalid_format",
       "message": "Email format is invalid"
     }
   ]
