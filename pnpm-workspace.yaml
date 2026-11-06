@@ -8,4 +8,5 @@ packages:
 engineStrict: true
 
 allowBuilds:
+  '@bufbuild/buf': true
   esbuild: true

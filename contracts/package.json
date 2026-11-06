@@ -1,0 +1,12 @@
+{
+  "name": "@findme/contracts",
+  "private": true,
+  "scripts": {
+    "gen": "buf generate",
+    "lint": "buf lint",
+    "breaking": "buf breaking --against \"../.git#branch=main,subdir=contracts\""
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.75.0"
+  }
+}
