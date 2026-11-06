@@ -1,5 +1,7 @@
 # AGENTS.md — Rules for AI coding agents working on FINDME
 
+**When you talk to me, use Bahasa Indonesia**
+
 You are implementing **FINDME**, a web job portal for internships and entry-level jobs. It is built as a monorepo with a SvelteKit static SPA, eight Go microservices, PostgreSQL, NATS JetStream, Valkey (Redis protocol) and Garage S3, behind a Traefik gateway.
 
 The documents in `ai_docs/` are the specification. **Do not invent behaviour, endpoints, fields, tables or dependencies.** If something is missing or contradictory, stop and follow [§8 When the docs are unclear](#8-when-the-docs-are-unclear).
@@ -147,7 +149,8 @@ Local URLs: web http://localhost:5173 (Vite, proxies `/api` and `/ws`), gateway 
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` and the slice's e2e tests are green locally, and CI is green.
 - [ ] There are no TODO/FIXME markers, placeholders, commented-out code or `console.log`/debug prints in shipped code.
 - [ ] TRACEABILITY.md statuses and TODO.md checkboxes are updated, and the docs are in sync.
-- [ ] The PR description lists the FRs delivered, the test IDs, any doc changes and any deviation (with reason).
+- [ ] Run steps-done skills
+- [ ] The PR description lists the FRs delivered, the test IDs, any doc changes and any deviation refer to steps-done/.
 
 Report honestly. If something is not done or not verified, say exactly what and why. Never claim a test passed without running it.
 
