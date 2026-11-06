@@ -3,10 +3,18 @@
 # slice adds them.
 name: CI
 
+# Documentation-only changes (any Markdown file or anything under ai_docs/)
+# do not run CI.
 on:
   pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "ai_docs/**"
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "ai_docs/**"
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
