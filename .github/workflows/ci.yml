@@ -1,7 +1,7 @@
 # CI (TDD §14.1), economy mode: one runner does contracts, lint, typecheck,
 # unit tests and build for the affected workspaces only. The expensive suites
 # run only when they are worth it:
-#   - e2e:      push to main, a PR labelled "e2e", or a manual run
+#   - e2e:      a PR labelled "e2e", or a manual run
 #   - security: weekly schedule or a manual run (govulncheck per module)
 # Documentation-only changes (any Markdown file or anything under ai_docs/)
 # and draft PRs do not run CI.
@@ -116,7 +116,6 @@ jobs:
     name: e2e
     needs: ci
     if: >-
-      github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e'))
     runs-on: ubuntu-latest

@@ -686,7 +686,7 @@ The repository is private, so CI minutes are budgeted. One runner does all the p
 | Job | Steps | Runs when |
 |---|---|---|
 | `ci` | checkout (fetch-depth 0), then:<br>• contracts: `buf lint`, `buf breaking --against .git#branch=main`, Redocly lint of OpenAPI, JSON Schema meta-validation, `pnpm gen` and **fail if generated code differs**<br>• `turbo run lint typecheck test build --affected` (ESLint, svelte-check, golangci-lint, go vet, Go `-race`, Vitest)<br>• Go integration tests with testcontainers, once tests tagged `integration` exist<br>• docker build of the images (no push) and Trivy scan, once Dockerfiles exist<br>• `pnpm audit --prod`, secret scan (gitleaks) | every PR update and push to `main` |
-| `e2e` | `docker compose --profile all up -d --wait`, `pnpm db:reset`, Playwright; upload report and traces on failure | after `ci`, on push to `main`, on a PR labelled `e2e`, or manually |
+| `e2e` | `docker compose --profile all up -d --wait`, `pnpm db:reset`, Playwright; upload report and traces on failure | after `ci`, only on a PR labelled `e2e` or a manual run |
 | `security` | `govulncheck ./...` per module | weekly schedule or manually |
 
 Caching: the pnpm store via `actions/setup-node` cache, the Go build/mod cache via `actions/setup-go`, the Turborepo cache in `.turbo` via `actions/cache`, and Playwright browsers via `actions/cache`.
