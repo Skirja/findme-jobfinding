@@ -1,0 +1,11 @@
+{
+  "name": "@findme/svc-chat",
+  "private": true,
+  "scripts": {
+    "dev": "go tool air -c .air.toml",
+    "build": "go build -trimpath -o bin/chat ./cmd/chat",
+    "test": "go test -race ./...",
+    "lint": "golangci-lint run ./...",
+    "typecheck": "go vet ./..."
+  }
+}

@@ -7,10 +7,10 @@ tmp_dir = "tmp"
 
 [build]
   args_bin = []
-  bin = "./tmp/main"
-  cmd = "go build -o ./tmp/main ."
+  bin = "./tmp/notification"
+  cmd = "go build -o ./tmp/notification ./cmd/notification"
   delay = 1000
-  entrypoint = ["./tmp/main"]
+  entrypoint = ["./tmp/notification"]
   exclude_dir = ["assets", "tmp", "vendor", "testdata"]
   exclude_file = []
   exclude_regex = ["_test.go"]
@@ -34,9 +34,9 @@ tmp_dir = "tmp"
 
   [build.windows]
     args_bin = []
-    bin = "tmp\\main.exe"
-    cmd = "go build -o ./tmp/main.exe ."
-    entrypoint = ["tmp\\main.exe"]
+    bin = "tmp\\notification.exe"
+    cmd = "go build -o ./tmp/notification.exe ./cmd/notification"
+    entrypoint = ["tmp\\notification.exe"]
     full_bin = ""
     post_cmd = []
     pre_cmd = []

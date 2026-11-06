@@ -7,10 +7,10 @@ tmp_dir = "tmp"
 
 [build]
   args_bin = []
-  bin = "./tmp/main"
-  cmd = "go build -o ./tmp/main ."
+  bin = "./tmp/chat"
+  cmd = "go build -o ./tmp/chat ./cmd/chat"
   delay = 1000
-  entrypoint = ["./tmp/main"]
+  entrypoint = ["./tmp/chat"]
   exclude_dir = ["assets", "tmp", "vendor", "testdata"]
   exclude_file = []
   exclude_regex = ["_test.go"]
@@ -34,9 +34,9 @@ tmp_dir = "tmp"
 
   [build.windows]
     args_bin = []
-    bin = "tmp\\main.exe"
-    cmd = "go build -o ./tmp/main.exe ."
-    entrypoint = ["tmp\\main.exe"]
+    bin = "tmp\\chat.exe"
+    cmd = "go build -o ./tmp/chat.exe ./cmd/chat"
+    entrypoint = ["tmp\\chat.exe"]
     full_bin = ""
     post_cmd = []
     pre_cmd = []

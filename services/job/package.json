@@ -1,0 +1,11 @@
+{
+  "name": "@findme/svc-job",
+  "private": true,
+  "scripts": {
+    "dev": "go tool air -c .air.toml",
+    "build": "go build -trimpath -o bin/job ./cmd/job",
+    "test": "go test -race ./...",
+    "lint": "golangci-lint run ./...",
+    "typecheck": "go vet ./..."
+  }
+}
