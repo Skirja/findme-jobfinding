@@ -1,14 +1,30 @@
 {
-  "name": "findme-jobfinding",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "findme",
+  "version": "0.0.0",
+  "private": true,
+  "description": "FINDME job portal monorepo",
+  "license": "UNLICENSED",
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "docker compose --profile infra up -d --wait && turbo run dev",
+    "dev:docker": "docker compose --profile all up --build --watch",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @findme/e2e test",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "gen": "turbo run gen",
+    "infra:up": "docker compose --profile infra up -d --wait",
+    "infra:down": "docker compose --profile infra down",
+    "infra:logs": "docker compose --profile infra logs -f",
+    "infra:ps": "docker compose --profile infra ps",
+    "db:migrate": "turbo run db:migrate",
+    "db:seed": "turbo run db:seed",
+    "db:reset": "turbo run db:reset"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "engines": {
+    "node": ">=22.17"
+  },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
@@ -17,7 +33,6 @@
     }
   },
   "packageManager": "pnpm@12.18.0",
-  "type": "module",
   "devDependencies": {
     "turbo": "^2.11.10"
   }

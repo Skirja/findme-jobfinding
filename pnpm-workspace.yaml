@@ -4,3 +4,8 @@ packages:
   - services/*
   - contracts
   - tests/*
+
+engineStrict: true
+
+allowBuilds:
+  esbuild: true
