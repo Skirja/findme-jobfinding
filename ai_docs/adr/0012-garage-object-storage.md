@@ -13,4 +13,4 @@ Resumes, avatars, company images, chat attachments and video CVs need durable ob
 - Only the owning service writes to its key prefix: `<service>/<entity>/<uuid>`.
 
 ## Consequences
-Large files never pass through the Go services, and any S3-compatible store works (MinIO in tests, cloud S3 later).
+Large files never pass through the Go services, and any S3-compatible store works (cloud S3 later). Integration tests run Garage itself through `go-kit/testkit` (amended 2026-11-07: MinIO images are no longer publicly pullable; owner approved Garage).

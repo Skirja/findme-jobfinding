@@ -695,7 +695,7 @@ See [Section 9](#9-assumptions-and-dependencies).
 | NFR-404 | The system must use a circuit breaker for external services (fallback when down) | circuit |
 | NFR-405 | Payment webhooks must be idempotent and order-safe: same `webhook-id` + same payload hash is a successful no-op; same ID + different hash is rejected; paid must not be downgraded by a late failure/expiry, while a valid capture may promote an earlier failure/expiry state; receipt, invoice/subscription, transaction, and outbox are written atomically | idempotent + monotonic + atomic |
 | NFR-406 | The system must perform automated daily database backups | daily backup |
-| NFR-407 | The system must provide a health check endpoint per service (`/health`) | health check |
+| NFR-407 | The system must provide a health check endpoint per service (`/healthz` liveness, `/readyz` readiness) | health check |
 | NFR-408 | The system must have structured error logging and can be integrated with an external error tracker for production readiness when needed | structured logs; tracker optional |
 | NFR-409 | The system must use transactional (ACID) database operations for critical flows (payment, application) | ACID |
 | NFR-410 | The system must handle concurrent applications (race condition: two applies to the same job at the same time) | concurrency |

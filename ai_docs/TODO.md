@@ -111,7 +111,7 @@ These rules let two slices work in the same service without merge conflicts:
 
 **Goal:** all 8 services share the same skeleton, so S-slices write only domain code.
 
-- [ ] `packages/go-kit`. Each package below ships with unit tests:
+- [x] `packages/go-kit`. Each package below ships with unit tests:
   - `log`: slog JSON, request/trace IDs, and a redaction helper.
   - `config`: env parsing, validation and fail-fast startup.
   - `httpx`: chi base router; middleware for request ID, recover, logging, body limit and OpenAPI request validation; the error envelope writer with `400`/`422` mapping; health handlers.
@@ -121,20 +121,21 @@ These rules let two slices work in the same service without merge conflicts:
   - `outbox`: in-transaction writer plus dispatcher, `Nats-Msg-Id`.
   - `natsx`: stream and consumer provisioning, an idempotent consumer wrapper backed by `processed_events`, and DLQ.
   - `s3x`: presign PUT/GET, HEAD confirmation, magic-byte sniffing.
-  - `testkit`: testcontainers helpers for Postgres 18, NATS, Valkey and MinIO/Garage; an RSA test key and a JWT minting helper.
-- [ ] Service template applied to all 8 services:
+  - `testkit`: testcontainers helpers for Postgres 18, NATS, Valkey and Garage (ADR-0012 amended: MinIO images are no longer pullable); an RSA test key and a JWT minting helper.
+  - Also added: `pgtx` (one-transaction runner shared by outbox and consumers) and `service` (the shared `serve|migrate|seed|healthcheck` entrypoint).
+- [x] Service template applied to all 8 services:
   - `cmd/<svc>` with subcommands `serve`, `migrate up|down|status`, `seed` and `healthcheck`;
   - config;
   - `/healthz` and `/readyz`;
   - goose embed;
-  - the `outbox_events` and `processed_events` migrations (in services that produce or consume events);
+  - the `outbox_events` and `processed_events` migrations (in every schema, per ERD §13; a service without producers or consumers keeps them empty);
   - `sqlc.yaml` (`pgx/v5`);
   - `.air.toml`;
   - a multi-stage distroless `Dockerfile` (build context = repo root).
-- [ ] `compose.yaml` profiles `services`, `web` and `all`, with `develop.watch`. Traefik dynamic config implements every route in [TDD §12.4](TDD.md#124-gateway-routes-dev-and-prod-identical), templated by `FINDME_UPSTREAM`.
-- [ ] NATS: stream definitions per domain created at service start (idempotent). Garage: bucket bootstrap script.
-- [ ] Test: each service role **cannot** read another schema (integration test in `packages/go-kit/testkit` or `tests/integration`).
-- [ ] `pnpm db:migrate|seed|reset` iterate over all services.
+- [x] `compose.yaml` profiles `services`, `web` and `all`, with `develop.watch`. Traefik dynamic config implements every route in [TDD §12.4](TDD.md#124-gateway-routes-dev-and-prod-identical), templated by `FINDME_UPSTREAM`. The `web` profile itself is added with the web image in F3 (it needs `apps/web/Dockerfile`); until then the Traefik web route points to Vite on the host.
+- [x] NATS: stream definitions per domain created at service start (idempotent). Garage: bucket bootstrap script.
+- [x] Test: each service role **cannot** read another schema (integration test in `packages/go-kit/testkit` or `tests/integration`).
+- [x] `pnpm db:migrate|seed|reset` iterate over all services.
 
 **Done when:** `pnpm dev:docker` brings the full stack up healthy, `curl :8080/api/v1/<svc>/…` reaches each service through Traefik, and the cross-schema test passes in CI.
 
