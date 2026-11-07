@@ -145,19 +145,20 @@ These rules let two slices work in the same service without merge conflicts:
 
 **Goal:** the SPA frame that every feature slice plugs into. Covers FR-1201, FR-1203 and FR-1204.
 
-- [ ] SvelteKit 3 config in `vite.config.ts`: adapter-static `{ fallback: '200.html', strict: true }`. Root `+layout.ts` sets `ssr=false, prerender=false`. The `(marketing)` group sets `ssr=true, prerender=true`.
-- [ ] Route groups and empty guarded areas: `(marketing)`, `(public)`, `(auth)`, `seeker`, `employer`, `campus`, `admin` ([TDD §7.2](TDD.md#72-route-groups)).
-- [ ] Design tokens in the Tailwind v4 CSS theme. Base shadcn-svelte components: button, input, form, card, dialog, dropdown, table, tabs, badge, skeleton, toast (sonner), pagination.
-- [ ] Shared state components: `<Loading>`, `<Empty>`, `<ErrorState retry>`, `<Forbidden>`, plus a form error mapping from `ValidationError[]`.
-- [ ] `src/lib/api/client.ts`: openapi-fetch with the auth middleware (in-memory token, single-flight refresh on `401`) and error envelope mapping. Add the TanStack Query provider.
-- [ ] `src/lib/session.svelte.ts`: session bootstrap through `/auth/refresh`, the current user, role, and a `logout()` function. The calls are stubbed until S1.
-- [ ] i18n with Paraglide, `id` (default) and `en`, plus a language switcher (FR-1201). Theme toggle with mode-watcher, stored in localStorage (FR-1203, FR-1204).
-- [ ] Prerendered marketing pages: landing, about, pricing (static copy; plan data loaded client-side in S5), help/FAQ, terms and privacy. Each has meta and Open Graph tags.
-- [ ] Vite dev proxy ([TDD §7.4](TDD.md#74-api-client)).
-- [ ] Web `Dockerfile` (Node build → Caddy) and `Caddyfile` with SPA fallback and cache headers.
-- [ ] Tests: Vitest for the client middleware and the session store. Playwright `TC-UI-1201`, `TC-UI-1203` and `TC-UI-1204`, plus a smoke test that marketing pages are prerendered HTML (fetching the raw HTML shows the content).
+- [x] SvelteKit 3 config in `vite.config.ts`: adapter-static `{ fallback: '200.html', strict: true }`. Root `+layout.ts` sets `ssr=false, prerender=false`. The `(marketing)` group sets `ssr=true, prerender=true`.
+- [x] Route groups and empty guarded areas: `(marketing)`, `(public)`, `(auth)`, `seeker`, `employer`, `campus`, `admin` ([TDD §7.2](TDD.md#72-route-groups)).
+- [x] Design tokens in the Tailwind v4 CSS theme. Base shadcn-svelte components: button, input, form, card, dialog, dropdown, table, tabs, badge, skeleton, toast (sonner), pagination.
+- [x] Shared state components: `<Loading>`, `<Empty>`, `<ErrorState retry>`, `<Forbidden>`, plus a form error mapping from `ValidationError[]`.
+- [x] `src/lib/api/client.ts`: openapi-fetch with the auth middleware (in-memory token, single-flight refresh on `401`) and error envelope mapping. Add the TanStack Query provider.
+- [x] `src/lib/session.svelte.ts`: session bootstrap through `/auth/refresh`, the current user, role, and a `logout()` function. The calls are stubbed until S1.
+- [x] i18n with Paraglide, `id` (default) and `en`, plus a language switcher (FR-1201). Owner decision: locale in the URL (`id` unprefixed, `en` under `/en`), last choice remembered in the Paraglide cookie ([TDD §7.1](TDD.md#71-rendering-model)). Theme toggle with mode-watcher, stored in localStorage (FR-1203, FR-1204).
+- [x] Prerendered marketing pages: landing, about, pricing (static copy; plan data loaded client-side in S5), help/FAQ, terms and privacy. Each has meta and Open Graph tags.
+- [x] Vite dev proxy ([TDD §7.4](TDD.md#74-api-client)).
+- [x] Web `Dockerfile` (Node build → Caddy) and `Caddyfile` with SPA fallback and cache headers.
+- [x] Tests: Vitest for the client middleware and the session store. Playwright `TC-UI-1201`, `TC-UI-1203` and `TC-UI-1204`, plus a smoke test that marketing pages are prerendered HTML (fetching the raw HTML shows the content).
 
-**Done when:** `pnpm --filter web build` outputs static files, marketing pages contain their full HTML, every guarded area redirects anonymous users to `/login`, and the language and theme toggles persist.
+**Done when** (verified locally; CI runs on `main` after the merge)
+- [x] `pnpm --filter web build` outputs static files, marketing pages contain their full HTML, every guarded area redirects anonymous users to `/login`, and the language and theme toggles persist.
 
 ---
 

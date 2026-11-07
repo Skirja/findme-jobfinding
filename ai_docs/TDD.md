@@ -375,7 +375,9 @@ Campus organizations automatically hold the campus partnership plan (FR-517: unl
 
 - SvelteKit 3: configure the kit in the `sveltekit()` plugin options in `vite.config.ts`, because `svelte.config.js` is no longer used. Use `@sveltejs/adapter-static` with `fallback: '200.html'` and `strict: true`. Use `#lib` imports, and use `$app/state` instead of the removed `$app/stores`.
 - `src/routes/+layout.ts`: `export const ssr = false; export const prerender = false;`, so the app is a SPA by default.
-- `src/routes/(marketing)/+layout.ts`: `export const ssr = true; export const prerender = true;`. These pages may not fetch authenticated data at build time.
+- `src/routes/(marketing)/+layout.ts`: `export const ssr = true; export const prerender = true;`. These pages may not fetch authenticated data at build time. Its `load` sets the Paraglide render locale from the URL (`#lib/i18n`), because without `hooks.server.ts` Paraglide's server middleware is unavailable; this relies on SvelteKit prerendering one page at a time. The root layout `load` does not run on the server for prerendered pages, so the sync cannot live there.
+- Absolute URLs in prerendered pages (canonical, `og:url`, `hreflang`) use `paths.origin`, set from `FINDME_WEB_ORIGIN` at build time (default `http://localhost:8080`).
+- **Locale routing (owner decision, F3):** Paraglide strategy `['url', 'cookie', 'baseLocale']` with `trailingSlash: 'never'`. `id` URLs have no prefix and `en` URLs live under `/en` (for example `/en/about`); `src/hooks.ts` `reroute` maps both to the same route. Every marketing page is prerendered in both locales. The language switcher calls `setLocale()`, which stores the choice in the `PARAGLIDE_LOCALE` cookie and loads the localized URL; on the first page load of a visit, an unprefixed URL redirects to the remembered locale. `app.html` is static, so prerendered `/en` HTML still says `lang="id"` until the app starts and sets `document.documentElement.lang`; `og:locale` and `hreflang` carry the locale in the raw HTML.
 - The app has no `+page.server.ts`, `+layout.server.ts`, `hooks.server.ts` or form actions. The static build has no server at runtime.
 
 ### 7.2 Route groups
@@ -405,7 +407,7 @@ Route guards live in each area's `+layout.ts`. They wait for session bootstrap, 
 | Theme | `mode-watcher` (light/dark/system) |
 | Feedback | `svelte-sonner` toasts |
 | Charts | LayerChart |
-| Tests | Vitest + `@testing-library/svelte` (unit/component), Playwright (e2e in `tests/e2e`) |
+| Tests | Vitest (Node project for `*.test.ts`, browser project with `vitest-browser-svelte` for `*.svelte.test.ts`, as scaffolded by `sv create`), Playwright (e2e in `tests/e2e`) |
 
 ### 7.4 API client
 
@@ -518,7 +520,7 @@ The baseline below was verified against official release sources on **2026-11-06
 | Web | sveltekit-superforms · Zod | 3.1.x · 4.x | SPA mode |
 | Web | @tanstack/svelte-query | 6.x | |
 | Web | openapi-typescript · openapi-fetch | 7.13.x · 0.17.x | pin openapi-fetch exactly (pre-1.0) |
-| Web | Paraglide JS · mode-watcher | latest via `sv add` | |
+| Web | Paraglide JS · mode-watcher | Paraglide via `sv add paraglide`; mode-watcher via `pnpm add` (no `sv` add-on) | |
 | Test | Vitest · Playwright | latest via `sv add` · 1.65.x | |
 | Go | go-chi/chi | v5.5.x | |
 | Go | oapi-codegen | v2.8.x | OpenAPI 3.1 support (initial) since v2.8.0 |
@@ -676,7 +678,7 @@ This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authori
 | API contract | real HTTP server + kin-openapi response validation | every endpoint, auth matrix, error envelopes | `services/*/test/api` |
 | gRPC contract | bufconn in-process server | allowlist outcomes, happy/error paths | `services/*/test/grpc` |
 | Event contract | JSON Schema validation of produced/consumed CloudEvents | each event producer + consumer | `services/*/test/events` |
-| Frontend unit | Vitest + Testing Library | components, stores, form schemas | `apps/web/src/**/*.test.ts` |
+| Frontend unit | Vitest (+ `vitest-browser-svelte` for components) | components, stores, form schemas | `apps/web/src/**/*.test.ts`, `apps/web/src/**/*.svelte.test.ts` |
 | E2E | Playwright (Chromium, Firefox, WebKit, mobile viewport) | user journeys per slice | `tests/e2e` |
 | Security | targeted tests + `govulncheck`, `pnpm audit`, Trivy image scan | IDOR matrix, token replay, webhook replay, upload abuse | CI |
 | Performance | k6 scripts | p95 targets from SRS NFR | `tests/perf` (run before release) |
@@ -719,7 +721,7 @@ Deployment is the **last** work slice. CI and release exist from F0 onward.
 - **Resource:** one Coolify *Docker Compose* resource using `compose.prod.yaml`. Images are pulled from GHCR by tag `${FINDME_VERSION}`, and routing is expressed as **Traefik labels** that mirror §12.4.
 - **Selectable components:** each service is its own image and compose service. Profiles (`core`, `ai`, `payments`, `chat`) make it possible to start a subset, for example without AI when no LLM key exists.
 - **Stateful services** use named volumes: Postgres (with a daily `pg_dump` to Garage/off-site via a Coolify scheduled task), NATS JetStream file store, Garage data/meta, and Redis (AOF off; cache only).
-- **Images:** Go services use a multi-stage build (`golang:<ver>` → `gcr.io/distroless/static-debian12:nonroot`), `CGO_ENABLED=0`, `-trimpath`, and a `HEALTHCHECK` via the `/<bin> healthcheck` subcommand. The web image is a multi-stage build (`node:<lts>` + pnpm build → `caddy:<ver>-alpine` serving `build/`, with `try_files {path} {path}.html /200.html`, immutable caching for `/_app/immutable/*`, and `no-cache` for HTML).
+- **Images:** Go services use a multi-stage build (`golang:<ver>` → `gcr.io/distroless/static-debian12:nonroot`), `CGO_ENABLED=0`, `-trimpath`, and a `HEALTHCHECK` via the `/<bin> healthcheck` subcommand. The web image is a multi-stage build (`node:<lts>` + pnpm build → `caddy:<ver>-alpine` serving `build/`, with `try_files {path} {path}.html {path}/index.html /200.html` (the `index.html` step serves the prerendered `/`), a `/healthz` probe for the `HEALTHCHECK`, a non-root user, immutable caching for `/_app/immutable/*`, and `no-cache` for HTML).
 - **Docker build context** is the repo root, so `go.work`, `packages/*` and the service module are available. Each Dockerfile first copies every `go.mod`/`go.sum` for layer caching, then the sources it needs.
 - **Migrations** run as a one-shot `migrate` command per service in compose (`depends_on: condition: service_completed_successfully`) before the service starts.
 - **Rollback:** redeploy the previous tag through `deploy.yml`. Migrations must be backward compatible for one release (expand → migrate → contract).
@@ -737,7 +739,7 @@ Deployment is the **last** work slice. CI and release exist from F0 onward.
 
 ## 17. Configuration
 
-All configuration comes from env vars, parsed and validated at startup (the service fails fast on invalid config). The naming pattern is `FINDME_<SERVICE>_<KEY>` for service-specific values and `FINDME_<KEY>` for shared ones. The full list is in `.env.example`. Each service connects to Postgres as its own role through `FINDME_<SVC>_DATABASE_URL`; the superuser `FINDME_DATABASE_URL` is used only by dev tooling (`pnpm db:reset`). In a repository checkout the services also read the root `.env` without overriding variables already set; with no `.env` nothing is loaded and missing settings fail fast. Containers get their environment from compose. Examples: `FINDME_<SVC>_DATABASE_URL`, `FINDME_NATS_URL`, `FINDME_NATS_<SVC>_PASSWORD`, `FINDME_REDIS_URL`, `FINDME_S3_ENDPOINT`, `FINDME_AUTH_JWT_PRIVATE_KEY_PATH`, `FINDME_JWKS_URL`, `FINDME_<SVC>_SERVICE_TOKEN`, `FINDME_<SVC>_GRPC_PORT`, `FINDME_<SVC>_GRPC_CALLER_TOKENS`, `FINDME_LOG_LEVEL`, `FINDME_PAYMENT_XENDIT_SECRET_KEY`, `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN`, `FINDME_NOTIFICATION_BREVO_API_KEY`, `FINDME_AI_BASE_URL`, `FINDME_AI_API_KEY`, `FINDME_AI_MODEL`.
+All configuration comes from env vars, parsed and validated at startup (the service fails fast on invalid config). The naming pattern is `FINDME_<SERVICE>_<KEY>` for service-specific values and `FINDME_<KEY>` for shared ones. The full list is in `.env.example`. Each service connects to Postgres as its own role through `FINDME_<SVC>_DATABASE_URL`; the superuser `FINDME_DATABASE_URL` is used only by dev tooling (`pnpm db:reset`). In a repository checkout the services also read the root `.env` without overriding variables already set; with no `.env` nothing is loaded and missing settings fail fast. Containers get their environment from compose. Examples: `FINDME_<SVC>_DATABASE_URL`, `FINDME_NATS_URL`, `FINDME_NATS_<SVC>_PASSWORD`, `FINDME_REDIS_URL`, `FINDME_S3_ENDPOINT`, `FINDME_AUTH_JWT_PRIVATE_KEY_PATH`, `FINDME_JWKS_URL`, `FINDME_<SVC>_SERVICE_TOKEN`, `FINDME_<SVC>_GRPC_PORT`, `FINDME_<SVC>_GRPC_CALLER_TOKENS`, `FINDME_LOG_LEVEL`, `FINDME_WEB_ORIGIN` (web build only: origin for absolute URLs in prerendered pages), `FINDME_PAYMENT_XENDIT_SECRET_KEY`, `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN`, `FINDME_NOTIFICATION_BREVO_API_KEY`, `FINDME_AI_BASE_URL`, `FINDME_AI_API_KEY`, `FINDME_AI_MODEL`.
 
 ---
 
