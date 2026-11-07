@@ -143,7 +143,7 @@
 - **Branch protection:** required check dan `paths-ignore` bisa membuat PR yang isinya dokumen saja tertahan.
 
 ## Next action
-- Laporkan hasil F2 ke owner dan minta izin push serta membuka PR. Setelah itu push `slice/F2-go-kit-service-template`, buka PR, dan pantau CI (integration + Trivy) sampai hijau.
+- PR #10 (F2) sudah terbuka. Langkah berikutnya: owner merge PR #10, lalu cek run CI pertama di `main` (integration + Trivy). Kalau merah, perbaiki lewat PR lanjutan. Setelah itu mulai F3.
 
 ## Arsip terakhir
 - ai_docs/steps_done/03-f2-go-kit-service-template-infra.md
