@@ -103,6 +103,63 @@ describe('session store', () => {
 		expect(s.accessToken).toBeNull();
 	});
 
+	it('shares one /auth/refresh between the bootstrap and a client refresh', async () => {
+		let resolve!: (v: { accessToken: string }) => void;
+		const refresh = vi.fn(() => new Promise<{ accessToken: string }>((r) => (resolve = r)));
+		const s = new Session(gateway({ refresh }));
+		const boot = s.bootstrap();
+		const rotated = s.refresh();
+		resolve({ accessToken: 'at-1' });
+		await Promise.all([boot, rotated]);
+		expect(refresh).toHaveBeenCalledTimes(1);
+		expect(s.status).toBe('authenticated');
+		expect(s.accessToken).toBe('at-1');
+	});
+
+	it('ready() resolves after the bootstrap', async () => {
+		const s = new Session(gateway());
+		await s.ready();
+		expect(s.status).toBe('authenticated');
+	});
+
+	it('logout() during the bootstrap waits for it and still revokes the session', async () => {
+		const logout = vi.fn(async () => undefined);
+		const s = new Session(gateway({ logout }));
+		void s.bootstrap();
+		await s.logout();
+		expect(logout).toHaveBeenCalledWith('at-1');
+		expect(s.status).toBe('anonymous');
+	});
+
+	it('logout() without a token in memory refreshes once to revoke the cookie session', async () => {
+		const logout = vi.fn(async () => undefined);
+		const me = vi.fn<AuthGateway['me']>().mockRejectedValueOnce(new Error('network'));
+		let n = 0;
+		const refresh = vi.fn(async () => ({ accessToken: `at-${++n}` }));
+		const s = new Session(gateway({ logout, me, refresh }));
+		await s.bootstrap();
+		expect(s.status).toBe('anonymous');
+		await s.logout();
+		expect(logout).toHaveBeenCalledWith('at-2');
+		expect(s.accessToken).toBeNull();
+	});
+
+	it('a refresh that resolves after logout does not revive the session', async () => {
+		let resolve!: (v: { accessToken: string }) => void;
+		const refresh = vi
+			.fn<AuthGateway['refresh']>()
+			.mockResolvedValueOnce({ accessToken: 'at-1' })
+			.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+		const s = new Session(gateway({ refresh }));
+		await s.bootstrap();
+		const late = s.refresh();
+		await s.logout();
+		resolve({ accessToken: 'at-late' });
+		expect(await late).toBe(false);
+		expect(s.accessToken).toBeNull();
+		expect(s.status).toBe('anonymous');
+	});
+
 	it('hasRole() checks the current role', async () => {
 		const s = new Session(gateway());
 		expect(s.hasRole('seeker')).toBe(false);

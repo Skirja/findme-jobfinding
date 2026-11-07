@@ -24,6 +24,8 @@
 	"state_forbidden_title": "Access denied",
 	"state_forbidden_body": "Your account does not have permission to open this page.",
 	"state_forbidden_home": "Back to home",
+	"state_not_found_title": "Page not found",
+	"state_not_found_body": "The address you opened does not exist or has moved.",
 	"state_form_error": "Please check the form.",
 
 	"auth_login_title": "Log in",
@@ -147,5 +149,5 @@
 	"privacy_security_title": "6. Security",
 	"privacy_security_body": "Connections are encrypted, passwords are stored hashed, and session tokens are never kept in browser storage that scripts can read.",
 	"privacy_cookies_title": "7. Cookies and local storage",
-	"privacy_cookies_body": "We use cookies needed for your login session and language choice, and local storage for your theme choice."
+	"privacy_cookies_body": "We use cookies needed for your login session, and local storage for your language and theme choices."
 }

@@ -24,6 +24,8 @@
 	"state_forbidden_title": "Akses ditolak",
 	"state_forbidden_body": "Akun Anda tidak memiliki izin untuk membuka halaman ini.",
 	"state_forbidden_home": "Kembali ke beranda",
+	"state_not_found_title": "Halaman tidak ditemukan",
+	"state_not_found_body": "Alamat yang Anda buka tidak ada atau sudah dipindahkan.",
 	"state_form_error": "Periksa kembali isian formulir.",
 
 	"auth_login_title": "Masuk",
@@ -147,5 +149,5 @@
 	"privacy_security_title": "6. Keamanan",
 	"privacy_security_body": "Koneksi dienkripsi, kata sandi disimpan dalam bentuk hash, dan token sesi tidak pernah disimpan di penyimpanan browser yang dapat dibaca skrip.",
 	"privacy_cookies_title": "7. Cookie dan penyimpanan lokal",
-	"privacy_cookies_body": "Kami memakai cookie yang diperlukan untuk sesi login dan pilihan bahasa, serta penyimpanan lokal untuk pilihan tema."
+	"privacy_cookies_body": "Kami memakai cookie yang diperlukan untuk sesi login, serta penyimpanan lokal untuk pilihan bahasa dan tema."
 }

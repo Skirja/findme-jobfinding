@@ -44,6 +44,11 @@ export class Session {
 
 	#gateway: AuthGateway;
 	#bootstrapping: Promise<void> | null = null;
+	/** The one in-flight `/auth/refresh`. Refresh tokens rotate, so two concurrent refreshes
+	 * would replay a used token and revoke the whole family (TDD §5.1). */
+	#refreshing: Promise<{ accessToken: string } | null> | null = null;
+	/** Bumped on every clear, so a refresh that resolves after logout cannot revive the session. */
+	#generation = 0;
 
 	constructor(gateway: AuthGateway) {
 		this.#gateway = gateway;
@@ -55,11 +60,18 @@ export class Session {
 		return this.#bootstrapping;
 	}
 
+	/** Resolves when the bootstrap has finished. The API client waits for it before sending. */
+	ready(): Promise<void> {
+		return this.bootstrap();
+	}
+
 	async #restore(): Promise<void> {
+		const generation = this.#generation;
 		try {
-			const refreshed = await this.#gateway.refresh();
+			const refreshed = await this.#rotate();
 			if (!refreshed) return this.#clear();
 			const user = await this.#gateway.me(refreshed.accessToken);
+			if (generation !== this.#generation) return;
 			this.accessToken = refreshed.accessToken;
 			this.user = user;
 			this.status = 'authenticated';
@@ -68,28 +80,42 @@ export class Session {
 		}
 	}
 
-	/** Rotates the access token. Used by the API client after a `401`. */
+	/** Single-flight wrapper around `gateway.refresh()`; errors resolve as "no session". */
+	#rotate(): Promise<{ accessToken: string } | null> {
+		this.#refreshing ??= this.#gateway
+			.refresh()
+			.catch(() => null)
+			.finally(() => {
+				this.#refreshing = null;
+			});
+		return this.#refreshing;
+	}
+
+	/** Rotates the access token. Used by the API client after a `401 TOKEN_EXPIRED`. */
 	async refresh(): Promise<boolean> {
-		try {
-			const refreshed = await this.#gateway.refresh();
-			if (!refreshed) {
-				this.#clear();
-				return false;
-			}
-			this.accessToken = refreshed.accessToken;
-			return true;
-		} catch {
+		const generation = this.#generation;
+		const refreshed = await this.#rotate();
+		if (generation !== this.#generation) return false;
+		if (!refreshed) {
 			this.#clear();
 			return false;
 		}
+		this.accessToken = refreshed.accessToken;
+		return true;
 	}
 
+	/**
+	 * Revokes the session on the server, then clears it locally. Waits for a running bootstrap
+	 * first, and when no access token is in memory it refreshes once to get one, so the refresh
+	 * cookie is never left valid behind a "logged out" UI.
+	 */
 	async logout(): Promise<void> {
-		const token = this.accessToken;
 		try {
+			if (this.#bootstrapping) await this.#bootstrapping;
+			const token = this.accessToken ?? (await this.#rotate())?.accessToken ?? null;
 			if (token) await this.#gateway.logout(token);
 		} catch {
-			// The local session is cleared regardless; the server revokes it on its own expiry.
+			// The local session is cleared regardless; the server session then ends on expiry.
 		} finally {
 			this.#clear();
 		}
@@ -100,6 +126,7 @@ export class Session {
 	}
 
 	#clear(): void {
+		this.#generation++;
 		this.accessToken = null;
 		this.user = null;
 		this.status = 'anonymous';

@@ -9,6 +9,7 @@
 		setLocale,
 		type Locale
 	} from '#lib/paraglide/runtime.js';
+	import { rememberLocale } from '#lib/i18n.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	const options: { locale: Locale; short: string; name: string }[] = [
@@ -24,7 +25,8 @@
 	function choose(event: MouseEvent, locale: Locale) {
 		if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
 		event.preventDefault();
-		// Remembers the choice in the locale cookie, then loads the localized URL.
+		// Remember the explicit choice for the next visit, then load the localized URL.
+		rememberLocale(locale);
 		setLocale(locale);
 	}
 </script>

@@ -583,6 +583,8 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        FINDME_WEB_ORIGIN: ${FINDME_WEB_ORIGIN:-http://localhost:8080}
     profiles: [web, all]
     # Reached through Traefik (:8080) like in production; no host port of its own.
     expose: ["8080"]

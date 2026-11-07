@@ -40,6 +40,7 @@ test.describe('language memory', () => {
 		await page.goto('/');
 		await page.getByRole('link', { name: 'English' }).click();
 		await expect(page).toHaveURL(/\/en$/);
+		expect(await page.evaluate(() => localStorage.getItem('findme-locale'))).toBe('en');
 
 		await page.goto('/help');
 		await expect(page).toHaveURL(/\/en\/help$/);
@@ -51,6 +52,19 @@ test.describe('language memory', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(HERO_ID);
 		await expect(page).not.toHaveURL(/\/en/);
 	});
+});
+
+test('TC-UI-1201 opening an /en link does not change the remembered language', async ({ page }) => {
+	await page.goto('/en/about');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('About FINDME');
+	await page.goto('/');
+	await expect(page).not.toHaveURL(/\/en/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(HERO_ID);
+});
+
+test('the help page exposes every FAQ question as a heading', async ({ page }) => {
+	await page.goto('/help');
+	await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(8);
 });
 
 test.describe('theme toggle', () => {

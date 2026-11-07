@@ -25,7 +25,8 @@ function setup(handler: Handler, auth: Partial<AuthHooks> = {}) {
 			(async () => {
 				token = 'token-2';
 				return true;
-			})
+			}),
+		ready: auth.ready
 	};
 	const client = createApiClient({
 		baseUrl: 'http://test.local/api/v1',
@@ -103,26 +104,70 @@ describe('api client auth middleware', () => {
 	});
 
 	it('retries at most once and then surfaces the 401 as ApiError', async () => {
-		const { calls, get } = setup(() => json(401, envelope('UNAUTHORIZED', 'nope')));
+		const { calls, get } = setup(() => json(401, envelope('TOKEN_EXPIRED', 'expired')));
 		const err = await get('/probe').catch((e: unknown) => e);
 		expect(err).toBeInstanceOf(ApiError);
 		expect((err as ApiError).status).toBe(401);
-		expect((err as ApiError).code).toBe('UNAUTHORIZED');
+		expect((err as ApiError).code).toBe('TOKEN_EXPIRED');
 		expect(calls).toHaveLength(2);
 	});
 
 	it('does not retry when the refresh fails', async () => {
 		const refresh = vi.fn(async () => false);
-		const { calls, get } = setup(() => json(401, envelope('UNAUTHORIZED')), { refresh });
+		const { calls, get } = setup(() => json(401, envelope('TOKEN_EXPIRED')), { refresh });
 		const err = await get('/probe').catch((e: unknown) => e);
 		expect(err).toBeInstanceOf(ApiError);
 		expect(refresh).toHaveBeenCalledTimes(1);
 		expect(calls).toHaveLength(1);
 	});
 
+	it('does not refresh or replay a 401 that is not TOKEN_EXPIRED (wrong credentials)', async () => {
+		const refresh = vi.fn(async () => true);
+		const { calls, post } = setup(() => json(401, envelope('UNAUTHORIZED', 'Wrong password')), {
+			refresh
+		});
+		const err = (await post('/auth/login', { password: 'x' }).catch((e: unknown) => e)) as ApiError;
+		expect(err.code).toBe('UNAUTHORIZED');
+		expect(refresh).not.toHaveBeenCalled();
+		expect(calls).toHaveLength(1);
+	});
+
+	it('does not refresh when the request carried no token (anonymous)', async () => {
+		const refresh = vi.fn(async () => true);
+		const { calls, get } = setup(() => json(401, envelope('TOKEN_EXPIRED')), {
+			getAccessToken: () => null,
+			refresh
+		});
+		await get('/probe').catch(() => undefined);
+		expect(refresh).not.toHaveBeenCalled();
+		expect(calls).toHaveLength(1);
+	});
+
+	it('waits for the session to be ready before sending, except bootstrap calls', async () => {
+		let release!: () => void;
+		const gate = new Promise<void>((r) => (release = r));
+		let token: string | null = null;
+		const { calls, get, post } = setup(() => json(200, { success: true, data: null }), {
+			getAccessToken: () => token,
+			ready: () => gate
+		});
+		const pendingCall = get('/jobs');
+		await post('/auth/refresh', undefined);
+		await get('/auth/me');
+		await new Promise((r) => setTimeout(r, 5));
+		expect(calls.map((c) => new URL(c.url).pathname)).toEqual([
+			'/api/v1/auth/refresh',
+			'/api/v1/auth/me'
+		]);
+		token = 'restored';
+		release();
+		await pendingCall;
+		expect(calls[2].headers.get('Authorization')).toBe('Bearer restored');
+	});
+
 	it('never tries to refresh a 401 from /auth/refresh itself', async () => {
 		const refresh = vi.fn(async () => true);
-		const { calls, post } = setup(() => json(401, envelope('UNAUTHORIZED')), { refresh });
+		const { calls, post } = setup(() => json(401, envelope('TOKEN_EXPIRED')), { refresh });
 		await post('/auth/refresh', undefined).catch(() => undefined);
 		expect(refresh).not.toHaveBeenCalled();
 		expect(calls).toHaveLength(1);

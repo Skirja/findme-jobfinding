@@ -25,6 +25,30 @@ describe('applyValidationErrors', () => {
 		expect(form.errors._errors).toEqual(['Gone']);
 	});
 
+	it('maps dotted and indexed paths onto nested fields', () => {
+		const nested = z.object({
+			salary_range: z.object({ min: z.number(), max: z.number() }),
+			educations: z.array(z.object({ school: z.string() }))
+		});
+		const form = defaults(
+			{ salary_range: { min: 0, max: 0 }, educations: [{ school: '' }] },
+			zod4(nested)
+		);
+		applyValidationErrors(form, [
+			{ field: 'salary_range.min', code: 'range', message: 'Min must not exceed max' },
+			{ field: 'educations[0].school', code: 'required', message: 'Required' }
+		]);
+		expect(form.errors.salary_range?.min).toEqual(['Min must not exceed max']);
+		expect(form.errors.educations?.[0]?.school).toEqual(['Required']);
+		expect(form.errors._errors).toBeUndefined();
+	});
+
+	it('does not treat inherited object keys as form fields', () => {
+		const form = defaults(zod4(schema));
+		applyValidationErrors(form, [{ field: 'constructor', code: 'x', message: 'Odd field' }]);
+		expect(form.errors._errors).toEqual(['Odd field']);
+	});
+
 	it('is a no-op for an empty list', () => {
 		const form = defaults(zod4(schema));
 		applyValidationErrors(form, []);

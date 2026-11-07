@@ -2,11 +2,7 @@
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
     "gen": { "dependsOn": ["^gen"], "cache": false },
-    "build": {
-      "dependsOn": ["^build", "gen"],
-      "outputs": ["bin/**", "build/**"],
-      "env": ["FINDME_WEB_ORIGIN"]
-    },
+    "build": { "dependsOn": ["^build", "gen"], "outputs": ["bin/**", "build/**"] },
     "dev": { "dependsOn": ["gen"], "cache": false, "persistent": true },
     "test": { "dependsOn": ["gen"] },
     "lint": { "dependsOn": ["gen"] },

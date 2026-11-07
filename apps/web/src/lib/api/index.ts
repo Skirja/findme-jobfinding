@@ -5,7 +5,8 @@ import { createApiClient } from './client';
 export const api = createApiClient({
 	auth: {
 		getAccessToken: () => session.accessToken,
-		refresh: () => session.refresh()
+		refresh: () => session.refresh(),
+		ready: () => session.ready()
 	}
 });
 

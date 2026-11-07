@@ -20,12 +20,10 @@
 	<h1 class="text-4xl font-extrabold tracking-tight">{m.help_title()}</h1>
 	<div class="flex flex-col divide-y rounded-xl border">
 		{#each faqs as faq (faq.q)}
-			<details class="group p-5">
-				<summary class="cursor-pointer list-none font-semibold marker:hidden">
-					<h2 class="inline">{faq.q()}</h2>
-				</summary>
-				<p class="mt-3 text-muted-foreground">{faq.a()}</p>
-			</details>
+			<section class="flex flex-col gap-2 p-5">
+				<h2 class="font-semibold">{faq.q()}</h2>
+				<p class="text-muted-foreground">{faq.a()}</p>
+			</section>
 		{/each}
 	</div>
 </div>
