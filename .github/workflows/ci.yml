@@ -89,6 +89,17 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium (Vitest browser mode)
         run: pnpm --filter @findme/web exec playwright install --with-deps chromium
+      # turbo runs vet, race tests and builds of the 10 Go modules in
+      # parallel processes, and each process compiles the shared
+      # dependencies (grpc, pgx, nats, aws, testcontainers) again when the
+      # cache is cold. One go command over every module compiles each
+      # package once; the turbo tasks then hit the build cache.
+      - name: Warm the Go build cache
+        run: |
+          pkgs=$(go list -m -f '{{.Path}}/...')
+          go build $pkgs
+          go vet $pkgs
+          go test -race -run '^$' $pkgs > /dev/null
       - name: Lint, typecheck, test and build (affected)
         run: pnpm exec turbo run lint typecheck test build --affected
 
