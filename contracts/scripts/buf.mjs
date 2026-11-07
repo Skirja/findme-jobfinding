@@ -23,10 +23,13 @@ if (!hasProtoFiles(PROTO_DIR)) {
 	process.exit(0);
 }
 
-// `breaking` compares with main; until main has a .proto there is nothing to
-// break (buf fails on an empty module), so the first proto PR skips it.
+// `breaking` compares with a git ref: main by default, or the `ref=` given in
+// --against (CI passes the commit before the push). Until that ref has a
+// .proto there is nothing to break (buf fails on an empty module), so the
+// first proto change skips it.
 if (args[0] === 'breaking') {
-	const tree = spawnSync('git', ['ls-tree', '-r', '--name-only', 'main', '--', 'contracts/proto'], {
+	const ref = args.join(' ').match(/[#,]ref=([^,"\s]+)/)?.[1] ?? 'main';
+	const tree = spawnSync('git', ['ls-tree', '-r', '--name-only', ref, '--', 'contracts/proto'], {
 		cwd: '..',
 		encoding: 'utf8'
 	});
@@ -35,7 +38,7 @@ if (args[0] === 'breaking') {
 		process.exit(tree.status ?? 1);
 	}
 	if (!tree.stdout.split('\n').some((path) => path.endsWith('.proto'))) {
-		console.log('buf breaking: main has no .proto files yet, skipping');
+		console.log(`buf breaking: ${ref} has no .proto files yet, skipping`);
 		process.exit(0);
 	}
 }

@@ -114,16 +114,17 @@
 ### Bucket Garage
 - `findme-resumes`, `findme-media`, `findme-chat`, `findme-video`. Key dev diimpor lewat admin API v2.
 
-### CI mode hemat
-- Satu job `ci`, yang juga memuat langkah kontrak.
-- Langkah integrasi aktif kalau ada file bertag `integration`.
-- Trivy jalan kalau ada Dockerfile.
-- `e2e` hanya untuk PR berlabel `e2e` atau run manual (dengan `FINDME_UPSTREAM=docker`).
-- `security` mingguan atau manual.
-- Skip untuk `**/*.md`, `ai_docs/**` dan PR draft.
+### CI (keputusan owner 2026-11-07: tidak jalan di PR)
+- CI **tidak** jalan di pull request. CI hanya jalan saat push ke `main` (setelah merge) dan saat run manual (`workflow_dispatch`).
+- Satu job `ci`. Langkah integrasi aktif kalau ada file bertag `integration`, dan Trivy aktif kalau ada Dockerfile.
+- `buf breaking` membandingkan dengan commit sebelum push (`github.event.before`).
+- `e2e` hanya jalan lewat run manual. `security` jalan mingguan atau manual.
+- Skip untuk `**/*.md` dan `ai_docs/**`. Timeout `ci` 45 menit.
+- CI dibuat lebih cepat dengan dua langkah: tool codegen di-build sekali sebelum `pnpm gen`, dan cache build Go dipanaskan sekali sebelum task turbo.
+- Gerbang sebelum merge adalah verifikasi lokal (termasuk tes integrasi). Kalau `main` merah, langsung perbaiki lewat PR lanjutan.
 
 ### Alur kerja
-- **Git:** commit sambil jalan, tanya owner sebelum push atau buka PR, satu PR per slice, pantau CI sampai hijau.
+- **Git:** commit sambil jalan, tanya owner sebelum push atau buka PR, satu PR per slice. CI tidak dipantau di PR; CI dicek di `main` setelah merge.
 - **Dependency:** tanpa bot update dependency; versi dinaikkan dengan sengaja.
 - **Bahasa:** balas owner dalam Bahasa Indonesia.
 - **Penutupan slice:** jalankan steps-done sebelum PR.

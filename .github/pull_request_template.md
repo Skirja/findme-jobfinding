@@ -26,7 +26,7 @@
 - [ ] Authorization is verified for every role, including access to other users' or organizations' resources (IDOR).
 - [ ] The migration Up and Down sections work, sqlc is regenerated and seeds are added.
 - [ ] The UI covers loading, empty, error, validation, permission, success, mobile and `id`/`en`.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` and the slice's e2e tests are green locally, and CI is green.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`, the integration tests and the slice's e2e tests are green locally (CI runs on `main` after the merge).
 - [ ] There are no TODO/FIXME markers, placeholders, commented-out code or `console.log`/debug prints in shipped code.
 - [ ] TRACEABILITY.md statuses and TODO.md checkboxes are updated, and the docs are in sync.
 - [ ] steps-done has been run (`ai_docs/steps_done/`, `CURRENT_STATE.md`).
