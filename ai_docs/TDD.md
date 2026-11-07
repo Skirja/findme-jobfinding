@@ -99,7 +99,7 @@ Everything is served from **one origin**. The browser loads static files from `/
 
 Only services that **provide** gRPC RPCs expose a gRPC port. gRPC ports are reachable on the internal Docker network only and are never routed by Traefik.
 
-Each service also exposes `GET /healthz` (liveness) and `GET /readyz` (readiness: DB, NATS and Redis reachable) on its HTTP port. These paths are not routed publicly.
+Each service also exposes `GET /healthz` (liveness) and `GET /readyz` (readiness) on its HTTP port. `/readyz` checks only the dependencies the service actually uses: Postgres and Redis for every service, plus NATS for every service except Admin (which neither produces nor consumes events). These paths are not routed publicly. The shared entrypoint `go-kit/service` gives every binary the subcommands `serve`, `migrate up|down|status`, `seed` and `healthcheck`, and `service.Run` holds the common wiring (Postgres, Redis, NATS streams, outbox dispatcher, processed_events retention, HTTP, gRPC). A service passes a `service.Spec`; slices add gRPC services and consumers through its `Setup` hook.
 
 ### 3.1 Internal layout of a service
 
@@ -147,7 +147,7 @@ Rules:
 | Browser → service | REST/JSON over HTTPS via Traefik | `contracts/openapi` | none (public) or Bearer access JWT |
 | Browser → Chat realtime | WebSocket `/ws` via Traefik | `contracts/websocket/v1` | one-time ticket |
 | Service → service (sync) | gRPC (HTTP/2, internal network) | `contracts/proto` | service token + caller allowlist ([ADR-0006](adr/0006-grpc-with-buf.md)) |
-| Service → service (async) | NATS JetStream, CloudEvents JSON | `contracts/events` | NATS user per service |
+| Service → service (async) | NATS JetStream, CloudEvents JSON | `contracts/events` | NATS user per service, with per-subject publish permissions (`infra/nats/nats.conf`, §4.3) |
 | Xendit → Payment | HTTPS webhook `/webhooks/xendit` | `contracts/openapi/payment.yaml` | `x-callback-token` + `webhook-id` |
 
 ### 4.2 gRPC (synchronous)
@@ -181,14 +181,17 @@ This table is an **allowlist**. A provider rejects any caller/RPC pair that is n
 
 Every RPC carries the actor/resource context declared in its `.proto` (for example `actor_user_id`, `organization_id`). The provider still runs its own ownership and permission checks. Deadlines are mandatory: the default is 2 s, set by the caller. Retries are only allowed for idempotent RPCs.
 
+**Service tokens (owner decision 2026-11-07).** A caller sends its own token from `FINDME_<SVC>_SERVICE_TOKEN`. A provider reads `FINDME_<SVC>_GRPC_CALLER_TOKENS="caller:token,..."`, maps the presented token to a caller name with a constant-time comparison, and then checks the per-RPC allowlist kept in code (`grpcAllowlist` in `cmd/<svc>`). The variable is per service rather than one shared `FINDME_SERVICE_TOKEN`, because natively run services (`pnpm dev`) share one environment. Clients dial `FINDME_<SVC>_GRPC_ADDR`; providers listen on `FINDME_<SVC>_GRPC_PORT`. Implemented by `go-kit/grpcx`: unary **and** streaming RPCs pass through the same recover → authenticate → allowlist → log chain (rejected calls are logged at warn, tokens never), and the client propagates `x-request-id` and `traceparent`.
+
 Chat, AI and Admin **provide** no gRPC API; they are clients only. Admin builds its dashboard and `platform_stats` from the `GetDailyStats` RPCs and never reads other schemas.
 
 ### 4.3 Events (asynchronous)
 
-- **Broker:** NATS JetStream. One stream per producing service (`FINDME_AUTH`, `FINDME_USER`, `FINDME_JOB`, `FINDME_PAYMENT`, `FINDME_AI`, `FINDME_CHAT`), with subjects `findme.<aggregate>.<action>.v1`.
+- **Broker:** NATS JetStream. One stream per producing service (`FINDME_AUTH`, `FINDME_USER`, `FINDME_JOB`, `FINDME_PAYMENT`, `FINDME_AI`, `FINDME_CHAT`), with subjects `findme.<aggregate>.<action>.v1`. The producer creates its stream at startup, idempotently (`CreateOrUpdateStream`): file storage, 1 replica, `max_age` 7 days, duplicate window 2 minutes. Streams list exact subjects where aggregates are shared (`FINDME_AUTH` holds `findme.auth.>`, `findme.user.registered.v1` and `findme.user.deleted.v1`; `FINDME_USER` holds `findme.user.skill_profile_updated.v1`) so no two streams overlap.
 - **Envelope:** CloudEvents 1.0 structured JSON. `id` is a UUIDv7 that stays stable across retries, `source` is `findme/<service>`, `type` equals the subject, and `data` is validated against JSON Schema 2020-12 in `contracts/events`.
 - **Publishing:** always through the **transactional outbox**. The domain change and the `<schema>.outbox_events` row are written in the same DB transaction. A dispatcher goroutine publishes with `Nats-Msg-Id = event id` (JetStream deduplication) and marks the row sent.
-- **Consuming:** durable pull consumers with explicit ack. Handlers are idempotent through `<schema>.processed_events (event_id PK)`, inserted in the same transaction as the side effect. A message goes to the dead-letter subject `findme.dlq.<consumer>` after the configured max deliveries.
+- **Consuming:** durable pull consumers named `<svc>-<purpose>` with explicit ack, `AckWait` 30 s and a budget of 5 deliveries. The budget is enforced by `go-kit/natsx`, not by the server (the server-side consumer has no `MaxDeliver` limit), so a message whose dead-lettering fails is retried instead of dropped. A panicking handler is recovered, its transaction rolled back, and the delivery counted as a failure. Handlers are idempotent through `<schema>.processed_events` (PK `(consumer, event_id)`, ERD §13.2), inserted in the same transaction as the side effect. A failed delivery is redelivered after 1 s, 5 s, 30 s and 2 min; after the 5th delivery, or at once for an undecodable/permanent failure, the message goes to the dead-letter subject `findme.dlq.<consumer>` in the shared stream `FINDME_DLQ` (`max_age` 14 days, created by every consuming service). Implemented by `go-kit/outbox` and `go-kit/natsx` (owner decision 2026-11-07).
+- **NATS users:** one per service except Admin. A producer may publish only its own subjects and manage only its own stream. A consumer may create, inspect, pull from and ack consumers only on the streams of its consume catalog (the table below), create `FINDME_DLQ` and publish to `findme.dlq.>`. Nobody may delete streams or consumers. Everyone receives replies on `_INBOX.>`. Passwords: `FINDME_NATS_<SVC>_PASSWORD`. Granularity is per stream: NATS wildcards match whole tokens, so a durable-name prefix cannot be enforced.
 
 | Subject | Producer | Consumers |
 |---|---|---|
@@ -523,11 +526,13 @@ The baseline below was verified against official release sources on **2026-11-06
 | Go | buf CLI | v1.75.x | `buf.gen.yaml` v2; Protobuf Edition 2024 |
 | Go | protobuf-go · grpc-go | v1.36.x · v1.85.x | |
 | Go | nats.go | v1.55.x | `jetstream` package |
-| Go | pgx · sqlc · goose | v5.11.x · v1.31.x · v3.29.x | |
+| Go | pgx · sqlc · goose | v5.12.x · v1.31.x · v3.29.x | goose is also a library dependency of `go-kit/service` (Provider API) |
 | Go | coder/websocket | v1.8.x | |
 | Go | go-redis | v9 | against Valkey |
 | Go | aws-sdk-go-v2 (s3) | latest | Garage, path-style |
-| Go | testcontainers-go · testify | v0.45.x · v1 | |
+| Go | testcontainers-go · testify | v0.45.x · v1 | modules postgres, nats, valkey; Garage runs as a generic container |
+| Go | golang-jwt/jwt | v5.3.x | RS256 verification in `go-kit/authjwt` (added in F2, justified in the PR) |
+| Go | google/uuid | v1.6.x | UUIDv7 event IDs and object keys |
 | Go | golangci-lint | v2.15.x | config `version: "2"` |
 | Go | OpenTelemetry Go (optional) | v1.47.x | |
 | Infra | PostgreSQL | 18.x (`postgres:18`) | `uuidv7()` |
@@ -658,7 +663,7 @@ In dev, Traefik uses its **file provider** (`infra/traefik/dynamic/*.yml`). Upst
 | `PathPrefix(/api/v1/notifications)` | notification:8008 | ratelimit-ip, headers |
 | everything else | web | headers, compress |
 
-This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authoritative.
+This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authoritative. It is implemented in `infra/traefik/dynamic/routes.yml`, a Go template that targets `host.docker.internal` when `FINDME_UPSTREAM=host` (`pnpm dev`) and the service containers when `FINDME_UPSTREAM=docker` (`pnpm dev:docker`). Middleware values (assumption recorded in F2, no figure exists elsewhere): `ratelimit-ip` average 300 req/min per IP with burst 100; `body-limit` 1 MiB (JSON only, uploads use presigned URLs); `headers` sets `nosniff`, frame deny and `strict-origin-when-cross-origin` (HSTS comes with TLS in production); `compress` with defaults.
 
 ---
 
@@ -667,7 +672,7 @@ This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authori
 | Level | Tooling | Scope | Where |
 |---|---|---|---|
 | Unit (Go) | `testing` + testify | domain + app use cases with fake ports | `services/*/internal/**/*_test.go` |
-| Integration (Go) | testcontainers-go (Postgres 18, NATS, Redis, Garage/MinIO-compatible) | sqlc queries, migrations up/down, outbox/inbox, consumers | `services/*/internal/adapter/**` (`//go:build integration`) |
+| Integration (Go) | testcontainers-go via `go-kit/testkit` (Postgres 18, NATS, Valkey, Garage) | sqlc queries, migrations up/down, outbox/inbox, consumers | `services/*/internal/adapter/**` (`//go:build integration`) |
 | API contract | real HTTP server + kin-openapi response validation | every endpoint, auth matrix, error envelopes | `services/*/test/api` |
 | gRPC contract | bufconn in-process server | allowlist outcomes, happy/error paths | `services/*/test/grpc` |
 | Event contract | JSON Schema validation of produced/consumed CloudEvents | each event producer + consumer | `services/*/test/events` |
@@ -682,19 +687,19 @@ Test IDs follow `TC-<DOMAIN>-<FR number>` (for example `TC-AUTH-101`) and appear
 
 ## 14. CI/CD ([ADR-0017](adr/0017-github-actions-ci-cd.md))
 
-### 14.1 `ci.yml` — on pull request and push to `main` (economy mode)
+### 14.1 `ci.yml` — on push to `main` (economy mode)
 
-The repository is private, so CI minutes are budgeted. One runner does all the per-change checks, and the expensive suites run only when they are worth it. Documentation-only changes (`**/*.md`, `ai_docs/**`) and draft PRs do not run CI.
+The repository is private, so CI minutes are budgeted. One runner does all the per-change checks, and the expensive suites run only when they are worth it. **CI does not run on pull requests** (owner decision 2026-11-07): a PR is merged after local verification, and CI runs on the resulting push to `main` and on manual runs. Documentation-only changes (`**/*.md`, `ai_docs/**`) do not run CI.
 
 | Job | Steps | Runs when |
 |---|---|---|
-| `ci` | checkout (fetch-depth 0), then:<br>• contracts: `buf lint`, `buf breaking --against .git#branch=main`, Redocly lint of OpenAPI, JSON Schema meta-validation, `pnpm gen` and **fail if generated code differs**<br>• `turbo run lint typecheck test build --affected` (ESLint, svelte-check, golangci-lint, go vet, Go `-race`, Vitest)<br>• Go integration tests with testcontainers, once tests tagged `integration` exist<br>• docker build of the images (no push) and Trivy scan, once Dockerfiles exist<br>• `pnpm audit --prod`, secret scan (gitleaks) | every PR update and push to `main` |
-| `e2e` | `docker compose --profile all up -d --wait`, `pnpm db:reset`, Playwright; upload report and traces on failure | after `ci`, only on a PR labelled `e2e` or a manual run |
+| `ci` | checkout (fetch-depth 0), then:<br>• contracts: `buf lint`, `buf breaking` against the commit before the push (`github.event.before`), Redocly lint of OpenAPI, JSON Schema meta-validation, `pnpm gen` and **fail if generated code differs**<br>• `turbo run lint typecheck test build --affected` (ESLint, svelte-check, golangci-lint, go vet, Go `-race`, Vitest)<br>• Go integration tests with testcontainers, once tests tagged `integration` exist<br>• docker build of the images (no push) and Trivy scan, once Dockerfiles exist<br>• `pnpm audit --prod`, secret scan (gitleaks) | every push to `main`, or manually |
+| `e2e` | `docker compose --profile all up -d --wait`, `pnpm db:reset`, Playwright; upload report and traces on failure | after `ci`, only on a manual run (`workflow_dispatch`) |
 | `security` | `govulncheck ./...` per module | weekly schedule or manually |
 
 Caching: the pnpm store via `actions/setup-node` cache, the Go build/mod cache via `actions/setup-go`, the Turborepo cache in `.turbo` via `actions/cache`, and Playwright browsers via `actions/cache`.
 
-Branch protection on `main`: `ci` green, one review, linear history. Label a PR `e2e` before merging when it changes a user journey.
+There is no required CI check on pull requests. When a slice changes a user journey, run the workflow manually (which includes `e2e`) after the merge. A red run on `main` is fixed immediately in a follow-up PR.
 
 ### 14.2 `release.yml` — on tag `v*.*.*`
 
@@ -732,7 +737,7 @@ Deployment is the **last** work slice. CI and release exist from F0 onward.
 
 ## 17. Configuration
 
-All configuration comes from env vars, parsed and validated at startup (the service fails fast on invalid config). The naming pattern is `FINDME_<SERVICE>_<KEY>` for service-specific values and `FINDME_<KEY>` for shared ones. The full list is in `.env.example`. Examples: `FINDME_DATABASE_URL`, `FINDME_NATS_URL`, `FINDME_REDIS_URL`, `FINDME_S3_ENDPOINT`, `FINDME_AUTH_JWT_PRIVATE_KEY_PATH`, `FINDME_JWKS_URL`, `FINDME_SERVICE_TOKEN`, `FINDME_PAYMENT_XENDIT_SECRET_KEY`, `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN`, `FINDME_NOTIFICATION_BREVO_API_KEY`, `FINDME_AI_BASE_URL`, `FINDME_AI_API_KEY`, `FINDME_AI_MODEL`.
+All configuration comes from env vars, parsed and validated at startup (the service fails fast on invalid config). The naming pattern is `FINDME_<SERVICE>_<KEY>` for service-specific values and `FINDME_<KEY>` for shared ones. The full list is in `.env.example`. Each service connects to Postgres as its own role through `FINDME_<SVC>_DATABASE_URL`; the superuser `FINDME_DATABASE_URL` is used only by dev tooling (`pnpm db:reset`). In a repository checkout the services also read the root `.env` without overriding variables already set; with no `.env` nothing is loaded and missing settings fail fast. Containers get their environment from compose. Examples: `FINDME_<SVC>_DATABASE_URL`, `FINDME_NATS_URL`, `FINDME_NATS_<SVC>_PASSWORD`, `FINDME_REDIS_URL`, `FINDME_S3_ENDPOINT`, `FINDME_AUTH_JWT_PRIVATE_KEY_PATH`, `FINDME_JWKS_URL`, `FINDME_<SVC>_SERVICE_TOKEN`, `FINDME_<SVC>_GRPC_PORT`, `FINDME_<SVC>_GRPC_CALLER_TOKENS`, `FINDME_LOG_LEVEL`, `FINDME_PAYMENT_XENDIT_SECRET_KEY`, `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN`, `FINDME_NOTIFICATION_BREVO_API_KEY`, `FINDME_AI_BASE_URL`, `FINDME_AI_API_KEY`, `FINDME_AI_MODEL`.
 
 ---
 

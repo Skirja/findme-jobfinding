@@ -2767,7 +2767,7 @@ The allowed-caller column is an allowlist enforced by the provider. Each request
 | Malformed context | `InvalidArgument` |
 | Resource the caller may know about does not exist | `NotFound` |
 
-The transport workload-identity mechanism (for example mTLS workload certificates or signed service tokens) is specified in `ai_docs/TDD.md`.
+The transport identity is a per-service bearer token: the caller sends `FINDME_<SVC>_SERVICE_TOKEN` as `authorization: Bearer <token>` metadata and the provider maps it to a caller through `FINDME_<SVC>_GRPC_CALLER_TOKENS` before applying the allowlist (TDD §4.2, ADR-0006).
 
 ### 13.2 RPC catalog
 

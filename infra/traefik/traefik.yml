@@ -1,5 +1,5 @@
 # FINDME Traefik static configuration (dev). Routes live in dynamic/*.yml
-# (file provider) and are added in slice F2 (TDD §12.4).
+# (file provider, Go-templated by FINDME_UPSTREAM; TDD §12.4).
 entryPoints:
   web:
     address: ":8080"

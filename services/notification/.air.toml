@@ -6,7 +6,7 @@ testdata_dir = "testdata"
 tmp_dir = "tmp"
 
 [build]
-  args_bin = []
+  args_bin = ["serve"]
   bin = "./tmp/notification"
   cmd = "go build -o ./tmp/notification ./cmd/notification"
   delay = 1000
@@ -33,7 +33,7 @@ tmp_dir = "tmp"
   stop_on_error = false
 
   [build.windows]
-    args_bin = []
+    args_bin = ["serve"]
     bin = "tmp\\notification.exe"
     cmd = "go build -o ./tmp/notification.exe ./cmd/notification"
     entrypoint = ["tmp\\notification.exe"]

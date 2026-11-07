@@ -1,6 +1,11 @@
 # FINDME local development stack (TDD §12.3).
 #   pnpm infra:up     -> profile "infra": postgres, valkey, nats, garage (+ init), traefik, mailpit
-#   pnpm dev:docker   -> profile "all": infra + service and web images (added in F2/F3)
+#   pnpm dev:docker   -> profile "all": infra + the 8 service images (web image in F3),
+#                        with FINDME_UPSTREAM=docker so Traefik routes to containers
+#   profile "services" -> only the service images, against infra already
+#                        started with `pnpm infra:up` (infra dependencies are
+#                        `required: false`, so they are waited for only when
+#                        they are part of the same project run)
 # Values come from .env when present; the defaults below are dev-only.
 name: findme
 
@@ -13,6 +18,15 @@ x-db-role-passwords: &db-role-passwords
   FINDME_DB_AI_PASSWORD: ${FINDME_DB_AI_PASSWORD:-findme_ai_dev}
   FINDME_DB_ADMIN_PASSWORD: ${FINDME_DB_ADMIN_PASSWORD:-findme_admin_dev}
   FINDME_DB_NOTIFICATION_PASSWORD: ${FINDME_DB_NOTIFICATION_PASSWORD:-findme_notification_dev}
+
+x-nats-passwords: &nats-passwords
+  FINDME_NATS_AUTH_PASSWORD: ${FINDME_NATS_AUTH_PASSWORD:-nats_auth_dev}
+  FINDME_NATS_USER_PASSWORD: ${FINDME_NATS_USER_PASSWORD:-nats_user_dev}
+  FINDME_NATS_JOB_PASSWORD: ${FINDME_NATS_JOB_PASSWORD:-nats_job_dev}
+  FINDME_NATS_CHAT_PASSWORD: ${FINDME_NATS_CHAT_PASSWORD:-nats_chat_dev}
+  FINDME_NATS_PAYMENT_PASSWORD: ${FINDME_NATS_PAYMENT_PASSWORD:-nats_payment_dev}
+  FINDME_NATS_AI_PASSWORD: ${FINDME_NATS_AI_PASSWORD:-nats_ai_dev}
+  FINDME_NATS_NOTIFICATION_PASSWORD: ${FINDME_NATS_NOTIFICATION_PASSWORD:-nats_notification_dev}
 
 x-garage-secrets: &garage-secrets
   GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0d8e6c2f4b1a39577e2c5d9f8a1b3c4d6e7f8091a2b3c4d5e6f708192a3b4c5d}
@@ -58,6 +72,8 @@ services:
     image: nats:2.15-alpine
     profiles: [infra, all]
     command: ["-c", "/etc/nats/nats.conf"]
+    environment:
+      <<: *nats-passwords
     ports:
       - "4222:4222"
       - "8222:8222"
@@ -141,6 +157,425 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Services (profile "services"/"all"). Each has a one-shot <svc>-migrate job
+  # that must finish before the service starts (TDD §15). Build context is the
+  # repository root.
+  # ---------------------------------------------------------------------------
+
+  auth-migrate:
+    image: findme-auth:dev
+    build: &build-auth
+      context: .
+      dockerfile: services/auth/Dockerfile
+    profiles: [services, all]
+    command: ["migrate", "up"]
+    environment:
+      FINDME_AUTH_DATABASE_URL: postgres://findme_auth:${FINDME_DB_AUTH_PASSWORD:-findme_auth_dev}@postgres:5432/findme?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+
+  auth:
+    image: findme-auth:dev
+    build: *build-auth
+    profiles: [services, all]
+    command: ["serve"]
+    environment:
+      FINDME_AUTH_DATABASE_URL: postgres://findme_auth:${FINDME_DB_AUTH_PASSWORD:-findme_auth_dev}@postgres:5432/findme?sslmode=disable
+      FINDME_REDIS_URL: redis://valkey:6379/0
+      FINDME_LOG_LEVEL: ${FINDME_LOG_LEVEL:-info}
+      FINDME_AUTH_SERVICE_TOKEN: ${FINDME_AUTH_SERVICE_TOKEN:-dev-auth-service-token}
+      FINDME_NATS_URL: nats://nats:4222
+      FINDME_NATS_AUTH_PASSWORD: ${FINDME_NATS_AUTH_PASSWORD:-nats_auth_dev}
+      FINDME_AUTH_GRPC_CALLER_TOKENS: ${FINDME_AUTH_GRPC_CALLER_TOKENS:-admin:dev-admin-service-token}
+    ports: ["8001:8001"]
+    expose: ["9001"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      valkey:
+        condition: service_healthy
+        required: false
+      nats:
+        condition: service_healthy
+        required: false
+      auth-migrate:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/auth
+          ignore: [bin/, tmp/]
+        - action: rebuild
+          path: ./packages/go-kit
+    restart: unless-stopped
+
+  user-migrate:
+    image: findme-user:dev
+    build: &build-user
+      context: .
+      dockerfile: services/user/Dockerfile
+    profiles: [services, all]
+    command: ["migrate", "up"]
+    environment:
+      FINDME_USER_DATABASE_URL: postgres://findme_user:${FINDME_DB_USER_PASSWORD:-findme_user_dev}@postgres:5432/findme?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+
+  user:
+    image: findme-user:dev
+    build: *build-user
+    profiles: [services, all]
+    command: ["serve"]
+    environment:
+      FINDME_USER_DATABASE_URL: postgres://findme_user:${FINDME_DB_USER_PASSWORD:-findme_user_dev}@postgres:5432/findme?sslmode=disable
+      FINDME_REDIS_URL: redis://valkey:6379/0
+      FINDME_LOG_LEVEL: ${FINDME_LOG_LEVEL:-info}
+      FINDME_USER_SERVICE_TOKEN: ${FINDME_USER_SERVICE_TOKEN:-dev-user-service-token}
+      FINDME_NATS_URL: nats://nats:4222
+      FINDME_NATS_USER_PASSWORD: ${FINDME_NATS_USER_PASSWORD:-nats_user_dev}
+      FINDME_USER_GRPC_CALLER_TOKENS: ${FINDME_USER_GRPC_CALLER_TOKENS:-job:dev-job-service-token,ai:dev-ai-service-token,chat:dev-chat-service-token}
+    ports: ["8002:8002"]
+    expose: ["9002"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      valkey:
+        condition: service_healthy
+        required: false
+      nats:
+        condition: service_healthy
+        required: false
+      user-migrate:
+        condition: service_completed_successfully
+      # Uses object storage: the buckets must exist (ADR-0012).
+      garage-init:
+        condition: service_completed_successfully
+        required: false
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/user
+          ignore: [bin/, tmp/]
+        - action: rebuild
+          path: ./packages/go-kit
+    restart: unless-stopped
+
+  job-migrate:
+    image: findme-job:dev
+    build: &build-job
+      context: .
+      dockerfile: services/job/Dockerfile
+    profiles: [services, all]
+    command: ["migrate", "up"]
+    environment:
+      FINDME_JOB_DATABASE_URL: postgres://findme_job:${FINDME_DB_JOB_PASSWORD:-findme_job_dev}@postgres:5432/findme?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+
+  job:
+    image: findme-job:dev
+    build: *build-job
+    profiles: [services, all]
+    command: ["serve"]
+    environment:
+      FINDME_JOB_DATABASE_URL: postgres://findme_job:${FINDME_DB_JOB_PASSWORD:-findme_job_dev}@postgres:5432/findme?sslmode=disable
+      FINDME_REDIS_URL: redis://valkey:6379/0
+      FINDME_LOG_LEVEL: ${FINDME_LOG_LEVEL:-info}
+      FINDME_JOB_SERVICE_TOKEN: ${FINDME_JOB_SERVICE_TOKEN:-dev-job-service-token}
+      FINDME_NATS_URL: nats://nats:4222
+      FINDME_NATS_JOB_PASSWORD: ${FINDME_NATS_JOB_PASSWORD:-nats_job_dev}
+      FINDME_JOB_GRPC_CALLER_TOKENS: ${FINDME_JOB_GRPC_CALLER_TOKENS:-ai:dev-ai-service-token,chat:dev-chat-service-token,payment:dev-payment-service-token,admin:dev-admin-service-token}
+    ports: ["8003:8003"]
+    expose: ["9003"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      valkey:
+        condition: service_healthy
+        required: false
+      nats:
+        condition: service_healthy
+        required: false
+      job-migrate:
+        condition: service_completed_successfully
+      # Uses object storage: the buckets must exist (ADR-0012).
+      garage-init:
+        condition: service_completed_successfully
+        required: false
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/job
+          ignore: [bin/, tmp/]
+        - action: rebuild
+          path: ./packages/go-kit
+    restart: unless-stopped
+
+  chat-migrate:
+    image: findme-chat:dev
+    build: &build-chat
+      context: .
+      dockerfile: services/chat/Dockerfile
+    profiles: [services, all]
+    command: ["migrate", "up"]
+    environment:
+      FINDME_CHAT_DATABASE_URL: postgres://findme_chat:${FINDME_DB_CHAT_PASSWORD:-findme_chat_dev}@postgres:5432/findme?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+
+  chat:
+    image: findme-chat:dev
+    build: *build-chat
+    profiles: [services, all]
+    command: ["serve"]
+    environment:
+      FINDME_CHAT_DATABASE_URL: postgres://findme_chat:${FINDME_DB_CHAT_PASSWORD:-findme_chat_dev}@postgres:5432/findme?sslmode=disable
+      FINDME_REDIS_URL: redis://valkey:6379/0
+      FINDME_LOG_LEVEL: ${FINDME_LOG_LEVEL:-info}
+      FINDME_CHAT_SERVICE_TOKEN: ${FINDME_CHAT_SERVICE_TOKEN:-dev-chat-service-token}
+      FINDME_NATS_URL: nats://nats:4222
+      FINDME_NATS_CHAT_PASSWORD: ${FINDME_NATS_CHAT_PASSWORD:-nats_chat_dev}
+    ports: ["8004:8004"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      valkey:
+        condition: service_healthy
+        required: false
+      nats:
+        condition: service_healthy
+        required: false
+      chat-migrate:
+        condition: service_completed_successfully
+      # Uses object storage: the buckets must exist (ADR-0012).
+      garage-init:
+        condition: service_completed_successfully
+        required: false
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/chat
+          ignore: [bin/, tmp/]
+        - action: rebuild
+          path: ./packages/go-kit
+    restart: unless-stopped
+
+  payment-migrate:
+    image: findme-payment:dev
+    build: &build-payment
+      context: .
+      dockerfile: services/payment/Dockerfile
+    profiles: [services, all]
+    command: ["migrate", "up"]
+    environment:
+      FINDME_PAYMENT_DATABASE_URL: postgres://findme_payment:${FINDME_DB_PAYMENT_PASSWORD:-findme_payment_dev}@postgres:5432/findme?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+
+  payment:
+    image: findme-payment:dev
+    build: *build-payment
+    profiles: [services, all]
+    command: ["serve"]
+    environment:
+      FINDME_PAYMENT_DATABASE_URL: postgres://findme_payment:${FINDME_DB_PAYMENT_PASSWORD:-findme_payment_dev}@postgres:5432/findme?sslmode=disable
+      FINDME_REDIS_URL: redis://valkey:6379/0
+      FINDME_LOG_LEVEL: ${FINDME_LOG_LEVEL:-info}
+      FINDME_PAYMENT_SERVICE_TOKEN: ${FINDME_PAYMENT_SERVICE_TOKEN:-dev-payment-service-token}
+      FINDME_NATS_URL: nats://nats:4222
+      FINDME_NATS_PAYMENT_PASSWORD: ${FINDME_NATS_PAYMENT_PASSWORD:-nats_payment_dev}
+      FINDME_PAYMENT_GRPC_CALLER_TOKENS: ${FINDME_PAYMENT_GRPC_CALLER_TOKENS:-job:dev-job-service-token,admin:dev-admin-service-token}
+    ports: ["8005:8005"]
+    expose: ["9005"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      valkey:
+        condition: service_healthy
+        required: false
+      nats:
+        condition: service_healthy
+        required: false
+      payment-migrate:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/payment
+          ignore: [bin/, tmp/]
+        - action: rebuild
+          path: ./packages/go-kit
+    restart: unless-stopped
+
+  ai-migrate:
+    image: findme-ai:dev
+    build: &build-ai
+      context: .
+      dockerfile: services/ai/Dockerfile
+    profiles: [services, all]
+    command: ["migrate", "up"]
+    environment:
+      FINDME_AI_DATABASE_URL: postgres://findme_ai:${FINDME_DB_AI_PASSWORD:-findme_ai_dev}@postgres:5432/findme?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+
+  ai:
+    image: findme-ai:dev
+    build: *build-ai
+    profiles: [services, all]
+    command: ["serve"]
+    environment:
+      FINDME_AI_DATABASE_URL: postgres://findme_ai:${FINDME_DB_AI_PASSWORD:-findme_ai_dev}@postgres:5432/findme?sslmode=disable
+      FINDME_REDIS_URL: redis://valkey:6379/0
+      FINDME_LOG_LEVEL: ${FINDME_LOG_LEVEL:-info}
+      FINDME_AI_SERVICE_TOKEN: ${FINDME_AI_SERVICE_TOKEN:-dev-ai-service-token}
+      FINDME_NATS_URL: nats://nats:4222
+      FINDME_NATS_AI_PASSWORD: ${FINDME_NATS_AI_PASSWORD:-nats_ai_dev}
+    ports: ["8006:8006"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      valkey:
+        condition: service_healthy
+        required: false
+      nats:
+        condition: service_healthy
+        required: false
+      ai-migrate:
+        condition: service_completed_successfully
+      # Uses object storage: the buckets must exist (ADR-0012).
+      garage-init:
+        condition: service_completed_successfully
+        required: false
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/ai
+          ignore: [bin/, tmp/]
+        - action: rebuild
+          path: ./packages/go-kit
+    restart: unless-stopped
+
+  admin-migrate:
+    image: findme-admin:dev
+    build: &build-admin
+      context: .
+      dockerfile: services/admin/Dockerfile
+    profiles: [services, all]
+    command: ["migrate", "up"]
+    environment:
+      FINDME_ADMIN_DATABASE_URL: postgres://findme_admin:${FINDME_DB_ADMIN_PASSWORD:-findme_admin_dev}@postgres:5432/findme?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+
+  admin:
+    image: findme-admin:dev
+    build: *build-admin
+    profiles: [services, all]
+    command: ["serve"]
+    environment:
+      FINDME_ADMIN_DATABASE_URL: postgres://findme_admin:${FINDME_DB_ADMIN_PASSWORD:-findme_admin_dev}@postgres:5432/findme?sslmode=disable
+      FINDME_REDIS_URL: redis://valkey:6379/0
+      FINDME_LOG_LEVEL: ${FINDME_LOG_LEVEL:-info}
+      FINDME_ADMIN_SERVICE_TOKEN: ${FINDME_ADMIN_SERVICE_TOKEN:-dev-admin-service-token}
+    ports: ["8007:8007"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      valkey:
+        condition: service_healthy
+        required: false
+      admin-migrate:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/admin
+          ignore: [bin/, tmp/]
+        - action: rebuild
+          path: ./packages/go-kit
+    restart: unless-stopped
+
+  notification-migrate:
+    image: findme-notification:dev
+    build: &build-notification
+      context: .
+      dockerfile: services/notification/Dockerfile
+    profiles: [services, all]
+    command: ["migrate", "up"]
+    environment:
+      FINDME_NOTIFICATION_DATABASE_URL: postgres://findme_notification:${FINDME_DB_NOTIFICATION_PASSWORD:-findme_notification_dev}@postgres:5432/findme?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+
+  notification:
+    image: findme-notification:dev
+    build: *build-notification
+    profiles: [services, all]
+    command: ["serve"]
+    environment:
+      FINDME_NOTIFICATION_DATABASE_URL: postgres://findme_notification:${FINDME_DB_NOTIFICATION_PASSWORD:-findme_notification_dev}@postgres:5432/findme?sslmode=disable
+      FINDME_REDIS_URL: redis://valkey:6379/0
+      FINDME_LOG_LEVEL: ${FINDME_LOG_LEVEL:-info}
+      FINDME_NOTIFICATION_SERVICE_TOKEN: ${FINDME_NOTIFICATION_SERVICE_TOKEN:-dev-notification-service-token}
+      FINDME_NATS_URL: nats://nats:4222
+      FINDME_NATS_NOTIFICATION_PASSWORD: ${FINDME_NATS_NOTIFICATION_PASSWORD:-nats_notification_dev}
+      FINDME_NOTIFICATION_GRPC_CALLER_TOKENS: ${FINDME_NOTIFICATION_GRPC_CALLER_TOKENS:-auth:dev-auth-service-token,job:dev-job-service-token}
+    ports: ["8008:8008"]
+    expose: ["9008"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      valkey:
+        condition: service_healthy
+        required: false
+      nats:
+        condition: service_healthy
+        required: false
+      notification-migrate:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/notification
+          ignore: [bin/, tmp/]
+        - action: rebuild
+          path: ./packages/go-kit
     restart: unless-stopped
 
 volumes:

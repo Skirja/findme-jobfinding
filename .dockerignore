@@ -1,0 +1,17 @@
+# Build context is the repository root (TDD §15); keep it small.
+.git
+.github
+.claude
+.turbo
+**/node_modules
+**/bin
+**/tmp
+apps/web/.svelte-kit
+apps/web/build
+ai_docs
+tests
+.env
+.env.*
+!.env.example
+*.pem
+*.key

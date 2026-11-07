@@ -73,16 +73,8 @@ func FindContractsDir(start string) (string, error) {
 // ValidateEvent checks a structured-mode CloudEvent: first the envelope, then
 // its `data` against the schema selected by the event `type`.
 func (v *Validator) ValidateEvent(raw []byte) error {
-	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
-	if err != nil {
-		return fmt.Errorf("eventschema: event is not valid JSON: %w", err)
-	}
-	envelope, err := v.schema(envelopeFile)
-	if err != nil {
+	if err := v.ValidateEnvelope(raw); err != nil {
 		return err
-	}
-	if err := envelope.Validate(inst); err != nil {
-		return fmt.Errorf("eventschema: envelope: %w", err)
 	}
 
 	var head struct {
@@ -106,6 +98,23 @@ func (v *Validator) ValidateEvent(raw []byte) error {
 	}
 	if err := data.Validate(dataInst); err != nil {
 		return fmt.Errorf("eventschema: data of %s: %w", head.Type, err)
+	}
+	return nil
+}
+
+// ValidateEnvelope checks only the CloudEvent envelope, for code that builds
+// envelopes generically (go-kit/outbox) without a specific data schema.
+func (v *Validator) ValidateEnvelope(raw []byte) error {
+	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+	if err != nil {
+		return fmt.Errorf("eventschema: event is not valid JSON: %w", err)
+	}
+	envelope, err := v.schema(envelopeFile)
+	if err != nil {
+		return err
+	}
+	if err := envelope.Validate(inst); err != nil {
+		return fmt.Errorf("eventschema: envelope: %w", err)
 	}
 	return nil
 }

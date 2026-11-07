@@ -146,7 +146,7 @@ Local URLs: web http://localhost:5173 (Vite, proxies `/api` and `/ws`), gateway 
 - [ ] Authorization is verified for every role, including access to other users' or organizations' resources (IDOR).
 - [ ] The migration Up and Down sections work, sqlc is regenerated and seeds are added.
 - [ ] The UI covers loading, empty, error, validation, permission, success, mobile and `id`/`en`.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` and the slice's e2e tests are green locally, and CI is green.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`, the integration tests and the slice's e2e tests are green locally (CI runs on `main` after the merge).
 - [ ] There are no TODO/FIXME markers, placeholders, commented-out code or `console.log`/debug prints in shipped code.
 - [ ] TRACEABILITY.md statuses and TODO.md checkboxes are updated, and the docs are in sync.
 - [ ] Run steps-done skills
@@ -169,10 +169,10 @@ Report honestly. If something is not done or not verified, say exactly what and 
 - Use Conventional Commits with the slice and FR in the scope: `feat(job): S6 publish job with entitlement reservation [FR-304, FR-522]`.
 - Make small commits in workflow order: contract → tests → migration → backend → frontend.
 - Never commit to `main` directly. Never force-push shared branches. Never skip hooks.
-- **One PR per slice, opened once, at the end.** Finish the whole slice first: commit as you go on the slice branch, and do not push or open a PR halfway. Open the PR only when the slice's Definition of Done (§7) is met locally, so CI is expected to run once.
+- **One PR per slice, opened once, at the end.** Finish the whole slice first: commit as you go on the slice branch, and do not push or open a PR halfway. Open the PR only when the slice's Definition of Done (§7) is met locally.
 - **Ask the owner before opening the PR.** Report what is done and verified, then wait for an explicit go-ahead before pushing the branch and creating the PR.
-- **After the PR is open, watch CI until it finishes.** If a check fails, find the root cause, fix it in a new commit on the same branch, push, and keep watching until CI is green. Report the final result honestly.
-- CI runs `e2e` only for a PR labelled `e2e` (or a manual run). Add the label when the slice changes a user journey.
+- **CI does not run on pull requests; it runs on push to `main` (after the merge) and on manual runs.** Local verification (§3 step 7, including integration tests) is therefore the gate before merging. If CI on `main` fails, find the root cause and fix it right away in a follow-up PR. Report the result honestly.
+- `e2e` runs only on a manual run of the CI workflow. Trigger it after merging a slice that changes a user journey.
 
 ---
 

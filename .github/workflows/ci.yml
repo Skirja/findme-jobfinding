@@ -1,18 +1,15 @@
-# CI (TDD §14.1), economy mode: one runner does contracts, lint, typecheck,
-# unit tests and build for the affected workspaces only. The expensive suites
-# run only when they are worth it:
-#   - e2e:      a PR labelled "e2e", or a manual run
+# CI (TDD §14.1), economy mode. Owner decision 2026-11-07: CI runs only on
+# pushes to main (after a PR is merged) and on manual runs, never on pull
+# requests, so a PR is not held up waiting for CI. One runner does contracts,
+# lint, typecheck, unit + integration tests, image scan and build. The
+# expensive suites run only when they are worth it:
+#   - e2e:      a manual run (workflow_dispatch)
 #   - security: weekly schedule or a manual run (govulncheck per module)
 # Documentation-only changes (any Markdown file or anything under ai_docs/)
-# and draft PRs do not run CI.
+# do not run CI.
 name: CI
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
-    paths-ignore:
-      - "**/*.md"
-      - "ai_docs/**"
   push:
     branches: [main]
     paths-ignore:
@@ -28,7 +25,6 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: read # gitleaks-action lists the PR's commits
 
 env:
   TURBO_TELEMETRY_DISABLED: "1"
@@ -37,12 +33,11 @@ env:
 jobs:
   ci:
     name: ci
-    if: >-
-      github.event_name != 'schedule' &&
-      !(github.event_name == 'pull_request' && github.event.pull_request.draft) &&
-      !(github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name != 'e2e')
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # A cold Go build cache (go.sum changed) compiles every module, the
+    # codegen tools, the integration tests and 8 images; 25 min was too tight.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,17 +45,25 @@ jobs:
       - uses: ./.github/actions/setup
 
       # contracts
-      - name: Make main available for buf breaking
-        if: github.event_name == 'pull_request'
-        run: git fetch --no-tags origin main:main
       - name: Contracts lint (buf, Redocly, JSON Schema)
         run: |
           pnpm --filter @findme/contracts lint
           pnpm --filter @findme/contracts run --if-present lint:openapi
           pnpm --filter @findme/contracts run --if-present validate:schemas
-      - name: buf breaking (against main)
-        if: github.event_name == 'pull_request'
-        run: pnpm --filter @findme/contracts breaking
+      # On a push to main, compare the contracts with the commit before the
+      # push (main itself would always be identical to HEAD).
+      - name: buf breaking (against the previous main)
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        working-directory: contracts
+        run: pnpm exec node scripts/buf.mjs breaking --against "../.git#ref=${{ github.event.before }},subdir=contracts"
+      # Every service runs the same sqlc/oapi-codegen (one go.work build
+      # list). Build them once, serially, so the parallel `pnpm gen` hits the
+      # Go build cache instead of compiling the same tools 8 times at once.
+      - name: Build Go codegen tools once
+        working-directory: services/auth
+        run: |
+          go tool sqlc version
+          go tool oapi-codegen -version
       - name: Generate code and fail on drift
         run: |
           pnpm gen
@@ -79,6 +82,17 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium (Vitest browser mode)
         run: pnpm --filter @findme/web exec playwright install --with-deps chromium
+      # turbo runs vet, race tests and builds of the 10 Go modules in
+      # parallel processes, and each process compiles the shared
+      # dependencies (grpc, pgx, nats, aws, testcontainers) again when the
+      # cache is cold. One go command over every module compiles each
+      # package once; the turbo tasks then hit the build cache.
+      - name: Warm the Go build cache
+        run: |
+          pkgs=$(go list -m -f '{{.Path}}/...')
+          go build $pkgs
+          go vet $pkgs
+          go test -race -run '^$' $pkgs > /dev/null
       - name: Lint, typecheck, test and build (affected)
         run: pnpm exec turbo run lint typecheck test build --affected
 
@@ -117,9 +131,7 @@ jobs:
   e2e:
     name: e2e
     needs: ci
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e'))
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -135,9 +147,13 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @findme/e2e exec playwright install --with-deps chromium
       - name: Start stack
-        run: docker compose --profile all up -d --wait
+        run: docker compose --profile all up -d --build --wait
+        env:
+          FINDME_UPSTREAM: docker
       - name: Reset databases
         run: pnpm db:reset
+        env:
+          FINDME_UPSTREAM: docker
       - name: Playwright
         run: pnpm test:e2e
         env:
