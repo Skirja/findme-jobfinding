@@ -70,12 +70,24 @@ func classify(err error) (int, string, string, []FieldError) {
 	}
 	var fields []FieldError
 	for _, e := range errs {
+		// A body cut off by BodyLimit (unknown Content-Length) is 413.
+		var mbe *http.MaxBytesError
+		if errors.As(e, &mbe) {
+			return http.StatusRequestEntityTooLarge, CodePayloadTooLarge, "request body too large", nil
+		}
+		var re *openapi3filter.RequestError
+		if errors.As(e, &re) && re.Parameter != nil {
+			// A parameter that arrived but has the wrong type or format is a
+			// schema violation (API §1.5: wrong type → 422), even though
+			// kin-openapi reports it as a ParseError.
+			fields = append(fields, fieldError(re, re.Err))
+			continue
+		}
 		var pe *openapi3filter.ParseError
 		if errors.As(e, &pe) {
 			return http.StatusBadRequest, CodeInvalidRequest, "malformed request", nil
 		}
-		var re *openapi3filter.RequestError
-		if errors.As(e, &re) {
+		if re != nil {
 			var inner openapi3.MultiError
 			if errors.As(re.Err, &inner) && re.Parameter == nil {
 				for _, ie := range inner {
@@ -120,8 +132,14 @@ func fieldError(re *openapi3filter.RequestError, err error) FieldError {
 			code = "invalid"
 		}
 		msg = se.Reason
-	} else if err != nil && re.Parameter != nil && strings.Contains(err.Error(), "required") {
-		code, msg = "required", "value is required"
+	} else if re.Parameter != nil {
+		var pe *openapi3filter.ParseError
+		switch {
+		case errors.Is(err, openapi3filter.ErrInvalidRequired) || (err != nil && strings.Contains(err.Error(), "required")):
+			code, msg = "required", "value is required"
+		case errors.As(err, &pe):
+			code, msg = "type", "value has the wrong type"
+		}
 	}
 	return FieldError{Field: field, Code: code, Message: msg}
 }

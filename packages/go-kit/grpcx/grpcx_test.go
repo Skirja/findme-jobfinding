@@ -1,12 +1,14 @@
 package grpcx
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,18 +18,79 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
+
+	kitlog "github.com/Skirja/findme-jobfinding/packages/go-kit/log"
 )
+
+type syncWriter struct {
+	mu sync.Mutex
+	w  *bytes.Buffer
+}
+
+func (s *syncWriter) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.Write(p)
+}
+
+const watchMethod = "/grpc.health.v1.Health/Watch"
+
+func TestServer_StreamingRPCsAreAuthenticated(t *testing.T) {
+	_, client := start(t, Allowlist{watchMethod: {"job"}})
+	for _, tc := range []struct {
+		token string
+		want  codes.Code
+	}{{"", codes.Unauthenticated}, {"tok-ai", codes.PermissionDenied}, {"tok-job", codes.OK}} {
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		stream, err := client(tc.token).Watch(ctx, &healthpb.HealthCheckRequest{})
+		if err == nil {
+			_, err = stream.Recv()
+		}
+		cancel()
+		if got := status.Code(err); got != tc.want {
+			t.Fatalf("Watch with token %q: code %v, want %v (%v)", tc.token, got, tc.want, err)
+		}
+	}
+}
+
+func TestServer_LogsRejectedCalls(t *testing.T) {
+	_, client, logs := startWithLog(t, Allowlist{checkMethod: {"job"}})
+	_, _ = client("tok-evil").Check(t.Context(), &healthpb.HealthCheckRequest{})
+	_, _ = client("tok-ai").Check(t.Context(), &healthpb.HealthCheckRequest{})
+	out := logs.String()
+	for _, want := range []string{`"code":"Unauthenticated"`, `"code":"PermissionDenied"`, `"caller":"ai"`, checkMethod} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("log must record rejected calls; missing %s in: %s", want, out)
+		}
+	}
+	if strings.Contains(out, "tok-evil") {
+		t.Fatal("tokens must never be logged")
+	}
+}
+
+func TestDial_PropagatesTraceparent(t *testing.T) {
+	h, client := start(t, Allowlist{checkMethod: {"job"}})
+	ctx := kitlog.WithTraceparent(t.Context(), "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+	if _, err := client("tok-job").Check(ctx, &healthpb.HealthCheckRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if h.traceID != "4bf92f3577b34da6a3ce929d0e0e4736" {
+		t.Fatalf("provider trace id = %q", h.traceID)
+	}
+}
 
 const checkMethod = "/grpc.health.v1.Health/Check"
 
 type recordingHealth struct {
 	*health.Server
 	caller   string
+	traceID  string
 	deadline time.Duration
 }
 
 func (h *recordingHealth) Check(ctx context.Context, req *healthpb.HealthCheckRequest) (*healthpb.HealthCheckResponse, error) {
 	h.caller, _ = Caller(ctx)
+	h.traceID = kitlog.TraceID(ctx)
 	if d, ok := ctx.Deadline(); ok {
 		h.deadline = time.Until(d)
 	}
@@ -35,12 +98,18 @@ func (h *recordingHealth) Check(ctx context.Context, req *healthpb.HealthCheckRe
 }
 
 func start(t *testing.T, allow Allowlist) (*recordingHealth, func(token string) healthpb.HealthClient) {
+	h, dial, _ := startWithLog(t, allow)
+	return h, dial
+}
+
+func startWithLog(t *testing.T, allow Allowlist) (*recordingHealth, func(token string) healthpb.HealthClient, *bytes.Buffer) {
 	t.Helper()
 	lis := bufconn.Listen(1 << 20)
+	logs := &bytes.Buffer{}
 	srv := NewServer(ServerConfig{
 		CallerTokens: map[string]string{"tok-job": "job", "tok-ai": "ai"},
 		Allowlist:    allow,
-		Logger:       slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		Logger:       slog.New(slog.NewJSONHandler(&syncWriter{w: logs}, nil)),
 	})
 	h := &recordingHealth{Server: health.NewServer()}
 	healthpb.RegisterHealthServer(srv, h)
@@ -54,7 +123,7 @@ func start(t *testing.T, allow Allowlist) (*recordingHealth, func(token string) 
 		}
 		t.Cleanup(func() { _ = conn.Close() })
 		return healthpb.NewHealthClient(conn)
-	}
+	}, logs
 }
 
 func TestServer_AuthAndAllowlist(t *testing.T) {

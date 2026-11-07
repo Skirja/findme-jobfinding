@@ -127,10 +127,10 @@ func Every(interval time.Duration, logger *slog.Logger, name string, fn func(ctx
 	}
 }
 
-// LoadDotEnv loads KEY=VALUE lines from the .env next to go.work, or from
-// the dev-only .env.example when no .env exists, for native dev
-// (`pnpm dev`, `pnpm db:migrate`). Variables already set win, and nothing
-// happens outside a repo checkout (containers get env from compose).
+// LoadDotEnv loads KEY=VALUE lines from the .env next to go.work, for
+// native dev (`pnpm dev`, `pnpm db:migrate`). Variables already set win.
+// Without a .env nothing is loaded, so missing settings still fail fast;
+// outside a repo checkout (containers) it does nothing.
 func LoadDotEnv() {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -148,9 +148,7 @@ func LoadDotEnv() {
 	}
 	f, err := os.OpenInRoot(dir, ".env")
 	if err != nil {
-		if f, err = os.OpenInRoot(dir, ".env.example"); err != nil {
-			return
-		}
+		return // no .env: required settings fail fast in config validation
 	}
 	defer func() { _ = f.Close() }()
 	applyDotEnv(bufio.NewScanner(f))

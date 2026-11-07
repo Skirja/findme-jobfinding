@@ -33,6 +33,10 @@ func (p Pool) InTx(ctx context.Context, fn func(ctx context.Context, tx pgx.Tx) 
 		return fmt.Errorf("pgtx: begin: %w", err)
 	}
 	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback(ctx)
+			panic(p)
+		}
 		if err != nil {
 			if rbErr := tx.Rollback(ctx); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
 				err = errors.Join(err, fmt.Errorf("pgtx: rollback: %w", rbErr))

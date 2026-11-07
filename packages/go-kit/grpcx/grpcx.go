@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"log/slog"
 	"runtime/debug"
 	"slices"
@@ -64,69 +65,85 @@ type ServerConfig struct {
 	Exempt []string
 }
 
-// NewServer returns a gRPC server with recover, auth, allowlist and logging
-// interceptors installed.
+// NewServer returns a gRPC server whose unary AND streaming RPCs all pass
+// through the same chain: recover, request/trace context, service-token
+// authentication, per-RPC allowlist, then one log line per call, including
+// rejected ones.
 func NewServer(cfg ServerConfig, opts ...grpc.ServerOption) *grpc.Server {
-	opts = append(opts, grpc.ChainUnaryInterceptor(
-		recoverInterceptor(cfg.Logger),
-		contextInterceptor,
-		authInterceptor(cfg),
-		logInterceptor(cfg.Logger),
-	))
+	opts = append(opts,
+		grpc.ChainUnaryInterceptor(unaryInterceptor(cfg)),
+		grpc.ChainStreamInterceptor(streamInterceptor(cfg)),
+	)
 	return grpc.NewServer(opts...)
 }
 
-func recoverInterceptor(logger *slog.Logger) grpc.UnaryServerInterceptor {
+func unaryInterceptor(cfg ServerConfig) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, h grpc.UnaryHandler) (resp any, err error) {
-		defer func() {
-			if rec := recover(); rec != nil {
-				logger.ErrorContext(ctx, "grpc panic recovered", "method", info.FullMethod, "panic", rec, "stack", string(debug.Stack()))
-				err = status.Error(codes.Internal, "internal error")
-			}
-		}()
-		return h(ctx, req)
+		err = cfg.guard(ctx, info.FullMethod, func(ctx context.Context) error {
+			var herr error
+			resp, herr = h(ctx, req)
+			return herr
+		})
+		return resp, err
 	}
 }
 
-func contextInterceptor(ctx context.Context, req any, _ *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
+func streamInterceptor(cfg ServerConfig) grpc.StreamServerInterceptor {
+	return func(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, h grpc.StreamHandler) error {
+		return cfg.guard(ss.Context(), info.FullMethod, func(ctx context.Context) error {
+			return h(srv, &ctxStream{ServerStream: ss, ctx: ctx})
+		})
+	}
+}
+
+// ctxStream carries the enriched context into a streaming handler.
+type ctxStream struct {
+	grpc.ServerStream
+	ctx context.Context
+}
+
+func (s *ctxStream) Context() context.Context { return s.ctx }
+
+// guard runs call for method after authenticating and authorizing the
+// caller, recovering panics and logging the outcome.
+func (cfg ServerConfig) guard(ctx context.Context, method string, call func(ctx context.Context) error) (err error) {
+	start := time.Now()
+	ctx = withIncomingContext(ctx)
+	caller := ""
+	defer func() {
+		if rec := recover(); rec != nil {
+			cfg.Logger.ErrorContext(ctx, "grpc panic recovered", "method", method, "panic", fmt.Sprint(rec), "stack", string(debug.Stack()))
+			err = status.Error(codes.Internal, "internal error")
+		}
+		code := status.Code(err)
+		level := slog.LevelInfo
+		if code == codes.Unauthenticated || code == codes.PermissionDenied {
+			level = slog.LevelWarn
+		}
+		cfg.Logger.Log(ctx, level, "grpc request", "method", method, "caller", caller,
+			"code", code.String(), "duration_ms", time.Since(start).Milliseconds())
+	}()
+	if !slices.Contains(cfg.Exempt, method) {
+		md, _ := metadata.FromIncomingContext(ctx)
+		var ok bool
+		caller, ok = matchToken(cfg.CallerTokens, bearer(first(md, mdAuthorization)))
+		if !ok {
+			return status.Error(codes.Unauthenticated, "invalid service token")
+		}
+		if !slices.Contains(cfg.Allowlist[method], caller) {
+			return status.Error(codes.PermissionDenied, "rpc not allowed for caller")
+		}
+		ctx = context.WithValue(ctx, callerKey{}, caller)
+	}
+	return call(ctx)
+}
+
+func withIncomingContext(ctx context.Context) context.Context {
 	md, _ := metadata.FromIncomingContext(ctx)
 	if v := first(md, mdRequestID); v != "" {
 		ctx = kitlog.WithRequestID(ctx, v)
 	}
-	if v := first(md, mdTraceparent); v != "" {
-		if parts := strings.Split(v, "-"); len(parts) == 4 && len(parts[1]) == 32 {
-			ctx = kitlog.WithTraceID(ctx, parts[1])
-		}
-	}
-	return h(ctx, req)
-}
-
-func authInterceptor(cfg ServerConfig) grpc.UnaryServerInterceptor {
-	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
-		if slices.Contains(cfg.Exempt, info.FullMethod) {
-			return h(ctx, req)
-		}
-		md, _ := metadata.FromIncomingContext(ctx)
-		caller, ok := matchToken(cfg.CallerTokens, bearer(first(md, mdAuthorization)))
-		if !ok {
-			return nil, status.Error(codes.Unauthenticated, "invalid service token")
-		}
-		if !slices.Contains(cfg.Allowlist[info.FullMethod], caller) {
-			return nil, status.Error(codes.PermissionDenied, "rpc not allowed for caller")
-		}
-		return h(context.WithValue(ctx, callerKey{}, caller), req)
-	}
-}
-
-func logInterceptor(logger *slog.Logger) grpc.UnaryServerInterceptor {
-	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
-		start := time.Now()
-		resp, err := h(ctx, req)
-		caller, _ := Caller(ctx)
-		logger.InfoContext(ctx, "grpc request", "method", info.FullMethod, "caller", caller,
-			"code", status.Code(err).String(), "duration_ms", time.Since(start).Milliseconds())
-		return resp, err
-	}
+	return kitlog.WithTraceparent(ctx, first(md, mdTraceparent))
 }
 
 // matchToken compares tok against every known token in constant time per
@@ -216,6 +233,9 @@ func deadlineInterceptor(ctx context.Context, method string, req, reply any, cc 
 func propagateInterceptor(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, inv grpc.UnaryInvoker, opts ...grpc.CallOption) error {
 	if id := kitlog.RequestID(ctx); id != "" {
 		ctx = metadata.AppendToOutgoingContext(ctx, mdRequestID, id)
+	}
+	if tp := kitlog.Traceparent(ctx); tp != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, mdTraceparent, tp)
 	}
 	return inv(ctx, method, req, reply, cc, opts...)
 }

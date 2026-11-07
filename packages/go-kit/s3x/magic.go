@@ -67,7 +67,7 @@ func detect(b []byte) Kind {
 		return KindJPEG
 	case len(b) >= 12 && bytes.Equal(b[:4], []byte("RIFF")) && bytes.Equal(b[8:12], []byte("WEBP")):
 		return KindWEBP
-	case len(b) >= 12 && bytes.Equal(b[4:8], []byte("ftyp")):
+	case len(b) >= 12 && bytes.Equal(b[4:8], []byte("ftyp")) && isMP4Brand(b[8:12]):
 		return KindMP4
 	case bytes.HasPrefix(b, []byte{0x1A, 0x45, 0xDF, 0xA3}):
 		return KindWEBM
@@ -77,9 +77,22 @@ func detect(b []byte) Kind {
 	return ""
 }
 
-// isDOCX looks for the OOXML parts in the first local file headers: a DOCX
-// zip names "[Content_Types].xml" and a "word/" entry near the start. A
-// plain zip is rejected.
+// isDOCX accepts an OOXML zip whose leading entries name the Word main
+// part and no Excel/PowerPoint part. Only the first sniffLen bytes are
+// available, so this is a heuristic on the local file headers.
 func isDOCX(b []byte) bool {
-	return bytes.Contains(b, []byte("[Content_Types].xml")) || bytes.Contains(b, []byte("word/"))
+	return bytes.Contains(b, []byte("[Content_Types].xml")) &&
+		bytes.Contains(b, []byte("word/")) &&
+		!bytes.Contains(b, []byte("xl/")) &&
+		!bytes.Contains(b, []byte("ppt/")) &&
+		!bytes.Contains(b, []byte("vbaProject.bin"))
 }
+
+// mp4Brands are ISO-BMFF major brands of MP4 video. HEIC/AVIF images and
+// QuickTime (qt) share the ftyp box but are not accepted as video.
+var mp4Brands = map[string]bool{
+	"isom": true, "iso2": true, "iso4": true, "iso5": true, "iso6": true,
+	"mp41": true, "mp42": true, "avc1": true, "dash": true, "M4V ": true, "mmp4": true,
+}
+
+func isMP4Brand(brand []byte) bool { return mp4Brands[string(brand)] }

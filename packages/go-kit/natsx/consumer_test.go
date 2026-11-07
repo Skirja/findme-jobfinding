@@ -36,9 +36,13 @@ func (m *fakeMsg) NakWithDelay(d time.Duration) error { m.nakDelay = d; return n
 type fakeJS struct {
 	jetstream.JetStream
 	published []*nats.Msg
+	fail      bool
 }
 
 func (j *fakeJS) PublishMsg(_ context.Context, m *nats.Msg, _ ...jetstream.PublishOpt) (*jetstream.PubAck, error) {
+	if j.fail {
+		return nil, errors.New("nats: timeout")
+	}
 	j.published = append(j.published, m)
 	return &jetstream.PubAck{}, nil
 }
@@ -166,5 +170,39 @@ func TestStreamConfigs(t *testing.T) {
 	d := DLQStreamConfig()
 	if d.Name != "FINDME_DLQ" || d.MaxAge != 14*24*time.Hour || d.Subjects[0] != "findme.dlq.>" {
 		t.Fatalf("dlq defaults drifted: %+v", d)
+	}
+}
+
+func TestProcess_DLQPublishFailureIsRetriedNotDropped(t *testing.T) {
+	c, js := newConsumer(t, func(context.Context, pgx.Tx, Event) error { return errors.New("still failing") })
+	js.fail = true
+	m := &fakeMsg{data: event(uuid.Must(uuid.NewV7())), subject: subject, delivered: MaxDeliver}
+	c.Process(t.Context(), m)
+	if m.termed || m.acked || m.nakDelay == 0 {
+		t.Fatalf("a failed DLQ publish must Nak for another attempt: termed=%v acked=%v delay=%v", m.termed, m.acked, m.nakDelay)
+	}
+	// Later delivery beyond MaxDeliver: DLQ is reachable again.
+	js.fail = false
+	m = &fakeMsg{data: m.data, subject: subject, delivered: MaxDeliver + 3}
+	c.Process(t.Context(), m)
+	if !m.termed || len(js.published) != 1 {
+		t.Fatalf("message must reach the DLQ once it is reachable: termed=%v dlq=%d", m.termed, len(js.published))
+	}
+}
+
+func TestProcess_HandlerPanicIsRetryable(t *testing.T) {
+	c, _ := newConsumer(t, func(context.Context, pgx.Tx, Event) error { panic("nil map") })
+	id := uuid.Must(uuid.NewV7())
+	m := &fakeMsg{data: event(id), subject: subject, delivered: 1}
+	c.Process(t.Context(), m)
+	if m.acked || m.termed || m.nakDelay != RedeliveryBackoff[0] {
+		t.Fatalf("panic must become a retry: acked=%v termed=%v delay=%v", m.acked, m.termed, m.nakDelay)
+	}
+	// The processed marker was rolled back, so a fixed handler still runs.
+	ran := false
+	c.handler = func(context.Context, pgx.Tx, Event) error { ran = true; return nil }
+	c.Process(t.Context(), &fakeMsg{data: event(id), subject: subject, delivered: 2})
+	if !ran {
+		t.Fatal("event must not be marked processed by a panicking attempt")
 	}
 }

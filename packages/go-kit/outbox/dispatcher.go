@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -96,16 +97,16 @@ func (d *Dispatcher) Run(ctx context.Context) {
 	}
 }
 
-// DispatchOnce claims one batch, publishes every row and records the
-// outcome in the same transaction. It returns the number of rows claimed.
+// DispatchOnce claims one batch, publishes the rows in order and records
+// the outcome in the same transaction. It stops at the first failed
+// publish. It returns the number of rows published.
 func (d *Dispatcher) DispatchOnce(ctx context.Context) (int, error) {
-	claimed := 0
+	published := 0
 	err := d.tx.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := d.store.ClaimBatch(ctx, tx, d.cfg.BatchSize)
 		if err != nil {
 			return err
 		}
-		claimed = len(rows)
 		for _, r := range rows {
 			pctx, cancel := context.WithTimeout(ctx, d.cfg.PublishTimeout)
 			perr := d.pub.Publish(pctx, r.Subject, r.Payload, r.ID.String())
@@ -114,6 +115,7 @@ func (d *Dispatcher) DispatchOnce(ctx context.Context) (int, error) {
 				if err := d.store.MarkPublished(ctx, tx, r.ID); err != nil {
 					return err
 				}
+				published++
 				continue
 			}
 			d.logger.WarnContext(ctx, "outbox publish failed", "event_id", r.ID.String(),
@@ -122,10 +124,17 @@ func (d *Dispatcher) DispatchOnce(ctx context.Context) (int, error) {
 			if err := d.store.MarkFailed(ctx, tx, r.ID, truncate(perr.Error(), 500), next); err != nil {
 				return err
 			}
+			// The broker is likely down: stop here so the transaction and its
+			// row locks are not held through one timeout per remaining row.
+			// The untouched rows stay due and are claimed again next poll.
+			break
 		}
 		return nil
 	})
-	return claimed, err
+	if err != nil {
+		return 0, err
+	}
+	return published, nil
 }
 
 // Backoff is exponential from 1 s, doubling per attempt, capped at max.
@@ -139,9 +148,14 @@ func Backoff(attempt int32, maxDelay time.Duration) time.Duration {
 	return min(time.Second<<(attempt-1), maxDelay)
 }
 
+// truncate cuts s to at most n bytes without splitting a UTF-8 sequence
+// (Postgres rejects invalid UTF-8 in text columns).
 func truncate(s string, n int) string {
 	if len(s) <= n {
 		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
 	}
 	return s[:n]
 }

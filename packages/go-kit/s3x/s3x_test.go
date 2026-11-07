@@ -26,6 +26,21 @@ func docx(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
+func ooxml(t *testing.T, names ...string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, name := range names {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte("<x/>"))
+	}
+	_ = zw.Close()
+	return buf.Bytes()
+}
+
 func plainZip(t *testing.T) []byte {
 	t.Helper()
 	var buf bytes.Buffer
@@ -52,6 +67,12 @@ func TestSniffMagic(t *testing.T) {
 		{"webm", []byte{0x1A, 0x45, 0xDF, 0xA3, 0x9F}, VideoKinds, KindWEBM},
 		{"pdf not allowed as image", []byte("%PDF-1.7"), ImageKinds, ""},
 		{"plain zip is not docx", plainZip(t), ResumeKinds, ""},
+		{"xlsx is not docx", ooxml(t, "[Content_Types].xml", "xl/workbook.xml"), ResumeKinds, ""},
+		{"pptx is not docx", ooxml(t, "[Content_Types].xml", "ppt/presentation.xml"), ResumeKinds, ""},
+		{"zip with a word/ entry only", ooxml(t, "word/evil.exe"), ResumeKinds, ""},
+		{"macro docm", ooxml(t, "[Content_Types].xml", "word/document.xml", "word/vbaProject.bin"), ResumeKinds, ""},
+		{"heic is not mp4", []byte{0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c'}, VideoKinds, ""},
+		{"avif is not mp4", []byte{0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'a', 'v', 'i', 'f'}, VideoKinds, ""},
 		{"exe renamed to pdf", []byte("MZ\x90\x00"), ResumeKinds, ""},
 		{"html polyglot", []byte("<html><script>"), ImageKinds, ""},
 		{"empty", nil, ResumeKinds, ""},

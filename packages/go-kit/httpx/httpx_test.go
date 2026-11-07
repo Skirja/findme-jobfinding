@@ -70,7 +70,7 @@ func validatorHandler(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	r := NewRouter(discard())
-	r.Use(mw)
+	r.Use(BodyLimit(1024), mw)
 	r.Post("/api/v1/things", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
 	return r
 }
@@ -89,12 +89,15 @@ func TestOpenAPIValidator(t *testing.T) {
 		{"too short", http.MethodPost, "/api/v1/things", `{"name":"x"}`, 422, CodeValidationFailed, "name"},
 		{"wrong type", http.MethodPost, "/api/v1/things", `{"name":"ok","count":"many"}`, 422, CodeValidationFailed, "count"},
 		{"query above maximum", http.MethodPost, "/api/v1/things?limit=500", `{"name":"ok"}`, 422, CodeValidationFailed, "limit"},
+		{"query wrong type", http.MethodPost, "/api/v1/things?limit=abc", `{"name":"ok"}`, 422, CodeValidationFailed, "limit"},
+		{"chunked body over limit", http.MethodPost, "/api/v1/things", `{"name":"` + strings.Repeat("x", 2048) + `"}`, 413, CodePayloadTooLarge, ""},
 		{"unknown path passes through", http.MethodGet, "/api/v1/nothing", ``, 404, CodeNotFound, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, strings.NewReader(tt.body))
 			req.Header.Set("Content-Type", "application/json")
+			req.ContentLength = -1 // unknown length, as with chunked encoding
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 			if rec.Code != tt.wantStatus {
@@ -159,18 +162,6 @@ func TestRequestID(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if seen == "" || strings.Contains(seen, " ") || rec.Header().Get(HeaderRequestID) != seen {
 		t.Fatalf("invalid id must be replaced, got %q", seen)
-	}
-}
-
-func TestTraceIDFromTraceparent(t *testing.T) {
-	valid := "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
-	if got := TraceIDFromTraceparent(valid); got != "4bf92f3577b34da6a3ce929d0e0e4736" {
-		t.Fatalf("got %q", got)
-	}
-	for _, bad := range []string{"", "garbage", "00-zz-00f067aa0ba902b7-01", "00-" + strings.Repeat("0", 32) + "-00f067aa0ba902b7-01"} {
-		if got := TraceIDFromTraceparent(bad); got != "" {
-			t.Fatalf("TraceIDFromTraceparent(%q) = %q, want empty", bad, got)
-		}
 	}
 }
 

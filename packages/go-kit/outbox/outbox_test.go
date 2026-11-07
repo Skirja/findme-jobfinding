@@ -144,7 +144,7 @@ func TestDispatcher_PublishesAndBacksOff(t *testing.T) {
 	pub := &fakePub{fail: map[string]bool{"findme.application.submitted.v1": true}}
 	d := NewDispatcher(noTx{}, store, pub, slog.New(slog.NewJSONHandler(io.Discard, nil)), DispatcherConfig{})
 	n, err := d.DispatchOnce(t.Context())
-	if err != nil || n != 2 {
+	if err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
 	if !store.rows[okID].published || len(pub.msgID) != 1 || pub.msgID[0] != okID.String() {
@@ -167,5 +167,38 @@ func TestBackoff(t *testing.T) {
 		if got := Backoff(attempt, maxDelay); got != want {
 			t.Fatalf("Backoff(%d) = %v, want %v", attempt, got, want)
 		}
+	}
+}
+
+func TestDispatcher_StopsBatchAtFirstFailure(t *testing.T) {
+	store := newMem()
+	w := NewWriter("job", store)
+	agg := uuid.Must(uuid.NewV7())
+	badID, _ := w.Add(t.Context(), nil, Event{Subject: "findme.application.submitted.v1", AggregateType: "application", AggregateID: agg, Data: map[string]any{}})
+	laterID, _ := w.Add(t.Context(), nil, Event{Subject: "findme.job.posted.v1", AggregateType: "job", AggregateID: agg, Data: map[string]any{}})
+	pub := &fakePub{fail: map[string]bool{"findme.application.submitted.v1": true}}
+	d := NewDispatcher(noTx{}, store, pub, slog.New(slog.NewJSONHandler(io.Discard, nil)), DispatcherConfig{})
+	if n, err := d.DispatchOnce(t.Context()); err != nil || n != 0 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	if len(pub.sent) != 0 {
+		t.Fatalf("rows after a failed publish must not be attempted: %v", pub.sent)
+	}
+	if later := store.rows[laterID]; later.published || later.AttemptCount != 0 {
+		t.Fatalf("untouched row must stay due without a recorded attempt: %+v", later)
+	}
+	if store.rows[badID].AttemptCount != 1 {
+		t.Fatal("the failed row must record its attempt")
+	}
+	// Next poll: the failed row is backing off, the later row goes out.
+	if n, _ := d.DispatchOnce(t.Context()); n != 1 || !store.rows[laterID].published {
+		t.Fatalf("later row must be published on the next poll (n=%d)", n)
+	}
+}
+
+func TestTruncateKeepsUTF8Valid(t *testing.T) {
+	s := "ééé" // 2 bytes each
+	if got := truncate(s, 3); got != "é" {
+		t.Fatalf("truncate = %q", got)
 	}
 }

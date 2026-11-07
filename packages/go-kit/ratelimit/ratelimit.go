@@ -11,6 +11,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -95,20 +96,30 @@ func UserOrIP(r *http.Request) string {
 	return "ip:" + ClientIP(r)
 }
 
-// ClientIP returns the first X-Forwarded-For hop set by Traefik, falling
-// back to the connection address.
+// ClientIP returns the client address for rate limiting. X-Forwarded-For
+// is trusted only when the connection comes from a private or loopback
+// address (Traefik on the internal network), and then only its last entry,
+// the one the gateway appended: earlier entries are client-controlled. A
+// direct connection is keyed by its own address, so a spoofed header cannot
+// pick the limiter key.
 func ClientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		first, _, _ := strings.Cut(xff, ",")
-		if ip := net.ParseIP(strings.TrimSpace(first)); ip != nil {
-			return ip.String()
-		}
+	remote := r.RemoteAddr
+	if host, _, err := net.SplitHostPort(remote); err == nil {
+		remote = host
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
+	addr, err := netip.ParseAddr(remote)
+	if err != nil || (!addr.IsPrivate() && !addr.IsLoopback()) {
+		return remote
 	}
-	return host
+	xff := r.Header.Values("X-Forwarded-For")
+	if len(xff) == 0 {
+		return addr.String()
+	}
+	parts := strings.Split(xff[len(xff)-1], ",")
+	if ip, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil {
+		return ip.String()
+	}
+	return addr.String()
 }
 
 // Middleware enforces rule. If the limiter itself fails, the request is

@@ -174,3 +174,38 @@ func TestJWKS_RejectsInvalidURL(t *testing.T) {
 		}
 	}
 }
+
+func TestJWKS_StaleKeyServedWhileRefreshIsSlow(t *testing.T) {
+	k := testkit.RSAKey(t)
+	body, _ := json.Marshal(map[string]any{"keys": []any{authjwt.PublicJWK(testkit.TestKID, &k.PublicKey)}})
+	release := make(chan struct{})
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if hits.Add(1) > 1 {
+			<-release // the second fetch hangs
+		}
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	j := authjwt.NewJWKS(srv.URL, authjwt.WithTTL(time.Nanosecond))
+	if _, err := j.Key(t.Context(), testkit.TestKID); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Millisecond) // key set is now stale
+
+	go func() { _, _ = j.Key(context.Background(), testkit.TestKID) }() // starts the hanging refresh
+	for hits.Load() < 2 {
+		time.Sleep(time.Millisecond)
+	}
+	done := make(chan error, 1)
+	go func() { _, err := j.Key(context.Background(), testkit.TestKID); done <- err }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("cached key must be served during a refresh: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Key blocked behind a slow JWKS fetch")
+	}
+}

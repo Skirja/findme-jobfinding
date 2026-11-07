@@ -61,7 +61,8 @@
 - go-kit tidak berisi SQL. Interface `outbox.Store` dan `natsx.ProcessedStore` diimplementasikan oleh `internal/adapter/postgres/eventstore.go` (sqlc) di tiap service.
 - `outbox_events` dan `processed_events` ada di semua 8 schema (ERD §13). PK `processed_events` adalah `(consumer, event_id)`.
 - Config dibaca dari env dengan struct tag `env`, `default` dan `required`. Error dikumpulkan dan nilai tidak pernah dicetak. `LoadDatabaseURL` dan `LoadHTTPPort` adalah loader minimal untuk `migrate`, `seed` dan `healthcheck`.
-- Service native membaca `.env` root, atau `.env.example` kalau `.env` tidak ada, tanpa menimpa env yang sudah di-set.
+- Service native membaca `.env` root (wajib disalin dari `.env.example`) tanpa menimpa env yang sudah di-set. Tidak ada fallback, jadi config yang kurang tetap gagal di awal.
+- Wiring bersama ada di `go-kit/service.Run(ctx, Spec)`, dengan hook `Setup(ctx, *Deps)` untuk slice: daftarkan service gRPC dan consumer di sana.
 
 ### Env
 - Setiap service konek DB lewat `FINDME_<SVC>_DATABASE_URL` sebagai role `findme_<svc>`. `FINDME_DATABASE_URL` (superuser) hanya untuk tooling dev.
@@ -75,9 +76,11 @@
 - Producer membuat stream `FINDME_<SVC>` saat start (file storage, 1 replika, 7 hari, dedup 2 menit). Subject antar stream tidak boleh tumpang-tindih.
 - Consumer:
   - durable bernama `<svc>-<purpose>`;
-  - MaxDeliver 5, `NakWithDelay` 1s/5s/30s/2m, AckWait 30s;
+  - 5 pengiriman yang ditegakkan oleh natsx (server `MaxDeliver` -1), `NakWithDelay` 1s/5s/30s/2m, AckWait 30s;
+  - kalau publish ke DLQ gagal, pesan di-Nak (tidak di-drop);
+  - panic di handler di-recover;
   - DLQ ke `findme.dlq.<consumer>` di `FINDME_DLQ` (14 hari).
-- Izin per user ada di `infra/nats/nats.conf`.
+- Izin per user ada di `infra/nats/nats.conf`. Consumer hanya boleh beroperasi di stream yang ada di katalog consume-nya, dan tidak ada user yang boleh menghapus stream maupun consumer.
 
 ### gRPC
 - `grpcx.NewServer` memakai interceptor recover, context, auth+allowlist, dan log.
@@ -128,7 +131,7 @@
 ## Temuan / blocker terbuka
 - **Pagination:** gaya pagination masih bertentangan. TDD §4.5 bilang cursor, API §1.6 bilang page sebagai default. Harus diputuskan saat S7/S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN` (ADR-0006 sudah diubah).
-- **Review:** F2 belum di-code-review.
+- **Review:** `/code-review xhigh` menghasilkan 15 temuan, dan semuanya sudah diperbaiki. Kode final belum direview ulang.
 
 ## Batasan yang diketahui
 - **Ryuk lokal:** Ryuk testcontainers gagal di Docker Desktop lokal, jadi tes integrasi lokal butuh `TESTCONTAINERS_RYUK_DISABLED=true`. Di CI belum terbukti.

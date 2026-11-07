@@ -11,11 +11,13 @@ import (
 	"testing"
 
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
+	"github.com/Skirja/findme-jobfinding/services/payment/internal/transport/http/gen"
 )
 
 func handler(t *testing.T, checks ...httpx.Check) http.Handler {
 	t.Helper()
-	h, err := newHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), checks)
+	h, err := service.NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), gen.GetSpec, checks, mountAPI)
 	if err != nil {
 		t.Fatal(err)
 	}

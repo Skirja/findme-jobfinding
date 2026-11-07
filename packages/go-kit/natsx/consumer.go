@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"runtime/debug"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,6 +20,10 @@ import (
 )
 
 // Consumer defaults decided by the owner on 2026-11-07 (TDD §4.3).
+//
+// MaxDeliver is enforced by Process, not by the server: the server-side
+// consumer has no delivery limit, so a message whose dead-lettering fails
+// is retried instead of being dropped when the server's limit runs out.
 const (
 	MaxDeliver = 5
 	AckWait    = 30 * time.Second
@@ -93,7 +98,7 @@ func (c *Consumer) Start(ctx context.Context) error {
 		FilterSubjects: c.cfg.Subjects,
 		AckPolicy:      jetstream.AckExplicitPolicy,
 		AckWait:        AckWait,
-		MaxDeliver:     MaxDeliver,
+		MaxDeliver:     -1,
 		DeliverPolicy:  jetstream.DeliverAllPolicy,
 	})
 	if err != nil {
@@ -126,7 +131,15 @@ func (c *Consumer) Process(ctx context.Context, m jetstream.Msg) {
 		return
 	}
 	ctx = kitlog.WithEventID(ctx, ev.ID.String())
-	err = c.tx.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	err = c.tx.InTx(ctx, func(ctx context.Context, tx pgx.Tx) (err error) {
+		// A panicking handler must not kill the service: it becomes a
+		// retryable failure and the transaction rolls back.
+		defer func() {
+			if p := recover(); p != nil {
+				c.logger.ErrorContext(ctx, "event handler panic", "consumer", c.cfg.Durable, "panic", fmt.Sprint(p), "stack", string(debug.Stack()))
+				err = fmt.Errorf("natsx: handler panic: %v", p)
+			}
+		}()
 		fresh, err := c.processed.TryMark(ctx, tx, c.cfg.Durable, ev.ID, m.Subject())
 		if err != nil || !fresh {
 			return err
@@ -155,8 +168,9 @@ func (c *Consumer) deadLetter(ctx context.Context, m jetstream.Msg, cause error)
 	msg.Header.Set("Findme-Original-Subject", m.Subject())
 	msg.Header.Set("Findme-Error", truncate(cause.Error(), 300))
 	if _, err := c.js.PublishMsg(ctx, msg); err != nil {
-		// Keep the message in the stream; it is redelivered after AckWait.
-		c.logger.ErrorContext(ctx, "dlq publish failed", "consumer", c.cfg.Durable, "error", err.Error())
+		// Never drop the message: ask for a redelivery and try the DLQ again.
+		c.logger.ErrorContext(ctx, "dlq publish failed, will retry", "consumer", c.cfg.Durable, "error", err.Error())
+		_ = m.NakWithDelay(RedeliveryBackoff[len(RedeliveryBackoff)-1])
 		return
 	}
 	_ = m.Term()

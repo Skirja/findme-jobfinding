@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"regexp"
 	"runtime/debug"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -46,24 +45,9 @@ func RequestID(next http.Handler) http.Handler {
 		}
 		w.Header().Set(HeaderRequestID, id)
 		ctx := kitlog.WithRequestID(r.Context(), id)
-		if tid := TraceIDFromTraceparent(r.Header.Get("traceparent")); tid != "" {
-			ctx = kitlog.WithTraceID(ctx, tid)
-		}
+		ctx = kitlog.WithTraceparent(ctx, r.Header.Get("traceparent"))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
-}
-
-// TraceIDFromTraceparent extracts the trace ID from a W3C traceparent
-// header ("00-<32 hex>-<16 hex>-<2 hex>"), or returns "".
-func TraceIDFromTraceparent(h string) string {
-	parts := strings.Split(h, "-")
-	if len(parts) != 4 || len(parts[1]) != 32 {
-		return ""
-	}
-	if _, err := hex.DecodeString(parts[1]); err != nil || parts[1] == strings.Repeat("0", 32) {
-		return ""
-	}
-	return parts[1]
 }
 
 func newID() string {

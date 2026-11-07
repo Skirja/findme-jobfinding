@@ -29,6 +29,8 @@ type JWKS struct {
 	mu        sync.Mutex
 	keys      map[string]*rsa.PublicKey
 	fetchedAt time.Time
+	// inflight is closed when the running fetch finishes; nil when idle.
+	inflight chan struct{}
 }
 
 // JWKSOption configures a JWKS.
@@ -68,28 +70,65 @@ func NewJWKS(rawURL string, opts ...JWKSOption) *JWKS {
 // ErrUnknownKey is returned when kid is not in the key set.
 var ErrUnknownKey = errors.New("authjwt: unknown signing key")
 
-// Key implements KeySource.
+// Key implements KeySource. The lock is never held during the network
+// fetch: callers with a cached (even stale) key are answered immediately,
+// and only callers that need an unknown kid wait for the running fetch.
 func (j *JWKS) Key(ctx context.Context, kid string) (any, error) {
 	j.mu.Lock()
-	defer j.mu.Unlock()
-	now := j.now()
 	k, ok := j.keys[kid]
+	now := j.now()
 	stale := now.Sub(j.fetchedAt) > j.ttl
-	if ok && !stale {
+	switch {
+	case ok && !stale:
+		j.mu.Unlock()
 		return k, nil
-	}
-	if stale || now.Sub(j.fetchedAt) >= j.minRefresh {
-		if err := j.refresh(ctx); err != nil {
-			if ok {
-				return k, nil // keep serving a known key while Auth is unreachable
-			}
-			return nil, err
+	case j.inflight != nil:
+		ch := j.inflight
+		j.mu.Unlock()
+		if ok {
+			return k, nil // refresh already running; keep serving the cached key
 		}
-		if k, ok = j.keys[kid]; ok {
+		select {
+		case <-ch:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		j.mu.Lock()
+		k, ok = j.keys[kid]
+		j.mu.Unlock()
+		if ok {
 			return k, nil
 		}
+		return nil, ErrUnknownKey
+	case !stale && now.Sub(j.fetchedAt) < j.minRefresh:
+		j.mu.Unlock()
+		return nil, ErrUnknownKey
 	}
-	return nil, ErrUnknownKey
+	ch := make(chan struct{})
+	j.inflight = ch
+	j.fetchedAt = now
+	j.mu.Unlock()
+
+	// The fetch must not die with the triggering request; the HTTP client
+	// timeout bounds it.
+	keys, err := j.fetch(context.WithoutCancel(ctx))
+
+	j.mu.Lock()
+	if err == nil {
+		j.keys = keys
+	}
+	j.inflight = nil
+	close(ch)
+	k, found := j.keys[kid]
+	j.mu.Unlock()
+	switch {
+	case found:
+		return k, nil // includes a known key kept while Auth is unreachable
+	case err != nil:
+		return nil, err
+	default:
+		return nil, ErrUnknownKey
+	}
 }
 
 type jwkSet struct {
@@ -103,25 +142,24 @@ type jwkSet struct {
 	} `json:"keys"`
 }
 
-func (j *JWKS) refresh(ctx context.Context) error {
-	j.fetchedAt = j.now()
+func (j *JWKS) fetch(ctx context.Context) (map[string]*rsa.PublicKey, error) {
 	if j.urlErr != nil {
-		return fmt.Errorf("authjwt: %w", j.urlErr)
+		return nil, fmt.Errorf("authjwt: %w", j.urlErr)
 	}
 	// The endpoint is fixed configuration (FINDME_JWKS_URL), validated once
 	// in NewJWKS; no request data reaches it.
 	req := (&http.Request{Method: http.MethodGet, URL: j.endpoint, Header: http.Header{}}).WithContext(ctx)
 	resp, err := j.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("authjwt: jwks fetch: %w", err)
+		return nil, fmt.Errorf("authjwt: jwks fetch: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("authjwt: jwks fetch: status %d", resp.StatusCode)
+		return nil, fmt.Errorf("authjwt: jwks fetch: status %d", resp.StatusCode)
 	}
 	var set jwkSet
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&set); err != nil {
-		return fmt.Errorf("authjwt: jwks decode: %w", err)
+		return nil, fmt.Errorf("authjwt: jwks decode: %w", err)
 	}
 	keys := make(map[string]*rsa.PublicKey, len(set.Keys))
 	for _, k := range set.Keys {
@@ -134,8 +172,7 @@ func (j *JWKS) refresh(ctx context.Context) error {
 		}
 		keys[k.Kid] = pub
 	}
-	j.keys = keys
-	return nil
+	return keys, nil
 }
 
 func rsaKey(n, e string) (*rsa.PublicKey, error) {

@@ -69,19 +69,29 @@ func TestMiddleware_AllowsAndFailsOpen(t *testing.T) {
 }
 
 func TestUserOrIP(t *testing.T) {
+	tests := []struct {
+		name, remote, xff, want string
+	}{
+		{"direct, no header", "203.0.113.9:5555", "", "ip:203.0.113.9"},
+		{"direct client cannot spoof XFF", "203.0.113.9:5555", "1.2.3.4", "ip:203.0.113.9"},
+		{"via gateway: last hop wins", "172.18.0.5:4000", "6.6.6.6, 198.51.100.7", "ip:198.51.100.7"},
+		{"via gateway, no header", "10.0.0.9:5555", "", "ip:10.0.0.9"},
+		{"via gateway, garbage header", "10.0.0.9:5555", "not-an-ip", "ip:10.0.0.9"},
+		{"loopback proxy", "127.0.0.1:1", "198.51.100.8", "ip:198.51.100.8"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+			req.RemoteAddr = tt.remote
+			if tt.xff != "" {
+				req.Header.Set("X-Forwarded-For", tt.xff)
+			}
+			if got := UserOrIP(req); got != tt.want {
+				t.Fatalf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
-	req.RemoteAddr = "10.0.0.9:5555"
-	if got := UserOrIP(req); got != "ip:10.0.0.9" {
-		t.Fatalf("got %q", got)
-	}
-	req.Header.Set("X-Forwarded-For", "203.0.113.7, 10.0.0.1")
-	if got := UserOrIP(req); got != "ip:203.0.113.7" {
-		t.Fatalf("got %q", got)
-	}
-	req.Header.Set("X-Forwarded-For", "not-an-ip")
-	if got := UserOrIP(req); got != "ip:10.0.0.9" {
-		t.Fatalf("invalid XFF must fall back, got %q", got)
-	}
 	c := &authjwt.Claims{Role: authjwt.RoleSeeker}
 	c.Subject = "user-1"
 	req = req.WithContext(authjwt.WithClaims(req.Context(), c))

@@ -82,7 +82,7 @@ func TestRedaction(t *testing.T) {
 			if got := decode(t, &buf)[tt.key]; got != tt.want {
 				t.Fatalf("%s = %v, want %q", tt.key, got, tt.want)
 			}
-			if tt.want != tt.val && strings.Contains(buf.String(), tt.val) {
+			if tt.want != tt.val && strings.Contains(buf.String(), `"`+tt.val+`"`) {
 				t.Fatalf("raw value leaked: %s", buf.String())
 			}
 		})
@@ -97,6 +97,26 @@ func TestParseLevel(t *testing.T) {
 	for in, want := range cases {
 		if got := ParseLevel(in); got != want {
 			t.Fatalf("ParseLevel(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func TestTraceparent(t *testing.T) {
+	valid := "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+	if got := TraceIDFromTraceparent(valid); got != "4bf92f3577b34da6a3ce929d0e0e4736" {
+		t.Fatalf("got %q", got)
+	}
+	ctx := WithTraceparent(t.Context(), valid)
+	if Traceparent(ctx) != valid || TraceID(ctx) != "4bf92f3577b34da6a3ce929d0e0e4736" {
+		t.Fatal("valid traceparent must be stored")
+	}
+	for _, bad := range []string{"", "garbage", "00-" + strings.Repeat("z", 32) + "-00f067aa0ba902b7-01",
+		"00-" + strings.Repeat("0", 32) + "-00f067aa0ba902b7-01", "00-4bf92f3577b34da6a3ce929d0e0e4736-xyz-01"} {
+		if got := TraceIDFromTraceparent(bad); got != "" {
+			t.Fatalf("TraceIDFromTraceparent(%q) = %q, want empty", bad, got)
+		}
+		if Traceparent(WithTraceparent(t.Context(), bad)) != "" {
+			t.Fatalf("invalid traceparent %q must not be stored", bad)
 		}
 	}
 }

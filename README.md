@@ -26,13 +26,13 @@ The services sit behind a Traefik gateway and use PostgreSQL 18, NATS JetStream,
 ```bash
 pnpm install
 pnpm --filter @findme/web exec playwright install chromium   # browsers for Vitest browser mode + e2e
-cp .env.example .env                                         # optional: compose has dev defaults
+cp .env.example .env                                         # required for natively run services
 pnpm infra:up                                                # postgres, valkey, nats, garage, traefik, mailpit
 pnpm db:migrate                                              # goose migrations of every service
 pnpm dev                                                     # infra + Vite + every Go service with hot reload
 ```
 
-`pnpm dev` starts the web app on http://localhost:5173. Each service answers `GET /healthz` and `GET /readyz` on its own port (auth 8001, user 8002, job 8003, chat 8004, payment 8005, ai 8006, admin 8007, notification 8008), and the gateway on http://localhost:8080 routes `/api/v1/...` to them. Natively run services read the root `.env`, or the dev-only `.env.example` when `.env` is absent.
+`pnpm dev` starts the web app on http://localhost:5173. Each service answers `GET /healthz` and `GET /readyz` on its own port (auth 8001, user 8002, job 8003, chat 8004, payment 8005, ai 8006, admin 8007, notification 8008), and the gateway on http://localhost:8080 routes `/api/v1/...` to them. Natively run services read the root `.env` (copy it from `.env.example`); without it they stop at startup and name the missing variables.
 
 `pnpm dev:docker` runs the whole stack in containers instead (each service has a one-shot `<svc>-migrate` job, and Traefik switches to the containers through `FINDME_UPSTREAM=docker`). `pnpm db:reset` drops and recreates the 8 schemas, then migrates and seeds (dev only).
 

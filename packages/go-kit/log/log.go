@@ -5,6 +5,7 @@ package log
 
 import (
 	"context"
+	"encoding/hex"
 	"io"
 	"log/slog"
 	"strings"
@@ -15,6 +16,7 @@ type ctxKey int
 const (
 	keyRequestID ctxKey = iota
 	keyTraceID
+	keyTraceparent
 	keyUserID
 	keyEventID
 )
@@ -59,6 +61,38 @@ func WithRequestID(ctx context.Context, id string) context.Context {
 // WithTraceID stores the W3C trace ID for log enrichment.
 func WithTraceID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, keyTraceID, id)
+}
+
+// WithTraceparent stores a valid W3C traceparent header and its trace ID,
+// so it can be logged and propagated to downstream calls. Invalid values
+// are ignored.
+func WithTraceparent(ctx context.Context, header string) context.Context {
+	tid := TraceIDFromTraceparent(header)
+	if tid == "" {
+		return ctx
+	}
+	return context.WithValue(WithTraceID(ctx, tid), keyTraceparent, header)
+}
+
+// Traceparent returns the traceparent stored by WithTraceparent, or "".
+func Traceparent(ctx context.Context) string { return str(ctx, keyTraceparent) }
+
+// TraceIDFromTraceparent extracts the trace ID from a W3C traceparent
+// header ("00-<32 hex>-<16 hex>-<2 hex>"), or returns "" when malformed.
+func TraceIDFromTraceparent(h string) string {
+	parts := strings.Split(h, "-")
+	if len(parts) != 4 || len(parts[0]) != 2 || len(parts[1]) != 32 || len(parts[2]) != 16 || len(parts[3]) != 2 {
+		return ""
+	}
+	for _, p := range parts {
+		if _, err := hex.DecodeString(p); err != nil {
+			return ""
+		}
+	}
+	if parts[1] == strings.Repeat("0", 32) {
+		return ""
+	}
+	return parts[1]
 }
 
 // WithUserID stores the authenticated user ID for log enrichment.

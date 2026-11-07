@@ -103,8 +103,25 @@
 - **Dites manual:** sebagian, yaitu stack Docker, routing, NATS, `db:reset` dan satu service native.
 
 ## Review
-Direview: tidak ada review formal (code review) untuk diff `main..75fcb98`.
-Setelah review: belum ada review.
+Direview: `/code-review xhigh` atas diff `main...76d158a` → NEEDS CHANGES (15 temuan).
+Setelah review: ke-15 temuan diperbaiki dalam satu commit berikutnya, sehingga kode final berbeda dari yang direview dan belum direview ulang. Yang diperbaiki:
+- **natsx:**
+  - `MaxDeliver` kini ditegakkan di consumer (server tanpa batas), jadi pesan tidak hilang saat publish ke DLQ gagal;
+  - panic di handler di-recover lalu di-rollback.
+- **pgtx:** rollback saat panic.
+- **grpcx:**
+  - interceptor juga untuk stream;
+  - call yang ditolak ikut dicatat di log;
+  - `traceparent` dipakai dari helper `log` dan diteruskan ke service tujuan.
+- **httpx:** parameter salah tipe → 422, body chunked yang terlalu besar → 413.
+- **JWKS:** lock tidak lagi ditahan selama fetch.
+- **ratelimit:** `X-Forwarded-For` hanya dipercaya dari proxy privat/loopback, dan yang dipakai entri terakhir.
+- **s3x:** deteksi DOCX dan MP4 diperketat.
+- **outbox:** batch berhenti di publish pertama yang gagal, dan pemotongan string aman untuk UTF-8.
+- **`.env`:** fallback ke `.env.example` dihapus.
+- **Wiring:** dipindah ke `service.Run` + `Spec`, jadi `main.go` tinggal 70–96 baris.
+- **compose:** dependensi infra diberi `required: false`, sehingga profile `services` bisa dipakai sendirian.
+- **NATS:** izin consumer dibatasi per stream sesuai katalog, tanpa izin delete.
 
 ## Batasan saat ini
 - **Ryuk lokal:** testcontainers Ryuk gagal di Docker Desktop lokal ini, jadi tes integrasi lokal butuh `TESTCONTAINERS_RYUK_DISABLED=true`. CI Linux diharapkan normal, tapi belum terbukti.
