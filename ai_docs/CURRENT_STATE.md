@@ -3,7 +3,7 @@
 **Diperbarui:** 2026-11-07 15:58 WIB
 
 ## Sedang dikerjakan
-- **F3** (web application shell): **partial**. Seluruh pekerjaan sudah di-commit di `slice/F3-web-shell` (7 commit di atas `be40e55`) dan lulus verifikasi lokal. Branch belum di-push, PR belum dibuka, dan kode belum direview.
+- **F3** (web application shell): **partial**. Seluruh pekerjaan sudah di-commit di `slice/F3-web-shell` (7 commit di atas `be40e55`) dan lulus verifikasi lokal. Sudah direview (`/code-review xhigh`, 15 temuan) dan semua temuan sudah diperbaiki; kode final belum direview ulang. Branch belum di-push dan PR belum dibuka.
 
 ## Terakhir selesai
 - **F0, F1, F2:** sudah di-merge (`a5429b2`, `ce9685e`, `be40e55` lewat PR #10).
@@ -95,7 +95,7 @@
 ### Gateway (Traefik)
 - `infra/traefik/dynamic/routes.yml` adalah Go template dari `FINDME_UPSTREAM` (`host` lewat `host.docker.internal`, `docker` ke nama container).
 - `pnpm dev:docker` lewat `scripts/dev-docker.mjs` memaksa `FINDME_UPSTREAM=docker`.
-- Upstream web: `host` mengarah ke Vite `:5173`, `docker` ke `web:8080` (Caddy).
+- Upstream web: `host` mengarah ke Vite `:5173`; `docker` ke `web:8080` (Caddy) dengan failover (health check `/healthz`) ke Vite di host kalau container web tidak jalan.
 - Middleware: `ratelimit-ip` 300/menit dengan burst 100, `body-limit` 1 MiB (hanya user), `headers`, `compress`.
 
 ### Testkit
@@ -124,21 +124,22 @@
 
 ### Web (F3)
 - **Locale (keputusan owner):**
-  - strategi Paraglide `['url','cookie','baseLocale']` dengan `trailingSlash: 'never'`;
-  - `en` di bawah `/en`; switcher memanggil `setLocale()`;
-  - redirect ke locale yang diingat hanya terjadi pada load pertama untuk URL tanpa prefix.
+  - strategi Paraglide `['url','baseLocale']` dengan `trailingSlash: 'never'` (tanpa strategi cookie);
+  - `en` di bawah `/en`; switcher menyimpan pilihan eksplisit di localStorage `findme-locale`, lalu memanggil `setLocale()`;
+  - redirect ke pilihan yang diingat hanya pada load pertama untuk URL tanpa prefix; membuka link `/en` tidak mengubah pilihan.
 - **Sinkronisasi locale prerender** ada di `(marketing)/+layout.ts` lewat `#lib/i18n.ts` (`overwriteGetLocale`, concurrency 1). Load layout root tidak berjalan di server untuk halaman prerender.
-- **URL absolut** memakai `paths.origin` dari `FINDME_WEB_ORIGIN` (default `http://localhost:8080`), dan variabel ini dibawa oleh `env` di turbo build.
+- **URL absolut** memakai `paths.origin` dari `FINDME_WEB_ORIGIN` (env, lalu `.env` root; build lokal tanpa nilai memakai `http://localhost:8080` dengan peringatan). Image web wajib diberi build arg ini (compose dan CI Trivy mengirim nilai dev). Env turbo dideklarasikan di `apps/web/turbo.json`.
 - **Import:** `#lib/...` selalu memakai ekstensi `.js`. Kit 3 memakai `$app/env`.
-- **Session:** `#lib/session.svelte.js` memakai interface `AuthGateway`. S1 mengganti `anonymousGateway` dengan alur refresh lalu `/auth/me`. Token hanya disimpan di memori.
-- **API client:** `#lib/api/index.js` (`api`). Setiap respons non-2xx dilempar sebagai `ApiError`. Query hanya aktif di browser, dan error 4xx tidak di-retry.
-- **Guard:** `requireRole(url, role)` di `+layout.ts` tiap area. Kalau anonim, redirect ke `/login?next=` sesuai locale; kalau role salah, tampil `<Forbidden>`.
+- **Session:** `#lib/session.svelte.js` memakai interface `AuthGateway`. S1 mengganti `anonymousGateway` dengan alur refresh lalu `/auth/me`. Token hanya disimpan di memori. Satu `/auth/refresh` in-flight dipakai bersama oleh bootstrap dan refresh client. `logout()` menunggu bootstrap dan, kalau token tidak ada di memori, refresh dulu supaya cookie tetap dicabut. Ada counter generasi supaya refresh yang telat tidak menghidupkan lagi session.
+- **API client:** `#lib/api/index.js` (`api`). Request ditahan sampai bootstrap selesai (kecuali `/auth/refresh` dan `/auth/me`). Refresh dan retry hanya untuk request yang membawa token dan mendapat `401 TOKEN_EXPIRED`; 401 lain dikembalikan apa adanya. Setiap respons non-2xx dilempar sebagai `ApiError`. Query hanya aktif di browser, dan error 4xx tidak di-retry. Gateway S1 untuk `/auth/me` wajib memakai path itu (yang dikecualikan) supaya tidak deadlock.
+- **Guard:** `requireRole(url, role)` di `+layout.ts` tiap area. Kalau anonim, redirect ke `/login?next=` sesuai locale; kalau role salah, `error(403)` yang dirender `+error.svelte` sebagai Forbidden. Load child yang mengambil data wajib `await parent()` dulu.
 - **Pesan i18n:** satu file per locale (`messages/{id,en}.json`) dengan key berprefix fitur.
 - **Tes:** unit memakai Vitest (project server untuk `*.test.ts`); e2e Playwright di `tests/e2e/ui` dengan project `chromium` dan `mobile`.
 - **Image web:**
   - `node:26-alpine`, pnpm dipasang lewat npm (node 26 tidak berisi corepack);
   - `caddy:2-alpine` dengan uid 10001, `:8080`, `/healthz`;
-  - `try_files {path} {path}.html {path}/index.html /200.html`.
+  - `handle /healthz`, `handle /_app/immutable/*` (file yang hilang = 404; header `immutable` hanya untuk file yang ada), lalu `try_files {path} {path}.html {path}/index.html /200.html` untuk halaman;
+  - build arg `FINDME_WEB_ORIGIN` wajib; install hanya `--filter @findme/web`.
 - **ESLint:** `no-navigation-without-resolve` dimatikan hanya untuk `components/ui/**`. Link di luar itu memakai `resolve(localized(path))`.
 - **Twitter card:** `summary`, karena belum ada gambar OG.
 
@@ -152,7 +153,7 @@
 - **Pagination:** gaya pagination masih bertentangan. TDD §4.5 bilang cursor, API §1.6 bilang page sebagai default. Diputuskan saat S7/S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN` (ADR-0006 sudah diubah).
 - **Review F2:** kode final F2 belum direview ulang setelah 15 perbaikan.
-- **Review F3:** F3 belum direview sama sekali.
+- **Review F3:** 15 temuan `/code-review xhigh` sudah diperbaiki; kode final belum direview ulang.
 - **Untuk S1:**
   - nama cookie refresh bertentangan: TDD bilang `__Host-findme_rt`, API §4 bilang `refresh_token` dan clear tanpa `Secure; Path=/`;
   - parameter `next` di login harus divalidasi terhadap open redirect.

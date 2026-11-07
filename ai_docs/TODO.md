@@ -151,7 +151,7 @@ These rules let two slices work in the same service without merge conflicts:
 - [x] Shared state components: `<Loading>`, `<Empty>`, `<ErrorState retry>`, `<Forbidden>`, plus a form error mapping from `ValidationError[]`.
 - [x] `src/lib/api/client.ts`: openapi-fetch with the auth middleware (in-memory token, single-flight refresh on `401`) and error envelope mapping. Add the TanStack Query provider.
 - [x] `src/lib/session.svelte.ts`: session bootstrap through `/auth/refresh`, the current user, role, and a `logout()` function. The calls are stubbed until S1.
-- [x] i18n with Paraglide, `id` (default) and `en`, plus a language switcher (FR-1201). Owner decision: locale in the URL (`id` unprefixed, `en` under `/en`), last choice remembered in the Paraglide cookie ([TDD §7.1](TDD.md#71-rendering-model)). Theme toggle with mode-watcher, stored in localStorage (FR-1203, FR-1204).
+- [x] i18n with Paraglide, `id` (default) and `en`, plus a language switcher (FR-1201). Owner decision: locale in the URL (`id` unprefixed, `en` under `/en`), explicit choice remembered in localStorage ([TDD §7.1](TDD.md#71-rendering-model)). Theme toggle with mode-watcher, stored in localStorage (FR-1203, FR-1204).
 - [x] Prerendered marketing pages: landing, about, pricing (static copy; plan data loaded client-side in S5), help/FAQ, terms and privacy. Each has meta and Open Graph tags.
 - [x] Vite dev proxy ([TDD §7.4](TDD.md#74-api-client)).
 - [x] Web `Dockerfile` (Node build → Caddy) and `Caddyfile` with SPA fallback and cache headers.

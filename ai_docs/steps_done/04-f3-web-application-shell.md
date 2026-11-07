@@ -112,7 +112,23 @@
 - Next action "owner merge PR #10": sudah dikerjakan (`be40e55`).
 
 ## Review
-Belum direview (`/code-review` tidak dijalankan untuk F3).
+Direview: `main...slice/F3-web-shell` dengan `/code-review xhigh` → 15 temuan (NEEDS CHANGES).
+Setelah review, semua 15 diperbaiki:
+- Caddy: chunk `/_app/immutable/*` yang hilang kini 404 tanpa header cache; `/healthz` lewat `handle` sendiri.
+- Client: refresh dan retry hanya untuk request bertoken dengan `401 TOKEN_EXPIRED`; request ditahan sampai bootstrap selesai.
+- Session: satu refresh in-flight bersama, `logout()` menunggu bootstrap dan mencabut cookie, counter generasi.
+- Guard: role salah memberi `error(403)` yang dirender `+error.svelte`; `GuardedArea` dihapus.
+- `FINDME_WEB_ORIGIN`: dibaca dari `.env` root, peringatan saat fallback; build arg image wajib (compose dan CI mengirimnya).
+- Validasi: path bertitik/berindeks dipetakan ke field nested, memakai `Object.hasOwn`.
+- Locale: pilihan eksplisit di localStorage `findme-locale`, strategi cookie dibuang (copy privasi disesuaikan).
+- Traefik: failover `web-container` ke `web-vite` dalam mode docker.
+- Dockerfile install hanya `--filter @findme/web`; env turbo dipindah ke `apps/web/turbo.json`.
+- `tests/e2e/package.json` dikembalikan; FAQ memakai `section` + `h2`.
+- Tes baru: `guards.test.ts`, `i18n.test.ts`, `query.test.ts`, tambahan di client/session/validation, dua e2e.
+- Tiga assertion di `client.test.ts` diubah dari `UNAUTHORIZED` ke `TOKEN_EXPIRED` karena aturan refresh berubah (temuan review), bukan untuk meloloskan tes.
+
+Verifikasi setelah perbaikan: `pnpm lint` 22/22, `pnpm typecheck` 21/21, `pnpm test` 21/21 (web 45 unit test), `pnpm test:e2e` 52/52. Image dibangun tanpa arg (gagal dengan pesan) dan dengan arg (`healthy`; chunk hilang 404, chunk asli `immutable`, canonical memakai origin yang diberikan). Failover Traefik dites: ada container web → `web:8080`, container dihentikan → Vite host (200).
+Kode final belum direview ulang.
 
 ## Batasan saat ini
 - **Atribut `lang`:** HTML prerender `/en` masih `lang="id"` sampai app jalan, karena `app.html` statis dan `transformPageChunk` butuh `hooks.server`. `og:locale` dan `hreflang` sudah benar di raw HTML.
