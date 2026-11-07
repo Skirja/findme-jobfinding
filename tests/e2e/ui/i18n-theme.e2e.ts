@@ -19,7 +19,10 @@ test.describe('language toggle', () => {
 		await page.reload();
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(HERO_EN);
 
-		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'About' }).click();
+		await page
+			.getByRole('navigation', { name: 'Main' })
+			.getByRole('link', { name: 'About' })
+			.click();
 		await expect(page).toHaveURL(/\/en\/about$/);
 		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
@@ -27,6 +30,26 @@ test.describe('language toggle', () => {
 		await expect(page).toHaveURL(/\/about$/);
 		await expect(page).not.toHaveURL(/\/en\//);
 		await expect(page.locator('html')).toHaveAttribute('lang', 'id');
+	});
+});
+
+test.describe('language memory', () => {
+	test('TC-UI-1201 remembers the chosen language on the next visit to an unprefixed URL', async ({
+		page
+	}) => {
+		await page.goto('/');
+		await page.getByRole('link', { name: 'English' }).click();
+		await expect(page).toHaveURL(/\/en$/);
+
+		await page.goto('/help');
+		await expect(page).toHaveURL(/\/en\/help$/);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Frequently asked questions');
+
+		await page.getByRole('link', { name: 'Bahasa Indonesia' }).click();
+		await expect(page).toHaveURL(/\/help$/);
+		await page.goto('/');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(HERO_ID);
+		await expect(page).not.toHaveURL(/\/en/);
 	});
 });
 

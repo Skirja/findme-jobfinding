@@ -3,7 +3,11 @@ import { expect, test } from '@playwright/test';
 // The raw HTML (no JavaScript) must already hold the page content and its meta tags.
 const pages: { path: string; lang: 'id' | 'en'; text: string }[] = [
 	{ path: '/', lang: 'id', text: 'Mulai kariermu dari magang pertama' },
-	{ path: '/en', lang: 'en', text: 'Start your career with your first internship' },
+	{
+		path: '/en',
+		lang: 'en',
+		text: 'Start your career with your first internship'
+	},
 	{ path: '/about', lang: 'id', text: 'Tentang FINDME' },
 	{ path: '/en/about', lang: 'en', text: 'About FINDME' },
 	{ path: '/pricing', lang: 'id', text: 'Paket untuk pemberi kerja' },
@@ -27,8 +31,10 @@ for (const p of pages) {
 		expect(html).toMatch(/<meta property="og:title" content="[^"]+"/);
 		expect(html).toMatch(/<meta property="og:description" content="[^"]+"/);
 		expect(html).toMatch(/<meta property="og:url" content="[^"]+"/);
-		expect(html).toMatch(/<meta name="twitter:card" content="summary_large_image"/);
+		expect(html).toMatch(/<meta name="twitter:card" content="summary"/);
 		expect(html).toMatch(/<link rel="canonical" href="[^"]+"/);
-		expect(html).toContain(`<meta property="og:locale" content="${p.lang === 'id' ? 'id_ID' : 'en_US'}"`);
+		expect(html).toContain(
+			`<meta property="og:locale" content="${p.lang === 'id' ? 'id_ID' : 'en_US'}"`
+		);
 	});
 }

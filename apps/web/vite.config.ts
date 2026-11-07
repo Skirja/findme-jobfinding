@@ -5,6 +5,8 @@ import { playwright } from '@vitest/browser-playwright';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 
+const GATEWAY = 'http://localhost:8080';
+
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
@@ -14,15 +16,33 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter({ fallback: '200.html', strict: true })
+			adapter: adapter({ fallback: '200.html', strict: true }),
+			// Absolute URLs (canonical, Open Graph) in prerendered pages use this origin.
+			paths: { origin: process.env.FINDME_WEB_ORIGIN ?? 'http://localhost:8080' }
 		}),
 
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
-			emitTsDeclarations: true
+			emitTsDeclarations: true,
+			// Owner decision (F3): the locale lives in the URL (`id` unprefixed, `en` under `/en`);
+			// the cookie remembers the last explicit choice for the next visit to an unprefixed URL.
+			strategy: ['url', 'cookie', 'baseLocale'],
+			trailingSlash: 'never'
 		})
 	],
+	server: {
+		// Same-origin in dev: forward everything the gateway owns to Traefik (TDD §7.4).
+		proxy: {
+			'/api': GATEWAY,
+			'/ws': { target: GATEWAY, ws: true },
+			'/.well-known': GATEWAY,
+			'/webhooks': GATEWAY,
+			'/sitemap.xml': GATEWAY,
+			'/sitemaps': GATEWAY,
+			'/robots.txt': GATEWAY
+		}
+	},
 	test: {
 		expect: { requireAssertions: true },
 		projects: [

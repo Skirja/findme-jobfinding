@@ -132,7 +132,9 @@ describe('api client auth middleware', () => {
 describe('api client error mapping', () => {
 	it('maps a 422 envelope with field errors', async () => {
 		const errors = [{ field: 'email', code: 'invalid_format', message: 'Invalid email' }];
-		const { get } = setup(() => json(422, envelope('VALIDATION_FAILED', 'Validation failed', errors)));
+		const { get } = setup(() =>
+			json(422, envelope('VALIDATION_FAILED', 'Validation failed', errors))
+		);
 		const err = (await get('/probe').catch((e: unknown) => e)) as ApiError;
 		expect(err).toBeInstanceOf(ApiError);
 		expect(err.status).toBe(422);

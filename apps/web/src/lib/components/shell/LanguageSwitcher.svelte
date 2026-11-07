@@ -1,0 +1,50 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import type { Path } from '$app/types';
+	import {
+		deLocalizeHref,
+		getLocale,
+		localizeHref,
+		setLocale,
+		type Locale
+	} from '#lib/paraglide/runtime.js';
+	import { m } from '#lib/paraglide/messages.js';
+
+	const options: { locale: Locale; short: string; name: string }[] = [
+		{ locale: 'id', short: 'ID', name: 'Bahasa Indonesia' },
+		{ locale: 'en', short: 'EN', name: 'English' }
+	];
+
+	const current = getLocale();
+	// Pathname only: prerendered pages cannot read the query string. A click goes through
+	// setLocale(), which keeps the full current URL.
+	const basePath = $derived(deLocalizeHref(page.url.pathname));
+
+	function choose(event: MouseEvent, locale: Locale) {
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+		event.preventDefault();
+		// Remembers the choice in the locale cookie, then loads the localized URL.
+		setLocale(locale);
+	}
+</script>
+
+<nav
+	aria-label={m.shell_language_label()}
+	class="flex items-center rounded-full border p-0.5 text-xs font-semibold"
+>
+	{#each options as option (option.locale)}
+		<a
+			href={resolve(localizeHref(basePath, { locale: option.locale }) as Path)}
+			hreflang={option.locale}
+			lang={option.locale}
+			aria-label={option.name}
+			aria-current={option.locale === current ? 'true' : undefined}
+			data-sveltekit-reload
+			onclick={(event) => choose(event, option.locale)}
+			class="rounded-full px-2.5 py-1 transition-colors hover:bg-muted aria-[current=true]:bg-primary aria-[current=true]:text-primary-foreground"
+		>
+			{option.short}
+		</a>
+	{/each}
+</nav>
