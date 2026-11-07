@@ -471,14 +471,14 @@ findme/
 └── .github/workflows/           # ci.yml, release.yml, deploy.yml
 ```
 
-Each Go service and `contracts/` has a tiny `package.json` so that Turborepo can orchestrate it. Its scripts call `go`/`buf` directly:
+Each Go service and `contracts/` has a tiny `package.json` so that Turborepo can orchestrate it. Its scripts call `go`/`buf` directly. A service's `gen` runs oapi-codegen on `contracts/openapi/dist/<svc>.yaml` and then `sqlc generate` once `sqlc.yaml` exists; it depends on `@findme/contracts` so `turbo` runs the Redocly bundle and `buf generate` first (`gen` dependsOn `^gen`):
 
 ```json
 {
   "name": "@findme/svc-auth",
   "private": true,
   "scripts": {
-    "gen": "go tool sqlc generate && go tool oapi-codegen -config oapi-codegen.yaml ../../contracts/openapi/dist/auth.yaml",
+    "gen": "node ../../contracts/scripts/gen-go-service.mjs auth",
     "dev": "go tool air -c .air.toml",
     "build": "go build -trimpath -o bin/auth ./cmd/auth",
     "test": "go test -race ./...",
@@ -540,7 +540,8 @@ The baseline below was verified against official release sources on **2026-11-06
 | Contracts | OpenAPI | 3.1.2 | 3.2 exists but tooling support is unproven |
 | Contracts | CloudEvents | 1.0.2 | |
 | Contracts | JSON Schema | 2020-12 | |
-| Contracts | Redocly CLI | 2.x | lint + bundle |
+| Contracts | Redocly CLI | 2.x | lint + bundle + join |
+| Contracts | santhosh-tekuri/jsonschema (Go) | v6.0.x | JSON Schema 2020-12 meta-validation (`validate:schemas`) and the event contract test helper `go-kit/eventschema` |
 | CI | actions/checkout · setup-go · setup-node · cache | v7 · v7 · v7 · v6 | |
 | CI | pnpm/action-setup | v6 | |
 | CI | docker/login · setup-buildx · metadata · build-push | v4 · v4 · v6 · v7 | |
@@ -620,7 +621,7 @@ Commands and flags are checked against current CLI docs during F0. If a flag cha
 {
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
-    "gen":       { "inputs": ["$TURBO_ROOT$/contracts/**", "queries/**", "sqlc.yaml", "oapi-codegen.yaml"], "outputs": ["**/gen/**", "**/sqlc/**", "src/lib/api/schema.d.ts"] },
+    "gen":       { "dependsOn": ["^gen"], "cache": false },
     "build":     { "dependsOn": ["^build", "gen"], "outputs": ["bin/**", "build/**"] },
     "dev":       { "dependsOn": ["gen"], "cache": false, "persistent": true },
     "test":      { "dependsOn": ["gen"] },
@@ -629,6 +630,8 @@ Commands and flags are checked against current CLI docs during F0. If a flag cha
   }
 }
 ```
+
+`gen` is not cached: `buf generate` writes into `packages/contracts-go`, outside the `@findme/contracts` package, so Turborepo cannot restore its outputs reliably, and the CI drift check must always see freshly generated code. `^gen` orders it: `@findme/contracts` (Redocly bundle + join, `buf generate`) runs before every service and the web app.
 
 ### 12.3 Docker Compose (dev) — `compose.yaml`
 

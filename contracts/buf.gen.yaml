@@ -6,10 +6,13 @@ managed:
   override:
     - file_option: go_package_prefix
       value: github.com/Skirja/findme-jobfinding/packages/contracts-go
+# Plugins run locally through `go tool`, pinned in packages/contracts-go/go.mod
+# (TDD §10: Go CLIs run through go tool). Remote BSR plugins were dropped: they
+# are rate limited for anonymous use and `pnpm gen` runs on every turbo build.
 plugins:
-  - remote: buf.build/protocolbuffers/go:v1.36.12
+  - local: [go, -C, ../packages/contracts-go, tool, protoc-gen-go]
     out: ../packages/contracts-go
     opt: paths=source_relative
-  - remote: buf.build/grpc/go:v1.6.2
+  - local: [go, -C, ../packages/contracts-go, tool, protoc-gen-go-grpc]
     out: ../packages/contracts-go
     opt: paths=source_relative

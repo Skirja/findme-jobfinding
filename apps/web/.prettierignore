@@ -12,3 +12,6 @@ bun.lockb
 /project.inlang/*
 !/project.inlang/settings.json
 /src/lib/paraglide/
+
+# Generated OpenAPI types (pnpm gen)
+/src/lib/api/schema.d.ts

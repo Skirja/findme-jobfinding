@@ -1,0 +1,44 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:_envelope:cloudevent.v1",
+	"title": "FINDME CloudEvent envelope",
+	"description": "CloudEvents 1.0.2 structured JSON envelope of every FINDME event (ADR-0007, TDD §4.3, API.md §14). The `data` member is validated separately against contracts/events/<aggregate>/<action>.v1.schema.json, where <aggregate>.<action>.v1 comes from `type`.",
+	"type": "object",
+	"required": ["specversion", "id", "source", "type", "time", "datacontenttype", "data"],
+	"properties": {
+		"specversion": {
+			"const": "1.0"
+		},
+		"id": {
+			"description": "UUIDv7, stable across retries; also the JetStream Nats-Msg-Id.",
+			"type": "string",
+			"pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+		},
+		"source": {
+			"description": "Producing service.",
+			"type": "string",
+			"enum": ["findme/auth", "findme/user", "findme/job", "findme/chat", "findme/payment", "findme/ai"]
+		},
+		"type": {
+			"description": "Equals the NATS subject findme.<aggregate>.<action>.v<n>.",
+			"type": "string",
+			"pattern": "^findme\\.[a-z][a-z_]*\\.[a-z][a-z_]*\\.v[1-9][0-9]*$"
+		},
+		"time": {
+			"type": "string",
+			"format": "date-time"
+		},
+		"datacontenttype": {
+			"const": "application/json"
+		},
+		"traceparent": {
+			"description": "W3C Trace Context extension attribute (TDD §16).",
+			"type": "string",
+			"pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+		},
+		"data": {
+			"type": "object"
+		}
+	},
+	"additionalProperties": false
+}

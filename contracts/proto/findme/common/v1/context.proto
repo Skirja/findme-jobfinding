@@ -1,0 +1,27 @@
+// Messages shared by every FINDME gRPC API (TDD §4.2, API.md §13).
+edition = "2024";
+
+package findme.common.v1;
+
+// ActorContext identifies the end user on whose behalf a service calls an RPC.
+// The provider still runs its own ownership and permission checks with it.
+message ActorContext {
+  // UUIDv7 of the acting user (the `sub` claim of the access token).
+  string user_id = 1;
+  // Role of the acting user: seeker, employer, campus or admin.
+  string role = 2;
+}
+
+// PageRequest asks for one page of a token-paginated RPC result.
+message PageRequest {
+  // Maximum number of items to return. The provider applies its own cap.
+  int32 page_size = 1;
+  // Opaque token from a previous PageResponse; empty for the first page.
+  string page_token = 2;
+}
+
+// PageResponse closes a token-paginated RPC result.
+message PageResponse {
+  // Opaque token for the next page; empty when there are no more items.
+  string next_page_token = 1;
+}

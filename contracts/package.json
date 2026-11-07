@@ -2,11 +2,14 @@
   "name": "@findme/contracts",
   "private": true,
   "scripts": {
-    "gen": "node scripts/buf.mjs generate",
+    "gen": "node scripts/openapi.mjs && node scripts/buf.mjs generate",
     "lint": "node scripts/buf.mjs lint",
+    "lint:openapi": "redocly lint && redocly lint openapi/shared/components.yaml --skip-rule no-unused-components",
+    "validate:schemas": "go run ../packages/go-kit/cmd/schemacheck .",
     "breaking": "node scripts/buf.mjs breaking --against \"../.git#branch=main,subdir=contracts\""
   },
   "devDependencies": {
-    "@bufbuild/buf": "^1.75.0"
+    "@bufbuild/buf": "^1.75.0",
+    "@redocly/cli": "^2.75.0"
   }
 }

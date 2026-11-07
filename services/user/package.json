@@ -2,10 +2,14 @@
   "name": "@findme/svc-user",
   "private": true,
   "scripts": {
+    "gen": "node ../../contracts/scripts/gen-go-service.mjs user",
     "dev": "go tool air -c .air.toml",
     "build": "go build -trimpath -o bin/user ./cmd/user",
     "test": "go test -race ./...",
     "lint": "golangci-lint run ./...",
     "typecheck": "go vet ./..."
+  },
+  "devDependencies": {
+    "@findme/contracts": "workspace:*"
   }
 }

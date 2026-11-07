@@ -93,16 +93,17 @@ These rules let two slices work in the same service without merge conflicts:
 
 **Goal:** writing a contract immediately produces compile-checked Go and TS code.
 
-- [ ] `contracts/openapi/shared/` holds the components: `ErrorEnvelope`, `ValidationError`, `SuccessEnvelope`, `PaginationMeta`/cursor meta, the `bearerAuth` security scheme, and the common parameters and headers (`Idempotency-Key`, `Retry-After`, `X-Request-Id`). Use OpenAPI **3.1**, and avoid multi-type unions ([ADR-0005](adr/0005-chi-and-openapi-first.md)).
-- [ ] One root spec per service (`contracts/openapi/<svc>.yaml`) containing only `info` and a health-free `paths` placeholder. Add `redocly.yaml` that bundles per service (`dist/<svc>.yaml`) and globally (`dist/findme.yaml`).
-- [ ] `oapi-codegen.yaml` per service generates the chi strict server and models into `internal/transport/http/gen`.
-- [ ] `contracts/events/_envelope/cloudevent.v1.schema.json`, plus a validator test helper.
-- [ ] `contracts/websocket/v1/frame.schema.json` (`{type, request_id?, data}`).
-- [ ] `contracts/proto/findme/common/v1/context.proto`: actor context and pagination messages.
-- [ ] `pnpm gen` runs Redocly bundle → oapi-codegen (all services) → `openapi-typescript` (web) → `buf generate` → sqlc (all services).
-- [ ] CI job `contracts` runs: Redocly lint, `buf lint`, `buf breaking` (against `main`), JSON Schema meta-validation, then `pnpm gen && git diff --exit-code`.
+- [x] `contracts/openapi/shared/` holds the components: `ErrorEnvelope`, `ValidationError`, `SuccessEnvelope`, `PaginationMeta`/cursor meta, the `bearerAuth` security scheme, and the common parameters and headers (`Idempotency-Key`, `Retry-After`, `X-Request-Id`). Use OpenAPI **3.1**, and avoid multi-type unions ([ADR-0005](adr/0005-chi-and-openapi-first.md)).
+- [x] One root spec per service (`contracts/openapi/<svc>.yaml`) containing only `info` and a health-free `paths` placeholder. Add `redocly.yaml` that bundles per service (`dist/<svc>.yaml`) and globally (`dist/findme.yaml`).
+- [x] `oapi-codegen.yaml` per service generates the chi strict server and models into `internal/transport/http/gen`.
+- [x] `contracts/events/_envelope/cloudevent.v1.schema.json`, plus a validator test helper (`packages/go-kit/eventschema`).
+- [x] `contracts/websocket/v1/client-frame.schema.json` and `server-frame.schema.json` (`{type, request_id?, data}`), as named in [API §12](API.md#12-websocket-protocol).
+- [x] `contracts/proto/findme/common/v1/context.proto`: actor context and pagination messages.
+- [x] `pnpm gen` runs Redocly bundle → oapi-codegen (all services) → `openapi-typescript` (web) → `buf generate` → sqlc (all services).
+- [x] The contract steps of the CI job `ci` ([TDD §14.1](TDD.md#141-ciyml--on-pull-request-and-push-to-main)) run: Redocly lint, `buf lint`, `buf breaking` (against `main`), JSON Schema meta-validation, then `pnpm gen && git diff --exit-code`.
 
-**Done when:** an example endpoint added to a spec breaks the Go build until it is implemented, the TS type appears in `schema.d.ts`, and CI catches contract drift.
+**Done when** (verified locally; CI on the PR)
+- [x] An example endpoint added to a spec breaks the Go build until it is implemented, the TS type appears in `schema.d.ts`, and CI catches contract drift.
 
 ---
 

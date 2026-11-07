@@ -1,10 +1,7 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
-    "gen": {
-      "inputs": ["$TURBO_ROOT$/contracts/**", "queries/**", "sqlc.yaml", "oapi-codegen.yaml"],
-      "outputs": ["**/gen/**", "**/sqlc/**", "src/lib/api/schema.d.ts"]
-    },
+    "gen": { "dependsOn": ["^gen"], "cache": false },
     "build": { "dependsOn": ["^build", "gen"], "outputs": ["bin/**", "build/**"] },
     "dev": { "dependsOn": ["gen"], "cache": false, "persistent": true },
     "test": { "dependsOn": ["gen"] },

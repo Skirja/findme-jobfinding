@@ -1,0 +1,24 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:websocket:v1:client-frame",
+	"title": "FINDME WebSocket client-to-server frame",
+	"description": "Generic frame sent by the browser over /ws (API.md §12.2, §12.3). Per-type `data` shapes are added by slice S11.",
+	"type": "object",
+	"required": ["type", "data"],
+	"properties": {
+		"type": {
+			"type": "string",
+			"minLength": 1
+		},
+		"request_id": {
+			"description": "Client-chosen ID echoed in replies and errors.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128
+		},
+		"data": {
+			"type": "object"
+		}
+	},
+	"additionalProperties": false
+}

@@ -2,10 +2,14 @@
   "name": "@findme/svc-payment",
   "private": true,
   "scripts": {
+    "gen": "node ../../contracts/scripts/gen-go-service.mjs payment",
     "dev": "go tool air -c .air.toml",
     "build": "go build -trimpath -o bin/payment ./cmd/payment",
     "test": "go test -race ./...",
     "lint": "golangci-lint run ./...",
     "typecheck": "go vet ./..."
+  },
+  "devDependencies": {
+    "@findme/contracts": "workspace:*"
   }
 }
