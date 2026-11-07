@@ -42,7 +42,9 @@ jobs:
       !(github.event_name == 'pull_request' && github.event.pull_request.draft) &&
       !(github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name != 'e2e')
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # A cold Go build cache (go.sum changed) compiles every module, the
+    # codegen tools, the integration tests and 8 images; 25 min was too tight.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -61,6 +63,14 @@ jobs:
       - name: buf breaking (against main)
         if: github.event_name == 'pull_request'
         run: pnpm --filter @findme/contracts breaking
+      # Every service runs the same sqlc/oapi-codegen (one go.work build
+      # list). Build them once, serially, so the parallel `pnpm gen` hits the
+      # Go build cache instead of compiling the same tools 8 times at once.
+      - name: Build Go codegen tools once
+        working-directory: services/auth
+        run: |
+          go tool sqlc version
+          go tool oapi-codegen -version
       - name: Generate code and fail on drift
         run: |
           pnpm gen
