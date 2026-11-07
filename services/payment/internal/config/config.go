@@ -29,3 +29,22 @@ func Load() (Config, error) {
 	err := kitconfig.Load(&c)
 	return c, err
 }
+
+// LoadDatabaseURL reads only the DSN, for migrate and seed: the one-shot
+// migrate container gets no other settings.
+func LoadDatabaseURL() (string, error) {
+	var c struct {
+		DatabaseURL string `env:"FINDME_PAYMENT_DATABASE_URL" required:"true"`
+	}
+	err := kitconfig.Load(&c)
+	return c.DatabaseURL, err
+}
+
+// LoadHTTPPort reads only the HTTP port, for healthcheck.
+func LoadHTTPPort() (int, error) {
+	var c struct {
+		HTTPPort int `env:"FINDME_PAYMENT_HTTP_PORT" default:"8005"`
+	}
+	err := kitconfig.Load(&c)
+	return c.HTTPPort, err
+}

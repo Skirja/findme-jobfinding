@@ -40,19 +40,13 @@ func main() {
 
 func app() service.App {
 	return service.App{
-		Name:       config.Name,
-		Schema:     config.Schema,
-		Migrations: migrations.FS,
-		Seeds:      seeds.FS,
-		DatabaseURL: func() (string, error) {
-			cfg, err := config.Load()
-			return cfg.DatabaseURL, err
-		},
-		HTTPPort: func() (int, error) {
-			cfg, err := config.Load()
-			return cfg.HTTPPort, err
-		},
-		Serve: serve,
+		Name:        config.Name,
+		Schema:      config.Schema,
+		Migrations:  migrations.FS,
+		Seeds:       seeds.FS,
+		DatabaseURL: config.LoadDatabaseURL,
+		HTTPPort:    config.LoadHTTPPort,
+		Serve:       serve,
 	}
 }
 

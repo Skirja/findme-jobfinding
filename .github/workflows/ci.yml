@@ -135,9 +135,13 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @findme/e2e exec playwright install --with-deps chromium
       - name: Start stack
-        run: docker compose --profile all up -d --wait
+        run: docker compose --profile all up -d --build --wait
+        env:
+          FINDME_UPSTREAM: docker
       - name: Reset databases
         run: pnpm db:reset
+        env:
+          FINDME_UPSTREAM: docker
       - name: Playwright
         run: pnpm test:e2e
         env:

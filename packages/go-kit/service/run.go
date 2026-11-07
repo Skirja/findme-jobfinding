@@ -127,9 +127,10 @@ func Every(interval time.Duration, logger *slog.Logger, name string, fn func(ctx
 	}
 }
 
-// LoadDotEnv loads KEY=VALUE lines from the .env next to go.work, for
-// native dev (`pnpm dev`). Variables already set win, and nothing happens
-// outside a repo checkout (containers get env from compose).
+// LoadDotEnv loads KEY=VALUE lines from the .env next to go.work, or from
+// the dev-only .env.example when no .env exists, for native dev
+// (`pnpm dev`, `pnpm db:migrate`). Variables already set win, and nothing
+// happens outside a repo checkout (containers get env from compose).
 func LoadDotEnv() {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -147,7 +148,9 @@ func LoadDotEnv() {
 	}
 	f, err := os.OpenInRoot(dir, ".env")
 	if err != nil {
-		return
+		if f, err = os.OpenInRoot(dir, ".env.example"); err != nil {
+			return
+		}
 	}
 	defer func() { _ = f.Close() }()
 	applyDotEnv(bufio.NewScanner(f))

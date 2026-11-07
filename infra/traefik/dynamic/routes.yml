@@ -1,0 +1,115 @@
+# FINDME gateway routes (TDD §12.4, mirrors API §1.1 which is authoritative).
+# Traefik renders this file as a Go template: FINDME_UPSTREAM=host sends
+# traffic to services running natively (pnpm dev), FINDME_UPSTREAM=docker to
+# the service containers (pnpm dev:docker). Traefik never authorizes; every
+# service verifies JWTs itself (ADR-0010).
+{{- $docker := eq (env "FINDME_UPSTREAM") "docker" }}
+{{- define "upstream" }}{{ if .docker }}{{ .name }}{{ else }}host.docker.internal{{ end }}{{ end }}
+
+http:
+  routers:
+    auth:
+      rule: "PathPrefix(`/api/v1/auth`) || Path(`/.well-known/jwks.json`)"
+      service: auth
+      middlewares: [ratelimit-ip, headers]
+    user:
+      rule: "PathPrefix(`/api/v1/users`) || PathPrefix(`/api/v1/campus`)"
+      service: user
+      middlewares: [ratelimit-ip, headers, body-limit]
+    job:
+      rule: >-
+        PathPrefix(`/api/v1/organizations`) || PathPrefix(`/api/v1/jobs`) || PathPrefix(`/api/v1/public/jobs`)
+        || PathPrefix(`/api/v1/applications`) || PathPrefix(`/api/v1/saved-jobs`) || PathPrefix(`/api/v1/saved-searches`)
+        || PathPrefix(`/api/v1/categories`) || PathPrefix(`/api/v1/talent-pool`) || PathPrefix(`/api/v1/analytics`)
+        || Path(`/sitemap.xml`) || Path(`/sitemaps/jobs.xml`) || Path(`/sitemaps/organizations.xml`) || Path(`/robots.txt`)
+      service: job
+      middlewares: [ratelimit-ip, headers]
+    chat:
+      rule: "PathPrefix(`/api/v1/chat`) || Path(`/ws`)"
+      service: chat
+      middlewares: [ratelimit-ip, headers]
+    payment:
+      rule: "PathPrefix(`/api/v1/payment`) || Path(`/webhooks/xendit`)"
+      service: payment
+      middlewares: [ratelimit-ip, headers]
+    ai:
+      rule: "PathPrefix(`/api/v1/ai`)"
+      service: ai
+      middlewares: [ratelimit-ip, headers]
+    admin:
+      rule: "PathPrefix(`/api/v1/admin`) || PathPrefix(`/api/v1/content`) || Path(`/sitemaps/blog.xml`)"
+      service: admin
+      middlewares: [ratelimit-ip, headers]
+    notification:
+      rule: "PathPrefix(`/api/v1/notifications`)"
+      service: notification
+      middlewares: [ratelimit-ip, headers]
+    web:
+      rule: "PathPrefix(`/`)"
+      priority: 1
+      service: web
+      middlewares: [headers, compress]
+
+  middlewares:
+    # Coarse per-IP limit over the whole gateway (TDD §5.3 layer 1); the
+    # per-user and sensitive-endpoint limits live in go-kit/ratelimit.
+    ratelimit-ip:
+      rateLimit:
+        average: 300
+        period: 1m
+        burst: 100
+    headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        browserXssFilter: false
+        customResponseHeaders:
+          X-Powered-By: ""
+          Server: ""
+    # JSON bodies only; file uploads go straight to object storage through
+    # presigned URLs (ADR-0012).
+    body-limit:
+      buffering:
+        maxRequestBodyBytes: 1048576
+    compress:
+      compress: {}
+
+  services:
+    auth:
+      loadBalancer:
+        servers:
+          - url: "http://{{ template "upstream" (dict "docker" $docker "name" "auth") }}:8001"
+    user:
+      loadBalancer:
+        servers:
+          - url: "http://{{ template "upstream" (dict "docker" $docker "name" "user") }}:8002"
+    job:
+      loadBalancer:
+        servers:
+          - url: "http://{{ template "upstream" (dict "docker" $docker "name" "job") }}:8003"
+    chat:
+      loadBalancer:
+        servers:
+          - url: "http://{{ template "upstream" (dict "docker" $docker "name" "chat") }}:8004"
+    payment:
+      loadBalancer:
+        servers:
+          - url: "http://{{ template "upstream" (dict "docker" $docker "name" "payment") }}:8005"
+    ai:
+      loadBalancer:
+        servers:
+          - url: "http://{{ template "upstream" (dict "docker" $docker "name" "ai") }}:8006"
+    admin:
+      loadBalancer:
+        servers:
+          - url: "http://{{ template "upstream" (dict "docker" $docker "name" "admin") }}:8007"
+    notification:
+      loadBalancer:
+        servers:
+          - url: "http://{{ template "upstream" (dict "docker" $docker "name" "notification") }}:8008"
+    # The web container arrives in F3; until then both modes use Vite on the host.
+    web:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:5173"
