@@ -1,0 +1,137 @@
+/** Roles a FINDME account can have (API §4, `auth.users.role`). */
+export type Role = 'seeker' | 'employer' | 'campus' | 'admin';
+
+/** The current user as returned by `GET /auth/me` (API §4.12). */
+export interface SessionUser {
+	id: string;
+	email: string;
+	role: Role;
+	email_verified: boolean;
+}
+
+export type SessionStatus = 'loading' | 'anonymous' | 'authenticated';
+
+/**
+ * The calls the session needs from Auth. The refresh token is an HttpOnly cookie, so the
+ * browser sends it on its own; the access token is only ever held in memory (ADR-0009).
+ */
+export interface AuthGateway {
+	/** `POST /auth/refresh`. Resolves null when there is no valid refresh cookie (`401`). */
+	refresh(): Promise<{ accessToken: string } | null>;
+	/** `GET /auth/me` with the given access token. */
+	me(accessToken: string): Promise<SessionUser>;
+	/** `POST /auth/logout`: revokes the session and clears the cookie. */
+	logout(accessToken: string): Promise<void>;
+}
+
+/**
+ * The gateway used until slice S1 ships the Auth endpoints: there is never a session,
+ * so every guarded area sends the visitor to `/login`.
+ */
+export const anonymousGateway: AuthGateway = {
+	refresh: async () => null,
+	me: async () => {
+		throw new Error('Auth endpoints are delivered in slice S1');
+	},
+	logout: async () => undefined
+};
+
+export class Session {
+	status = $state<SessionStatus>('loading');
+	user = $state<SessionUser | null>(null);
+	accessToken = $state<string | null>(null);
+	role = $derived<Role | null>(this.user?.role ?? null);
+
+	#gateway: AuthGateway;
+	#bootstrapping: Promise<void> | null = null;
+	/** The one in-flight `/auth/refresh`. Refresh tokens rotate, so two concurrent refreshes
+	 * would replay a used token and revoke the whole family (TDD §5.1). */
+	#refreshing: Promise<{ accessToken: string } | null> | null = null;
+	/** Bumped on every clear, so a refresh that resolves after logout cannot revive the session. */
+	#generation = 0;
+
+	constructor(gateway: AuthGateway) {
+		this.#gateway = gateway;
+	}
+
+	/** Restores the session from the refresh cookie. Runs once; later calls share the result. */
+	bootstrap(): Promise<void> {
+		this.#bootstrapping ??= this.#restore();
+		return this.#bootstrapping;
+	}
+
+	/** Resolves when the bootstrap has finished. The API client waits for it before sending. */
+	ready(): Promise<void> {
+		return this.bootstrap();
+	}
+
+	async #restore(): Promise<void> {
+		const generation = this.#generation;
+		try {
+			const refreshed = await this.#rotate();
+			if (!refreshed) return this.#clear();
+			const user = await this.#gateway.me(refreshed.accessToken);
+			if (generation !== this.#generation) return;
+			this.accessToken = refreshed.accessToken;
+			this.user = user;
+			this.status = 'authenticated';
+		} catch {
+			this.#clear();
+		}
+	}
+
+	/** Single-flight wrapper around `gateway.refresh()`; errors resolve as "no session". */
+	#rotate(): Promise<{ accessToken: string } | null> {
+		this.#refreshing ??= this.#gateway
+			.refresh()
+			.catch(() => null)
+			.finally(() => {
+				this.#refreshing = null;
+			});
+		return this.#refreshing;
+	}
+
+	/** Rotates the access token. Used by the API client after a `401 TOKEN_EXPIRED`. */
+	async refresh(): Promise<boolean> {
+		const generation = this.#generation;
+		const refreshed = await this.#rotate();
+		if (generation !== this.#generation) return false;
+		if (!refreshed) {
+			this.#clear();
+			return false;
+		}
+		this.accessToken = refreshed.accessToken;
+		return true;
+	}
+
+	/**
+	 * Revokes the session on the server, then clears it locally. Waits for a running bootstrap
+	 * first, and when no access token is in memory it refreshes once to get one, so the refresh
+	 * cookie is never left valid behind a "logged out" UI.
+	 */
+	async logout(): Promise<void> {
+		try {
+			if (this.#bootstrapping) await this.#bootstrapping;
+			const token = this.accessToken ?? (await this.#rotate())?.accessToken ?? null;
+			if (token) await this.#gateway.logout(token);
+		} catch {
+			// The local session is cleared regardless; the server session then ends on expiry.
+		} finally {
+			this.#clear();
+		}
+	}
+
+	hasRole(...roles: Role[]): boolean {
+		return this.status === 'authenticated' && this.role !== null && roles.includes(this.role);
+	}
+
+	#clear(): void {
+		this.#generation++;
+		this.accessToken = null;
+		this.user = null;
+		this.status = 'anonymous';
+	}
+}
+
+/** The app-wide session. S1 replaces `anonymousGateway` with the real Auth gateway. */
+export const session = new Session(anonymousGateway);

@@ -108,8 +108,29 @@ http:
       loadBalancer:
         servers:
           - url: "http://{{ template "upstream" (dict "docker" $docker "name" "notification") }}:8008"
-    # The web container arrives in F3; until then both modes use Vite on the host.
+    # host: Vite dev server on the host (pnpm dev). docker: the static Caddy image (profile
+    # web), failing over to Vite on the host when no web container is running (profile
+    # services with the web app native).
+{{- if $docker }}
     web:
+      failover:
+        service: web-container
+        fallback: web-vite
+    web-container:
+      loadBalancer:
+        healthCheck:
+          path: /healthz
+          interval: 5s
+          timeout: 2s
+        servers:
+          - url: "http://web:8080"
+{{- else }}
+    web:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:5173"
+{{- end }}
+    web-vite:
       loadBalancer:
         servers:
           - url: "http://host.docker.internal:5173"

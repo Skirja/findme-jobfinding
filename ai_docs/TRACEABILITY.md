@@ -233,10 +233,10 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-1102 | Could | list company reviews (public, on the company profile page) | S20 | `TC-REVIEW-1102` | ⬜ |
 | FR-1103 | Could | company rating (1–5 stars; categories: culture, salary, work-life balance) | S20 | `TC-REVIEW-1103` | ⬜ |
 | FR-1104 | Could | review moderation (admin approve/reject) | S20 | `TC-REVIEW-1104` | ⬜ |
-| FR-1201 | Should | a multi-language toggle (ID + EN) | F3 | `TC-UI-1201` | ⬜ |
+| FR-1201 | Should | a multi-language toggle (ID + EN) | F3 | `TC-UI-1201` | ✅ |
 | FR-1202 | Should | store the language preference in the user profile | S2 | `TC-UI-1202` | ⬜ |
-| FR-1203 | Should | a dark mode toggle | F3 | `TC-UI-1203` | ⬜ |
-| FR-1204 | Should | store the theme preference in localStorage/cookie | F3 | `TC-UI-1204` | ⬜ |
+| FR-1203 | Should | a dark mode toggle | F3 | `TC-UI-1203` | ✅ |
+| FR-1204 | Should | store the theme preference in localStorage/cookie | F3 | `TC-UI-1204` | ✅ |
 
 ## Non-functional requirements
 

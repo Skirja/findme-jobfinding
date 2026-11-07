@@ -115,7 +115,7 @@ jobs:
           shopt -s nullglob
           for df in services/*/Dockerfile apps/web/Dockerfile; do
             name=$(basename "$(dirname "$df")")
-            docker build -f "$df" -t "findme-${name}:ci" .
+            docker build -f "$df" -t "findme-${name}:ci" --build-arg FINDME_WEB_ORIGIN=http://localhost:8080 .
             trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "findme-${name}:ci"
           done
 

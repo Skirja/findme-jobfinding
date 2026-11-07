@@ -1,0 +1,102 @@
+import createClient, { type Client, type Middleware } from 'openapi-fetch';
+import type { paths } from './schema';
+import { ApiError } from './errors';
+
+/** How the client reaches the session without importing it (keeps the client testable). */
+export interface AuthHooks {
+	/** The in-memory access token, or null when anonymous. */
+	getAccessToken(): string | null;
+	/** Rotates the access token through `/auth/refresh`. Resolves false when there is no session. */
+	refresh(): Promise<boolean>;
+	/**
+	 * Resolves once the session bootstrap has finished, so no request goes out before the
+	 * access token is known (and none races the bootstrap refresh).
+	 */
+	ready?(): Promise<void>;
+}
+
+export type ApiClient = Client<paths>;
+
+const REFRESH_PATH = '/auth/refresh';
+/** Calls the session bootstrap itself makes; they must not wait for it. */
+const BOOTSTRAP_PATHS = new Set([REFRESH_PATH, '/auth/me']);
+/** The only 401 that a token refresh can fix (API §15). */
+const EXPIRED_CODE = 'TOKEN_EXPIRED';
+
+/**
+ * One openapi-fetch client (TDD §7.4):
+ * - waits for the session bootstrap, then attaches `Authorization: Bearer <token>` from memory;
+ * - when a request that carried a token gets `401 TOKEN_EXPIRED`, runs one shared
+ *   ("single-flight") refresh and retries it once. Other 401s (wrong credentials, revoked
+ *   session, anonymous calls) are returned as they are and never replayed;
+ * - turns every non-2xx response, and network failures, into an {@link ApiError}.
+ */
+export function createApiClient(options: {
+	auth: AuthHooks;
+	baseUrl?: string;
+	fetch?: typeof fetch;
+}): ApiClient {
+	const { auth } = options;
+	const pending = new Map<string, Request>();
+	let refreshing: Promise<boolean> | null = null;
+
+	function refreshOnce(): Promise<boolean> {
+		refreshing ??= auth
+			.refresh()
+			.catch(() => false)
+			.finally(() => {
+				refreshing = null;
+			});
+		return refreshing;
+	}
+
+	function withToken(request: Request): Request {
+		const token = auth.getAccessToken();
+		if (token) request.headers.set('Authorization', `Bearer ${token}`);
+		else request.headers.delete('Authorization');
+		return request;
+	}
+
+	const middleware: Middleware = {
+		async onRequest({ request, schemaPath, id }) {
+			if (auth.ready && !BOOTSTRAP_PATHS.has(schemaPath)) await auth.ready();
+			const prepared = withToken(request);
+			// Keep an unread copy so the body can be sent again on retry.
+			pending.set(id, prepared.clone());
+			return prepared;
+		},
+		async onResponse({ response, schemaPath, options: opts, id }) {
+			const original = pending.get(id);
+			pending.delete(id);
+			let final = response;
+			if (
+				response.status === 401 &&
+				schemaPath !== REFRESH_PATH &&
+				original?.headers.has('Authorization') &&
+				(await ApiError.fromResponse(response.clone())).code === EXPIRED_CODE
+			) {
+				if (await refreshOnce()) {
+					try {
+						final = await opts.fetch(withToken(original));
+					} catch (cause) {
+						throw ApiError.network(cause);
+					}
+				}
+			}
+			if (!final.ok) throw await ApiError.fromResponse(final);
+			return final;
+		},
+		onError({ error, id }) {
+			pending.delete(id);
+			return error instanceof ApiError ? error : ApiError.network(error);
+		}
+	};
+
+	const client = createClient<paths>({
+		baseUrl: options.baseUrl ?? '/api/v1',
+		fetch: options.fetch,
+		credentials: 'same-origin'
+	});
+	client.use(middleware);
+	return client;
+}

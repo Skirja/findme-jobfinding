@@ -1,26 +1,24 @@
 # Current State
 
-**Diperbarui:** 2026-11-07 12:18 WIB
+**Diperbarui:** 2026-11-07 15:58 WIB
 
 ## Sedang dikerjakan
-- **F2** (shared Go kit, service template, infra bootstrap): **partial**. Semua pekerjaan sudah di-commit di `slice/F2-go-kit-service-template` (5 commit) dan lulus tes lokal. Branch belum di-push, PR belum dibuka, CI belum jalan.
+- **F3** (web application shell): **partial**. Seluruh pekerjaan sudah di-commit di `slice/F3-web-shell` (7 commit di atas `be40e55`) dan lulus verifikasi lokal. Sudah direview (`/code-review xhigh`, 15 temuan) dan semua temuan sudah diperbaiki; kode final belum direview ulang. Branch belum di-push dan PR belum dibuka.
 
 ## Terakhir selesai
-- **F0:** di-merge (`a5429b2`).
-- **F1:** di-merge lewat PR #9 (`ce9685e`).
-- **F2 lokal:**
-  - go-kit: `log`, `config`, `httpx`, `authjwt`, `ratelimit`, `grpcx`, `pgtx`, `outbox`, `natsx`, `s3x`, `service`, `testkit`;
-  - template dipasang di 8 service;
-  - compose profile `services/all`;
-  - route Traefik dalam bentuk template;
-  - user NATS;
-  - `db:migrate`, `db:seed`, `db:reset`;
-  - tes isolasi cross-schema.
+- **F0, F1, F2:** sudah di-merge (`a5429b2`, `ce9685e`, `be40e55` lewat PR #10).
+- **F3 lokal:**
+  - shell SPA dengan route group dan guard untuk 4 area;
+  - i18n id/en lewat prefix URL `/en` dan memori cookie;
+  - tema (mode-watcher);
+  - API client (Bearer di memori, refresh single-flight, `ApiError`);
+  - session store (gateway anonim sampai S1);
+  - komponen state, 6 halaman marketing yang di-prerender untuk kedua locale;
+  - image Caddy, profile compose `web`, dan upstream Traefik.
 - **Kode tersentuh:**
-  - `packages/go-kit/**`, `services/*/**`;
-  - `compose.yaml`, `infra/{nats,traefik,postgres}`, `scripts/`, `.env.example`, `.dockerignore`;
-  - `.github/workflows/ci.yml` (env job e2e);
-  - `ai_docs/{TDD,API,SRS,TODO}.md`, `ai_docs/adr/{0006,0012}`, `README.md`.
+  - `apps/web/**`, `tests/e2e/**`;
+  - `compose.yaml`, `infra/traefik/dynamic/routes.yml`, `turbo.json`, `.env.example`;
+  - `ai_docs/{TDD,SRS,TRACEABILITY,TODO}.md`.
 
 ## Keputusan yang dikunci
 
@@ -97,6 +95,7 @@
 ### Gateway (Traefik)
 - `infra/traefik/dynamic/routes.yml` adalah Go template dari `FINDME_UPSTREAM` (`host` lewat `host.docker.internal`, `docker` ke nama container).
 - `pnpm dev:docker` lewat `scripts/dev-docker.mjs` memaksa `FINDME_UPSTREAM=docker`.
+- Upstream web: `host` mengarah ke Vite `:5173`; `docker` ke `web:8080` (Caddy) dengan failover (health check `/healthz`) ke Vite di host kalau container web tidak jalan.
 - Middleware: `ratelimit-ip` 300/menit dengan burst 100, `body-limit` 1 MiB (hanya user), `headers`, `compress`.
 
 ### Testkit
@@ -123,6 +122,27 @@
 - CI dibuat lebih cepat dengan dua langkah: tool codegen di-build sekali sebelum `pnpm gen`, dan cache build Go dipanaskan sekali sebelum task turbo.
 - Gerbang sebelum merge adalah verifikasi lokal (termasuk tes integrasi). Kalau `main` merah, langsung perbaiki lewat PR lanjutan.
 
+### Web (F3)
+- **Locale (keputusan owner):**
+  - strategi Paraglide `['url','baseLocale']` dengan `trailingSlash: 'never'` (tanpa strategi cookie);
+  - `en` di bawah `/en`; switcher menyimpan pilihan eksplisit di localStorage `findme-locale`, lalu memanggil `setLocale()`;
+  - redirect ke pilihan yang diingat hanya pada load pertama untuk URL tanpa prefix; membuka link `/en` tidak mengubah pilihan.
+- **Sinkronisasi locale prerender** ada di `(marketing)/+layout.ts` lewat `#lib/i18n.ts` (`overwriteGetLocale`, concurrency 1). Load layout root tidak berjalan di server untuk halaman prerender.
+- **URL absolut** memakai `paths.origin` dari `FINDME_WEB_ORIGIN` (env, lalu `.env` root; build lokal tanpa nilai memakai `http://localhost:8080` dengan peringatan). Image web wajib diberi build arg ini (compose dan CI Trivy mengirim nilai dev). Env turbo dideklarasikan di `apps/web/turbo.json`.
+- **Import:** `#lib/...` selalu memakai ekstensi `.js`. Kit 3 memakai `$app/env`.
+- **Session:** `#lib/session.svelte.js` memakai interface `AuthGateway`. S1 mengganti `anonymousGateway` dengan alur refresh lalu `/auth/me`. Token hanya disimpan di memori. Satu `/auth/refresh` in-flight dipakai bersama oleh bootstrap dan refresh client. `logout()` menunggu bootstrap dan, kalau token tidak ada di memori, refresh dulu supaya cookie tetap dicabut. Ada counter generasi supaya refresh yang telat tidak menghidupkan lagi session.
+- **API client:** `#lib/api/index.js` (`api`). Request ditahan sampai bootstrap selesai (kecuali `/auth/refresh` dan `/auth/me`). Refresh dan retry hanya untuk request yang membawa token dan mendapat `401 TOKEN_EXPIRED`; 401 lain dikembalikan apa adanya. Setiap respons non-2xx dilempar sebagai `ApiError`. Query hanya aktif di browser, dan error 4xx tidak di-retry. Gateway S1 untuk `/auth/me` wajib memakai path itu (yang dikecualikan) supaya tidak deadlock.
+- **Guard:** `requireRole(url, role)` di `+layout.ts` tiap area. Kalau anonim, redirect ke `/login?next=` sesuai locale; kalau role salah, `error(403)` yang dirender `+error.svelte` sebagai Forbidden. Load child yang mengambil data wajib `await parent()` dulu.
+- **Pesan i18n:** satu file per locale (`messages/{id,en}.json`) dengan key berprefix fitur.
+- **Tes:** unit memakai Vitest (project server untuk `*.test.ts`); e2e Playwright di `tests/e2e/ui` dengan project `chromium` dan `mobile`.
+- **Image web:**
+  - `node:26-alpine`, pnpm dipasang lewat npm (node 26 tidak berisi corepack);
+  - `caddy:2-alpine` dengan uid 10001, `:8080`, `/healthz`;
+  - `handle /healthz`, `handle /_app/immutable/*` (file yang hilang = 404; header `immutable` hanya untuk file yang ada), lalu `try_files {path} {path}.html {path}/index.html /200.html` untuk halaman;
+  - build arg `FINDME_WEB_ORIGIN` wajib; install hanya `--filter @findme/web`.
+- **ESLint:** `no-navigation-without-resolve` dimatikan hanya untuk `components/ui/**`. Link di luar itu memakai `resolve(localized(path))`.
+- **Twitter card:** `summary`, karena belum ada gambar OG.
+
 ### Alur kerja
 - **Git:** commit sambil jalan, tanya owner sebelum push atau buka PR, satu PR per slice. CI tidak dipantau di PR; CI dicek di `main` setelah merge.
 - **Dependency:** tanpa bot update dependency; versi dinaikkan dengan sengaja.
@@ -130,20 +150,30 @@
 - **Penutupan slice:** jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **Pagination:** gaya pagination masih bertentangan. TDD §4.5 bilang cursor, API §1.6 bilang page sebagai default. Harus diputuskan saat S7/S11.
+- **Pagination:** gaya pagination masih bertentangan. TDD §4.5 bilang cursor, API §1.6 bilang page sebagai default. Diputuskan saat S7/S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN` (ADR-0006 sudah diubah).
-- **Review:** `/code-review xhigh` menghasilkan 15 temuan, dan semuanya sudah diperbaiki. Kode final belum direview ulang.
+- **Review F2:** kode final F2 belum direview ulang setelah 15 perbaikan.
+- **Review F3:** 15 temuan `/code-review xhigh` sudah diperbaiki; kode final belum direview ulang.
+- **Untuk S1:**
+  - nama cookie refresh bertentangan: TDD bilang `__Host-findme_rt`, API §4 bilang `refresh_token` dan clear tanpa `Secure; Path=/`;
+  - parameter `next` di login harus divalidasi terhadap open redirect.
+- **SRS LEG-03:** banner persetujuan cookie belum punya slice di TODO.
+- **Draf hukum:** teks terms dan privacy masih draf dan harus ditandai "perlu review hukum" di PR F3.
 
 ## Batasan yang diketahui
 - **Ryuk lokal:** Ryuk testcontainers gagal di Docker Desktop lokal, jadi tes integrasi lokal butuh `TESTCONTAINERS_RYUK_DISABLED=true`. Di CI belum terbukti.
-- **Belum di-wire:** `authjwt`, `ratelimit` dan `s3x` belum di-wire ke service (urusan slice). Server gRPC baru berisi health. Belum ada consumer NATS.
+- **Belum di-wire:** `authjwt`, `ratelimit` dan `s3x` belum di-wire ke service. Server gRPC baru berisi health, dan belum ada consumer NATS.
 - **Consumer start order:** consumer gagal kalau stream producer belum ada. Belum ada retry.
-- **Profile `web`:** belum ada (F3). Route web di Traefik ke Vite di host.
-- **Path absolut:** `/ws`, `/webhooks/xendit` dan sitemap sudah di-route, tapi belum ada handler-nya (urusan slice pemiliknya).
+- **Path absolut:** `/ws`, `/webhooks/xendit` dan sitemap sudah di-route, tapi belum ada handler-nya.
 - **Branch protection:** required check dan `paths-ignore` bisa membuat PR yang isinya dokumen saja tertahan.
+- **Atribut `lang`:** HTML prerender `/en` masih `lang="id"` sampai app jalan (`app.html` statis, tanpa `hooks.server`).
+- **CSP:** belum ada. Script inline mode-watcher dan SvelteKit nanti butuh hash (Traefik/Q2).
+- **Watcher Traefik di Windows:** tidak menangkap perubahan `routes.yml` yang di-bind-mount, jadi harus `docker compose restart traefik`.
+- **Belum diuji:** Firefox dan WebKit, serta `pnpm dev:docker` penuh dengan web.
+- **Peer warning:** `openapi-typescript@7.13` mengharapkan TypeScript 5 (terpasang 6). Ini sudah ada sebelumnya.
 
 ## Next action
-- PR #10 (F2) sudah terbuka. Langkah berikutnya: owner merge PR #10, lalu cek run CI pertama di `main` (integration + Trivy). Kalau merah, perbaiki lewat PR lanjutan. Setelah itu mulai F3.
+- Tanya owner izin untuk push `slice/F3-web-shell` dan membuka PR F3 (opsional: `/code-review` dulu). Setelah merge, cek CI `main`, lalu mulai S1.
 
 ## Arsip terakhir
-- ai_docs/steps_done/03-f2-go-kit-service-template-infra.md
+- ai_docs/steps_done/04-f3-web-application-shell.md

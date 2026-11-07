@@ -921,7 +921,7 @@ graph TB
 | UI-22 | Forms use sveltekit-superforms in SPA mode with Zod schemas and submit to the REST API through the generated typed client |
 | UI-23 | Dashboard analytics use LayerChart |
 | UI-24 | Server data is fetched through a typed client generated from OpenAPI (openapi-typescript + openapi-fetch) and cached with `@tanstack/svelte-query` |
-| UI-25 | Rendering: public pages (landing, about, pricing, blog/resources, static legal pages, company directory index) are prerendered; all other routes are SPA routes (`ssr = false`, fallback `200.html`) |
+| UI-25 | Rendering: the marketing pages (landing, about, pricing, help/FAQ, static legal pages) are prerendered in both locales; all other routes, including the job, organization and blog pages, are SPA routes (`ssr = false`, fallback `200.html`) that set their SEO tags client-side (ADR-0004) |
 
 ### 6.2 Hardware Interface
 

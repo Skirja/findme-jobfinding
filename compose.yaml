@@ -1,6 +1,6 @@
 # FINDME local development stack (TDD §12.3).
 #   pnpm infra:up     -> profile "infra": postgres, valkey, nats, garage (+ init), traefik, mailpit
-#   pnpm dev:docker   -> profile "all": infra + the 8 service images (web image in F3),
+#   pnpm dev:docker   -> profile "all": infra + the 8 service images + the web image,
 #                        with FINDME_UPSTREAM=docker so Traefik routes to containers
 #   profile "services" -> only the service images, against infra already
 #                        started with `pnpm infra:up` (infra dependencies are
@@ -576,6 +576,23 @@ services:
           ignore: [bin/, tmp/]
         - action: rebuild
           path: ./packages/go-kit
+    restart: unless-stopped
+
+  web:
+    image: findme-web:dev
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        FINDME_WEB_ORIGIN: ${FINDME_WEB_ORIGIN:-http://localhost:8080}
+    profiles: [web, all]
+    # Reached through Traefik (:8080) like in production; no host port of its own.
+    expose: ["8080"]
+    develop:
+      watch:
+        - action: rebuild
+          path: ./apps/web
+          ignore: [node_modules/, .svelte-kit/, build/]
     restart: unless-stopped
 
 volumes:
