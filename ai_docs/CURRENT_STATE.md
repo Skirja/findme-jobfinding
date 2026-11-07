@@ -1,9 +1,10 @@
 # Current State
 
-**Diperbarui:** 2026-11-06 16:47 WIB
+**Diperbarui:** 2026-11-07 09:54 WIB
 
 ## Sedang dikerjakan
-- F1 — Contract skeleton and codegen pipeline: **partial**. Slice selesai dan terverifikasi lokal di branch `slice/F1-contract-codegen` (6 commit). Branch belum di-push dan PR belum dibuka; menunggu izin owner.
+- F1 — Contract skeleton and codegen pipeline: **completed**. PR #9 hijau di CI (job `ci`), di-squash merge ke `main` (`ce9685e`), dan branch kerjanya sudah dihapus.
+- Berikutnya: F2 (shared Go kit, service template, infra bootstrap). Belum dimulai.
 
 ## Terakhir selesai
 - F0 sudah di-merge (`a5429b2`). Penghapusan Dependabot sudah di-merge lewat PR #8 (`ff37553`).
@@ -69,7 +70,7 @@
 - Required check di branch protection dan `paths-ignore` bisa membuat PR yang isinya dokumen saja tertahan.
 
 ## Next action
-- Minta izin owner untuk push `slice/F1-contract-codegen` dan buka PR F1, lalu pantau CI sampai hijau.
+- Mulai F2 di branch `slice/F2-go-kit-service-template`: baca TODO F2, TDD §3.1/§4/§5/§12, lalu ADR terkait.
 
 ## Arsip terakhir
 - ai_docs/steps_done/02-f1-contract-codegen-pipeline.md
