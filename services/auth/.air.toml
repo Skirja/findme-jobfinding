@@ -6,7 +6,7 @@ testdata_dir = "testdata"
 tmp_dir = "tmp"
 
 [build]
-  args_bin = []
+  args_bin = ["serve"]
   bin = "./tmp/auth"
   cmd = "go build -o ./tmp/auth ./cmd/auth"
   delay = 1000
@@ -33,7 +33,7 @@ tmp_dir = "tmp"
   stop_on_error = false
 
   [build.windows]
-    args_bin = []
+    args_bin = ["serve"]
     bin = "tmp\\auth.exe"
     cmd = "go build -o ./tmp/auth.exe ./cmd/auth"
     entrypoint = ["tmp\\auth.exe"]

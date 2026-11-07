@@ -1,65 +1,153 @@
 // Command chat runs the FINDME Chat service.
 //
-// This is the F0 bootstrap entrypoint: it only serves GET /healthz. The full
-// service template (go-kit, /readyz, migrate/seed/healthcheck subcommands)
-// replaces it in slice F2.
+// Subcommands: serve (default), migrate up|down|status, seed, healthcheck.
 package main
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
-)
 
-const (
-	serviceName = "chat"
-	portEnv     = "FINDME_CHAT_HTTP_PORT"
-	defaultPort = "8004"
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/nats-io/nats.go/jetstream"
+	"github.com/redis/go-redis/v9"
+
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
+	kitlog "github.com/Skirja/findme-jobfinding/packages/go-kit/log"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/natsx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/outbox"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/pgtx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
+
+	"github.com/Skirja/findme-jobfinding/services/chat/internal/adapter/postgres"
+	"github.com/Skirja/findme-jobfinding/services/chat/internal/config"
+	httptransport "github.com/Skirja/findme-jobfinding/services/chat/internal/transport/http"
+	"github.com/Skirja/findme-jobfinding/services/chat/internal/transport/http/gen"
+	"github.com/Skirja/findme-jobfinding/services/chat/migrations"
+	"github.com/Skirja/findme-jobfinding/services/chat/seeds"
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", serviceName)
+	os.Exit(app().Main(os.Args[1:]))
+}
 
-	port := os.Getenv(portEnv)
-	if port == "" {
-		port = defaultPort
-	}
-
-	srv := &http.Server{
-		Addr:              ":" + port,
-		Handler:           newHandler(),
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	go func() {
-		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			logger.Error("shutdown failed", "error", err)
-		}
-	}()
-
-	logger.Info("http server listening", "addr", srv.Addr)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		logger.Error("http server failed", "error", err)
-		os.Exit(1)
+func app() service.App {
+	return service.App{
+		Name:       config.Name,
+		Schema:     config.Schema,
+		Migrations: migrations.FS,
+		Seeds:      seeds.FS,
+		DatabaseURL: func() (string, error) {
+			cfg, err := config.Load()
+			return cfg.DatabaseURL, err
+		},
+		HTTPPort: func() (int, error) {
+			cfg, err := config.Load()
+			return cfg.HTTPPort, err
+		},
+		Serve: serve,
 	}
 }
 
-func newHandler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
+// processedRetention is how long processed_events rows are kept (ERD §15.3).
+const processedRetention = 30 * 24 * time.Hour
+
+// provisionStreams creates the streams this service owns, idempotently
+// (TDD §4.3): its own event stream if it produces events, and the shared
+// dead-letter stream if it consumes them.
+func provisionStreams(ctx context.Context, js jetstream.JetStream) error {
+	if err := natsx.EnsureStream(ctx, js, natsx.StreamConfig("FINDME_CHAT", "findme.message.>")); err != nil {
+		return err
+	}
+	if err := natsx.EnsureStream(ctx, js, natsx.DLQStreamConfig()); err != nil {
+		return err
+	}
+	return nil
+}
+
+func serve(ctx context.Context) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	logger := kitlog.New(os.Stdout, kitlog.Options{Service: config.Name, Level: cfg.LogLevel})
+	slog.SetDefault(logger)
+
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("postgres: %w", err)
+	}
+	defer pool.Close()
+
+	redisOpts, err := redis.ParseURL(cfg.RedisURL)
+	if err != nil {
+		return fmt.Errorf("redis url: %w", err)
+	}
+	rdb := redis.NewClient(redisOpts)
+	defer func() { _ = rdb.Close() }()
+
+	checks := []httpx.Check{
+		{Name: "postgres", Probe: pool.Ping},
+		{Name: "redis", Probe: func(ctx context.Context) error { return rdb.Ping(ctx).Err() }},
+	}
+
+	nc, js, err := natsx.Connect(natsx.Options{URL: cfg.NATSURL, User: config.Name, Password: cfg.NATSPassword, Name: "findme-" + config.Name})
+	if err != nil {
+		return err
+	}
+	defer nc.Close()
+	checks = append(checks, httpx.Check{Name: "nats", Probe: natsx.Ping(nc)})
+	if err := provisionStreams(ctx, js); err != nil {
+		return err
+	}
+
+	events := postgres.NewEventStore(pool)
+
+	handler, err := newHandler(logger, checks)
+	if err != nil {
+		return err
+	}
+
+	g := service.NewGroup(ctx)
+	g.Go(service.HTTP(cfg.HTTPPort, handler, logger))
+
+	dispatcher := outbox.NewDispatcher(pgtx.Pool{DB: pool}, events, natsx.Publisher{JS: js}, logger, outbox.DispatcherConfig{})
+	g.Go(func(ctx context.Context) error { dispatcher.Run(ctx); return nil })
+
+	g.Go(service.Every(time.Hour, logger, "processed-events-retention", func(ctx context.Context) error {
+		_, err := events.DeleteProcessedBefore(ctx, time.Now().Add(-processedRetention))
+		return err
+	}))
+
+	logger.InfoContext(ctx, "service started")
+	return g.Wait()
+}
+
+// newHandler builds the HTTP stack: base middleware, health endpoints and
+// the OpenAPI-validated strict server under /api/v1.
+func newHandler(logger *slog.Logger, checks []httpx.Check) (*chi.Mux, error) {
+	spec, err := gen.GetSpec()
+	if err != nil {
+		return nil, fmt.Errorf("openapi spec: %w", err)
+	}
+	validate, err := httpx.OpenAPIValidator(spec)
+	if err != nil {
+		return nil, err
+	}
+	r := httpx.NewRouter(logger)
+	httpx.MountHealth(r, 2*time.Second, checks...)
+	api := r.With(httpx.BodyLimit(1<<20), validate)
+	strict := gen.NewStrictHandlerWithOptions(&httptransport.Server{}, nil, gen.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
+		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
 	})
-	return mux
+	gen.HandlerWithOptions(strict, gen.ChiServerOptions{
+		BaseURL:          "/api/v1",
+		BaseRouter:       api,
+		ErrorHandlerFunc: httpx.RequestErrorHandler,
+	})
+	return r, nil
 }

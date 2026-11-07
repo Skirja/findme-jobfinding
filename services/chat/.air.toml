@@ -6,7 +6,7 @@ testdata_dir = "testdata"
 tmp_dir = "tmp"
 
 [build]
-  args_bin = []
+  args_bin = ["serve"]
   bin = "./tmp/chat"
   cmd = "go build -o ./tmp/chat ./cmd/chat"
   delay = 1000
@@ -33,7 +33,7 @@ tmp_dir = "tmp"
   stop_on_error = false
 
   [build.windows]
-    args_bin = []
+    args_bin = ["serve"]
     bin = "tmp\\chat.exe"
     cmd = "go build -o ./tmp/chat.exe ./cmd/chat"
     entrypoint = ["tmp\\chat.exe"]

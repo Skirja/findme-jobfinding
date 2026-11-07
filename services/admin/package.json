@@ -7,7 +7,10 @@
     "build": "go build -trimpath -o bin/admin ./cmd/admin",
     "test": "go test -race ./...",
     "lint": "golangci-lint run ./...",
-    "typecheck": "go vet ./..."
+    "typecheck": "go vet ./...",
+    "db:migrate": "go run ./cmd/admin migrate up",
+    "db:seed": "go run ./cmd/admin seed",
+    "test:integration": "go test -race -tags=integration ./..."
   },
   "devDependencies": {
     "@findme/contracts": "workspace:*"

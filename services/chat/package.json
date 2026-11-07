@@ -7,7 +7,10 @@
     "build": "go build -trimpath -o bin/chat ./cmd/chat",
     "test": "go test -race ./...",
     "lint": "golangci-lint run ./...",
-    "typecheck": "go vet ./..."
+    "typecheck": "go vet ./...",
+    "db:migrate": "go run ./cmd/chat migrate up",
+    "db:seed": "go run ./cmd/chat seed",
+    "test:integration": "go test -race -tags=integration ./..."
   },
   "devDependencies": {
     "@findme/contracts": "workspace:*"
