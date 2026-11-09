@@ -10,6 +10,36 @@ import (
 	"github.com/google/uuid"
 )
 
+type Education struct {
+	ID           uuid.UUID
+	ProfileID    uuid.UUID
+	Institution  string
+	Degree       string
+	FieldOfStudy *string
+	Gpa          *string
+	StartDate    time.Time
+	EndDate      *time.Time
+	IsCurrent    bool
+	Description  *string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type Experience struct {
+	ID             uuid.UUID
+	ProfileID      uuid.UUID
+	CompanyName    string
+	Position       string
+	EmploymentType string
+	StartDate      time.Time
+	EndDate        *time.Time
+	IsCurrent      bool
+	Description    *string
+	Achievements   []byte
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type OutboxEvent struct {
 	ID            uuid.UUID
 	AggregateType string
@@ -23,9 +53,94 @@ type OutboxEvent struct {
 	CreatedAt     time.Time
 }
 
+type Portfolio struct {
+	ID          uuid.UUID
+	ProfileID   uuid.UUID
+	Title       string
+	Url         string
+	Type        string
+	Description *string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type ProcessedEvent struct {
 	Consumer    string
 	EventID     uuid.UUID
 	Subject     string
 	ProcessedAt time.Time
+}
+
+type Profile struct {
+	ID                  uuid.UUID
+	UserID              uuid.UUID
+	Role                string
+	FullName            string
+	Phone               *string
+	Bio                 *string
+	LocationCity        *string
+	LocationProvince    *string
+	AvatarUrl           *string
+	Headline            *string
+	Language            string
+	ProfileCompleteness int32
+	ProfileVersion      int64
+	SocialLinks         []byte
+	Preferences         []byte
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	DeletedAt           *time.Time
+}
+
+type Resume struct {
+	ID                 uuid.UUID
+	ProfileID          uuid.UUID
+	FileUrl            string
+	FileName           string
+	FileType           string
+	FileSizeKb         int32
+	ChecksumSha256     string
+	ParseStatus        string
+	ParsedData         []byte
+	ParseErrorCode     *string
+	LastParseAttemptAt *time.Time
+	IsPrimary          bool
+	UploadedAt         time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	DeletedAt          *time.Time
+}
+
+type Skill struct {
+	ID        uuid.UUID
+	Name      string
+	Category  string
+	IconUrl   *string
+	CreatedAt time.Time
+}
+
+type UserSkill struct {
+	ID                         uuid.UUID
+	ProfileID                  uuid.UUID
+	SkillID                    uuid.UUID
+	Level                      string
+	Verified                   bool
+	VerifiedAt                 *time.Time
+	VerificationReferenceID    *uuid.UUID
+	VerificationScore          *int16
+	VerificationIdempotencyKey *string
+	CreatedAt                  time.Time
+	UpdatedAt                  time.Time
+}
+
+type VideoCv struct {
+	ID              uuid.UUID
+	ProfileID       uuid.UUID
+	VideoUrl        string
+	ThumbnailUrl    *string
+	DurationSeconds *int32
+	FileType        string
+	UploadedAt      time.Time
+	CreatedAt       time.Time
+	DeletedAt       *time.Time
 }
