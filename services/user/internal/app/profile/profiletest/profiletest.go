@@ -11,8 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
-
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/uploadticket"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/app/profile"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/domain"
 )
@@ -168,45 +167,10 @@ func (o *Objects) Delete(_ context.Context, _ profile.UploadKind, key string) er
 }
 
 // Tickets is an in-memory profile.TicketStore (TTL is ignored).
-type Tickets struct {
-	mu sync.Mutex
-	m  map[string]profile.Ticket
-}
+type Tickets = uploadticket.Memory[profile.Ticket]
 
 // NewTickets creates an empty ticket store.
-func NewTickets() *Tickets { return &Tickets{m: map[string]profile.Ticket{}} }
-
-// Put implements profile.TicketStore.
-func (s *Tickets) Put(_ context.Context, t profile.Ticket, _ time.Duration) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.m[t.UserID.String()+":"+t.Key] = t
-	return nil
-}
-
-// Peek implements profile.TicketStore.
-func (s *Tickets) Peek(_ context.Context, userID uuid.UUID, key string) (profile.Ticket, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	t, ok := s.m[userID.String()+":"+key]
-	if !ok {
-		return profile.Ticket{}, domain.ErrUploadNotFound
-	}
-	return t, nil
-}
-
-// Take implements profile.TicketStore.
-func (s *Tickets) Take(_ context.Context, userID uuid.UUID, key string) (profile.Ticket, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	k := userID.String() + ":" + key
-	t, ok := s.m[k]
-	if !ok {
-		return profile.Ticket{}, domain.ErrUploadNotFound
-	}
-	delete(s.m, k)
-	return t, nil
-}
+func NewTickets() *Tickets { return uploadticket.NewMemory[profile.Ticket](domain.ErrUploadNotFound) }
 
 // Parser is a profile.ResumeParser that returns Result, or Err when set.
 type Parser struct {

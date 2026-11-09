@@ -23,13 +23,14 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/s3x"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/uploadticket"
 
 	"github.com/Skirja/findme-jobfinding/services/user/internal/adapter/parser"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/adapter/postgres"
-	userredis "github.com/Skirja/findme-jobfinding/services/user/internal/adapter/redis"
 	s3adapter "github.com/Skirja/findme-jobfinding/services/user/internal/adapter/s3"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/app/profile"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/config"
+	"github.com/Skirja/findme-jobfinding/services/user/internal/domain"
 	eventstransport "github.com/Skirja/findme-jobfinding/services/user/internal/transport/events"
 	grpctransport "github.com/Skirja/findme-jobfinding/services/user/internal/transport/grpc"
 	httptransport "github.com/Skirja/findme-jobfinding/services/user/internal/transport/http"
@@ -92,7 +93,7 @@ func serve(ctx context.Context) error {
 		once.Do(func() {
 			store = postgres.NewStore(d.Pool)
 			svc = profile.New(profile.DefaultConfig(), profile.Deps{
-				Store: store, Objects: objects, Tickets: userredis.Tickets{Client: d.Redis}, Parser: parser.New(),
+				Store: store, Objects: objects, Tickets: uploadticket.Redis[profile.Ticket]{Client: d.Redis, Prefix: "user:upload:", NotFound: domain.ErrUploadNotFound}, Parser: parser.New(),
 				Logger: d.Logger, Kick: kicker.Kick,
 			})
 		})

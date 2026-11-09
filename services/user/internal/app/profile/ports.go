@@ -179,6 +179,12 @@ type Ticket struct {
 	FileName string     `json:"file_name"`
 }
 
+// TicketOwner and TicketKey let go-kit/uploadticket store a Ticket.
+func (t Ticket) TicketOwner() uuid.UUID { return t.UserID }
+
+// TicketKey is the object key of the ticket.
+func (t Ticket) TicketKey() string { return t.Key }
+
 // TicketStore keeps upload tickets for a TTL (Redis, ADR-0011), keyed by
 // user and object key, so a user can neither see nor consume another
 // user's ticket. Peek reads one; Take removes it atomically, so exactly one
