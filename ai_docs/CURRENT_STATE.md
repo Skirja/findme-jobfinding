@@ -1,24 +1,24 @@
 # Current State
 
-**Diperbarui:** 2026-11-09 WIB
+**Diperbarui:** 2026-11-09 15:40 WIB
 
 ## Sedang dikerjakan
-- **S1** (authentication and sessions): **completed lokal**.
-  - Branch `slice/S1-auth-sessions` berisi 9 commit di atas `07c259a` (F3 sudah di-merge lewat PR #11).
-  - Belum di-push dan belum ada PR.
-  - `/code-review xhigh` menghasilkan 15 temuan. Semuanya sudah diperbaiki di `54a5f9c`, tapi kode final belum direview ulang.
+- **S2** (seeker profile): **completed lokal**.
+  - Branch `slice/S2-seeker-profile` berisi 11 commit di atas `452853e`. S1 sudah di-merge lewat PR #12.
+  - Belum di-push, belum ada PR, dan belum direview (`/code-review`).
 
 ## Terakhir selesai
-- **S1:** FR-101..121 ✅ di TRACEABILITY.
-  - Service Auth lengkap: register, login, refresh rotation dengan reuse detection, logout, sessions, verifikasi email, forgot/reset/change password, OAuth Google/LinkedIn, JWKS, dan `admin create`.
-  - Notification `SendTransactionalEmail` lewat SMTP ke Mailpit.
-  - Halaman web auth dan akun.
+- **S2:** FR-201..214 dan FR-1202 ✅ di TRACEABILITY.
+  - Profil, completeness, avatar, CRUD pendidikan/pengalaman/portofolio, master skill dan skill user (event `skill_profile_updated`).
+  - Resume: presign/confirm, parse async in-process, set primary, retry.
+  - Video CV, read authorized `GET /users/{id}`.
+  - gRPC `ProfileService` (3 RPC), consumer `user.registered`.
+  - Web: profile/preview/settings dan sinkronisasi bahasa.
 - **Kode tersentuh:**
-  - `services/auth/**`, `services/notification/{cmd,internal/config,internal/transport/grpc,internal/adapter/{smtp,redis}}`;
-  - `packages/go-kit/{service,authjwt,httpx}`, `packages/contracts-go`, `contracts/**`;
-  - `apps/web/src/{lib/features/auth,routes/(auth),lib/session.svelte.ts}`, `tests/e2e/{stack,playwright.config.ts}`;
-  - `compose.yaml`, `.env.example`, `scripts/gen-jwt-key.mjs`;
-  - `ai_docs/{API,TDD,ERD,TRACEABILITY,TODO}.md`.
+  - `services/user/**`, `packages/go-kit/s3x`, `contracts/{openapi/user,proto/findme/user,events/user}`;
+  - `apps/web/src/{lib/features/profile,routes/seeker/{profile,settings}}`, plus `LanguageSwitcher`, root `+layout.svelte`, `AccountMenu`;
+  - `tests/e2e/{ui/profile-guards,stack/profile-journey}`;
+  - `compose.yaml`, `infra/garage/init.sh`, `.env.example`, `ai_docs/*`.
 
 ## Keputusan yang dikunci
 
@@ -136,6 +136,43 @@
   - halaman web mengirim locale UI lewat `mailLocaleHeaders()`.
 - Host SMTP dev adalah `127.0.0.1`, bukan `localhost`: `::1` lewat port proxy Docker kadang timeout.
 
+### User dan profil (S2)
+- **Izin baca:** `seeker_profile:read` berarti role employer, campus, atau admin. Anonim 401, seeker 403, profil non-seeker 404.
+- **Profil per role:**
+  - dibuat oleh consumer `user-profile-bootstrap` (stream `FINDME_AUTH`) untuk semua role kecuali admin;
+  - `profiles.role` disimpan;
+  - sebelum event tiba: `404 PROFILE_NOT_FOUND`, dan web retry 5×.
+- **Upload (ADR-0012):**
+  - alur presign (`…/uploads`) → PUT ke Garage → confirm `object_key`;
+  - tiket Redis `user:upload:<user_id>:<key>` berlaku 10 menit dan sekali pakai;
+  - URL di-sign untuk `FINDME_S3_PUBLIC_ENDPOINT`;
+  - CORS bucket media/resumes/video di-set oleh `garage-init` (`FINDME_S3_CORS_ORIGINS`);
+  - `s3x.Config.PublicEndpoint` dan `s3x.Client.Get`;
+  - respons memakai presigned GET 5 menit; DB hanya menyimpan object key.
+- **Parse resume:** async in-process.
+  - Worker `profile.RunParser`: kick + polling 30 detik, lease 2 menit, `SKIP LOCKED`, diterapkan atomik.
+  - Kode gagal yang aman: `NO_TEXT`, `UNREADABLE`.
+  - Hasil diterapkan: skill master yang cocok (level beginner), serta pengalaman dan pendidikan yang punya tanggal mulai dan belum ada. Nama dan email tidak.
+  - PDF lewat `ledongthuc/pdf` (`Page.Content`, glyph dikelompokkan per baris); DOCX lewat stdlib.
+- **Completeness (SRS FR-203):** nama 10, headline 10, bio 10, telepon 5, lokasi (kota + provinsi) 5, avatar 10, pendidikan 15, pengalaman 10, skill ≥3 15, resume 10. Dihitung ulang di setiap transaksi mutasi.
+- **Event `findme.user.skill_profile_updated.v1`:** `{user_id, profile_version, skill_ids, verified_skill_ids}` berisi set lengkap. `profiles.profile_version` naik setiap kali skill berubah.
+- **Batas:** list maksimal 50 per jenis dan video maksimal 5 (`422 LIMIT_REACHED`). List tidak dipaginasi; `/users/skills` dipaginasi per halaman.
+- **Kode error:** `PROFILE_NOT_FOUND` 404, `UPLOAD_NOT_FOUND` 422, `LIMIT_REACHED` 422, `PARSE_NOT_RETRYABLE` 409, `INVALID_FILE` 422.
+- **Kontrak dan codegen:**
+  - user `oapi-codegen.yaml` memakai `nullable-type: true` (`oapi-codegen/nullable`). Field nullable di respons harus selalu di-set eksplisit;
+  - schema enum `UiLanguage` sengaja tidak dinamai `Language`, karena bentrok dengan konstanta `SkillCategory`.
+- **ERD:** `experiences.company_name`, `resumes.checksum_sha256`, `resumes.updated_at`.
+- **Primary resume:** resume pertama otomatis menjadi primary. Kalau primary dihapus, resume terbaru menjadi primary. Profile row lock menserialisasi semua mutasi.
+- **gRPC User:**
+  - allowlist `GetUserProfile`: job, ai · `GetApplicationResume`: job · `GetResumeForAnalysis`: ai;
+  - resume milik orang lain atau yang tidak ada → `PermissionDenied`.
+- **Web:**
+  - fitur di `#lib/features/profile`; `EntryList` adalah section list generik dengan dialog;
+  - select memakai `<select>` native dengan `selectClass`;
+  - link eksternal diberi `rel="external …"` (aturan eslint no-navigation-without-resolve);
+  - sinkronisasi bahasa (FR-1202): `saveLanguagePreference` di switcher, `applyProfileLanguage` di root layout (sekali per user kalau localStorage belum punya pilihan);
+  - list resume dipolling 2 detik selama ada yang pending; setelah parse selesai, query profil lain di-invalidate.
+
 ### Gateway (Traefik)
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
 - Upstream web `host` mengarah ke Vite `:5173`, yang listen di **127.0.0.1** (`::1` tidak terjangkau dari Docker). Upstream `docker` mengarah ke Caddy.
@@ -177,19 +214,26 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **Review ulang:** kode final S1 (setelah 15 perbaikan), F2, dan F3 belum direview ulang.
-- **Pagination:** konflik cursor (TDD §4.5) dan page (API §1.6). Diputuskan saat S7/S11.
+- **Review:** S2 belum direview. Kode final S1 (setelah 15 perbaikan), F2, dan F3 juga belum direview ulang.
+- **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR.
+- **Pagination:** konflik cursor (TDD §4.5) vs page (API §1.6). Diputuskan saat S7/S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
 - **Draf hukum:** teks terms dan privacy masih draf; `FINDME_AUTH_TERMS_VERSION` default `2026-11-07`.
 - **Untuk S4:**
-  - consumer `user_registered.go` (proyeksi kontak) dipindah ke S4;
-  - adapter Brevo dan `email_logs` juga di S4. Saat ini hanya SMTP.
-- **Untuk S17:**
-  - `AdminUserService` baru didefinisikan (allowlist Auth kosong);
-  - suspend dan ban harus memakai `revokeAll` dengan reason `suspended`/`banned`.
+  - consumer `user_registered.go` (proyeksi kontak);
+  - adapter Brevo dan `email_logs`.
+- **Untuk S17:** `AdminUserService` (allowlist Auth masih kosong); suspend/ban memakai `revokeAll` dengan reason `suspended`/`banned`.
+- **Untuk S8/S16:** route employer/campus yang memakai `PublicProfileView` dan `GET /users/{id}`; aturan baca yang lebih ketat kalau diperlukan.
+- **Belum punya slice:**
+  - consumer `findme.user.deleted.v1` di User (erasure, ERD §15.4);
+  - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Parser resume:** heuristik. PDF multi-kolom bisa salah urut; pendidikan butuh jenjang yang dikenali (SMA/SMK, D3, S1, S2).
+- **Durasi video:** dari browser, tidak diperiksa ulang server-side. `thumbnail_url` selalu null.
+- **HEAD saat confirm:** HEAD yang gagal dianggap `INVALID_FILE` (objek dihapus).
+- **Port bentrok:** container `spendtime-platform-dev-*` memakai port 5432/6379/8025/3900 yang sama dengan infra FINDME; jalankan hanya salah satu. Stack FINDME (`docker compose --profile all`) masih menyala di akhir sesi 06.
 - **Ryuk lokal:** tes integrasi lokal butuh `TESTCONTAINERS_RYUK_DISABLED=true`.
 - **Service lain:** belum memakai `authjwt.SpecMiddleware`, `ratelimit`, dan `s3x`. Itu dikerjakan oleh slice masing-masing.
 - **Rate limit di e2e:** suite stack tidak bisa diulang dalam satu menit karena 429 (10/menit per IP).
@@ -205,7 +249,7 @@
 - **Peer warning:** `openapi-typescript@7.13` mengharapkan TypeScript 5.
 
 ## Next action
-- Minta izin owner untuk push `slice/S1-auth-sessions` dan membuka PR S1 (opsional: `/code-review` dulu). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Minta izin owner untuk push `slice/S2-seeker-profile` dan membuka PR S2 (opsional: `/code-review` dulu). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/05-s1-authentication-and-sessions.md
+- ai_docs/steps_done/06-s2-seeker-profile.md
