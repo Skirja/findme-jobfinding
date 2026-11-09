@@ -1,25 +1,31 @@
 # Current State
 
-**Diperbarui:** 2026-11-09 15:40 WIB
+**Diperbarui:** 2026-11-09 22:30 WIB
 
 ## Sedang dikerjakan
-- **S2** (seeker profile): **completed lokal**.
-  - Branch `slice/S2-seeker-profile` berisi 11 commit di atas `452853e`. S1 sudah di-merge lewat PR #12.
-  - `/code-review xhigh` menghasilkan 15 temuan. Semuanya sudah diperbaiki (`185b47d`, `048078b`, `9794de8`), tapi kode final belum direview ulang.
-  - Belum di-push dan belum ada PR.
+- **S3** (organizations): **completed lokal**.
+  - Branch `slice/S3-organizations` berisi 7 commit di atas `8b26f91`. S2 sudah di-merge lewat PR #13.
+  - Belum direview, belum di-push, dan belum ada PR.
 
 ## Terakhir selesai
-- **S2:** FR-201..214 dan FR-1202 ✅ di TRACEABILITY.
-  - Profil, completeness, avatar, CRUD pendidikan/pengalaman/portofolio, master skill dan skill user (event `skill_profile_updated`).
-  - Resume: presign/confirm, parse async in-process, set primary, retry.
-  - Video CV, read authorized `GET /users/{id}`.
-  - gRPC `ProfileService` (3 RPC), consumer `user.registered`.
-  - Web: profile/preview/settings dan sinkronisasi bahasa.
+- **S3:** FR-221..228 ✅ di TRACEABILITY.
+  - Create dan update organisasi company/campus.
+  - Logo dan foto (presign/confirm).
+  - Culture/benefit (company) dan academic metadata (campus).
+  - Permintaan verifikasi.
+  - Undangan email, accept, remove, revoke.
+  - Profil publik berdasarkan slug, dengan badge dan JSON-LD.
+  - gRPC `OrganizationService` (summaries untuk chat, billing info untuk payment).
+  - Template invite Notification.
+  - Web: wizard onboarding, editor, galeri, anggota, halaman publik, `/invitations/accept`.
 - **Kode tersentuh:**
-  - `services/user/**`, `packages/go-kit/s3x`, `contracts/{openapi/user,proto/findme/user,events/user}`;
-  - `apps/web/src/{lib/features/profile,routes/seeker/{profile,settings}}`, plus `LanguageSwitcher`, root `+layout.svelte`, `AccountMenu`;
-  - `tests/e2e/{ui/profile-guards,stack/profile-journey}`;
-  - `compose.yaml`, `infra/garage/init.sh`, `.env.example`, `ai_docs/*`.
+  - `services/job/**`, `services/notification/internal/transport/grpc/{email,templates}.go`;
+  - `contracts/{openapi/job,proto/findme/job,events/organization}`;
+  - `apps/web/src/lib/features/organization/**`;
+  - `apps/web/src/routes/{employer,campus}/organization`, `apps/web/src/routes/(public)/{organizations/[slug],invitations/accept}`;
+  - dashboard employer/campus, `AccountMenu`, `messages/*`;
+  - `tests/e2e/{stack/organization-journey,ui/organization-guards}`;
+  - `compose.yaml`, `infra/garage/init.sh`, `ai_docs/*`.
 
 ## Keputusan yang dikunci
 
@@ -183,6 +189,44 @@
   - sinkronisasi bahasa (FR-1202): `saveLanguagePreference` di switcher, `applyProfileLanguage` di root layout (sekali per user kalau localStorage belum punya pilihan);
   - list resume dipolling 2 detik selama ada yang pending; setelah parse selesai, query profil lain di-invalidate.
 
+### Organisasi (S3)
+- **Tipe dan keanggotaan:**
+  - employer hanya untuk company, campus hanya untuk campus;
+  - seeker/admin → 403 `ROLE_NOT_ALLOWED`;
+  - satu organisasi per user (UNIQUE `organization_members.user_id`);
+  - tanpa organisasi → 404 `ORGANIZATION_NOT_FOUND` (web menampilkan wizard).
+- **Role (SRS FR-226):**
+  - company `owner/hr/recruiter`, campus `owner/campus_admin/staff`;
+  - pengelola: owner + hr (company), owner + campus_admin (campus). Bukan pengelola → 403 `FORBIDDEN`;
+  - owner tidak bisa dihapus → 409 `INVALID_STATE`;
+  - hanya owner yang mengajukan verifikasi (`unverified`/`rejected` → `pending`).
+- **Undangan:**
+  - tabel `job.organization_invitations`; token base64url 32 byte, disimpan sebagai hash SHA-256, 7 hari, sekali pakai;
+  - undang ulang mencabut undangan lama yang masih terbuka;
+  - link `{WEB_ORIGIN}[/en]/invitations/accept?token=`;
+  - token = bukti alamat (JWT tidak membawa email);
+  - accept butuh role sesuai tipe dan akun belum tergabung → 409 `DUPLICATE_RESOURCE`;
+  - token buruk → 422 `INVITE_INVALID`.
+- **Email undangan:**
+  - Notification `TEMPLATE_MEMBER_INVITE`, variabel wajib `link` dan `organization_name`;
+  - dikirim di background 3× dengan idempotency `org-invite:<hash>`;
+  - bahasa mengikuti `Accept-Language` (web memakai `mailLocaleHeaders`).
+- **Slug:** dibuat dari nama (`domain.Slugify`), ditambah `-n` kalau bentrok, lalu tidak berubah. Rute publik `GET /organizations/by-slug/{slug}` (`security: []`).
+- **Upload:**
+  - staging `job/upload/<kind>/`, final `job/<kind>/` di `findme-media`;
+  - tiket Redis `job:upload:<user>:<key>`;
+  - logo 2 MB, foto 5 MB, maksimal 10 foto (422 `LIMIT_REACHED`), dicek ulang saat confirm;
+  - garage-init men-expire `job/upload/`.
+- **Data:**
+  - `photos` berupa JSONB `[{id,key}]`, `benefits` JSONB `[]`, `culture`/`academic_metadata` JSONB nullable;
+  - CHECK `organizations_campus_fields` / `organizations_company_fields`.
+- **Profil publik:**
+  - hanya `verified: bool` (status, note, dan anggota tidak publik);
+  - `active_jobs` diisi mulai S6/S7;
+  - JSON-LD lewat `$effect` + `textContent` (tanpa `{@html}`).
+- **gRPC Job:** allowlist `GetOrganizationSummaries`: chat · `GetOrganizationBillingInfo`: payment (billing contact = owner). RPC admin didefinisikan dan diimplementasikan di S17.
+- **Kode error baru (API §15):** `ORGANIZATION_NOT_FOUND` 404, `INVALID_STATE` 409, `INVITE_INVALID` 422.
+
 ### Gateway (Traefik)
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
 - Upstream web `host` mengarah ke Vite `:5173`, yang listen di **127.0.0.1** (`::1` tidak terjangkau dari Docker). Upstream `docker` mengarah ke Caddy.
@@ -224,25 +268,31 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **Review:** kode final S2 (setelah 15 perbaikan) belum direview ulang. Kode final S1 (setelah 15 perbaikan), F2, dan F3 juga belum direview ulang.
-- **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR.
+- **Review:** kode S3 belum direview. Kode final S1 dan S2 (setelah perbaikan), F2, dan F3 juga belum direview ulang.
+- **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR (S3 juga memakai `nullable` di job).
 - **Pagination:** konflik cursor (TDD §4.5) vs page (API §1.6). Diputuskan saat S7/S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
 - **Draf hukum:** teks terms dan privacy masih draf; `FINDME_AUTH_TERMS_VERSION` default `2026-11-07`.
 - **Untuk S4:**
   - consumer `user_registered.go` (proyeksi kontak);
-  - adapter Brevo dan `email_logs`.
-- **Untuk S17:** `AdminUserService` (allowlist Auth masih kosong); suspend/ban memakai `revokeAll` dengan reason `suspended`/`banned`.
+  - adapter Brevo dan `email_logs`;
+  - consumer `organization_verification_updated.go` (dipindah dari S3).
+- **Untuk S5:** plan campus FR-517 lewat `GetOrganizationBillingInfo` (tipe campus).
+- **Untuk S17:**
+  - `AdminUserService` (allowlist Auth masih kosong); suspend/ban memakai `revokeAll` dengan reason `suspended`/`banned`;
+  - `ListOrganizationsForAdmin`/`ReviewOrganization` (emit `organization.verification_updated` lewat outbox; Store job belum punya `AddEvent`);
+  - dokumen verifikasi.
 - **Untuk S8/S16:** route employer/campus yang memakai `PublicProfileView` dan `GET /users/{id}`; aturan baca yang lebih ketat kalau diperlukan.
+- **Untuk S6/S7:** isi `active_jobs` di `organization.Public`; sitemap organisasi.
 - **Belum punya slice:**
-  - consumer `findme.user.deleted.v1` di User (erasure, ERD §15.4);
+  - consumer `findme.user.deleted.v1` di User dan Job (erasure, ERD §15.4: hapus anggota, soft-delete org yang owner-nya dihapus);
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
 - **Parser resume:** heuristik. PDF multi-kolom bisa salah urut; pendidikan butuh jenjang yang dikenali (SMA/SMK, D3, S1, S2).
 - **Durasi video:** dari browser, tidak diperiksa ulang server-side. `thumbnail_url` selalu null.
-- **Port bentrok:** container `spendtime-platform-dev-*` memakai port 5432/6379/8025/3900 yang sama dengan infra FINDME; jalankan hanya salah satu. Stack FINDME (`docker compose --profile all`) masih menyala di akhir sesi 06.
+- **Port bentrok:** container `spendtime-platform-dev-*` memakai port 5432/6379/8025/3900 yang sama dengan infra FINDME; jalankan hanya salah satu. Stack FINDME (`docker compose --profile all`) masih menyala di akhir sesi 07.
 - **Ryuk lokal:** tes integrasi lokal butuh `TESTCONTAINERS_RYUK_DISABLED=true`.
 - **Service lain:** belum memakai `authjwt.SpecMiddleware`, `ratelimit`, dan `s3x`. Itu dikerjakan oleh slice masing-masing.
 - **Rate limit di e2e:** suite stack tidak bisa diulang dalam satu menit karena 429 (10/menit per IP).
@@ -256,9 +306,14 @@
   - `pnpm dev:docker` penuh dengan web;
   - OAuth dengan kredensial asli.
 - **Peer warning:** `openapi-typescript@7.13` mengharapkan TypeScript 5.
+- **E2E stack di container:** Traefik harus dijalankan dengan `FINDME_UPSTREAM=docker` (default `host` mengarah ke Vite).
+- **garage-init:** bisa gagal saat `apk add` (jaringan); jalankan ulang `docker compose --profile all up garage-init`.
+- **Anggota organisasi:** daftar anggota hanya punya email undangan; owner tanpa email/nama. Template invite tidak memakai `inviter_name`.
+- **Web S3:** saran autofixer (attachment ganti `use:enhance`/`bind:this`) tidak diterapkan demi konsistensi pola S2.
+
 
 ## Next action
-- Minta izin owner untuk push `slice/S2-seeker-profile` dan membuka PR S2 (opsional: `/code-review` dulu). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Minta izin owner untuk push `slice/S3-organizations` dan membuka PR S3 (opsional `/code-review` dulu). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/06-s2-seeker-profile.md
+- ai_docs/steps_done/07-s3-organizations.md
