@@ -1,0 +1,185 @@
+# Schemas shared by the Notification paths (API.md §11; FR-901–FR-907).
+openapi: 3.1.2
+info:
+  title: FINDME Notification schemas
+  version: 1.0.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /api/v1
+paths: {}
+components:
+  schemas:
+    NotificationType:
+      type: string
+      description: Kind of in-app notification (FR-901, ERD §11.1).
+      enum: [application_status, job_alert, message, system, payment, organization_verified]
+
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [id, type, title, body, data, is_read, read_at, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        title:
+          type: string
+          maxLength: 255
+        body:
+          type: [string, 'null']
+        data:
+          type: object
+          description: >-
+            Context of the notification. `kind` names the message so the web app
+            can render it in the reader's language; the other keys are IDs and
+            values of the event (`organization_id`, `status`, `job_id`, ...).
+          additionalProperties: true
+        is_read:
+          type: boolean
+        read_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    NotificationListMeta:
+      type: object
+      description: Page meta (API.md §1.6) plus the caller's unread count.
+      additionalProperties: false
+      required: [page, per_page, total, total_pages, unread_count]
+      properties:
+        page:
+          type: integer
+          format: int32
+          minimum: 1
+        per_page:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        total_pages:
+          type: integer
+          format: int32
+          minimum: 0
+        unread_count:
+          type: integer
+          format: int64
+          minimum: 0
+
+    NotificationListEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Notification'
+            meta:
+              $ref: '#/components/schemas/NotificationListMeta'
+
+    NotificationEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/Notification'
+
+    ReadAllResult:
+      type: object
+      additionalProperties: false
+      required: [updated]
+      properties:
+        updated:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Number of notifications marked as read.
+
+    ReadAllEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/ReadAllResult'
+
+    MessageEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+
+    NotificationPreferences:
+      type: object
+      description: >-
+        Notification preferences (FR-907, ERD §11.3). `email_notifications` is
+        the master email switch. A type toggle that is off suppresses both the
+        in-app notification and the email of that type; `payment` and
+        `organization_verified` have no toggle and are always delivered in-app.
+      additionalProperties: false
+      required: [email_notifications, application_status, job_alerts, messages, system]
+      properties:
+        email_notifications:
+          type: boolean
+        application_status:
+          type: boolean
+        job_alerts:
+          type: boolean
+        messages:
+          type: boolean
+        system:
+          type: boolean
+
+    NotificationPreferencesUpdate:
+      type: object
+      description: Partial update; at least one field.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        email_notifications:
+          type: boolean
+        application_status:
+          type: boolean
+        job_alerts:
+          type: boolean
+        messages:
+          type: boolean
+        system:
+          type: boolean
+
+    NotificationPreferencesEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/NotificationPreferences'
+
+  parameters:
+    NotificationId:
+      name: notification_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid

@@ -1,0 +1,47 @@
+package mail_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/Skirja/findme-jobfinding/services/notification/internal/app/mail"
+)
+
+// AGENTS.md: a provider error is logged without the full recipient address.
+func TestMaskAddresses(t *testing.T) {
+	got := mail.MaskAddresses("smtp: rcpt: 550 5.1.1 <budi@example.com>: Recipient budi.s@mail.co.id rejected")
+	if strings.Contains(got, "budi@example.com") || strings.Contains(got, "budi.s@mail.co.id") ||
+		!strings.Contains(got, "b***@example.com") || !strings.Contains(got, "550 5.1.1") {
+		t.Fatalf("masked = %q", got)
+	}
+	if mail.MaskAddresses("brevo: status 503") != "brevo: status 503" {
+		t.Fatal("text without an address is unchanged")
+	}
+}
+
+// TC-NOTIF-906: event emails are bilingual, escape their data and link to
+// the web origin.
+func TestRenderEventEmail(t *testing.T) {
+	m, err := mail.Render(mail.TemplateOrganizationRejected, map[string]string{"organization_type": "campus", "reason": "<b>NIM</b> {name}"}, "https://findme.test/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Subject != "Verifikasi organisasi ditolak / Organization verification declined" ||
+		!strings.Contains(m.HTML, "&lt;b&gt;NIM&lt;/b&gt; {name}") || strings.Contains(m.HTML, "<b>NIM") ||
+		!strings.Contains(m.Text, "https://findme.test/campus/organization") || !strings.Contains(m.Text, "Reason: <b>NIM</b> {name}") {
+		t.Fatalf("rendered = %+v", m)
+	}
+	// A placeholder without a value drops its line: no "Halo -," for an
+	// account without a name.
+	w, err := mail.Render(mail.TemplateWelcome, map[string]string{"name": " "}, "https://findme.test")
+	if err != nil || strings.Contains(w.Text, "Halo") || strings.Contains(w.Text, "Hi ") ||
+		!strings.Contains(w.Text, "Akun FINDME kamu sudah siap") {
+		t.Fatalf("welcome without a name = %q, %v", w.Text, err)
+	}
+	if w, _ = mail.Render(mail.TemplateWelcome, map[string]string{"name": "Budi"}, "https://findme.test"); !strings.Contains(w.Text, "Halo Budi,") {
+		t.Fatalf("welcome = %q", w.Text)
+	}
+	if _, err := mail.Render("nope", nil, "https://findme.test"); err == nil {
+		t.Fatal("unknown template must fail")
+	}
+}

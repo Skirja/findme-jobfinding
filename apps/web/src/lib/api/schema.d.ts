@@ -1050,6 +1050,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my notifications
+         * @description The caller's notifications, newest first, filtered by `is_read` and `type` (FR-902). `meta.unread_count` counts every unread notification of the caller, regardless of the filters.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark all my notifications as read
+         * @description Marks every unread notification of the caller as read (FR-904).
+         */
+        post: operations["markAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my notification preferences
+         * @description Every toggle is `true` until the caller changes it (FR-907, ERD §11.3).
+         */
+        get: operations["getNotificationPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update my notification preferences
+         * @description Partial update; fields left out keep their value (FR-907).
+         */
+        patch: operations["updateNotificationPreferences"];
+        trace?: never;
+    };
+    "/notifications/{notification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one notification
+         * @description Hard delete (FR-905). A notification of another user, or one already deleted, is `404 NOT_FOUND`.
+         */
+        delete: operations["deleteNotification"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one notification as read
+         * @description Idempotent (FR-903). A notification of another user is `404 NOT_FOUND`.
+         */
+        post: operations["markNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1660,6 +1764,76 @@ export interface components {
             verified: boolean;
             active_jobs: components["schemas"]["PublicJobSummary"][];
         };
+        /**
+         * @description Kind of in-app notification (FR-901, ERD §11.1).
+         * @enum {string}
+         */
+        NotificationType: "application_status" | "job_alert" | "message" | "system" | "payment" | "organization_verified";
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["NotificationType"];
+            title: string;
+            body: string | null;
+            /** @description Context of the notification. `kind` names the message so the web app can render it in the reader's language; the other keys are IDs and values of the event (`organization_id`, `status`, `job_id`, ...). */
+            data: {
+                [key: string]: unknown;
+            };
+            is_read: boolean;
+            /** Format: date-time */
+            read_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description Page meta (API.md §1.6) plus the caller's unread count. */
+        NotificationListMeta: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            total_pages: number;
+            /** Format: int64 */
+            unread_count: number;
+        };
+        NotificationListEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["Notification"][];
+            meta: components["schemas"]["NotificationListMeta"];
+        };
+        ReadAllResult: {
+            /**
+             * Format: int64
+             * @description Number of notifications marked as read.
+             */
+            updated: number;
+        };
+        ReadAllEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["ReadAllResult"];
+        };
+        /** @description Notification preferences (FR-907, ERD §11.3). `email_notifications` is the master email switch. A type toggle that is off suppresses both the in-app notification and the email of that type; `payment` and `organization_verified` have no toggle and are always delivered in-app. */
+        NotificationPreferences: {
+            email_notifications: boolean;
+            application_status: boolean;
+            job_alerts: boolean;
+            messages: boolean;
+            system: boolean;
+        };
+        NotificationPreferencesEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["NotificationPreferences"];
+        };
+        /** @description Partial update; at least one field. */
+        NotificationPreferencesUpdate: {
+            email_notifications?: boolean;
+            application_status?: boolean;
+            job_alerts?: boolean;
+            messages?: boolean;
+            system?: boolean;
+        };
+        NotificationEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["Notification"];
+        };
     };
     responses: {
         /** @description Malformed request (`INVALID_REQUEST`). */
@@ -1766,6 +1940,7 @@ export interface components {
         MemberId: string;
         InvitationId: string;
         Slug: string;
+        NotificationId: string;
     };
     requestBodies: never;
     headers: {
@@ -3706,6 +3881,154 @@ export interface operations {
                     };
                 };
             };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                is_read?: boolean;
+                type?: components["schemas"]["NotificationType"];
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of notifications. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Number of notifications marked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAllEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notification, read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableEntity"];
         };

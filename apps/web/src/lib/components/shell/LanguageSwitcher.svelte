@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
+	import type { LocalizedPath } from '#lib/nav.js';
 	import { page } from '$app/state';
-	import type { Path } from '$app/types';
 	import {
 		deLocalizeHref,
 		getLocale,
@@ -41,7 +41,7 @@
 >
 	{#each options as option (option.locale)}
 		<a
-			href={resolve(localizeHref(basePath, { locale: option.locale }) as Path)}
+			href={resolve(localizeHref(basePath, { locale: option.locale }) as LocalizedPath)}
 			hreflang={option.locale}
 			lang={option.locale}
 			aria-label={option.name}

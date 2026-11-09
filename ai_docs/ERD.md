@@ -2035,7 +2035,9 @@ erDiagram
 | `sent_at` | TIMESTAMPTZ | NULL | Delivery time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 
-**Indexes**: `idx_notifications_user_unread` (`user_id`, `is_read`, `created_at DESC`).
+**Indexes**: `idx_notifications_user_unread` (`user_id`, `is_read`, `created_at DESC`); `idx_notifications_created_at` (`created_at`, retention purge, added in S4).
+
+`data.kind` names the message for the web app (`welcome`, `organization_verified`, `organization_rejected`, …); `title` and `body` hold the Indonesian text. `channel` is `both` when an email was queued with the notification, otherwise `in_app`.
 
 ### 11.2 `notification.recipient_contacts`
 
@@ -2073,11 +2075,26 @@ A missing row means all defaults apply.
 | `template_data` | JSONB | NULL | Template data (minimized; no tokens after send) |
 | `status` | VARCHAR(20) | NOT NULL DEFAULT 'queued', CHECK IN ('queued','sent','failed','bounced') | Status |
 | `provider_message_id` | VARCHAR(255) | NULL | Brevo message ID |
-| `error_message` | TEXT | NULL | Error when failed |
+| `error_message` | TEXT | NULL | Error of the last failed attempt |
+| `attempt_count` | INT | NOT NULL DEFAULT 0, CHECK >= 0 | Delivery attempts so far (added in S4) |
+| `next_attempt_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | When a `queued` row is due; a claimed row is leased until this time (added in S4) |
 | `sent_at` | TIMESTAMPTZ | NULL | Send time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 
-**Indexes**: `idx_email_logs_status_created` (`status`, `created_at`); `idx_email_logs_provider_message` (`provider_message_id`).
+**Indexes**: `idx_email_logs_status_created` (`status`, `created_at`); `idx_email_logs_provider_message` (`provider_message_id`); `idx_email_logs_due` (`next_attempt_at`) WHERE `status = 'queued'` (added in S4).
+
+The email worker claims due `queued` rows with `FOR UPDATE SKIP LOCKED`, counting the attempt and leasing the row for 2 minutes; it retries a transient provider failure with backoff and marks the row `failed` after 4 attempts or a permanent failure (NFR-403). `bounced` is reserved for provider webhooks.
+
+### 11.5 `notification.erased_users`
+
+Tombstones of erased accounts (added in S4). A late or redelivered event about an erased user, such as a `findme.user.registered.v1` retried after its `findme.user.deleted.v1`, or a verification decision for a deleted owner, re-creates nothing. Rows are purged after 30 days: stream `max_age` 7 days plus the 14-day DLQ.
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| `user_id` | UUID | PK, logical ref → `auth.users.id` | Erased user |
+| `erased_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Erasure time |
+
+**Indexes**: `idx_erased_users_erased_at` (`erased_at`).
 
 Plus `notification.outbox_events` and `notification.processed_events` (Section 13).
 

@@ -19,22 +19,37 @@ import (
 
 	notificationv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/notification/v1"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/grpcx"
+	"github.com/Skirja/findme-jobfinding/services/notification/internal/app/mail"
+	"github.com/Skirja/findme-jobfinding/services/notification/internal/domain"
 	grpctransport "github.com/Skirja/findme-jobfinding/services/notification/internal/transport/grpc"
 )
 
 type fakeSender struct {
 	mu   sync.Mutex
-	sent []grpctransport.Message
+	sent []mail.Message
 	err  error
 }
 
-func (s *fakeSender) Send(_ context.Context, m grpctransport.Message) error {
+func (s *fakeSender) Send(_ context.Context, m mail.Message) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
-		return s.err
+		return "", s.err
 	}
 	s.sent = append(s.sent, m)
+	return "<provider-1@relay>", nil
+}
+
+// memLog records the email log rows.
+type memLog struct {
+	mu   sync.Mutex
+	rows []domain.EmailLog
+}
+
+func (l *memLog) RecordEmail(_ context.Context, e domain.EmailLog) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.rows = append(l.rows, e)
 	return nil
 }
 
@@ -64,13 +79,18 @@ func (i *memIdem) Release(_ context.Context, key string) error {
 // and allowlist) and returns clients authenticated as each caller.
 func dial(t *testing.T, sender *fakeSender) map[string]notificationv1.EmailServiceClient {
 	t.Helper()
+	return dialWithLog(t, sender, &memLog{})
+}
+
+func dialWithLog(t *testing.T, sender *fakeSender, log *memLog) map[string]notificationv1.EmailServiceClient {
+	t.Helper()
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	srv := grpcx.NewServer(grpcx.ServerConfig{
 		CallerTokens: map[string]string{"auth-token": "auth", "job-token": "job", "chat-token": "chat"},
 		Allowlist:    grpctransport.Allowlist,
 		Logger:       logger,
 	})
-	notificationv1.RegisterEmailServiceServer(srv, grpctransport.NewEmailServer(sender, &memIdem{m: map[string]string{}}, "FINDME <no-reply@findme.test>", logger))
+	notificationv1.RegisterEmailServiceServer(srv, grpctransport.NewEmailServer(sender, &memIdem{m: map[string]string{}}, log, "FINDME <no-reply@findme.test>", logger))
 	lis := bufconn.Listen(1 << 20)
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(srv.Stop)
@@ -222,5 +242,43 @@ func TestTC_ORG_226_MemberInviteEmail(t *testing.T) {
 	req.SetVariables(map[string]string{"link": link, "organization_name": "X"})
 	if _, err := c["chat"].SendTransactionalEmail(t.Context(), req); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("chat = %v", err)
+	}
+}
+
+// TC-NOTIF-908: every transactional email is logged with its recipient,
+// subject, template, status and provider message ID; the log never holds
+// the one-time link.
+func TestTC_NOTIF_908_TransactionalEmailIsLogged(t *testing.T) {
+	sender, log := &fakeSender{}, &memLog{}
+	c := dialWithLog(t, sender, log)
+	link := "https://findme.test/invitations/accept?token=secret-token"
+	req := request(notificationv1.Template_TEMPLATE_MEMBER_INVITE, "hr@tech.id", link, "id", "org-invite:log")
+	req.SetVariables(map[string]string{"link": link, "organization_name": "Tech Startup"})
+	if _, err := c["job"].SendTransactionalEmail(t.Context(), req); err != nil {
+		t.Fatal(err)
+	}
+	sender.err = errors.New("smtp down")
+	failing := request(notificationv1.Template_TEMPLATE_RESET_PASSWORD, "budi@example.com", "https://findme.test/reset-password?token=xyz", "id", "reset:log")
+	if _, err := c["auth"].SendTransactionalEmail(t.Context(), failing); status.Code(err) != codes.Unavailable {
+		t.Fatalf("err = %v", err)
+	}
+	if len(log.rows) != 2 {
+		t.Fatalf("rows = %+v", log.rows)
+	}
+	ok, bad := log.rows[0], log.rows[1]
+	if ok.Recipient != "hr@tech.id" || ok.Template != "member_invite" || ok.Status != domain.EmailSent ||
+		ok.ProviderMessageID == nil || *ok.ProviderMessageID != "<provider-1@relay>" || ok.SentAt == nil ||
+		ok.Data["organization_name"] != "Tech Startup" || !strings.Contains(ok.Subject, "Tech Startup") || ok.Attempts != 1 {
+		t.Fatalf("sent row = %+v", ok)
+	}
+	if bad.Template != "reset_password" || bad.Status != domain.EmailFailed || bad.Error == nil || bad.SentAt != nil {
+		t.Fatalf("failed row = %+v", bad)
+	}
+	for _, r := range log.rows {
+		for k, v := range r.Data {
+			if k == "link" || strings.Contains(v, "token=") {
+				t.Fatalf("the log holds the link: %+v", r.Data)
+			}
+		}
 	}
 }

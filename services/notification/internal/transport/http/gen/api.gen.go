@@ -8,23 +8,395 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for ErrorEnvelopeSuccess.
+const (
+	False ErrorEnvelopeSuccess = false
+)
+
+// Valid indicates whether the value is a known member of the ErrorEnvelopeSuccess enum.
+func (e ErrorEnvelopeSuccess) Valid() bool {
+	switch e {
+	case False:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageEnvelopeSuccess.
+const (
+	MessageEnvelopeSuccessTrue MessageEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the MessageEnvelopeSuccess enum.
+func (e MessageEnvelopeSuccess) Valid() bool {
+	switch e {
+	case MessageEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationEnvelopeSuccess.
+const (
+	NotificationEnvelopeSuccessTrue NotificationEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the NotificationEnvelopeSuccess enum.
+func (e NotificationEnvelopeSuccess) Valid() bool {
+	switch e {
+	case NotificationEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationListEnvelopeSuccess.
+const (
+	NotificationListEnvelopeSuccessTrue NotificationListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the NotificationListEnvelopeSuccess enum.
+func (e NotificationListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case NotificationListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationPreferencesEnvelopeSuccess.
+const (
+	NotificationPreferencesEnvelopeSuccessTrue NotificationPreferencesEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the NotificationPreferencesEnvelopeSuccess enum.
+func (e NotificationPreferencesEnvelopeSuccess) Valid() bool {
+	switch e {
+	case NotificationPreferencesEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationType.
+const (
+	ApplicationStatus    NotificationType = "application_status"
+	JobAlert             NotificationType = "job_alert"
+	Message              NotificationType = "message"
+	OrganizationVerified NotificationType = "organization_verified"
+	Payment              NotificationType = "payment"
+	System               NotificationType = "system"
+)
+
+// Valid indicates whether the value is a known member of the NotificationType enum.
+func (e NotificationType) Valid() bool {
+	switch e {
+	case ApplicationStatus:
+		return true
+	case JobAlert:
+		return true
+	case Message:
+		return true
+	case OrganizationVerified:
+		return true
+	case Payment:
+		return true
+	case System:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReadAllEnvelopeSuccess.
+const (
+	ReadAllEnvelopeSuccessTrue ReadAllEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ReadAllEnvelopeSuccess enum.
+func (e ReadAllEnvelopeSuccess) Valid() bool {
+	switch e {
+	case ReadAllEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SuccessEnvelopeSuccess.
+const (
+	SuccessEnvelopeSuccessTrue SuccessEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the SuccessEnvelopeSuccess enum.
+func (e SuccessEnvelopeSuccess) Valid() bool {
+	switch e {
+	case SuccessEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// ErrorDetail defines model for ErrorDetail.
+type ErrorDetail struct {
+	// Code Error code from API.md §15, for example `VALIDATION_FAILED`.
+	Code string `json:"code"`
+}
+
+// ErrorEnvelope Body of every non-2xx response.
+type ErrorEnvelope struct {
+	Error   ErrorDetail          `json:"error"`
+	Errors  *[]ValidationError   `json:"errors,omitempty"`
+	Message string               `json:"message"`
+	Success ErrorEnvelopeSuccess `json:"success"`
+}
+
+// ErrorEnvelopeSuccess defines model for ErrorEnvelope.Success.
+type ErrorEnvelopeSuccess bool
+
+// MessageEnvelope defines model for MessageEnvelope.
+type MessageEnvelope struct {
+	Message string                 `json:"message"`
+	Success MessageEnvelopeSuccess `json:"success"`
+}
+
+// MessageEnvelopeSuccess defines model for MessageEnvelope.Success.
+type MessageEnvelopeSuccess bool
+
+// Notification defines model for Notification.
+type Notification struct {
+	Body      *string   `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Data Context of the notification. `kind` names the message so the web app can render it in the reader's language; the other keys are IDs and values of the event (`organization_id`, `status`, `job_id`, ...).
+	Data   map[string]interface{} `json:"data"`
+	Id     openapi_types.UUID     `json:"id"`
+	IsRead bool                   `json:"is_read"`
+	ReadAt *time.Time             `json:"read_at"`
+	Title  string                 `json:"title"`
+
+	// Type Kind of in-app notification (FR-901, ERD §11.1).
+	Type NotificationType `json:"type"`
+}
+
+// NotificationEnvelope defines model for NotificationEnvelope.
+type NotificationEnvelope struct {
+	Data    Notification                `json:"data"`
+	Message *string                     `json:"message,omitempty"`
+	Success NotificationEnvelopeSuccess `json:"success"`
+}
+
+// NotificationEnvelopeSuccess defines model for NotificationEnvelope.Success.
+type NotificationEnvelopeSuccess bool
+
+// NotificationListEnvelope defines model for NotificationListEnvelope.
+type NotificationListEnvelope struct {
+	Data    []Notification `json:"data"`
+	Message *string        `json:"message,omitempty"`
+
+	// Meta Page meta (API.md §1.6) plus the caller's unread count.
+	Meta    NotificationListMeta            `json:"meta"`
+	Success NotificationListEnvelopeSuccess `json:"success"`
+}
+
+// NotificationListEnvelopeSuccess defines model for NotificationListEnvelope.Success.
+type NotificationListEnvelopeSuccess bool
+
+// NotificationListMeta Page meta (API.md §1.6) plus the caller's unread count.
+type NotificationListMeta struct {
+	Page        int32 `json:"page"`
+	PerPage     int32 `json:"per_page"`
+	Total       int64 `json:"total"`
+	TotalPages  int32 `json:"total_pages"`
+	UnreadCount int64 `json:"unread_count"`
+}
+
+// NotificationPreferences Notification preferences (FR-907, ERD §11.3). `email_notifications` is the master email switch. A type toggle that is off suppresses both the in-app notification and the email of that type; `payment` and `organization_verified` have no toggle and are always delivered in-app.
+type NotificationPreferences struct {
+	ApplicationStatus  bool `json:"application_status"`
+	EmailNotifications bool `json:"email_notifications"`
+	JobAlerts          bool `json:"job_alerts"`
+	Messages           bool `json:"messages"`
+	System             bool `json:"system"`
+}
+
+// NotificationPreferencesEnvelope defines model for NotificationPreferencesEnvelope.
+type NotificationPreferencesEnvelope struct {
+	// Data Notification preferences (FR-907, ERD §11.3). `email_notifications` is the master email switch. A type toggle that is off suppresses both the in-app notification and the email of that type; `payment` and `organization_verified` have no toggle and are always delivered in-app.
+	Data    NotificationPreferences                `json:"data"`
+	Message *string                                `json:"message,omitempty"`
+	Success NotificationPreferencesEnvelopeSuccess `json:"success"`
+}
+
+// NotificationPreferencesEnvelopeSuccess defines model for NotificationPreferencesEnvelope.Success.
+type NotificationPreferencesEnvelopeSuccess bool
+
+// NotificationPreferencesUpdate Partial update; at least one field.
+type NotificationPreferencesUpdate struct {
+	ApplicationStatus  *bool `json:"application_status,omitempty"`
+	EmailNotifications *bool `json:"email_notifications,omitempty"`
+	JobAlerts          *bool `json:"job_alerts,omitempty"`
+	Messages           *bool `json:"messages,omitempty"`
+	System             *bool `json:"system,omitempty"`
+}
+
+// NotificationType Kind of in-app notification (FR-901, ERD §11.1).
+type NotificationType string
+
+// ReadAllEnvelope defines model for ReadAllEnvelope.
+type ReadAllEnvelope struct {
+	Data    ReadAllResult          `json:"data"`
+	Message *string                `json:"message,omitempty"`
+	Success ReadAllEnvelopeSuccess `json:"success"`
+}
+
+// ReadAllEnvelopeSuccess defines model for ReadAllEnvelope.Success.
+type ReadAllEnvelopeSuccess bool
+
+// ReadAllResult defines model for ReadAllResult.
+type ReadAllResult struct {
+	// Updated Number of notifications marked as read.
+	Updated int64 `json:"updated"`
+}
+
+// SuccessEnvelope Base of every 2xx JSON response. Endpoints compose it with `allOf` and add `data` and, for lists, `meta`.
+type SuccessEnvelope struct {
+	Message *string                `json:"message,omitempty"`
+	Success SuccessEnvelopeSuccess `json:"success"`
+}
+
+// SuccessEnvelopeSuccess defines model for SuccessEnvelope.Success.
+type SuccessEnvelopeSuccess bool
+
+// ValidationError One field-level validation failure.
+type ValidationError struct {
+	// Code Machine-readable reason, for example `required` or `too_long`.
+	Code string `json:"code"`
+
+	// Field Field path in the request, for example `email` or `educations[0].start_date`.
+	Field string `json:"field"`
+
+	// Message Human-readable message.
+	Message string `json:"message"`
+}
+
+// NotificationId defines model for NotificationId.
+type NotificationId = openapi_types.UUID
+
+// Page defines model for Page.
+type Page = int32
+
+// PerPage defines model for PerPage.
+type PerPage = int32
+
+// BadRequest Body of every non-2xx response.
+type BadRequest = ErrorEnvelope
+
+// NotFound Body of every non-2xx response.
+type NotFound = ErrorEnvelope
+
+// TooManyRequests Body of every non-2xx response.
+type TooManyRequests = ErrorEnvelope
+
+// Unauthorized Body of every non-2xx response.
+type Unauthorized = ErrorEnvelope
+
+// UnprocessableEntity Body of every non-2xx response.
+type UnprocessableEntity = ErrorEnvelope
+
+// ListNotificationsParams defines parameters for ListNotifications.
+type ListNotificationsParams struct {
+	IsRead  *bool             `form:"is_read,omitempty" json:"is_read,omitempty"`
+	Type    *NotificationType `form:"type,omitempty" json:"type,omitempty"`
+	Page    *Page             `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage          `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// UpdateNotificationPreferencesJSONRequestBody defines body for UpdateNotificationPreferences for application/json ContentType.
+type UpdateNotificationPreferencesJSONRequestBody = NotificationPreferencesUpdate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListNotifications List my notifications
+	// (GET /notifications)
+	ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams)
+	// GetNotificationPreferences Get my notification preferences
+	// (GET /notifications/preferences)
+	GetNotificationPreferences(w http.ResponseWriter, r *http.Request)
+	// UpdateNotificationPreferences Update my notification preferences
+	// (PATCH /notifications/preferences)
+	UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request)
+	// MarkAllNotificationsRead Mark all my notifications as read
+	// (POST /notifications/read-all)
+	MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request)
+	// DeleteNotification Delete one notification
+	// (DELETE /notifications/{notification_id})
+	DeleteNotification(w http.ResponseWriter, r *http.Request, notificationId NotificationId)
+	// MarkNotificationRead Mark one notification as read
+	// (POST /notifications/{notification_id}/read)
+	MarkNotificationRead(w http.ResponseWriter, r *http.Request, notificationId NotificationId)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ListNotifications List my notifications
+// (GET /notifications)
+func (_ Unimplemented) ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNotificationPreferences Get my notification preferences
+// (GET /notifications/preferences)
+func (_ Unimplemented) GetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateNotificationPreferences Update my notification preferences
+// (PATCH /notifications/preferences)
+func (_ Unimplemented) UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MarkAllNotificationsRead Mark all my notifications as read
+// (POST /notifications/read-all)
+func (_ Unimplemented) MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteNotification Delete one notification
+// (DELETE /notifications/{notification_id})
+func (_ Unimplemented) DeleteNotification(w http.ResponseWriter, r *http.Request, notificationId NotificationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MarkNotificationRead Mark one notification as read
+// (POST /notifications/{notification_id}/read)
+func (_ Unimplemented) MarkNotificationRead(w http.ResponseWriter, r *http.Request, notificationId NotificationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
@@ -34,6 +406,172 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListNotifications operation middleware
+func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNotificationsParams
+
+	// ------------- Optional query parameter "is_read" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "is_read", r.URL.Query(), &params.IsRead, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "is_read"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "is_read", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotifications(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNotificationPreferences operation middleware
+func (siw *ServerInterfaceWrapper) GetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotificationPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNotificationPreferences operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNotificationPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkAllNotificationsRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkAllNotificationsRead(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNotification operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNotification(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notification_id" -------------
+	var notificationId NotificationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notification_id", chi.URLParam(r, "notification_id"), &notificationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notification_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNotification(w, r, notificationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkNotificationRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkNotificationRead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notification_id" -------------
+	var notificationId NotificationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notification_id", chi.URLParam(r, "notification_id"), &notificationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notification_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkNotificationRead(w, r, notificationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 type UnescapedCookieParamError struct {
 	ParamName string
@@ -142,12 +680,420 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		}
 	}
+	wrapper := ServerInterfaceWrapper{
+		Handler:            si,
+		HandlerMiddlewares: options.Middlewares,
+		ErrorHandlerFunc:   options.ErrorHandlerFunc,
+	}
+
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/notifications", wrapper.ListNotifications)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notifications/read-all", wrapper.MarkAllNotificationsRead)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/notifications/preferences", wrapper.GetNotificationPreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/notifications/preferences", wrapper.UpdateNotificationPreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/notifications/{notification_id}", wrapper.DeleteNotification)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notifications/{notification_id}/read", wrapper.MarkNotificationRead)
+	})
 
 	return r
 }
 
+type BadRequestJSONResponse ErrorEnvelope
+
+type NotFoundJSONResponse ErrorEnvelope
+
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter int32
+}
+type TooManyRequestsJSONResponse struct {
+	Body ErrorEnvelope
+
+	Headers TooManyRequestsResponseHeaders
+}
+
+type UnauthorizedJSONResponse ErrorEnvelope
+
+type UnprocessableEntityJSONResponse ErrorEnvelope
+
+type ListNotificationsRequestObject struct {
+	Params ListNotificationsParams
+}
+
+type ListNotificationsResponseObject interface {
+	VisitListNotificationsResponse(w http.ResponseWriter) error
+}
+
+type ListNotifications200JSONResponse NotificationListEnvelope
+
+func (response ListNotifications200JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotifications400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListNotifications400JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotifications401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListNotifications401JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotifications422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ListNotifications422JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationPreferencesRequestObject struct {
+}
+
+type GetNotificationPreferencesResponseObject interface {
+	VisitGetNotificationPreferencesResponse(w http.ResponseWriter) error
+}
+
+type GetNotificationPreferences200JSONResponse NotificationPreferencesEnvelope
+
+func (response GetNotificationPreferences200JSONResponse) VisitGetNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationPreferences401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetNotificationPreferences401JSONResponse) VisitGetNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationPreferencesRequestObject struct {
+	Body *UpdateNotificationPreferencesJSONRequestBody
+}
+
+type UpdateNotificationPreferencesResponseObject interface {
+	VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error
+}
+
+type UpdateNotificationPreferences200JSONResponse NotificationPreferencesEnvelope
+
+func (response UpdateNotificationPreferences200JSONResponse) VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationPreferences400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateNotificationPreferences400JSONResponse) VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationPreferences401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateNotificationPreferences401JSONResponse) VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationPreferences422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdateNotificationPreferences422JSONResponse) VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationPreferences429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response UpdateNotificationPreferences429JSONResponse) VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllNotificationsReadRequestObject struct {
+}
+
+type MarkAllNotificationsReadResponseObject interface {
+	VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error
+}
+
+type MarkAllNotificationsRead200JSONResponse ReadAllEnvelope
+
+func (response MarkAllNotificationsRead200JSONResponse) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllNotificationsRead401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response MarkAllNotificationsRead401JSONResponse) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNotificationRequestObject struct {
+	NotificationId NotificationId `json:"notification_id"`
+}
+
+type DeleteNotificationResponseObject interface {
+	VisitDeleteNotificationResponse(w http.ResponseWriter) error
+}
+
+type DeleteNotification200JSONResponse MessageEnvelope
+
+func (response DeleteNotification200JSONResponse) VisitDeleteNotificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNotification401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteNotification401JSONResponse) VisitDeleteNotificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNotification404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteNotification404JSONResponse) VisitDeleteNotificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNotification422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response DeleteNotification422JSONResponse) VisitDeleteNotificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationReadRequestObject struct {
+	NotificationId NotificationId `json:"notification_id"`
+}
+
+type MarkNotificationReadResponseObject interface {
+	VisitMarkNotificationReadResponse(w http.ResponseWriter) error
+}
+
+type MarkNotificationRead200JSONResponse NotificationEnvelope
+
+func (response MarkNotificationRead200JSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationRead401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response MarkNotificationRead401JSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationRead404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response MarkNotificationRead404JSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationRead422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response MarkNotificationRead422JSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListNotifications List my notifications
+	// (GET /notifications)
+	ListNotifications(ctx context.Context, request ListNotificationsRequestObject) (ListNotificationsResponseObject, error)
+	// GetNotificationPreferences Get my notification preferences
+	// (GET /notifications/preferences)
+	GetNotificationPreferences(ctx context.Context, request GetNotificationPreferencesRequestObject) (GetNotificationPreferencesResponseObject, error)
+	// UpdateNotificationPreferences Update my notification preferences
+	// (PATCH /notifications/preferences)
+	UpdateNotificationPreferences(ctx context.Context, request UpdateNotificationPreferencesRequestObject) (UpdateNotificationPreferencesResponseObject, error)
+	// MarkAllNotificationsRead Mark all my notifications as read
+	// (POST /notifications/read-all)
+	MarkAllNotificationsRead(ctx context.Context, request MarkAllNotificationsReadRequestObject) (MarkAllNotificationsReadResponseObject, error)
+	// DeleteNotification Delete one notification
+	// (DELETE /notifications/{notification_id})
+	DeleteNotification(ctx context.Context, request DeleteNotificationRequestObject) (DeleteNotificationResponseObject, error)
+	// MarkNotificationRead Mark one notification as read
+	// (POST /notifications/{notification_id}/read)
+	MarkNotificationRead(ctx context.Context, request MarkNotificationReadRequestObject) (MarkNotificationReadResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -189,17 +1135,211 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// ListNotifications operation middleware
+func (sh *strictHandler) ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams) {
+	var request ListNotificationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListNotifications(ctx, request.(ListNotificationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotifications")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotificationsResponseObject); ok {
+		if err := validResponse.VisitListNotificationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNotificationPreferences operation middleware
+func (sh *strictHandler) GetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	var request GetNotificationPreferencesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetNotificationPreferences(ctx, request.(GetNotificationPreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNotificationPreferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNotificationPreferencesResponseObject); ok {
+		if err := validResponse.VisitGetNotificationPreferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateNotificationPreferences operation middleware
+func (sh *strictHandler) UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	var request UpdateNotificationPreferencesRequestObject
+
+	var body UpdateNotificationPreferencesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateNotificationPreferences(ctx, request.(UpdateNotificationPreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateNotificationPreferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateNotificationPreferencesResponseObject); ok {
+		if err := validResponse.VisitUpdateNotificationPreferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkAllNotificationsRead operation middleware
+func (sh *strictHandler) MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request) {
+	var request MarkAllNotificationsReadRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MarkAllNotificationsRead(ctx, request.(MarkAllNotificationsReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkAllNotificationsRead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarkAllNotificationsReadResponseObject); ok {
+		if err := validResponse.VisitMarkAllNotificationsReadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteNotification operation middleware
+func (sh *strictHandler) DeleteNotification(w http.ResponseWriter, r *http.Request, notificationId NotificationId) {
+	var request DeleteNotificationRequestObject
+
+	request.NotificationId = notificationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteNotification(ctx, request.(DeleteNotificationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteNotification")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteNotificationResponseObject); ok {
+		if err := validResponse.VisitDeleteNotificationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkNotificationRead operation middleware
+func (sh *strictHandler) MarkNotificationRead(w http.ResponseWriter, r *http.Request, notificationId NotificationId) {
+	var request MarkNotificationReadRequestObject
+
+	request.NotificationId = notificationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MarkNotificationRead(ctx, request.(MarkNotificationReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkNotificationRead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarkNotificationReadResponseObject); ok {
+		if err := validResponse.VisitMarkNotificationReadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"bJFPaxsxEMW/yjBndROntAfdXJqASxtMbOgh+DDWznaHrCUhzW5ZjL570dq4f+hx3vz7Pd4ZXTjF4Nlr",
-	"RnvGzG5MovPO9XziRToyJU7rUfvf1VNIJ1K0+OX7Hg22nF2SqBI8WnzZPXz4COQc5wwa3tiD5DxyC8cZ",
-	"tGeotyBzmsQxkG9h4iSdcAtDcDQMcx1kcrehBg3mhQjtlQAN6hxr3atGLKUYFN+FyvgPzuNuD+vtBkK3",
-	"fH/aPH/+9gjPQaUTR3Xq9gc+UWaIpD3cUZS7aQVH7sW3y+Y+EXfyBj9I+SfNlWoQxz5z/Sot+3qSE1r8",
-	"etFfuHu3TSEmYaU0o0FPi4k/xWJQRYcq/49tvd2gwYlTvvhZNffNfV0KkT1FQYvvm1XzgAYreM2smFuQ",
-	"aF//jvD1UA61nerFpTumAS1e/WI5lF8DAA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

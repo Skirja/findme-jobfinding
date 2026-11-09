@@ -217,15 +217,15 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-803 | Should | verification of a student's affiliation with a campus organization (academic email,… | S10 | `TC-CAMPUS-803` | ⬜ |
 | FR-804 | Should | display a "Verified Student" badge on the profile of a seeker whose student affiliation is … | S10 | `TC-CAMPUS-804` | ⬜ |
 | FR-805 | Could | internship student statistics per campus (total, active, completed, dropped out) | S10 | `TC-CAMPUS-805` | ⬜ |
-| FR-901 | Must | in-app notifications (type: application_status, job_alert, message, system, payment… | S4 | `TC-NOTIF-901` | ⬜ |
-| FR-902 | Must | list notifications (user, filter by is_read, type) | S4 | `TC-NOTIF-902` | ⬜ |
-| FR-903 | Must | mark notification as read | S4 | `TC-NOTIF-903` | ⬜ |
-| FR-904 | Must | mark all as read | S4 | `TC-NOTIF-904` | ⬜ |
-| FR-905 | Must | delete notification | S4 | `TC-NOTIF-905` | ⬜ |
-| FR-906 | Must | send email notifications via Brevo for important events (application status change, payment… | S4 | `TC-NOTIF-906` | ⬜ |
-| FR-907 | Should | notification preferences (user toggles per type: email_notifications, application_s… | S4 | `TC-NOTIF-907` | ⬜ |
-| FR-908 | Must | store email_logs (recipient, subject, template, status, provider_message_id) | S4 | `TC-NOTIF-908` | ⬜ |
-| FR-909 | Must | consume relevant domain events from NATS JetStream to dispatch notifications | S4 | `TC-NOTIF-909` | ⬜ |
+| FR-901 | Must | in-app notifications (type: application_status, job_alert, message, system, payment… | S4 | `TC-NOTIF-901` | ✅ |
+| FR-902 | Must | list notifications (user, filter by is_read, type) | S4 | `TC-NOTIF-902` | ✅ |
+| FR-903 | Must | mark notification as read | S4 | `TC-NOTIF-903` | ✅ |
+| FR-904 | Must | mark all as read | S4 | `TC-NOTIF-904` | ✅ |
+| FR-905 | Must | delete notification | S4 | `TC-NOTIF-905` | ✅ |
+| FR-906 | Must | send email notifications via Brevo for important events (application status change, payment… | S4 | `TC-NOTIF-906` | ✅ |
+| FR-907 | Should | notification preferences (user toggles per type: email_notifications, application_s… | S4 | `TC-NOTIF-907` | ✅ |
+| FR-908 | Must | store email_logs (recipient, subject, template, status, provider_message_id) | S4 | `TC-NOTIF-908` | ✅ |
+| FR-909 | Must | consume relevant domain events from NATS JetStream to dispatch notifications | S4 | `TC-NOTIF-909` | ✅ |
 | FR-1001 | Could | a blog page (public list of career tips articles) | S19 | `TC-BLOG-1001` | ⬜ |
 | FR-1002 | Could | a blog detail page (public, SEO-friendly) | S19 | `TC-BLOG-1002` | ⬜ |
 | FR-1003 | Could | CRUD for blog content (admin via CMS) | S19 | `TC-BLOG-1003` | ⬜ |
