@@ -1,0 +1,138 @@
+# Video CV (API.md §5.10, FR-211). Upload is presign → browser PUT → confirm
+# (ADR-0012). The duration comes from the client (the browser reads it from
+# the media element) and must be at most 60 seconds (SRS FR-211 note).
+# At most 5 video CVs per profile.
+paths:
+  videoCvUploads:
+    post:
+      operationId: createVideoCvUpload
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      tags: [profile]
+      summary: Get a presigned video CV upload
+      description: >-
+        Issues a presigned PUT for an MP4 or WebM of at most 50 MB. A wrong type or
+        size is `422 INVALID_FILE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './profile-schemas.yaml#/components/schemas/UploadRequest'
+      responses:
+        '201':
+          description: Upload ticket.
+          content:
+            application/json:
+              schema:
+                $ref: './profile-schemas.yaml#/components/schemas/UploadTicketEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  videoCvs:
+    get:
+      operationId: listVideoCvs
+      tags: [profile]
+      summary: List my video CVs
+      responses:
+        '200':
+          description: Video CVs, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: './profile-schemas.yaml#/components/schemas/VideoCv'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+    post:
+      operationId: confirmVideoCv
+      tags: [profile]
+      summary: Confirm an uploaded video CV
+      description: >-
+        Checks the uploaded object (size, type, magic bytes) and stores the video
+        CV. A failed check deletes the object and returns `422 INVALID_FILE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [object_key, duration_seconds]
+              properties:
+                object_key:
+                  $ref: './profile-schemas.yaml#/components/schemas/ObjectKey'
+                duration_seconds:
+                  type: integer
+                  format: int32
+                  minimum: 1
+                  maximum: 60
+      responses:
+        '201':
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    $ref: './profile-schemas.yaml#/components/schemas/VideoCv'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  videoCv:
+    parameters:
+      - $ref: './profile-schemas.yaml#/components/parameters/ResourceId'
+    delete:
+      operationId: deleteVideoCv
+      tags: [profile]
+      summary: Delete a video CV
+      responses:
+        '200':
+          $ref: './profile-schemas.yaml#/components/responses/Deleted'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'

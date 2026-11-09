@@ -8,3 +8,7 @@ generate:
   strict-server: true
   models: true
   embedded-spec: true
+output-options:
+  # PATCH bodies must tell an absent field from an explicit null (FR-213), so
+  # nullable fields use github.com/oapi-codegen/nullable.
+  nullable-type: true

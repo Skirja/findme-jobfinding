@@ -1,0 +1,121 @@
+# Experiences CRUD (API.md §5.6, FR-205). Seeker only; another seeker's record
+# is `404`. At most 50 experiences per profile (`422 LIMIT_REACHED`).
+paths:
+  experiences:
+    get:
+      operationId: listExperiences
+      tags: [profile]
+      summary: List my experiences
+      responses:
+        '200':
+          description: Experiences, newest start date first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: './profile-schemas.yaml#/components/schemas/Experience'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+    post:
+      operationId: createExperience
+      tags: [profile]
+      summary: Add a experience
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: './profile-schemas.yaml#/components/schemas/ExperienceInput'
+                - required: [company_name, position, employment_type, start_date, is_current]
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperienceEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  experience:
+    parameters:
+      - $ref: './profile-schemas.yaml#/components/parameters/ResourceId'
+    patch:
+      operationId: updateExperience
+      tags: [profile]
+      summary: Update a experience
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: './profile-schemas.yaml#/components/schemas/ExperienceInput'
+                - minProperties: 1
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperienceEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+    delete:
+      operationId: deleteExperience
+      tags: [profile]
+      summary: Delete a experience
+      responses:
+        '200':
+          $ref: './profile-schemas.yaml#/components/responses/Deleted'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+components:
+  schemas:
+    ExperienceEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: './profile-schemas.yaml#/components/schemas/Experience'

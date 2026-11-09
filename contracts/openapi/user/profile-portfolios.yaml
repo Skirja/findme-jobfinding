@@ -1,0 +1,121 @@
+# Portfolio links CRUD (API.md §5.9, FR-210). Seeker only; another seeker's record
+# is `404`. At most 50 portfolios per profile (`422 LIMIT_REACHED`).
+paths:
+  portfolios:
+    get:
+      operationId: listPortfolios
+      tags: [profile]
+      summary: List my portfolios
+      responses:
+        '200':
+          description: Portfolios, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: './profile-schemas.yaml#/components/schemas/Portfolio'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+    post:
+      operationId: createPortfolio
+      tags: [profile]
+      summary: Add a portfolio link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: './profile-schemas.yaml#/components/schemas/PortfolioInput'
+                - required: [title, url, type]
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortfolioEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  portfolio:
+    parameters:
+      - $ref: './profile-schemas.yaml#/components/parameters/ResourceId'
+    patch:
+      operationId: updatePortfolio
+      tags: [profile]
+      summary: Update a portfolio link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: './profile-schemas.yaml#/components/schemas/PortfolioInput'
+                - minProperties: 1
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortfolioEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+    delete:
+      operationId: deletePortfolio
+      tags: [profile]
+      summary: Delete a portfolio link
+      responses:
+        '200':
+          $ref: './profile-schemas.yaml#/components/responses/Deleted'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+components:
+  schemas:
+    PortfolioEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: './profile-schemas.yaml#/components/schemas/Portfolio'

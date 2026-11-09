@@ -1,0 +1,201 @@
+# Resumes (API.md §5.8; FR-208, FR-209). Upload is presign → browser PUT →
+# confirm (ADR-0012). Parsing runs asynchronously in the User service: confirm
+# answers 201 with parse_status `pending`, and the client polls the list. A
+# parse applies its result to the profile atomically or not at all.
+# At most 50 resumes per profile.
+paths:
+  resumeUploads:
+    post:
+      operationId: createResumeUpload
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      tags: [profile]
+      summary: Get a presigned resume upload
+      description: >-
+        Issues a presigned PUT for a PDF or DOCX of at most 5 MB (FR-208). A wrong
+        type or size is `422 INVALID_FILE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './profile-schemas.yaml#/components/schemas/UploadRequest'
+      responses:
+        '201':
+          description: Upload ticket.
+          content:
+            application/json:
+              schema:
+                $ref: './profile-schemas.yaml#/components/schemas/UploadTicketEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  resumes:
+    get:
+      operationId: listResumes
+      tags: [profile]
+      summary: List my resumes
+      responses:
+        '200':
+          description: Resumes, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: './profile-schemas.yaml#/components/schemas/Resume'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+    post:
+      operationId: confirmResume
+      tags: [profile]
+      summary: Confirm an uploaded resume
+      description: >-
+        Checks the uploaded object (size, type, magic bytes), stores the resume
+        and queues parsing. The first resume, or one sent with `is_primary`,
+        becomes the primary resume (FR-209). A failed check deletes the object and
+        returns `422 INVALID_FILE`; nothing is stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [object_key]
+              properties:
+                object_key:
+                  $ref: './profile-schemas.yaml#/components/schemas/ObjectKey'
+                is_primary:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          description: Stored; parsing is pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumeEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  resume:
+    parameters:
+      - $ref: './profile-schemas.yaml#/components/parameters/ResourceId'
+    delete:
+      operationId: deleteResume
+      tags: [profile]
+      summary: Delete a resume
+      description: >-
+        Soft-deletes the resume (ERD §15.3). If it was primary, the newest
+        remaining resume becomes primary. Submitted applications keep their own
+        snapshot (FR-341).
+      responses:
+        '200':
+          $ref: './profile-schemas.yaml#/components/responses/Deleted'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  resumePrimary:
+    parameters:
+      - $ref: './profile-schemas.yaml#/components/parameters/ResourceId'
+    patch:
+      operationId: setPrimaryResume
+      tags: [profile]
+      summary: Set my primary resume
+      description: Makes this resume the only primary one (FR-209).
+      responses:
+        '200':
+          description: Primary resume set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumeEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  resumeParse:
+    parameters:
+      - $ref: './profile-schemas.yaml#/components/parameters/ResourceId'
+    post:
+      operationId: retryResumeParse
+      tags: [profile]
+      summary: Retry parsing a resume
+      description: >-
+        Queues another parse of the stored file (FR-208). Only a resume with
+        `parse_status = parse_failed` can be retried; otherwise
+        `409 PARSE_NOT_RETRYABLE`.
+      responses:
+        '202':
+          description: Parsing queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumeEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+components:
+  schemas:
+    ResumeEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: './profile-schemas.yaml#/components/schemas/Resume'
