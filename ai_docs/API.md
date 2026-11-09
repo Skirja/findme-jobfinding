@@ -199,7 +199,7 @@ Response `meta`: `next_cursor`, `has_more`, `limit`.
 
 ### 1.8 File uploads
 
-Uploads use presigned URLs (ADR-0012, owner decision 2026-11-09, S2): the client asks the owning service for an upload ticket (`POST …/uploads` with `content_type`, `content_length`, `file_name`), sends the file straight to Garage with the returned `method`, `url` and `headers`, then confirms with the ticket's `object_key`. A ticket is single-use, belongs to the caller and expires after 10 minutes (`422 UPLOAD_NOT_FOUND` otherwise). Files are stored in Garage (S3-compatible, private buckets); responses return presigned GET URLs valid for 5 minutes.
+Uploads use presigned URLs (ADR-0012, owner decision 2026-11-09, S2): the client asks the owning service for an upload ticket (`POST …/uploads` with `content_type`, `content_length`, `file_name`), sends the file straight to Garage with the returned `method`, `url` and `headers`, then confirms with the ticket's `object_key`. A ticket is single-use, belongs to the caller and expires after 10 minutes (`422 UPLOAD_NOT_FOUND` otherwise). Uploads land under a staging prefix and are moved to their final key on confirm; unconfirmed uploads expire after a day. A transient storage error on confirm is `503`/`500` and keeps the upload and its ticket, so the client can confirm again. Files are stored in Garage (S3-compatible, private buckets); responses return presigned GET URLs valid for 5 minutes.
 
 | Upload | Max size | Types |
 |---|---|---|
@@ -1019,7 +1019,7 @@ Parsing runs asynchronously in the User service (owner decision 2026-11-09, TDD 
 }
 ```
 
-Parse failure: a file that passes MIME, magic-byte, and size checks is always stored. If parsing fails the resume shows `parse_status: "parse_failed"`, a safe `parse_error` code (`NO_TEXT`, `UNREADABLE`) and `parsed_data: null`. A successful parse adds matched master skills (level `beginner`), and experiences and educations with a start date that are not already on the profile, in one transaction; name and email are not applied. There is never a partial overwrite. The seeker can retry a failed parse with `POST /users/profile/resumes/{id}/parse` (`202`, back to `pending`; `409 PARSE_NOT_RETRYABLE` for any other status) or correct the profile manually. An invalid file returns `422 INVALID_FILE` and nothing is stored.
+Parse failure: a file that passes MIME, magic-byte, and size checks is always stored. If parsing fails the resume shows `parse_status: "parse_failed"`, a safe `parse_error` code (`NO_TEXT`, `UNREADABLE`, `STORAGE_UNAVAILABLE` when the stored file cannot be read, `TIMEOUT` when parsing takes longer than 30 s) and `parsed_data: null`. No resume stays `pending` indefinitely. A successful parse adds matched master skills (level `beginner`), and experiences and educations with a start date that are not already on the profile, in one transaction; name and email are not applied. There is never a partial overwrite. The seeker can retry a failed parse with `POST /users/profile/resumes/{id}/parse` (`202`, back to `pending`; `409 PARSE_NOT_RETRYABLE` for any other status) or correct the profile manually. An invalid file returns `422 INVALID_FILE` and nothing is stored.
 
 Applications keep an immutable snapshot of the resume taken at apply time, so deleting or replacing a resume does not affect submitted applications.
 
@@ -2824,7 +2824,7 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | Auth | `DeleteUser` | Admin | `admin_user_id`, `user_id`; soft delete, publishes `findme.user.deleted.v1` | FR-707 |
 | Auth | `GetDailyStats` | Admin | Request: `admin_user_id`, `date`. Response: total users, new users by role, suspended/banned counts for that day | FR-722 |
 | User (`findme.user.v1`) | `GetUserProfile` | Job, AI | `user_id`; profile, skills, education, experience, preferences for apply and recommendations | |
-| User | `GetApplicationResume` | Job | `user_id`, `resume_id` or `use_primary`; owner-checked immutable resume snapshot metadata for apply/quick apply | FR-209, FR-331, FR-332, FR-341 |
+| User | `GetApplicationResume` | Job | `user_id`, `resume_id` or `use_primary`; owner-checked immutable resume snapshot metadata (name, type, size, SHA-256, download URL signed for the services' storage endpoint) for apply/quick apply. Another user's or an unknown resume is `PermissionDenied`; `use_primary` for a user with no resume is `FailedPrecondition` | FR-209, FR-331, FR-332, FR-341 |
 | User | `CheckCampusAudienceAccess` | Job | `user_id`, `audience_organization_id`; verified student affiliation check for `campus_only` reads | FR-802 |
 | User | `ListCampusStudentIds` | Job | Request: `campus_organization_id`, page token. Response: page of `user_id`s with a `verified` affiliation to that campus, next page token | FR-801, FR-805 |
 | User | `GetUserSummaries` | Chat | Request: `user_ids` (batch). Response: per user `user_id`, display name, avatar object key; Chat caches results in Redis for 10 minutes | FR-402 |
