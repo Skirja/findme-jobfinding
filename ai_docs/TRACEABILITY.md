@@ -62,20 +62,20 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-119 | Should | support multi-device sessions (one user can be logged in on multiple devices) | S1 | `TC-AUTH-119` | ✅ |
 | FR-120 | Could | revoke all sessions (logout from all devices) | S1 | `TC-AUTH-120` | ✅ |
 | FR-121 | Must | The Auth Service must publish a JWKS so that every service can verify RS256 JWT signatures and claims locally | S1 | `TC-AUTH-121` | ✅ |
-| FR-201 | Must | a seeker profile page with fields: full_name, phone, bio, location_city, location_p… | S2 | `TC-USER-201` | ⬜ |
-| FR-202 | Must | avatar upload (jpg/png/webp, max 2MB) stored in Garage S3 | S2 | `TC-USER-202` | ⬜ |
-| FR-203 | Must | compute profile completeness (0–100%) from the filled fields and display a progress bar | S2 | `TC-USER-203` | ⬜ |
-| FR-204 | Must | CRUD for education (institution, degree, field_of_study, gpa, start_date, end_date,… | S2 | `TC-USER-204` | ⬜ |
-| FR-205 | Must | CRUD for experience (company_name, position, employment_type, start_date, end_date,… | S2 | `TC-USER-205` | ⬜ |
-| FR-206 | Must | searchable skills master data (name, category, icon) | S2 | `TC-USER-206` | ⬜ |
-| FR-207 | Must | add/remove skill on the profile with a level (beginner, intermediate, advanced, exp… | S2 | `TC-USER-207` | ⬜ |
-| FR-208 | Must | resume upload (PDF/DOCX, max 5MB) with atomic auto-parse into the profile; if the f… | S2 | `TC-USER-208` | ⬜ |
-| FR-209 | Must | set primary resume (the main resume used for applying) | S2 | `TC-USER-209` | ⬜ |
-| FR-210 | Must | CRUD for portfolio links (title, url, type, description) | S2 | `TC-USER-210` | ⬜ |
-| FR-211 | Should | video CV upload (MP4/WebM, max 50MB, max 60 seconds) | S2 | `TC-USER-211` | ⬜ |
-| FR-212 | Must | a public profile page viewable by employers (with permission) | S2 | `TC-USER-212` | ⬜ |
-| FR-213 | Must | profile update (partial update via PATCH) | S2 | `TC-USER-213` | ⬜ |
-| FR-214 | Must | store job seeker preferences (employment_type, experience_level, salary_range, remote, indu… | S2 | `TC-USER-214` | ⬜ |
+| FR-201 | Must | a seeker profile page with fields: full_name, phone, bio, location_city, location_p… | S2 | `TC-USER-201` | ✅ |
+| FR-202 | Must | avatar upload (jpg/png/webp, max 2MB) stored in Garage S3 | S2 | `TC-USER-202` | ✅ |
+| FR-203 | Must | compute profile completeness (0–100%) from the filled fields and display a progress bar | S2 | `TC-USER-203` | ✅ |
+| FR-204 | Must | CRUD for education (institution, degree, field_of_study, gpa, start_date, end_date,… | S2 | `TC-USER-204` | ✅ |
+| FR-205 | Must | CRUD for experience (company_name, position, employment_type, start_date, end_date,… | S2 | `TC-USER-205` | ✅ |
+| FR-206 | Must | searchable skills master data (name, category, icon) | S2 | `TC-USER-206` | ✅ |
+| FR-207 | Must | add/remove skill on the profile with a level (beginner, intermediate, advanced, exp… | S2 | `TC-USER-207` | ✅ |
+| FR-208 | Must | resume upload (PDF/DOCX, max 5MB) with atomic auto-parse into the profile; if the f… | S2 | `TC-USER-208` | ✅ |
+| FR-209 | Must | set primary resume (the main resume used for applying) | S2 | `TC-USER-209` | ✅ |
+| FR-210 | Must | CRUD for portfolio links (title, url, type, description) | S2 | `TC-USER-210` | ✅ |
+| FR-211 | Should | video CV upload (MP4/WebM, max 50MB, max 60 seconds) | S2 | `TC-USER-211` | ✅ |
+| FR-212 | Must | a public profile page viewable by employers (with permission) | S2 | `TC-USER-212` | ✅ |
+| FR-213 | Must | profile update (partial update via PATCH) | S2 | `TC-USER-213` | ✅ |
+| FR-214 | Must | store job seeker preferences (employment_type, experience_level, salary_range, remote, indu… | S2 | `TC-USER-214` | ✅ |
 | FR-221 | Must | create organization profile (type company or campus, name, slug, logo, description, website, location) | S3 | `TC-ORG-221` | ⬜ |
 | FR-222 | Must | organization logo upload (jpg/png/webp, max 2MB) | S3 | `TC-ORG-222` | ⬜ |
 | FR-223 | Should | upload of multiple organization photos (max 10 photos, each max 5MB) | S3 | `TC-ORG-223` | ⬜ |
@@ -234,7 +234,7 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-1103 | Could | company rating (1–5 stars; categories: culture, salary, work-life balance) | S20 | `TC-REVIEW-1103` | ⬜ |
 | FR-1104 | Could | review moderation (admin approve/reject) | S20 | `TC-REVIEW-1104` | ⬜ |
 | FR-1201 | Should | a multi-language toggle (ID + EN) | F3 | `TC-UI-1201` | ✅ |
-| FR-1202 | Should | store the language preference in the user profile | S2 | `TC-UI-1202` | ⬜ |
+| FR-1202 | Should | store the language preference in the user profile | S2 | `TC-UI-1202` | ✅ |
 | FR-1203 | Should | a dark mode toggle | F3 | `TC-UI-1203` | ✅ |
 | FR-1204 | Should | store the theme preference in localStorage/cookie | F3 | `TC-UI-1204` | ✅ |
 
