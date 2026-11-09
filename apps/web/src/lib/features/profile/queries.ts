@@ -256,13 +256,32 @@ export function createDeleteSkill() {
 	}));
 }
 
-/** Resumes; polled while a parse is pending, since parsing runs in the background. */
+/** True when a resume that was pending before has finished parsing. */
+export function parseFinished(before: Resume[] | undefined, after: Resume[]): boolean {
+	const pending = new Set(
+		(before ?? []).filter((r) => r.parse_status === 'pending').map((r) => r.id)
+	);
+	return after.some((r) => pending.has(r.id) && r.parse_status !== 'pending');
+}
+
+/**
+ * Resumes; polled while a parse is pending, since parsing runs in the background. When a parse
+ * finishes it may have added skills, experiences and educations, so those are refreshed too.
+ */
 export function createResumesQuery() {
+	const client = useQueryClient();
 	return createQuery(() => ({
 		queryKey: profileKeys.resumes,
 		queryFn: async (): Promise<Resume[]> => {
+			const before = client.getQueryData<Resume[]>(profileKeys.resumes);
 			const { data } = await api.GET('/users/profile/resumes');
-			return data?.data ?? [];
+			const after = data?.data ?? [];
+			if (parseFinished(before, after)) {
+				void client.invalidateQueries({
+					predicate: (q) => q.queryKey[0] === 'profile' && q.queryKey[1] !== 'resumes'
+				});
+			}
+			return after;
 		},
 		refetchInterval: (query: { state: { data?: Resume[] } }) =>
 			query.state.data?.some((r) => r.parse_status === 'pending') ? PARSE_POLL_MS : false
