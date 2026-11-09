@@ -62,7 +62,7 @@ CREATE TABLE organization_members (
     created_at      timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE UNIQUE INDEX idx_organization_members_org_user ON organization_members (organization_id, user_id);
+CREATE UNIQUE INDEX idx_organization_members_organization_user ON organization_members (organization_id, user_id);
 CREATE UNIQUE INDEX idx_organization_members_user ON organization_members (user_id);
 CREATE UNIQUE INDEX idx_organization_members_owner ON organization_members (organization_id) WHERE role = 'owner';
 

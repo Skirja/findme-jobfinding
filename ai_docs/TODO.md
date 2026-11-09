@@ -265,20 +265,22 @@ Delivered note (2026-11-09): owner decisions — `seeker_profile:read` is the em
 - **Events:** `findme.organization.verification_updated.v1` (emitted when an admin verifies or rejects, in S17; the schema and consumer are defined here)
 
 Tasks
-- [ ] Contract:
+- [x] Contract:
   - create organization (`company` | `campus`);
   - get my organization and update;
   - logo and photos presign/confirm;
   - culture and benefits;
   - public profile by slug;
   - members: list, invite by email (with Notification email), accept invite, remove.
-- [ ] Proto (implemented in S17): `ListOrganizationsForAdmin` and `ReviewOrganization`. Proto implemented here: `GetOrganizationBillingInfo`, `GetOrganizationSummaries` (for Chat), and `SendTransactionalEmail` usage for member invites.
-- [ ] Tests:
+- [x] Proto (implemented in S17): `ListOrganizationsForAdmin` and `ReviewOrganization`. Proto implemented here: `GetOrganizationBillingInfo`, `GetOrganizationSummaries` (for Chat), and `SendTransactionalEmail` usage for member invites.
+- [x] Tests:
   - slug uniqueness;
   - a member's role limits (only owner/admin can manage members);
   - the verification badge appears only when `verification_status = verified`;
   - the campus type rejects company-only fields.
-- [ ] Web: onboarding wizard after register (employer → company, campus → campus), the organization profile editor, the photo gallery, member management and the public organization page (SPA + JSON-LD `Organization`).
+- [x] Web: onboarding wizard after register (employer → company, campus → campus), the organization profile editor, the photo gallery, member management and the public organization page (SPA + JSON-LD `Organization`).
+
+Delivered note (2026-11-09): owner decisions — invitations are stored in `job.organization_invitations` (ERD §6.2.1) with a hashed single-use token valid 7 days; holding the token proves the address (the access token carries no email), and the accepting account must match the type and belong to no organization; member roles follow SRS FR-226 (managers: owner + hr / owner + campus_admin); the owner requests verification (`unverified`/`rejected` → `pending`); campus academic metadata is `academic_metadata` JSONB. Uploads are presign + confirm (logo 2 MB, photos 5 MB, `job/upload/` staging). The public profile is `GET /organizations/by-slug/{slug}`; the invitation link is `/invitations/accept` (a public route outside *Owns*). New error codes: `ORGANIZATION_NOT_FOUND`, `INVALID_STATE`, `INVITE_INVALID`. Deferred: the Notification `organization_verification_updated.go` consumer moves to S4 (it needs `notification.notifications`; the event is produced only from S17), FR-517 campus plan provisioning to S5, verification documents to S17.
 
 ---
 

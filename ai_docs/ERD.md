@@ -950,17 +950,18 @@ erDiagram
 | `owner_user_id` | UUID | NOT NULL, logical ref → `auth.users.id` | Creator and primary administrator |
 | `type` | VARCHAR(20) | NOT NULL, CHECK IN ('company','campus') | Organization type |
 | `name` | VARCHAR(255) | NOT NULL | Name |
-| `slug` | VARCHAR(255) | NOT NULL, UNIQUE | URL slug |
+| `slug` | VARCHAR(255) | NOT NULL, UNIQUE | URL slug, generated from the name on create (`-2`, `-3`… on collision) and never changed |
 | `logo_url` | VARCHAR(500) | NULL | Logo object key |
 | `description` | TEXT | NULL | Description |
 | `industry` | VARCHAR(100) | NULL | Industry |
 | `website` | VARCHAR(500) | NULL | External website |
 | `location_city` | VARCHAR(100) | NULL | City |
 | `location_province` | VARCHAR(100) | NULL | Province |
-| `employee_count` | INT | NULL | Employee count (company only) |
-| `photos` | JSONB | NULL | Array of office or campus photo object keys |
-| `benefits` | JSONB | NULL | Array of benefit strings |
-| `culture` | JSONB | NULL | Culture description (company only) |
+| `employee_count` | INT | NULL, CHECK >= 1 | Employee count (company only) |
+| `photos` | JSONB | NOT NULL DEFAULT '[]' | Array of `{id, key}` photo objects (object keys), at most 10 (FR-223) |
+| `benefits` | JSONB | NOT NULL DEFAULT '[]' | Array of benefit strings (company only) |
+| `culture` | JSONB | NULL | `{values[], description}` (company only) |
+| `academic_metadata` | JSONB | NULL | `{accreditation, faculties[], study_programs[], student_count}` (campus only, FR-224) |
 | `verification_status` | VARCHAR(20) | NOT NULL DEFAULT 'unverified', CHECK IN ('unverified','pending','verified','rejected') | Verification state |
 | `verification_note` | TEXT | NULL | Verification or rejection note |
 | `verified_at` | TIMESTAMPTZ | NULL | Verification time |
@@ -970,6 +971,8 @@ erDiagram
 | `deleted_at` | TIMESTAMPTZ | NULL | Soft delete |
 
 **Indexes**: `idx_organizations_slug` UNIQUE (`slug`); `idx_organizations_owner` (`owner_user_id`); `idx_organizations_type_verification` (`type`, `verification_status`) WHERE `deleted_at IS NULL`; `idx_organizations_search` GIN (`search_vector`); `idx_organizations_name_trgm` GIN (`name gin_trgm_ops`).
+
+CHECK `organizations_campus_fields`: a campus has no `industry`, `employee_count`, `culture` or `benefits`; CHECK `organizations_company_fields`: a company has no `academic_metadata` (S3).
 
 Organizations of type `campus` automatically receive a subscription to the campus partnership plan in `payment.subscriptions` (Section 8.2); they never go through checkout.
 
@@ -985,7 +988,29 @@ Organizations of type `campus` automatically receive a subscription to the campu
 | `joined_at` | TIMESTAMPTZ | NULL | Join time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 
-**Indexes**: `idx_organization_members_organization_user` UNIQUE (`organization_id`, `user_id`); `idx_organization_members_user` (`user_id`).
+**Indexes**: `idx_organization_members_organization_user` UNIQUE (`organization_id`, `user_id`); `idx_organization_members_user` UNIQUE (`user_id`): a user belongs to at most one organization (S3); `idx_organization_members_owner` UNIQUE (`organization_id`) WHERE `role = 'owner'`.
+
+Company organizations use `owner`, `hr`, `recruiter`; campus organizations use `owner`, `campus_admin`, `staff`. The creator is the owner; owner and hr (company) or owner and campus_admin (campus) manage the organization (FR-226, S3).
+
+### 6.2.1 `job.organization_invitations`
+
+Emailed member invitations (FR-226, added in S3, owner decision 2026-11-09). The token travels only in the email (Notification `SendTransactionalEmail`), never through NATS; only its hash is stored.
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| `id` | UUID | PK, DEFAULT uuidv7() | ID |
+| `organization_id` | UUID | NOT NULL, FK → `job.organizations.id` ON DELETE CASCADE | Organization |
+| `email` | VARCHAR(255) | NOT NULL, CHECK lowercase | Invited address |
+| `role` | VARCHAR(20) | NOT NULL, CHECK IN ('hr','recruiter','campus_admin','staff') | Role given on acceptance (must match the organization type) |
+| `token_hash` | CHAR(64) | NOT NULL, UNIQUE | SHA-256 (hex) of the single-use token |
+| `invited_by` | UUID | NOT NULL, logical ref → `auth.users.id` | Manager who invited |
+| `expires_at` | TIMESTAMPTZ | NOT NULL | `created_at` + 7 days |
+| `accepted_at` | TIMESTAMPTZ | NULL | Acceptance time |
+| `accepted_by` | UUID | NULL, logical ref → `auth.users.id` | Accepting user (the member list shows the invited address) |
+| `revoked_at` | TIMESTAMPTZ | NULL | Revoked by a manager or by a new invitation of the same address |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
+
+**Indexes**: `idx_organization_invitations_token` UNIQUE (`token_hash`); `idx_organization_invitations_open` UNIQUE (`organization_id`, `email`) WHERE `accepted_at IS NULL AND revoked_at IS NULL`; `idx_organization_invitations_accepted` (`organization_id`, `accepted_by`) WHERE `accepted_by IS NOT NULL`.
 
 ### 6.3 `job.job_categories`
 
