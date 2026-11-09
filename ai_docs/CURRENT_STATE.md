@@ -5,7 +5,8 @@
 ## Sedang dikerjakan
 - **S3** (organizations): **completed lokal**.
   - Branch `slice/S3-organizations` berisi 7 commit di atas `8b26f91`. S2 sudah di-merge lewat PR #13.
-  - Belum direview, belum di-push, dan belum ada PR.
+  - Sudah direview (`/code-review xhigh`, 15 temuan); semua temuan diperbaiki (`c11395c`..`c282b66`).
+  - Kode final belum direview ulang. Belum di-push dan belum ada PR.
 
 ## Terakhir selesai
 - **S3:** FR-221..228 ✅ di TRACEABILITY.
@@ -226,6 +227,20 @@
   - JSON-LD lewat `$effect` + `textContent` (tanpa `{@html}`).
 - **gRPC Job:** allowlist `GetOrganizationSummaries`: chat · `GetOrganizationBillingInfo`: payment (billing contact = owner). RPC admin didefinisikan dan diimplementasikan di S17.
 - **Kode error baru (API §15):** `ORGANIZATION_NOT_FOUND` 404, `INVALID_STATE` 409, `INVITE_INVALID` 422.
+- **Hasil perbaikan review S3:**
+  - accept mengunci organisasi lalu undangan;
+  - membership di org soft-deleted dibuang sebelum create/accept;
+  - field satu baris menolak karakter kontrol;
+  - `domain.Normalize` (teks kosong → null);
+  - request verifikasi menghapus `verification_note`;
+  - maksimal 50 undangan terbuka per organisasi (`LIMIT_REACHED`);
+  - error mail permanen tidak dicoba ulang (`organization.ErrPermanent`).
+- **go-kit/uploadticket:** store tiket upload generik (`Redis[T]`, `Memory[T]`, `T` mengimplementasikan `TicketOwner`/`TicketKey`), dipakai User (`user:upload:`) dan Job (`job:upload:`).
+- **Validator go-kit:** field wajib yang hilang dilaporkan dengan nama properti.
+- **Urutan status (API §1.5):** validasi skema dijalankan sebelum auth, jadi request anonim yang tidak valid → 400/422; yang valid → 401.
+- **Web:**
+  - `#lib/forms/submit.ts` (`submitError` dengan mapper per fitur);
+  - `accountCacheGuard` di root layout membersihkan cache query saat akun berganti atau logout.
 
 ### Gateway (Traefik)
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -268,7 +283,7 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **Review:** kode S3 belum direview. Kode final S1 dan S2 (setelah perbaikan), F2, dan F3 juga belum direview ulang.
+- **Review:** kode final S3 (setelah 15 perbaikan) belum direview ulang. Begitu juga kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
 - **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR (S3 juga memakai `nullable` di job).
 - **Pagination:** konflik cursor (TDD §4.5) vs page (API §1.6). Diputuskan saat S7/S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
@@ -293,7 +308,7 @@
 - **Parser resume:** heuristik. PDF multi-kolom bisa salah urut; pendidikan butuh jenjang yang dikenali (SMA/SMK, D3, S1, S2).
 - **Durasi video:** dari browser, tidak diperiksa ulang server-side. `thumbnail_url` selalu null.
 - **Port bentrok:** container `spendtime-platform-dev-*` memakai port 5432/6379/8025/3900 yang sama dengan infra FINDME; jalankan hanya salah satu. Stack FINDME (`docker compose --profile all`) masih menyala di akhir sesi 07.
-- **Ryuk lokal:** tes integrasi lokal butuh `TESTCONTAINERS_RYUK_DISABLED=true`.
+- **Ryuk lokal:** tes integrasi lokal butuh `TESTCONTAINERS_RYUK_DISABLED=true`. Kadang satu tes gagal ~0.07s saat start container ketika banyak paket jalan paralel; lulus di-rerun.
 - **Service lain:** belum memakai `authjwt.SpecMiddleware`, `ratelimit`, dan `s3x`. Itu dikerjakan oleh slice masing-masing.
 - **Rate limit di e2e:** suite stack tidak bisa diulang dalam satu menit karena 429 (10/menit per IP).
 - **Kunci dev:** `secrets/jwt-private.pem` bermode 0644 (dev-only, gitignored).

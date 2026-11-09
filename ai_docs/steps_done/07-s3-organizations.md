@@ -87,7 +87,36 @@
 - Dites manual: tidak (hanya lewat e2e dan curl publik).
 
 ## Review
-Belum direview (`/code-review` tidak dijalankan untuk S3).
+Direview: `main...42890c3` dengan `/code-review xhigh` → 15 temuan, NEEDS CHANGES.
+
+Setelah review, ke-15 temuan diperbaiki dalam 4 commit (`c11395c`, `d5cc1a2`, `990b718`, `c282b66`):
+- **Correctness:**
+  - urutan lock accept: organisasi dulu, baru undangan;
+  - membership di org soft-deleted dibuang (`DeleteStaleMemberships`);
+  - nama/kota/provinsi/industri menolak karakter kontrol;
+  - teks opsional kosong disimpan null (`domain.Normalize`);
+  - pengajuan verifikasi menghapus catatan lama;
+  - seed tidak pernah membuat org tanpa owner.
+- **Keamanan dan penyalahgunaan:**
+  - cache TanStack dibersihkan saat akun berganti atau logout (`accountCacheGuard`);
+  - maksimal 50 undangan terbuka per organisasi.
+- **go-kit:**
+  - validator menamai field wajib yang hilang. Tes job `content_length` dikembalikan ke assert field;
+  - urutan 422 sebelum 401 dicatat di API §1.5 dan dikunci dengan tes.
+- **Reuse dan efisiensi:**
+  - `go-kit/uploadticket` (Redis dan Memory) dipakai bersama User dan Job; adapter redis lama dihapus;
+  - `#lib/forms/submit.ts` dipakai profile dan organization;
+  - error mail permanen (`ErrPermanent`) tidak dicoba ulang;
+  - query slug hanya mencocokkan sufiks angka, dengan index `text_pattern_ops`;
+  - `ntime` dihapus.
+
+Kode final belum direview ulang.
+
+Verifikasi setelah perbaikan:
+- `pnpm gen` (tanpa drift), `pnpm lint`, `pnpm test` → hijau.
+- `golangci-lint --build-tags integration` (go-kit, user, job) → 0 issue.
+- Integrasi go-kit, user, job, notification, auth → hijau. Ada flake start container (~0.07s) saat paket jalan paralel; lulus di-rerun.
+- Stack di-rebuild (`down -v`, `up --build`), lalu `pnpm db:seed` dan Playwright → 78 lulus.
 
 ## Batasan saat ini
 - `active_jobs` di profil publik selalu `[]` sampai S6/S7.
