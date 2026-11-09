@@ -6,7 +6,7 @@
 - **S3** (organizations): **completed lokal**.
   - Branch `slice/S3-organizations` berisi 7 commit di atas `8b26f91`. S2 sudah di-merge lewat PR #13.
   - Sudah direview (`/code-review xhigh`, 15 temuan); semua temuan diperbaiki (`c11395c`..`c282b66`).
-  - Kode final belum direview ulang. Belum di-push dan belum ada PR.
+  - Kode final belum direview ulang. Di-push dan dibuka sebagai PR #14 (https://github.com/Skirja/findme-jobfinding/pull/14).
 
 ## Terakhir selesai
 - **S3:** FR-221..228 ✅ di TRACEABILITY.
@@ -328,7 +328,7 @@
 
 
 ## Next action
-- Minta izin owner untuk push `slice/S3-organizations` dan membuka PR S3 (opsional `/code-review` dulu). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner mereview dan merge PR #14. Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
 - ai_docs/steps_done/07-s3-organizations.md
