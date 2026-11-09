@@ -211,7 +211,7 @@ func TestTC_ORG_221_CreateOrganization(t *testing.T) {
 func TestTC_ORG_221_UpdateOrganization(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
-	owner, v := e.company(t, "Tech Startup")
+	owner, _ := e.company(t, "Tech Startup")
 	v, err := e.svc.Update(ctx, owner, organization.UpdateInput{
 		Name:        ptr("Tech Startup Indonesia"),
 		Description: organization.Set(ptr("We build things")),

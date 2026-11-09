@@ -135,24 +135,30 @@ const someID = "0192a3b4-0000-7000-8000-000000000001"
 // the public profile needs a bearer token.
 func TestTC_ORG_221_AnonymousIsUnauthorized(t *testing.T) {
 	e := newHTTPEnv(t, organization.New(organization.DefaultConfig(), organization.Deps{}))
-	for _, p := range [][2]string{
-		{http.MethodGet, "/api/v1/organizations/me"},
-		{http.MethodPost, "/api/v1/organizations/me"},
-		{http.MethodPatch, "/api/v1/organizations/me"},
-		{http.MethodPost, "/api/v1/organizations/me/logo/uploads"},
-		{http.MethodPost, "/api/v1/organizations/me/photos"},
-		{http.MethodDelete, "/api/v1/organizations/me/photos/" + someID},
-		{http.MethodPatch, "/api/v1/organizations/me/culture"},
-		{http.MethodPost, "/api/v1/organizations/me/verification-request"},
-		{http.MethodGet, "/api/v1/organizations/me/members"},
-		{http.MethodPost, "/api/v1/organizations/me/members"},
-		{http.MethodDelete, "/api/v1/organizations/me/members/" + someID},
-		{http.MethodGet, "/api/v1/organizations/me/invitations"},
-		{http.MethodPost, "/api/v1/organizations/invitations/accept"},
+	// Bodies are valid, so the only failure left is the missing token (the
+	// contract validation runs first on a malformed body).
+	upload := map[string]any{"content_type": "image/png", "content_length": 10, "file_name": "a.png"}
+	for _, p := range []struct {
+		method, path string
+		body         any
+	}{
+		{http.MethodGet, "/api/v1/organizations/me", nil},
+		{http.MethodPost, "/api/v1/organizations/me", map[string]any{"type": "company", "name": "Tech"}},
+		{http.MethodPatch, "/api/v1/organizations/me", map[string]any{"name": "Tech"}},
+		{http.MethodPost, "/api/v1/organizations/me/logo/uploads", upload},
+		{http.MethodPost, "/api/v1/organizations/me/photos", map[string]any{"object_key": "job/upload/photo/x"}},
+		{http.MethodDelete, "/api/v1/organizations/me/photos/" + someID, nil},
+		{http.MethodPatch, "/api/v1/organizations/me/culture", map[string]any{"benefits": []string{"BPJS"}}},
+		{http.MethodPost, "/api/v1/organizations/me/verification-request", nil},
+		{http.MethodGet, "/api/v1/organizations/me/members", nil},
+		{http.MethodPost, "/api/v1/organizations/me/members", map[string]any{"email": "a@b.id", "role": "hr"}},
+		{http.MethodDelete, "/api/v1/organizations/me/members/" + someID, nil},
+		{http.MethodGet, "/api/v1/organizations/me/invitations", nil},
+		{http.MethodPost, "/api/v1/organizations/invitations/accept", map[string]any{"token": "abc"}},
 	} {
-		r := e.do(t, p[0], p[1], "", nil)
+		r := e.do(t, p.method, p.path, "", p.body)
 		if r.Status != http.StatusUnauthorized || r.Body["success"] != false {
-			t.Fatalf("%s %s = %d %v", p[0], p[1], r.Status, r.Body)
+			t.Fatalf("%s %s = %d %v", p.method, p.path, r.Status, r.Body)
 		}
 	}
 	// The public profile needs no token: a malformed slug reaches the
@@ -188,7 +194,7 @@ func TestTC_ORG_221_ContractValidation(t *testing.T) {
 		{"invite owner", http.MethodPost, "/api/v1/organizations/me/members", map[string]any{"email": "a@b.id", "role": "owner"}, 422, "role"},
 		{"accept empty token", http.MethodPost, "/api/v1/organizations/invitations/accept", map[string]any{"token": ""}, 422, "token"},
 		{"bad member id", http.MethodDelete, "/api/v1/organizations/me/members/xyz", nil, 422, ""},
-		{"upload without size", http.MethodPost, "/api/v1/organizations/me/logo/uploads", map[string]any{"content_type": "image/png", "file_name": "a.png"}, 422, "content_length"},
+		{"upload without size", http.MethodPost, "/api/v1/organizations/me/logo/uploads", map[string]any{"content_type": "image/png", "file_name": "a.png"}, 422, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

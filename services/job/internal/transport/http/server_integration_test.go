@@ -219,11 +219,12 @@ func TestTC_ORG_HTTPErrorMapping(t *testing.T) {
 	}
 	want(t, s.do(t, http.MethodGet, "/api/v1/organizations/by-slug/no-such-org", "", nil), 404, "NOT_FOUND")
 
-	// Rate limit: invitations are 10 per minute per user.
+	// Rate limit: invitations are 10 per minute per user. The owner has
+	// made 2 invite requests above, so 8 more pass and the 11th is refused.
 	var last response
-	for i := range 11 {
+	for i := range 9 {
 		last = s.do(t, http.MethodPost, "/api/v1/organizations/me/members", owner, map[string]any{"email": uuid.NewString() + "@tech.id", "role": "hr"})
-		if i < 9 && last.Status != 201 {
+		if i < 8 && last.Status != 201 {
 			t.Fatalf("invite %d = %d %v", i, last.Status, last.Body)
 		}
 	}
