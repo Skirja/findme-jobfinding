@@ -1,0 +1,171 @@
+# Schemas, parameters and responses shared by the Auth sub-domain files
+# (API.md §4). Referenced as ./schemas.yaml#/components/...
+components:
+  schemas:
+    Role:
+      type: string
+      description: User role (API.md §2.3).
+      enum: [seeker, employer, campus, admin]
+
+    SelfServiceRole:
+      type: string
+      description: Role a user may pick when registering; `admin` is never accepted (FR-101).
+      enum: [seeker, employer, campus]
+
+    Email:
+      type: string
+      format: email
+      minLength: 3
+      maxLength: 255
+
+    Password:
+      type: string
+      description: >-
+        Plain password. The policy (FR-102: at least 8 characters with an uppercase
+        letter, a digit and a symbol) is checked by the service and fails with
+        `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so longer values are
+        rejected.
+      minLength: 1
+      maxLength: 72
+
+    AuthUser:
+      type: object
+      additionalProperties: false
+      required: [id, email, role, email_verified, last_login_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        email_verified:
+          type: boolean
+        last_login_at:
+          type: [string, 'null']
+          format: date-time
+
+    CurrentUser:
+      type: object
+      additionalProperties: false
+      required: [id, email, role, email_verified, last_login_at, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        email_verified:
+          type: boolean
+        last_login_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    AuthResult:
+      type: object
+      additionalProperties: false
+      required: [user, access_token]
+      properties:
+        user:
+          $ref: '#/components/schemas/AuthUser'
+        access_token:
+          type: string
+          description: RS256 access JWT, valid for 15 minutes (FR-105).
+
+    AuthResultEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/AuthResult'
+
+    MessageEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+
+    Session:
+      type: object
+      description: >-
+        One signed-in device (FR-119). `id` is the session ID carried in the `sid`
+        claim; it stays the same across refresh-token rotations.
+      additionalProperties: false
+      required: [id, current, ip_address, user_agent, created_at, last_used_at, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        current:
+          type: boolean
+          description: True for the session of the calling access token.
+        ip_address:
+          type: [string, 'null']
+        user_agent:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time
+          description: Sign-in time.
+        last_used_at:
+          type: string
+          format: date-time
+          description: Time of the latest refresh.
+        expires_at:
+          type: string
+          format: date-time
+
+  headers:
+    SetRefreshCookie:
+      description: >-
+        Refresh cookie `__Host-findme_rt=<opaque>; Path=/; HttpOnly; Secure;
+        SameSite=Strict; Max-Age=604800` (FR-106, ADR-0009).
+      required: true
+      schema:
+        type: string
+    ClearRefreshCookie:
+      description: >-
+        Clears the refresh cookie: `__Host-findme_rt=; Path=/; HttpOnly; Secure;
+        SameSite=Strict; Max-Age=0`.
+      required: true
+      schema:
+        type: string
+    Location:
+      description: Redirect target.
+      required: true
+      schema:
+        type: string
+
+  parameters:
+    RefreshCookie:
+      name: __Host-findme_rt
+      in: cookie
+      required: false
+      description: Opaque refresh token. A missing cookie is `401 UNAUTHORIZED`.
+      schema:
+        type: string
+        maxLength: 128
+    Provider:
+      name: provider
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [google, linkedin]

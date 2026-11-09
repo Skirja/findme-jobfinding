@@ -1,0 +1,95 @@
+# Multi-device sessions and revoke-all (FR-119, FR-120). Owner decision
+# 2026-11-09: list, revoke one, revoke all others.
+paths:
+  sessions:
+    get:
+      operationId: listSessions
+      tags: [auth]
+      summary: List my active sessions
+      description: Every unexpired, unrevoked session of the caller, newest sign-in first.
+      responses:
+        '200':
+          description: Active sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: './schemas.yaml#/components/schemas/Session'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+
+  session:
+    delete:
+      operationId: revokeSession
+      tags: [auth]
+      summary: Revoke one of my sessions
+      description: >-
+        Revokes one session of the caller (for example a lost device), sets its
+        `auth:revoked_sid:<sid>` marker and publishes `findme.auth.session_revoked.v1`
+        with reason `logout`. A session of another user, or one that is already
+        revoked or expired, is `404`.
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Session revoked.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/MessageEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  revokeAll:
+    post:
+      operationId: revokeAllSessions
+      tags: [auth]
+      summary: Sign out every other device
+      description: >-
+        Revokes every active session of the caller except the current one (FR-120),
+        sets the `auth:revoked_sid:<sid>` markers and publishes one
+        `findme.auth.session_revoked.v1` per session with reason `revoke_all`.
+      responses:
+        '200':
+          description: Sessions revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [revoked]
+                    properties:
+                      revoked:
+                        type: integer
+                        format: int32
+                        minimum: 0
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'

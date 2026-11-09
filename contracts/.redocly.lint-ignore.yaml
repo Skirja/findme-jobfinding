@@ -1,0 +1,15 @@
+# This file instructs Redocly's linter to ignore the rules contained for specific parts of your API.
+# See https://redocly.com/docs/cli/ for more information.
+# OAuth start/callback are browser navigations that answer only with 302
+# redirects (errors are redirects too, API.md §4.9–4.10); JWKS has no error
+# response.
+openapi/auth/oauth.yaml:
+  operation-4xx-response:
+    - '#/paths/start/get/responses'
+    - '#/paths/callback/get/responses'
+  operation-2xx-response:
+    - '#/paths/start/get/responses'
+    - '#/paths/callback/get/responses'
+openapi/auth/jwks.yaml:
+  operation-4xx-response:
+    - '#/paths/jwks/get/responses'

@@ -1,0 +1,52 @@
+# Public JWK Set (API.md §4.13; FR-121). Served on the absolute origin path
+# /.well-known/jwks.json, outside /api/v1 (path-level `servers`).
+paths:
+  jwks:
+    servers:
+      - url: /
+    get:
+      operationId: getJwks
+      tags: [auth]
+      summary: Public signing keys
+      description: >-
+        RSA public keys used by every service to verify access tokens locally,
+        selected by `kid`. During a key rotation the previous key stays listed until
+        every token it signed has expired. A plain JWK Set, not the envelope.
+      security: []
+      responses:
+        '200':
+          description: JWK Set.
+          headers:
+            Cache-Control:
+              description: '`public, max-age=300`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [kty, use, alg, kid, n, e]
+                      properties:
+                        kty:
+                          type: string
+                          const: RSA
+                        use:
+                          type: string
+                          const: sig
+                        alg:
+                          type: string
+                          const: RS256
+                        kid:
+                          type: string
+                        n:
+                          type: string
+                        e:
+                          type: string

@@ -1,0 +1,107 @@
+# OAuth redirect flow for Google and LinkedIn (API.md §4.9–4.10, TDD §5.1;
+# FR-109, FR-110). Both operations are top-level browser navigations and answer
+# only with 302 redirects; failures redirect to /login?error=<code>.
+paths:
+  start:
+    get:
+      operationId: oauthStart
+      tags: [auth]
+      summary: Start the OAuth sign-in
+      description: >-
+        Stores a single-use `state` in Redis for 300 s with `role`, `next`,
+        `age_confirmed` and the hash of a browser-binding value, sets the
+        `__Host-findme_oauth` binding cookie and redirects to the provider. The query
+        parameters are checked by the service, never by schema, so every failure is
+        a redirect: an invalid `role` or a disabled provider redirects to
+        `/login?error=oauth_invalid_request`.
+      security: []
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/Provider'
+        - name: role
+          in: query
+          required: false
+          description: >-
+            Role for a first-time account: `seeker` (default), `employer` or `campus`.
+            Ignored for an existing account; `admin` is never accepted.
+          schema:
+            type: string
+        - name: next
+          in: query
+          required: false
+          description: >-
+            Same-origin path to return to. It must start with a single `/`; anything
+            else is replaced by `/`.
+          schema:
+            type: string
+        - name: age_confirmed
+          in: query
+          required: false
+          description: >-
+            `true` when the user confirmed being 17 or older (SRS C18). Required only
+            when the sign-in creates a new account; without it that callback redirects
+            to `/login?error=age_confirmation_required`.
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to the provider, or to `/login?error=oauth_invalid_request`.
+          headers:
+            Location:
+              $ref: './schemas.yaml#/components/headers/Location'
+            Set-Cookie:
+              description: >-
+                `__Host-findme_oauth=<binding>; Path=/; HttpOnly; Secure; SameSite=Lax;
+                Max-Age=300` on success.
+              schema:
+                type: string
+
+  callback:
+    get:
+      operationId: oauthCallback
+      tags: [auth]
+      summary: Finish the OAuth sign-in
+      description: >-
+        Validates and consumes `state` against the binding cookie before the code
+        exchange, and clears the binding cookie in every outcome. Finds the user by
+        provider identity or verified email, or creates one (publishing
+        `findme.user.registered.v1`), creates a session, sets the refresh cookie and
+        redirects to `/oauth/callback?next=<next>`. Errors redirect to
+        `/login?error=` with `oauth_state_invalid`, `oauth_denied`,
+        `oauth_provider_error`, `account_unavailable` or `age_confirmation_required`.
+        Never returns a JSON body or an access token.
+      security: []
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/Provider'
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          description: Error returned by the provider, for example `access_denied`.
+          schema:
+            type: string
+        - name: __Host-findme_oauth
+          in: cookie
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: >-
+            Redirect to `/oauth/callback?next=<next>` with the refresh cookie set, or
+            to `/login?error=<code>`. The binding cookie is always cleared.
+          headers:
+            Location:
+              $ref: './schemas.yaml#/components/headers/Location'
+            Set-Cookie:
+              description: Clears `__Host-findme_oauth`; on success also sets `__Host-findme_rt`.
+              schema:
+                type: string

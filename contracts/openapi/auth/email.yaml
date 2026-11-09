@@ -1,0 +1,59 @@
+# Email verification (API.md §4.5–4.6; FR-103).
+paths:
+  verify:
+    post:
+      operationId: verifyEmail
+      tags: [auth]
+      summary: Verify the email address with the emailed token
+      description: >-
+        Tokens are single use and valid for 24 hours. An unknown, expired or used
+        token is `422 TOKEN_INVALID`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+      responses:
+        '200':
+          description: Email verified.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/MessageEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '422':
+          description: '`TOKEN_INVALID` or `VALIDATION_FAILED`.'
+          content:
+            application/json:
+              schema:
+                $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+
+  resend:
+    post:
+      operationId: resendVerification
+      tags: [auth]
+      summary: Send a new verification email
+      description: >-
+        Invalidates earlier unconsumed verification tokens and sends a new link. For
+        an already verified account it does nothing and still answers `200`.
+      responses:
+        '200':
+          description: Verification email sent.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/MessageEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'

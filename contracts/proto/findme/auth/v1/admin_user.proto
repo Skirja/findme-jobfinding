@@ -1,0 +1,123 @@
+// Auth gRPC API (API.md §13.2, TDD §4.2). Only Admin may call it (ADR-0006).
+// Defined in S1; implemented in S17 (user administration) and S18
+// (GetDailyStats). Until then the server is not registered.
+edition = "2024";
+
+package findme.auth.v1;
+
+import "google/protobuf/timestamp.proto";
+import "findme/common/v1/context.proto";
+
+// AdminUserService lets Admin list and moderate accounts (FR-702–FR-707, FR-722).
+service AdminUserService {
+  // GetAllUsers lists accounts for the admin user table (FR-702).
+  rpc GetAllUsers(GetAllUsersRequest) returns (GetAllUsersResponse);
+  // GetUser returns one account (FR-703).
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+  // SuspendUser suspends an account for a number of days and revokes its sessions (FR-704).
+  rpc SuspendUser(SuspendUserRequest) returns (SuspendUserResponse);
+  // BanUser bans an account and revokes its sessions (FR-705).
+  rpc BanUser(BanUserRequest) returns (BanUserResponse);
+  // RestoreUser lifts a suspension or ban (FR-706).
+  rpc RestoreUser(RestoreUserRequest) returns (RestoreUserResponse);
+  // DeleteUser soft-deletes an account (FR-707).
+  rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
+  // GetDailyStats returns the user counters of one UTC day (FR-722).
+  rpc GetDailyStats(GetDailyStatsRequest) returns (GetDailyStatsResponse);
+}
+
+// User is the admin view of an account.
+message User {
+  string id = 1;
+  string email = 2;
+  // seeker, employer, campus or admin.
+  string role = 3;
+  // active, suspended or banned.
+  string status = 4;
+  bool email_verified = 5;
+  google.protobuf.Timestamp last_login_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp deleted_at = 8;
+}
+
+message GetAllUsersRequest {
+  string admin_user_id = 1;
+  // Optional filters; empty means any.
+  string role = 2;
+  string status = 3;
+  // Case-insensitive match on the email.
+  string query = 4;
+  findme.common.v1.PageRequest page = 5;
+}
+
+message GetAllUsersResponse {
+  repeated User users = 1;
+  findme.common.v1.PageResponse page = 2;
+}
+
+message GetUserRequest {
+  string admin_user_id = 1;
+  string user_id = 2;
+}
+
+message GetUserResponse {
+  User user = 1;
+}
+
+message SuspendUserRequest {
+  string admin_user_id = 1;
+  string user_id = 2;
+  string reason = 3;
+  int32 duration_days = 4;
+}
+
+message SuspendUserResponse {
+  User user = 1;
+}
+
+message BanUserRequest {
+  string admin_user_id = 1;
+  string user_id = 2;
+  string reason = 3;
+}
+
+message BanUserResponse {
+  User user = 1;
+}
+
+message RestoreUserRequest {
+  string admin_user_id = 1;
+  string user_id = 2;
+}
+
+message RestoreUserResponse {
+  User user = 1;
+}
+
+message DeleteUserRequest {
+  string admin_user_id = 1;
+  string user_id = 2;
+}
+
+message DeleteUserResponse {
+  User user = 1;
+}
+
+message GetDailyStatsRequest {
+  string admin_user_id = 1;
+  // UTC day, YYYY-MM-DD.
+  string date = 2;
+}
+
+// RoleCount is a number of users with one role.
+message RoleCount {
+  string role = 1;
+  int64 count = 2;
+}
+
+message GetDailyStatsResponse {
+  int64 total_users = 1;
+  repeated RoleCount new_users_by_role = 2;
+  int64 suspended_users = 3;
+  int64 banned_users = 4;
+}

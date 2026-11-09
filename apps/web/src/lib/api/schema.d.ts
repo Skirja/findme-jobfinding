@@ -3,7 +3,328 @@
  * Do not make direct changes to the file.
  */
 
-export type paths = Record<string, never>;
+export interface paths {
+    "/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register with email and password
+         * @description Self-service registration for `seeker`, `employer` or `campus` (FR-101). The caller must confirm being 17 or older and accept the terms (SRS C18, LEG-01, LEG-04). Sends the verification email through Notification `SendTransactionalEmail` (FR-103) and publishes `findme.user.registered.v1`. Rate limited to 10 requests/minute per source IP (FR-117).
+         */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log in with email and password
+         * @description Creates a new session (FR-104, FR-119). Users with an unverified email may log in. Wrong email or password is `401 INVALID_CREDENTIALS`; a suspended, banned or deleted account is `403 ACCOUNT_UNAVAILABLE`. Rate limited to 10 requests/minute per source IP (FR-117).
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the refresh token and issue a new access token
+         * @description Consumes the refresh cookie and issues its successor in the same session in one transaction (FR-107). Presenting an already-rotated token revokes the whole session and clears the cookie. A missing, unknown, expired or revoked token is `401 UNAUTHORIZED` with the cookie cleared.
+         */
+        post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log out of the current session
+         * @description Revokes the session of the `sid` claim and deletes its refresh token (FR-108). Publishes `findme.auth.session_revoked.v1` with reason `logout`.
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the current user
+         * @description The account of the access token (FR-116).
+         */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the email address with the emailed token
+         * @description Tokens are single use and valid for 24 hours. An unknown, expired or used token is `422 TOKEN_INVALID`.
+         */
+        post: operations["verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a new verification email
+         * @description Invalidates earlier unconsumed verification tokens and sends a new link. For an already verified account it does nothing and still answers `200`.
+         */
+        post: operations["resendVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a password reset link
+         * @description Sends a reset link valid for 30 minutes when the account exists. The response is identical whether or not the email exists. Rate limited to 10 requests/minute per source IP.
+         */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with the emailed reset token
+         * @description Consumes the token, invalidates the user's other reset tokens and revokes all of the user's sessions. An unknown, expired or used token is `422 TOKEN_INVALID`; a weak password is `422 PASSWORD_TOO_WEAK`.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the password
+         * @description Verifies the current password (FR-113). A wrong current password is `422 VALIDATION_FAILED` with the field error `current_password` / `incorrect`. An OAuth-only account without a password gets the same error. Revokes every other session of the user; the calling session stays signed in.
+         */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oauth/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start the OAuth sign-in
+         * @description Stores a single-use `state` in Redis for 300 s with `role`, `next`, `age_confirmed` and the hash of a browser-binding value, sets the `__Host-findme_oauth` binding cookie and redirects to the provider. The query parameters are checked by the service, never by schema, so every failure is a redirect: an invalid `role` or a disabled provider redirects to `/login?error=oauth_invalid_request`.
+         */
+        get: operations["oauthStart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oauth/{provider}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish the OAuth sign-in
+         * @description Validates and consumes `state` against the binding cookie before the code exchange, and clears the binding cookie in every outcome. Finds the user by provider identity or verified email, or creates one (publishing `findme.user.registered.v1`), creates a session, sets the refresh cookie and redirects to `/oauth/callback?next=<next>`. Errors redirect to `/login?error=` with `oauth_state_invalid`, `oauth_denied`, `oauth_provider_error`, `account_unavailable` or `age_confirmation_required`. Never returns a JSON body or an access token.
+         */
+        get: operations["oauthCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my active sessions
+         * @description Every unexpired, unrevoked session of the caller, newest sign-in first.
+         */
+        get: operations["listSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sessions/revoke-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out every other device
+         * @description Revokes every active session of the caller except the current one (FR-120), sets the `auth:revoked_sid:<sid>` markers and publishes one `findme.auth.session_revoked.v1` per session with reason `revoke_all`.
+         */
+        post: operations["revokeAllSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke one of my sessions
+         * @description Revokes one session of the caller (for example a lost device), sets its `auth:revoked_sid:<sid>` marker and publishes `findme.auth.session_revoked.v1` with reason `logout`. A session of another user, or one that is already revoked or expired, is `404`.
+         */
+        delete: operations["revokeSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/.well-known/jwks.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public signing keys
+         * @description RSA public keys used by every service to verify access tokens locally, selected by `kid`. During a key rotation the previous key stays listed until every token it signed has expired. A plain JWK Set, not the envelope.
+         */
+        get: operations["getJwks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
@@ -53,12 +374,695 @@ export interface components {
             /** Format: int32 */
             limit: number;
         };
+        /** Format: email */
+        Email: string;
+        /** @description Plain password. The policy (FR-102: at least 8 characters with an uppercase letter, a digit and a symbol) is checked by the service and fails with `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so longer values are rejected. */
+        Password: string;
+        /**
+         * @description Role a user may pick when registering; `admin` is never accepted (FR-101).
+         * @enum {string}
+         */
+        SelfServiceRole: "seeker" | "employer" | "campus";
+        /**
+         * @description User role (API.md §2.3).
+         * @enum {string}
+         */
+        Role: "seeker" | "employer" | "campus" | "admin";
+        AuthUser: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            role: components["schemas"]["Role"];
+            email_verified: boolean;
+            /** Format: date-time */
+            last_login_at: string | null;
+        };
+        AuthResult: {
+            user: components["schemas"]["AuthUser"];
+            /** @description RS256 access JWT, valid for 15 minutes (FR-105). */
+            access_token: string;
+        };
+        AuthResultEnvelope: {
+            /** @constant */
+            success: true;
+            message?: string;
+            data: components["schemas"]["AuthResult"];
+        };
+        MessageEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+        };
+        CurrentUser: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            role: components["schemas"]["Role"];
+            email_verified: boolean;
+            /** Format: date-time */
+            last_login_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description One signed-in device (FR-119). `id` is the session ID carried in the `sid` claim; it stays the same across refresh-token rotations. */
+        Session: {
+            /** Format: uuid */
+            id: string;
+            /** @description True for the session of the calling access token. */
+            current: boolean;
+            ip_address: string | null;
+            user_agent: string | null;
+            /**
+             * Format: date-time
+             * @description Sign-in time.
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Time of the latest refresh.
+             */
+            last_used_at: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
     };
-    responses: never;
-    parameters: never;
+    responses: {
+        /** @description Malformed request (`INVALID_REQUEST`). */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description Rate limited (`RATE_LIMITED`). */
+        TooManyRequests: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description Well-formed request that failed validation (`VALIDATION_FAILED` and others). */
+        UnprocessableEntity: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description Missing or invalid credentials (`UNAUTHORIZED`, `TOKEN_EXPIRED`). */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description Resource not found or not visible to the caller (`NOT_FOUND`). */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+    };
+    parameters: {
+        /** @description Opaque refresh token. A missing cookie is `401 UNAUTHORIZED`. */
+        RefreshCookie: string;
+        Provider: "google" | "linkedin";
+    };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description Refresh cookie `__Host-findme_rt=<opaque>; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800` (FR-106, ADR-0009). */
+        SetRefreshCookie: string;
+        /** @description Seconds to wait before retrying. */
+        RetryAfter: number;
+        /** @description Clears the refresh cookie: `__Host-findme_rt=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`. */
+        ClearRefreshCookie: string;
+        /** @description Redirect target. */
+        Location: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: components["schemas"]["Email"];
+                    password: components["schemas"]["Password"];
+                    role: components["schemas"]["SelfServiceRole"];
+                    full_name: string;
+                    /**
+                     * @description The user confirms being 17 or older (SRS C18).
+                     * @constant
+                     */
+                    age_confirmed: true;
+                    /**
+                     * @description The user accepts the terms and privacy policy (LEG-01).
+                     * @constant
+                     */
+                    terms_accepted: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Account created; the refresh cookie is set. */
+            201: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetRefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResultEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description `EMAIL_ALREADY_EXISTS`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description `VALIDATION_FAILED` or `PASSWORD_TOO_WEAK`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: components["schemas"]["Email"];
+                    password: components["schemas"]["Password"];
+                };
+            };
+        };
+        responses: {
+            /** @description Logged in; the refresh cookie is set. */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetRefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResultEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description `INVALID_CREDENTIALS`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description `ACCOUNT_UNAVAILABLE`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /** @description Opaque refresh token. A missing cookie is `401 UNAUTHORIZED`. */
+                "__Host-findme_rt"?: components["parameters"]["RefreshCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description New access token; the replacement refresh cookie is set. */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetRefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            access_token: string;
+                        };
+                    };
+                };
+            };
+            /** @description `UNAUTHORIZED`; the refresh cookie is cleared. */
+            401: {
+                headers: {
+                    "Set-Cookie": components["headers"]["ClearRefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description `ACCOUNT_UNAVAILABLE`; the refresh cookie is cleared. */
+            403: {
+                headers: {
+                    "Set-Cookie": components["headers"]["ClearRefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Logged out; the refresh cookie is cleared. */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["ClearRefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["CurrentUser"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `ACCOUNT_UNAVAILABLE`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Email verified. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description `TOKEN_INVALID` or `VALIDATION_FAILED`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    resendVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verification email sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: components["schemas"]["Email"];
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    password: components["schemas"]["Password"];
+                };
+            };
+        };
+        responses: {
+            /** @description Password reset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description `TOKEN_INVALID`, `PASSWORD_TOO_WEAK` or `VALIDATION_FAILED`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    current_password: components["schemas"]["Password"];
+                    new_password: components["schemas"]["Password"];
+                };
+            };
+        };
+        responses: {
+            /** @description Password changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `VALIDATION_FAILED` or `PASSWORD_TOO_WEAK`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    oauthStart: {
+        parameters: {
+            query?: {
+                /** @description Role for a first-time account: `seeker` (default), `employer` or `campus`. Ignored for an existing account; `admin` is never accepted. */
+                role?: string;
+                /** @description Same-origin path to return to. It must start with a single `/`; anything else is replaced by `/`. */
+                next?: string;
+                /** @description `true` when the user confirmed being 17 or older (SRS C18). Required only when the sign-in creates a new account; without it that callback redirects to `/login?error=age_confirmation_required`. */
+                age_confirmed?: string;
+            };
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the provider, or to `/login?error=oauth_invalid_request`. */
+            302: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    /** @description `__Host-findme_oauth=<binding>; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=300` on success. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    oauthCallback: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                /** @description Error returned by the provider, for example `access_denied`. */
+                error?: string;
+            };
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: {
+                "__Host-findme_oauth"?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to `/oauth/callback?next=<next>` with the refresh cookie set, or to `/login?error=<code>`. The binding cookie is always cleared. */
+            302: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    /** @description Clears `__Host-findme_oauth`; on success also sets `__Host-findme_rt`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active sessions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Session"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeAllSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sessions revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: {
+                            /** Format: int32 */
+                            revoked: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getJwks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JWK Set. */
+            200: {
+                headers: {
+                    /** @description `public, max-age=300`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        keys: {
+                            /** @constant */
+                            kty: "RSA";
+                            /** @constant */
+                            use: "sig";
+                            /** @constant */
+                            alg: "RS256";
+                            kid: string;
+                            n: string;
+                            e: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+}

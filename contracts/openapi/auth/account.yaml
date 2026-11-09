@@ -1,0 +1,227 @@
+# Account and session lifecycle: register, login, refresh, logout, me
+# (API.md §4.1–4.4, §4.12; FR-101–FR-108, FR-114–FR-117).
+paths:
+  register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register with email and password
+      description: >-
+        Self-service registration for `seeker`, `employer` or `campus` (FR-101).
+        The caller must confirm being 17 or older and accept the terms (SRS C18,
+        LEG-01, LEG-04). Sends the verification email through Notification
+        `SendTransactionalEmail` (FR-103) and publishes `findme.user.registered.v1`.
+        Rate limited to 10 requests/minute per source IP (FR-117).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password, role, full_name, age_confirmed, terms_accepted]
+              properties:
+                email:
+                  $ref: './schemas.yaml#/components/schemas/Email'
+                password:
+                  $ref: './schemas.yaml#/components/schemas/Password'
+                role:
+                  $ref: './schemas.yaml#/components/schemas/SelfServiceRole'
+                full_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                age_confirmed:
+                  type: boolean
+                  const: true
+                  description: The user confirms being 17 or older (SRS C18).
+                terms_accepted:
+                  type: boolean
+                  const: true
+                  description: The user accepts the terms and privacy policy (LEG-01).
+      responses:
+        '201':
+          description: Account created; the refresh cookie is set.
+          headers:
+            Set-Cookie:
+              $ref: './schemas.yaml#/components/headers/SetRefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/AuthResultEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '409':
+          description: '`EMAIL_ALREADY_EXISTS`.'
+          content:
+            application/json:
+              schema:
+                $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+        '422':
+          description: '`VALIDATION_FAILED` or `PASSWORD_TOO_WEAK`.'
+          content:
+            application/json:
+              schema:
+                $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Log in with email and password
+      description: >-
+        Creates a new session (FR-104, FR-119). Users with an unverified email may
+        log in. Wrong email or password is `401 INVALID_CREDENTIALS`; a suspended,
+        banned or deleted account is `403 ACCOUNT_UNAVAILABLE`. Rate limited to 10
+        requests/minute per source IP (FR-117).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email:
+                  $ref: './schemas.yaml#/components/schemas/Email'
+                password:
+                  $ref: './schemas.yaml#/components/schemas/Password'
+      responses:
+        '200':
+          description: Logged in; the refresh cookie is set.
+          headers:
+            Set-Cookie:
+              $ref: './schemas.yaml#/components/headers/SetRefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/AuthResultEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          description: '`INVALID_CREDENTIALS`.'
+          content:
+            application/json:
+              schema:
+                $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+        '403':
+          description: '`ACCOUNT_UNAVAILABLE`.'
+          content:
+            application/json:
+              schema:
+                $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  refresh:
+    post:
+      operationId: refresh
+      tags: [auth]
+      summary: Rotate the refresh token and issue a new access token
+      description: >-
+        Consumes the refresh cookie and issues its successor in the same session in
+        one transaction (FR-107). Presenting an already-rotated token revokes the
+        whole session and clears the cookie. A missing, unknown, expired or revoked
+        token is `401 UNAUTHORIZED` with the cookie cleared.
+      security: []
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/RefreshCookie'
+      responses:
+        '200':
+          description: New access token; the replacement refresh cookie is set.
+          headers:
+            Set-Cookie:
+              $ref: './schemas.yaml#/components/headers/SetRefreshCookie'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [access_token]
+                    properties:
+                      access_token:
+                        type: string
+        '401':
+          description: '`UNAUTHORIZED`; the refresh cookie is cleared.'
+          headers:
+            Set-Cookie:
+              $ref: './schemas.yaml#/components/headers/ClearRefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+        '403':
+          description: '`ACCOUNT_UNAVAILABLE`; the refresh cookie is cleared.'
+          headers:
+            Set-Cookie:
+              $ref: './schemas.yaml#/components/headers/ClearRefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+
+  logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Log out of the current session
+      description: >-
+        Revokes the session of the `sid` claim and deletes its refresh token
+        (FR-108). Publishes `findme.auth.session_revoked.v1` with reason `logout`.
+      responses:
+        '200':
+          description: Logged out; the refresh cookie is cleared.
+          headers:
+            Set-Cookie:
+              $ref: './schemas.yaml#/components/headers/ClearRefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/MessageEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+
+  me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get the current user
+      description: The account of the access token (FR-116).
+      responses:
+        '200':
+          description: Current user.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    $ref: './schemas.yaml#/components/schemas/CurrentUser'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          description: '`ACCOUNT_UNAVAILABLE`.'
+          content:
+            application/json:
+              schema:
+                $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
