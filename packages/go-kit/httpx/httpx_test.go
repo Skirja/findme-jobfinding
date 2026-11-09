@@ -87,7 +87,7 @@ func TestOpenAPIValidator(t *testing.T) {
 	}{
 		{"valid", http.MethodPost, "/api/v1/things?limit=5", `{"name":"ok"}`, 201, "", ""},
 		{"malformed json", http.MethodPost, "/api/v1/things", `{"name":`, 400, CodeInvalidRequest, ""},
-		{"missing required field", http.MethodPost, "/api/v1/things", `{}`, 422, CodeValidationFailed, ""},
+		{"missing required field", http.MethodPost, "/api/v1/things", `{}`, 422, CodeValidationFailed, "name"},
 		{"too short", http.MethodPost, "/api/v1/things", `{"name":"x"}`, 422, CodeValidationFailed, "name"},
 		{"wrong type", http.MethodPost, "/api/v1/things", `{"name":"ok","count":"many"}`, 422, CodeValidationFailed, "count"},
 		{"query above maximum", http.MethodPost, "/api/v1/things?limit=500", `{"name":"ok"}`, 422, CodeValidationFailed, "limit"},
