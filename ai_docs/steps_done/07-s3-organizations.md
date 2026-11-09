@@ -118,6 +118,27 @@ Verifikasi setelah perbaikan:
 - Integrasi go-kit, user, job, notification, auth → hijau. Ada flake start container (~0.07s) saat paket jalan paralel; lulus di-rerun.
 - Stack di-rebuild (`down -v`, `up --build`), lalu `pnpm db:seed` dan Playwright → 78 lulus.
 
+## Demo browser (built-in browser, stack Docker)
+- Seluruh alur S3 dijalankan dengan akun uji `@example.test`:
+  - onboarding company (validasi, logo, lewati/selesai);
+  - upload foto JPEG/WebP dan hapus foto;
+  - penolakan GIF, file >2 MB, dan PNG palsu (magic bytes);
+  - culture dengan entri duplikat;
+  - edit jumlah karyawan;
+  - undang → Mailpit → daftar via `next` → terima → tampilan read-only recruiter;
+  - link yang sudah dipakai dan yang dibatalkan → `INVITE_INVALID`;
+  - akun kampus menerima undangan perusahaan → ditolak;
+  - owner mengeluarkan anggota;
+  - pengajuan verifikasi;
+  - onboarding campus (slug `cafe` dilipat), metadata akademik, peran undangan campus;
+  - halaman publik `/en` (lang, canonical, JSON-LD `CollegeOrUniversity`);
+  - mobile 375px tanpa overflow.
+- Bug ditemukan dan diperbaiki (`867a837`): input `type=number` (jumlah karyawan/mahasiswa) ter-bind sebagai number/null, sedangkan skema Zod mengharapkan string. Akibatnya setiap nilai, termasuk kosong setelah disentuh, memblokir form dengan pesan Zod Inggris mentah. Tes unit regresi dan langkah e2e ditambahkan.
+- Temuan UX minor (belum diubah):
+  - hapus foto tanpa dialog konfirmasi;
+  - halaman undangan tidak menyebut nama organisasi (belum ada endpoint pratinjau undangan);
+  - anggota owner tampil tanpa nama/email.
+
 ## Batasan saat ini
 - `active_jobs` di profil publik selalu `[]` sampai S6/S7.
 - Daftar anggota menampilkan email undangan; owner tidak punya email (Job tidak tahu nama atau email user).
