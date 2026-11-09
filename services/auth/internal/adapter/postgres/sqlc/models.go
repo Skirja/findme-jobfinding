@@ -10,6 +10,25 @@ import (
 	"github.com/google/uuid"
 )
 
+type EmailVerificationToken struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	TokenHash  string
+	ExpiresAt  time.Time
+	ConsumedAt *time.Time
+	CreatedAt  time.Time
+}
+
+type OauthAccount struct {
+	ID               uuid.UUID
+	UserID           uuid.UUID
+	Provider         string
+	ProviderUserID   string
+	ProviderEmail    *string
+	ProviderMetadata []byte
+	CreatedAt        time.Time
+}
+
 type OutboxEvent struct {
 	ID            uuid.UUID
 	AggregateType string
@@ -23,9 +42,49 @@ type OutboxEvent struct {
 	CreatedAt     time.Time
 }
 
+type PasswordResetToken struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	TokenHash  string
+	ExpiresAt  time.Time
+	ConsumedAt *time.Time
+	CreatedAt  time.Time
+}
+
 type ProcessedEvent struct {
 	Consumer    string
 	EventID     uuid.UUID
 	Subject     string
 	ProcessedAt time.Time
+}
+
+type Session struct {
+	ID               uuid.UUID
+	UserID           uuid.UUID
+	RefreshTokenHash string
+	TokenFamilyID    uuid.UUID
+	RotatedAt        *time.Time
+	IpAddress        *string
+	UserAgent        *string
+	ExpiresAt        time.Time
+	CreatedAt        time.Time
+	RevokedAt        *time.Time
+}
+
+type User struct {
+	ID              uuid.UUID
+	Email           string
+	PasswordHash    *string
+	Role            string
+	Status          string
+	EmailVerified   bool
+	EmailVerifiedAt *time.Time
+	AgeConfirmedAt  time.Time
+	TermsVersion    string
+	TermsAcceptedAt time.Time
+	ConsentIp       *string
+	LastLoginAt     *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
 }
