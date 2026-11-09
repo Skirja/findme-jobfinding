@@ -1,13 +1,12 @@
 <script lang="ts">
 	import BadgeCheckIcon from '@lucide/svelte/icons/badge-check';
 	import XIcon from '@lucide/svelte/icons/x';
-	import { toast } from 'svelte-sonner';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { profileErrorMessage } from './errors';
+	import { toastAction } from './actions';
 	import { selectClass } from './form';
 	import { levelLabel } from './labels';
 	import {
@@ -42,14 +41,7 @@
 		timer = setTimeout(() => (debounced = value), 250);
 	}
 
-	async function run(action: () => Promise<unknown>, done?: string) {
-		try {
-			await action();
-			if (done) toast.success(done);
-		} catch (err) {
-			toast.error(profileErrorMessage(err));
-		}
-	}
+	const run = toastAction;
 </script>
 
 <SectionCard id="skills" title={m.profile_skills_title()} description={m.profile_skills_hint()}>

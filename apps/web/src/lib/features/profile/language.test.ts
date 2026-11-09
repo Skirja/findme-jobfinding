@@ -13,6 +13,12 @@ describe('profileLocaleTarget', () => {
 	it('keeps an explicit browser choice', () => {
 		expect(profileLocaleTarget('en', 'id', 'id')).toBeNull();
 	});
+	it('keeps an explicit /en URL even when the profile says id', () => {
+		expect(profileLocaleTarget('id', 'en', null)).toBeNull();
+	});
+	it('keeps an explicit /en URL even when the profile says id', () => {
+		expect(profileLocaleTarget('id', 'en', null)).toBeNull();
+	});
 	it('ignores an unknown language', () => {
 		expect(profileLocaleTarget('fr', 'id', null)).toBeNull();
 	});

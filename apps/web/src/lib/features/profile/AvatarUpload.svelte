@@ -6,6 +6,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { profileErrorMessage } from './errors';
 	import { fileProblemMessage } from './files';
+	import { initialsOf } from './form';
 	import { createAvatarUpload } from './queries';
 	import { acceptOf, checkFile } from './upload';
 
@@ -14,14 +15,7 @@
 	const upload = createAvatarUpload();
 	let progress = $state<number | null>(null);
 	let input = $state<HTMLInputElement | null>(null);
-	const initials = $derived(
-		name
-			.split(/\s+/)
-			.filter(Boolean)
-			.slice(0, 2)
-			.map((w) => w[0]?.toUpperCase())
-			.join('')
-	);
+	const initials = $derived(initialsOf(name));
 
 	async function picked(event: Event & { currentTarget: HTMLInputElement }) {
 		const file = event.currentTarget.files?.[0];

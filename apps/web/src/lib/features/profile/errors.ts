@@ -54,6 +54,10 @@ export function parseErrorMessage(code: string | null): string {
 			return m.profile_resume_err_no_text();
 		case 'UNREADABLE':
 			return m.profile_resume_err_unreadable();
+		case 'STORAGE_UNAVAILABLE':
+			return m.profile_resume_err_storage();
+		case 'TIMEOUT':
+			return m.profile_resume_err_timeout();
 		default:
 			return m.profile_resume_err_generic();
 	}

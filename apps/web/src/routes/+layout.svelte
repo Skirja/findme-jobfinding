@@ -25,7 +25,7 @@
 		const id = session.status === 'authenticated' ? (session.user?.id ?? null) : null;
 		if (id !== null && id !== languageSyncedFor) {
 			languageSyncedFor = id;
-			void applyProfileLanguage();
+			void applyProfileLanguage(queryClient);
 		}
 	});
 

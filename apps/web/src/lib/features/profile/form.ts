@@ -27,6 +27,27 @@ export function submitError<T extends Record<string, unknown>>(
 export const selectClass =
 	'h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30';
 
+/** Up to two initials of a name, for avatar fallbacks. */
+export function initialsOf(name: string): string {
+	return name
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((w) => w[0]?.toUpperCase())
+		.join('');
+}
+
+/** "Jun 2025 – Aug 2025", or "– Sekarang" for a current entry. */
+export function periodOf(
+	start: string,
+	end: string | null,
+	current: boolean,
+	locale: string,
+	present: string
+): string {
+	return `${formatMonth(start, locale)} – ${current || !end ? present : formatMonth(end, locale)}`;
+}
+
 /** `2025-06-01` to a short localized month and year. */
 export function formatMonth(iso: string | null, locale: string): string {
 	if (!iso) return '';

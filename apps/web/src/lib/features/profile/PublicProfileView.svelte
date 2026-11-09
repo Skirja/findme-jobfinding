@@ -5,7 +5,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { formatMonth } from './form';
+	import { initialsOf, periodOf } from './form';
 	import { employmentLabel, levelLabel, portfolioLabel } from './labels';
 	import SectionCard from './SectionCard.svelte';
 	import type { PublicProfile } from './types';
@@ -17,17 +17,10 @@
 	let { profile }: { profile: PublicProfile } = $props();
 
 	const locale = getLocale();
-	const initials = $derived(
-		profile.full_name
-			.split(/\s+/)
-			.filter(Boolean)
-			.slice(0, 2)
-			.map((w) => w[0]?.toUpperCase())
-			.join('')
-	);
+	const initials = $derived(initialsOf(profile.full_name));
 
 	function period(start: string, end: string | null, current: boolean): string {
-		return `${formatMonth(start, locale)} – ${current || !end ? m.profile_present() : formatMonth(end, locale)}`;
+		return periodOf(start, end, current, locale, m.profile_present());
 	}
 </script>
 

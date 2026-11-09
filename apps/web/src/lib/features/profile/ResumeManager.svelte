@@ -8,6 +8,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { parseErrorMessage, profileErrorMessage } from './errors';
+	import { toastAction } from './actions';
 	import { fileProblemMessage } from './files';
 	import {
 		createDeleteResume,
@@ -55,14 +56,7 @@
 		}
 	}
 
-	async function run(action: () => Promise<unknown>, done: string) {
-		try {
-			await action();
-			toast.success(done);
-		} catch (err) {
-			toast.error(profileErrorMessage(err));
-		}
-	}
+	const run = toastAction;
 </script>
 
 <SectionCard id="resumes" title={m.profile_resume_title()} description={m.profile_resume_hint()}>

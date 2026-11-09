@@ -396,5 +396,7 @@
 	"profile_v_achievements": "Up to 10 lines of 255 characters each.",
 	"profile_v_url": "Enter a full link starting with https://.",
 	"profile_v_out_of_range": "Value out of range.",
-	"profile_v_invalid": "Invalid value."
+	"profile_v_invalid": "Invalid value.",
+	"profile_resume_err_storage": "The resume file could not be read from storage. Read it again, or upload it again.",
+	"profile_resume_err_timeout": "Reading this resume took too long. Read it again or upload a simpler version."
 }

@@ -396,5 +396,7 @@
 	"profile_v_achievements": "Maksimal 10 baris, masing-masing 255 karakter.",
 	"profile_v_url": "Masukkan tautan lengkap yang diawali https://.",
 	"profile_v_out_of_range": "Nilai di luar batas.",
-	"profile_v_invalid": "Nilai tidak valid."
+	"profile_v_invalid": "Nilai tidak valid.",
+	"profile_resume_err_storage": "File resume tidak bisa dibaca dari penyimpanan. Coba baca ulang, atau unggah lagi.",
+	"profile_resume_err_timeout": "Membaca resume ini terlalu lama. Coba baca ulang atau unggah versi yang lebih sederhana."
 }

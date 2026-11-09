@@ -20,9 +20,36 @@ export const UPLOAD_RULES: Record<UploadKind, { maxBytes: number; types: readonl
 	video: { maxBytes: 50 * 1024 * 1024, types: ['video/mp4', 'video/webm'] }
 };
 
-/** The accept attribute of a file input for kind. */
+/** File extensions per media type, for browsers that report no type for a file. */
+const EXTENSIONS: Record<string, string> = {
+	jpg: 'image/jpeg',
+	jpeg: 'image/jpeg',
+	png: 'image/png',
+	webp: 'image/webp',
+	pdf: 'application/pdf',
+	docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	mp4: 'video/mp4',
+	webm: 'video/webm'
+};
+
+/** The accept attribute of a file input for kind: media types and extensions. */
 export function acceptOf(kind: UploadKind): string {
-	return UPLOAD_RULES[kind].types.join(',');
+	const types = UPLOAD_RULES[kind].types;
+	const exts = Object.entries(EXTENSIONS)
+		.filter(([, t]) => types.includes(t))
+		.map(([ext]) => `.${ext}`);
+	return [...types, ...exts].join(',');
+}
+
+/**
+ * The media type of a file: the browser's, or from the extension when the browser reports
+ * none (for example .docx on Windows without Office). The server checks the bytes anyway.
+ */
+export function mediaType(file: { type: string; name?: string }): string {
+	const t = baseType(file.type);
+	if (t !== '') return t;
+	const ext = (file.name ?? '').split('.').pop()?.toLowerCase() ?? '';
+	return EXTENSIONS[ext] ?? '';
 }
 
 export type FileProblem = 'type' | 'size' | 'empty';
@@ -30,11 +57,11 @@ export type FileProblem = 'type' | 'size' | 'empty';
 /** Checks a picked file before any request; null when it may be uploaded. */
 export function checkFile(
 	kind: UploadKind,
-	file: { type: string; size: number }
+	file: { type: string; size: number; name?: string }
 ): FileProblem | null {
 	const rule = UPLOAD_RULES[kind];
 	if (file.size === 0) return 'empty';
-	if (!rule.types.includes(file.type.split(';')[0].trim().toLowerCase())) return 'type';
+	if (!rule.types.includes(mediaType(file))) return 'type';
 	if (file.size > rule.maxBytes) return 'size';
 	return null;
 }
@@ -95,7 +122,7 @@ export async function uploadToStorage(
 	file: File,
 	onProgress?: (fraction: number) => void
 ): Promise<string> {
-	const ticket = await presign(kind, file, baseType(file.type));
+	const ticket = await presign(kind, file, mediaType(file));
 	await putToStorage(ticket, file, onProgress);
 	return ticket.object_key;
 }

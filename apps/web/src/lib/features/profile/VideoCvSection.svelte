@@ -169,6 +169,7 @@
 					<li class="flex flex-col gap-2">
 						<video
 							src={v.video_url}
+							onerror={() => videos.refetch()}
 							controls
 							preload="metadata"
 							class="aspect-video w-full rounded-lg bg-black"

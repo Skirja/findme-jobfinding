@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { baseType, checkFile, putToStorage, StorageUploadError } from './upload';
+import {
+	acceptOf,
+	baseType,
+	checkFile,
+	mediaType,
+	putToStorage,
+	StorageUploadError
+} from './upload';
 
 // TC-USER-202, TC-USER-208, TC-USER-211 (web): type and size are checked before any request.
 describe('checkFile', () => {
@@ -15,6 +22,15 @@ describe('checkFile', () => {
 		['resume', 'application/pdf', 0, 'empty']
 	] as const)('%s %s %d -> %s', (kind, type, size, want) => {
 		expect(checkFile(kind, { type, size })).toBe(want);
+	});
+	it('falls back to the extension when the browser reports no type', () => {
+		const docx = { type: '', size: 10, name: 'CV Budi.DOCX' };
+		expect(mediaType(docx)).toBe(
+			'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+		);
+		expect(checkFile('resume', docx)).toBeNull();
+		expect(checkFile('resume', { type: '', size: 10, name: 'cv.exe' })).toBe('type');
+		expect(acceptOf('resume')).toContain('.docx');
 	});
 	it('signs the base media type', () => {
 		expect(baseType('video/webm; codecs=vp9')).toBe('video/webm');

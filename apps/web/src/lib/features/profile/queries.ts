@@ -42,21 +42,42 @@ export const profileKeys = {
 /** How often the resume list is polled while a parse is pending (async parse, API §5.8). */
 export const PARSE_POLL_MS = 2000;
 
+/**
+ * Responses carry presigned file URLs valid for 5 minutes (TDD §5.5); queries that show
+ * them refetch before they expire and when the window regains focus.
+ */
+export const URL_REFRESH_MS = 4 * 60_000;
+
+/**
+ * Retry policy of every own-profile query: the profile is created from
+ * findme.user.registered.v1 just after sign-up, so PROFILE_NOT_FOUND right after registering
+ * (for the profile and its lists alike) is retried for a few seconds.
+ */
+export const profileRetry = {
+	retry: (count: number, err: unknown) =>
+		isApiError(err) && err.code === 'PROFILE_NOT_FOUND' ? count < 5 : shouldRetry(count, err),
+	retryDelay: 1000
+};
+
 /** `GET /users/profile` (FR-201, FR-203). */
-export function createProfileQuery(enabled: () => boolean = () => true) {
+export async function fetchProfile(): Promise<Profile> {
+	const { data } = await api.GET('/users/profile');
+	if (!data) throw new Error('empty profile response');
+	return data.data;
+}
+
+/** The query options of the own profile, shared by the pages and the language sync. */
+export const profileQueryOptions = {
+	queryKey: profileKeys.me,
+	queryFn: fetchProfile,
+	...profileRetry
+};
+
+export function createProfileQuery() {
 	return createQuery(() => ({
-		queryKey: profileKeys.me,
-		enabled: enabled(),
-		// The profile is created from findme.user.registered.v1 just after sign-up, so a
-		// PROFILE_NOT_FOUND right after registering is retried for a few seconds.
-		retry: (count: number, err: unknown) =>
-			isApiError(err) && err.code === 'PROFILE_NOT_FOUND' ? count < 5 : shouldRetry(count, err),
-		retryDelay: 1000,
-		queryFn: async (): Promise<Profile> => {
-			const { data } = await api.GET('/users/profile');
-			if (!data) throw new Error('empty profile response');
-			return data.data;
-		}
+		...profileQueryOptions,
+		refetchInterval: URL_REFRESH_MS,
+		refetchOnWindowFocus: true
 	}));
 }
 
@@ -85,8 +106,14 @@ export function createAvatarUpload() {
 	}));
 }
 
-function listQuery<T>(key: readonly string[], fetchList: () => Promise<T[]>) {
-	return createQuery(() => ({ queryKey: key, queryFn: fetchList }));
+/** A list of the own profile; withUrls lists carry presigned URLs that expire. */
+function listQuery<T>(key: readonly string[], fetchList: () => Promise<T[]>, withUrls = false) {
+	return createQuery(() => ({
+		queryKey: key,
+		queryFn: fetchList,
+		...profileRetry,
+		...(withUrls ? { refetchInterval: URL_REFRESH_MS, refetchOnWindowFocus: true } : {})
+	}));
 }
 
 /** Invalidates a list and the profile (its completeness changes with the lists). */
@@ -283,8 +310,10 @@ export function createResumesQuery() {
 			}
 			return after;
 		},
+		...profileRetry,
+		refetchOnWindowFocus: true,
 		refetchInterval: (query: { state: { data?: Resume[] } }) =>
-			query.state.data?.some((r) => r.parse_status === 'pending') ? PARSE_POLL_MS : false
+			query.state.data?.some((r) => r.parse_status === 'pending') ? PARSE_POLL_MS : URL_REFRESH_MS
 	}));
 }
 
@@ -338,10 +367,14 @@ export function createDeleteResume() {
 }
 
 export function createVideosQuery() {
-	return listQuery(profileKeys.videos, async (): Promise<VideoCv[]> => {
-		const { data } = await api.GET('/users/profile/video-cvs');
-		return data?.data ?? [];
-	});
+	return listQuery(
+		profileKeys.videos,
+		async (): Promise<VideoCv[]> => {
+			const { data } = await api.GET('/users/profile/video-cvs');
+			return data?.data ?? [];
+		},
+		true
+	);
 }
 
 export function createVideoUpload() {

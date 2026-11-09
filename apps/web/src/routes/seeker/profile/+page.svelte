@@ -14,7 +14,7 @@
 	import SectionCard from '#lib/features/profile/SectionCard.svelte';
 	import SkillsSection from '#lib/features/profile/SkillsSection.svelte';
 	import VideoCvSection from '#lib/features/profile/VideoCvSection.svelte';
-	import { formatMonth } from '#lib/features/profile/form.js';
+	import { periodOf } from '#lib/features/profile/form.js';
 	import { employmentLabel, portfolioLabel } from '#lib/features/profile/labels.js';
 	import {
 		createDeleteEducation,
@@ -39,7 +39,7 @@
 	const locale = getLocale();
 
 	function period(start: string, end: string | null, current: boolean): string {
-		return `${formatMonth(start, locale)} – ${current || !end ? m.profile_present() : formatMonth(end, locale)}`;
+		return periodOf(start, end, current, locale, m.profile_present());
 	}
 </script>
 
