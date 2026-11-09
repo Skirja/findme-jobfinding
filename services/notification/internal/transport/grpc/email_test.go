@@ -186,7 +186,41 @@ func TestInvalidRequests(t *testing.T) {
 		}
 	}
 	invite := request(notificationv1.Template_TEMPLATE_MEMBER_INVITE, "a@b.co", "https://x/y", "id", "g")
-	if _, err := c["job"].SendTransactionalEmail(t.Context(), invite); status.Code(err) != codes.Unimplemented {
-		t.Errorf("member invite before S3: %v", err)
+	invite.SetVariables(map[string]string{"link": "https://x/y"})
+	if _, err := c["job"].SendTransactionalEmail(t.Context(), invite); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("member invite without organization_name: %v", err)
+	}
+}
+
+// TC-ORG-226: Job sends the member invitation through
+// SendTransactionalEmail; the organization name is escaped in the HTML
+// body and the link is carried in both bodies.
+func TestTC_ORG_226_MemberInviteEmail(t *testing.T) {
+	sender := &fakeSender{}
+	c := dial(t, sender)
+	link := "https://findme.test/invitations/accept?token=abc"
+	for _, loc := range []string{"id", "en"} {
+		req := request(notificationv1.Template_TEMPLATE_MEMBER_INVITE, "hr@tech.id", link, loc, "org-invite:"+loc)
+		req.SetVariables(map[string]string{"link": link, "organization_name": "Tech <Startup>"})
+		if _, err := c["job"].SendTransactionalEmail(t.Context(), req); err != nil {
+			t.Fatalf("%s: %v", loc, err)
+		}
+	}
+	if len(sender.sent) != 2 {
+		t.Fatalf("sent = %d", len(sender.sent))
+	}
+	id, en := sender.sent[0], sender.sent[1]
+	if !strings.Contains(id.Subject, "Tech <Startup>") || !strings.Contains(id.Text, link) || !strings.Contains(id.Text, "7 hari") ||
+		!strings.Contains(id.HTML, "Tech &lt;Startup&gt;") || strings.Contains(id.HTML, "<Startup>") {
+		t.Fatalf("id invite = %+v", id)
+	}
+	if !strings.Contains(en.Subject, "Tech <Startup>") || !strings.Contains(en.Text, "7 days") || !strings.Contains(en.HTML, link) {
+		t.Fatalf("en invite = %+v", en)
+	}
+	// Callers outside the allowlist cannot send it.
+	req := request(notificationv1.Template_TEMPLATE_MEMBER_INVITE, "hr@tech.id", link, "id", "org-invite:chat")
+	req.SetVariables(map[string]string{"link": link, "organization_name": "X"})
+	if _, err := c["chat"].SendTransactionalEmail(t.Context(), req); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("chat = %v", err)
 	}
 }

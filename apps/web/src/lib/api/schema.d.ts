@@ -920,7 +920,7 @@ export interface paths {
         put?: never;
         /**
          * Request admin verification
-         * @description Owner only. Moves `unverified` or `rejected` to `pending`, which puts the organization in the admin queue (FR-708, S17). Any other status is `409 CONFLICT`.
+         * @description Owner only. Moves `unverified` or `rejected` to `pending`, which puts the organization in the admin queue (FR-708, S17). Any other status is `409 INVALID_STATE`.
          */
         post: operations["requestOrganizationVerification"];
         delete?: never;
@@ -965,7 +965,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a member
-         * @description FR-227. Managers only. The owner cannot be removed (`409 CONFLICT`); a member of another organization is `404`.
+         * @description FR-227. Managers only. The owner cannot be removed (`409 INVALID_STATE`); a member of another organization is `404`.
          */
         delete: operations["removeOrganizationMember"];
         options?: never;

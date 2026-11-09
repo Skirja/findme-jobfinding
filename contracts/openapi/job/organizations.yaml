@@ -319,7 +319,7 @@ paths:
       description: >-
         Owner only. Moves `unverified` or `rejected` to `pending`, which puts the
         organization in the admin queue (FR-708, S17). Any other status is
-        `409 CONFLICT`.
+        `409 INVALID_STATE`.
       responses:
         '200':
           description: Pending.
@@ -418,7 +418,7 @@ paths:
       tags: [organizations]
       summary: Remove a member
       description: >-
-        FR-227. Managers only. The owner cannot be removed (`409 CONFLICT`); a
+        FR-227. Managers only. The owner cannot be removed (`409 INVALID_STATE`); a
         member of another organization is `404`.
       parameters:
         - $ref: './organizations-schemas.yaml#/components/parameters/MemberId'
