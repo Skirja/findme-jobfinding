@@ -178,6 +178,22 @@ describe('session store', () => {
 		expect(s.hasRole('employer', 'seeker')).toBe(true);
 	});
 
+	// TC-AUTH-108 (web): an access token that expired while the tab was idle must not leave
+	// the refresh cookie valid; logout refreshes once and revokes with the new token.
+	it('logout() retries with a fresh token when the stored one is rejected', async () => {
+		let n = 0;
+		const logout = vi.fn(async (token: string) => {
+			if (token === 'at-1') throw new Error('401 TOKEN_EXPIRED');
+		});
+		const s = new Session(
+			gateway({ refresh: vi.fn(async () => ({ accessToken: `at-${++n}` })), logout })
+		);
+		await s.bootstrap();
+		await s.logout();
+		expect(logout.mock.calls.map((c) => c[0])).toEqual(['at-1', 'at-2']);
+		expect(s.status).toBe('anonymous');
+	});
+
 	// TC-AUTH-104 (web): a login or registration starts the session in memory.
 	it('signIn() authenticates without a bootstrap refresh', async () => {
 		const g = gateway();

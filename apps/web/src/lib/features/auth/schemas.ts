@@ -10,6 +10,10 @@ export const passwordSchema = z
 	.string()
 	.min(8, { error: () => m.auth_v_password_too_short() })
 	.max(72, { error: () => m.auth_v_password_too_long() })
+	// bcrypt reads 72 bytes, so multi-byte characters count more than once (FR-118).
+	.refine((pw) => new TextEncoder().encode(pw).length <= 72, {
+		error: () => m.auth_v_password_too_long()
+	})
 	.refine((pw) => /\p{Lu}/u.test(pw), { error: () => m.auth_v_password_needs_upper() })
 	.refine((pw) => /\p{Nd}/u.test(pw), { error: () => m.auth_v_password_needs_digit() })
 	.refine((pw) => /[^\p{L}\p{Nd}]/u.test(pw), { error: () => m.auth_v_password_needs_symbol() });

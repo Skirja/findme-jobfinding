@@ -105,7 +105,15 @@ export class Session {
 		try {
 			if (this.#bootstrapping) await this.#bootstrapping;
 			const token = this.accessToken ?? (await this.#rotate())?.accessToken ?? null;
-			if (token) await this.#gateway.logout(token);
+			if (!token) return;
+			try {
+				await this.#gateway.logout(token);
+			} catch {
+				// Typically the in-memory token expired while the tab was idle: get a fresh one
+				// from the refresh cookie and revoke with it, so the cookie does not stay valid.
+				const fresh = await this.#rotate();
+				if (fresh) await this.#gateway.logout(fresh.accessToken);
+			}
 		} catch {
 			// The local session is cleared regardless; the server session then ends on expiry.
 		} finally {

@@ -66,7 +66,11 @@ func (s Sender) Send(ctx context.Context, m grpctransport.Message) error {
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("smtp: end data: %w", err)
 	}
-	return c.Quit()
+	// The server accepted the message (250 after DATA). A failing QUIT does
+	// not undo that, and reporting it would release the idempotency key and
+	// let a retry send the email twice.
+	_ = c.Quit()
+	return nil
 }
 
 func build(m grpctransport.Message) ([]byte, error) {

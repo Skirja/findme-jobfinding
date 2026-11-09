@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/app/auth"
@@ -98,6 +99,9 @@ func (s *Server) Refresh(ctx context.Context, req gen.RefreshRequestObject) (gen
 			Body:    errorEnvelope("UNAUTHORIZED", "session invalid"),
 			Headers: gen.Refresh401ResponseHeaders{SetCookie: clearRefreshCookie()},
 		}, nil
+	case errors.Is(err, domain.ErrRefreshInProgress):
+		// The cookie is left alone: the concurrent refresh already set its successor.
+		return gen.Refresh409JSONResponse(errorEnvelope(codeRefreshInProgress, "a concurrent refresh is in progress; retry")), nil
 	case errors.Is(err, domain.ErrAccountUnavailable):
 		return gen.Refresh403JSONResponse{
 			Body:    errorEnvelope(codeAccountUnavailable, "account unavailable"),
@@ -159,10 +163,10 @@ func (s *Server) GetJwks(_ context.Context, _ gen.GetJwksRequestObject) (gen.Get
 func (s *Server) OauthStart(ctx context.Context, req gen.OauthStartRequestObject) (gen.OauthStartResponseObject, error) {
 	p := req.Params
 	r, err := s.svc.OAuthStart(ctx, auth.OAuthStartInput{
-		Provider: string(req.Provider), Role: deref(p.Role), Next: deref(p.Next), AgeConfirmed: deref(p.AgeConfirmed),
+		Provider: req.Provider, Role: deref(p.Role), Next: deref(p.Next), AgeConfirmed: deref(p.AgeConfirmed),
 	})
 	if code, ok := oauthCode(err); ok {
-		return gen.OauthStart302Response{Headers: gen.OauthStart302ResponseHeaders{Location: loginError(code)}}, nil
+		return gen.OauthStart302Response{Headers: gen.OauthStart302ResponseHeaders{Location: loginError(localePrefix(deref(p.Next), metaFrom(ctx).locale), code)}}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -181,19 +185,23 @@ func (s *Server) OauthCallback(ctx context.Context, req gen.OauthCallbackRequest
 	m := metaFrom(ctx)
 	p := req.Params
 	res, err := s.svc.OAuthCallback(ctx, auth.OAuthCallbackInput{
-		Provider: string(req.Provider), Code: deref(p.Code), State: deref(p.State), ProviderError: deref(p.Error),
+		Provider: req.Provider, Code: deref(p.Code), State: deref(p.State), ProviderError: deref(p.Error),
 		Binding: deref(p.UnderscoreUnderscoreHostFindmeOauth), IP: m.ip, UserAgent: m.userAgent, Locale: m.locale,
 	})
 	unbind := clearBindingCookie()
-	if code, ok := oauthCode(err); ok {
-		return redirect{location: loginError(code), cookies: []string{unbind}}, nil
+	var oe *auth.OAuthError
+	if errors.As(err, &oe) {
+		if oe.Err != nil {
+			s.logger.WarnContext(ctx, "oauth sign-in failed", "provider", req.Provider, "code", oe.Code, "error", oe.Err.Error())
+		}
+		return redirect{location: loginError(localePrefix(oe.Next, m.locale), oe.Code), cookies: []string{unbind}}, nil
 	}
 	if err != nil {
-		s.logger.ErrorContext(ctx, "oauth callback", "provider", string(req.Provider), "error", err.Error())
-		return redirect{location: loginError(auth.OAuthProviderError), cookies: []string{unbind}}, nil
+		s.logger.ErrorContext(ctx, "oauth callback", "provider", req.Provider, "error", err.Error())
+		return redirect{location: loginError(localePrefix("", m.locale), auth.OAuthProviderError), cookies: []string{unbind}}, nil
 	}
 	return redirect{
-		location: "/oauth/callback?next=" + url.QueryEscape(res.Next),
+		location: localePrefix(res.Next, m.locale) + "/oauth/callback?next=" + url.QueryEscape(res.Next),
 		cookies:  []string{unbind, refreshCookie(res.Session.RefreshToken, res.Session.RefreshExpiresAt, time.Now())},
 	}, nil
 }
@@ -214,7 +222,22 @@ func (r redirect) VisitOauthCallbackResponse(w http.ResponseWriter) error {
 	return nil
 }
 
-func loginError(code string) string { return "/login?error=" + url.QueryEscape(code) }
+func loginError(prefix, code string) string {
+	return prefix + "/login?error=" + url.QueryEscape(code)
+}
+
+// localePrefix is the URL prefix of the web locale for the redirects of the
+// OAuth flow: `/en` when the return path is English, else the
+// Accept-Language choice when no path is known, else none (Indonesian).
+func localePrefix(next, fallback string) string {
+	switch {
+	case next == "/en" || strings.HasPrefix(next, "/en/") || strings.HasPrefix(next, "/en?"):
+		return "/en"
+	case next == "" && fallback == "en":
+		return "/en"
+	}
+	return ""
+}
 
 func oauthCode(err error) (string, bool) {
 	var oe *auth.OAuthError

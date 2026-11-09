@@ -170,3 +170,41 @@ func TestTC_AUTH_113_ChangePassword(t *testing.T) {
 		t.Fatalf("current session must stay: %v", err)
 	}
 }
+
+// TC-AUTH-113: a reset link requested before a password change must not
+// undo the change.
+func TestTC_AUTH_113_ChangePasswordInvalidatesResetLinks(t *testing.T) {
+	h := newHarness(t)
+	cur := h.register(t, "budi@example.com", domain.RoleSeeker)
+	_ = h.svc.ForgotPassword(t.Context(), "budi@example.com", "id")
+	reset := authtest.TokenFromLink(t, h.mailer.Last(t).Link)
+	if err := h.svc.ChangePassword(t.Context(), actorOf(t, cur), "SecurePass123!", "NewSecurePass123!"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.ResetPassword(t.Context(), reset, "Attacker123!"); !errors.Is(err, domain.ErrTokenInvalid) {
+		t.Fatalf("old reset link after change: %v", err)
+	}
+}
+
+// TC-AUTH-111: the reset email goes out in the background, so the answer
+// time does not depend on whether the account exists.
+func TestTC_AUTH_111_ForgotPasswordMailInBackground(t *testing.T) {
+	h := newHarness(t)
+	h.register(t, "budi@example.com", domain.RoleSeeker)
+	var queued []func()
+	svc := auth.New(h.cfg, auth.Deps{
+		Store: h.store, Hasher: authtest.PlainHasher{}, Signer: authtest.FakeSigner{}, Mailer: h.mailer, Revoker: h.revoker,
+		States: h.states, Clock: func() time.Time { return clockNow }, Background: func(f func()) { queued = append(queued, f) },
+	})
+	before := h.mailer.Count()
+	if err := svc.ForgotPassword(t.Context(), "budi@example.com", "id"); err != nil {
+		t.Fatal(err)
+	}
+	if h.mailer.Count() != before || len(queued) != 1 {
+		t.Fatalf("mail must be queued, not sent inline: sent=%d queued=%d", h.mailer.Count()-before, len(queued))
+	}
+	queued[0]()
+	if h.mailer.Count() != before+1 {
+		t.Fatal("the queued job sends the email")
+	}
+}

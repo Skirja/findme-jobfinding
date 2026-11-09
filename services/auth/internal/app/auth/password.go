@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -75,9 +76,16 @@ func (s *Service) ForgotPassword(ctx context.Context, email, locale string) erro
 	if err != nil || tok == "" {
 		return err
 	}
-	s.send(ctx, Email{
+	mail := Email{
 		Template: TemplateResetPassword, To: u.Email, UserID: u.ID, Locale: locale,
 		Link: s.cfg.WebOrigin + "/reset-password?token=" + tok, IdempotencyKey: "reset:" + HashToken(tok),
+	}
+	// Sent after the response so its latency does not reveal the account.
+	bg := context.WithoutCancel(ctx)
+	s.d.Background(func() {
+		sendCtx, cancel := context.WithTimeout(bg, 30*time.Second)
+		defer cancel()
+		s.send(sendCtx, mail)
 	})
 	return nil
 }
@@ -139,6 +147,10 @@ func (s *Service) ChangePassword(ctx context.Context, a Actor, current, next str
 			return domain.ErrCurrentPasswordIncorrect
 		}
 		if err := tx.SetPassword(ctx, u.ID, hash, now); err != nil {
+			return err
+		}
+		// A pending reset link must not undo the change.
+		if err := tx.InvalidateOneTimeTokens(ctx, TokenReset, u.ID, now); err != nil {
 			return err
 		}
 		return s.revokeAllTx(ctx, tx, u.ID, a.SessionID, reasonPasswordChanged, &families)

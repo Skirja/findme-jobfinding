@@ -65,6 +65,24 @@ describe('http gateway', () => {
 		expect(await g.refresh()).toBeNull();
 	});
 
+	// TC-AUTH-107 (web): a refresh that raced another tab is retried, not treated as logout.
+	it('retries a refresh answered with 409 REFRESH_IN_PROGRESS', async () => {
+		let n = 0;
+		const s = server({
+			'POST /api/v1/auth/refresh': () =>
+				++n === 1
+					? json(409, { success: false, message: 'retry', error: { code: 'REFRESH_IN_PROGRESS' } })
+					: json(200, { success: true, data: { access_token: 'at-2' } })
+		});
+		const g = createHttpGateway({
+			baseUrl: 'http://findme.test/api/v1',
+			fetch: s.fetch,
+			retryDelayMs: 1
+		});
+		expect(await g.refresh()).toEqual({ accessToken: 'at-2' });
+		expect(n).toBe(2);
+	});
+
 	it('fails on other refresh errors', async () => {
 		const s = server({
 			'POST /api/v1/auth/refresh': () =>

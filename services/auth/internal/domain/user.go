@@ -17,6 +17,8 @@ var (
 	ErrNotFound                 = errors.New("not found")
 	ErrEmailTaken               = errors.New("email already registered")
 	ErrPasswordTooWeak          = errors.New("password does not meet the policy")
+	ErrPasswordTooLong          = errors.New("password longer than 72 bytes")
+	ErrRefreshInProgress        = errors.New("refresh token rotated by a concurrent refresh")
 	ErrRoleNotAllowed           = errors.New("role not allowed")
 	ErrAgeNotConfirmed          = errors.New("age confirmation required")
 	ErrTermsNotAccepted         = errors.New("terms not accepted")
@@ -87,10 +89,18 @@ func NormalizeEmail(s string) string {
 // MinPasswordLength is the shortest accepted password (FR-102).
 const MinPasswordLength = 8
 
+// MaxPasswordBytes is the bcrypt input limit; longer passwords are rejected
+// rather than silently truncated.
+const MaxPasswordBytes = 72
+
 // ValidatePassword enforces FR-102: at least 8 characters with an uppercase
 // letter, a digit and a symbol. Any character that is not a letter or a
-// digit counts as a symbol.
+// digit counts as a symbol. A password over 72 bytes (UTF-8) is
+// ErrPasswordTooLong, because bcrypt reads no more.
 func ValidatePassword(pw string) error {
+	if len(pw) > MaxPasswordBytes {
+		return ErrPasswordTooLong
+	}
 	var upper, digit, symbol bool
 	n := 0
 	for _, r := range pw {

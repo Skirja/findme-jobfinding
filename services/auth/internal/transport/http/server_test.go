@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -54,7 +55,7 @@ type env struct {
 	keys    *keys.Set
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T, tweak ...func(*auth.Config)) *env {
 	t.Helper()
 	ks, err := keys.NewSet(testkit.RSAKey(t), nil)
 	if err != nil {
@@ -67,9 +68,14 @@ func newEnv(t *testing.T) *env {
 		google:  &authtest.FakeProvider{Identities: map[string]auth.Identity{}},
 		keys:    ks,
 	}
-	svc := auth.New(auth.DefaultConfig("https://findme.test", "2026-11-01"), auth.Deps{
+	cfg := auth.DefaultConfig("https://findme.test", "2026-11-01")
+	for _, f := range tweak {
+		f(&cfg)
+	}
+	svc := auth.New(cfg, auth.Deps{
 		Store: e.store, Hasher: authtest.PlainHasher{}, Signer: ks, Mailer: e.mailer, Revoker: e.revoker,
 		States: authtest.NewMemStates(time.Now), Providers: map[string]auth.OAuthProvider{"google": e.google}, Clock: time.Now,
+		Background: func(f func()) { f() },
 	})
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	opts := httptransport.Options{
@@ -295,7 +301,8 @@ func TestTC_AUTH_117_RateLimit(t *testing.T) {
 // TC-AUTH-107: refresh rotates the cookie; replaying the old one is 401,
 // clears the cookie and kills the session.
 func TestTC_AUTH_107_RefreshHTTP(t *testing.T) {
-	e := newEnv(t)
+	// No grace, so the immediate replay below counts as reuse.
+	e := newEnv(t, func(c *auth.Config) { c.RefreshReuseGrace = 0 })
 	_, rt0 := e.register(t, "budi@example.com")
 	rec := e.do(t, http.MethodPost, "/api/v1/auth/refresh", nil, cookie(rt0.Name, rt0.Value))
 	if rec.Code != http.StatusOK {
@@ -522,10 +529,8 @@ func TestTC_AUTH_109_OAuthHTTP(t *testing.T) {
 	if bad.Code != http.StatusFound || bad.Header().Get("Location") != "/login?error=oauth_invalid_request" {
 		t.Fatalf("admin role = %d %q", bad.Code, bad.Header().Get("Location"))
 	}
-	// The provider is an enum of the contract, so an unknown one fails
-	// request validation before the handler.
-	if rec := e.do(t, http.MethodGet, "/api/v1/auth/oauth/github", nil); rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("unknown provider = %d", rec.Code)
+	if rec := e.do(t, http.MethodGet, "/api/v1/auth/oauth/github", nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != "/login?error=oauth_invalid_request" {
+		t.Fatalf("unknown provider = %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 
 	start := e.do(t, http.MethodGet, "/api/v1/auth/oauth/google?role=employer&next=%2Femployer&age_confirmed=true", nil)
@@ -578,4 +583,108 @@ func assertClearsBinding(t *testing.T, rec *httptest.ResponseRecorder) {
 		}
 	}
 	t.Fatalf("binding cookie not cleared: %v", rec.Header().Values("Set-Cookie"))
+}
+
+// TC-AUTH-107: a refresh racing another tab gets 409 REFRESH_IN_PROGRESS and
+// leaves the cookie alone, so the browser keeps the successor cookie.
+func TestTC_AUTH_107_RefreshRaceHTTP(t *testing.T) {
+	e := newEnv(t)
+	access, rt0 := e.register(t, "budi@example.com")
+	first := e.do(t, http.MethodPost, "/api/v1/auth/refresh", nil, cookie(rt0.Name, rt0.Value))
+	rt1 := refreshCookie(t, first)
+	late := e.do(t, http.MethodPost, "/api/v1/auth/refresh", nil, cookie(rt0.Name, rt0.Value))
+	if late.Code != http.StatusConflict || errCode(t, late) != "REFRESH_IN_PROGRESS" || len(late.Header().Values("Set-Cookie")) != 0 {
+		t.Fatalf("late = %d %v %s", late.Code, late.Header().Values("Set-Cookie"), late.Body.String())
+	}
+	if rec := e.do(t, http.MethodPost, "/api/v1/auth/refresh", nil, cookie(rt1.Name, rt1.Value)); rec.Code != http.StatusOK {
+		t.Fatalf("successor = %d", rec.Code)
+	}
+	if rec := e.do(t, http.MethodGet, "/api/v1/auth/me", nil, bearer(access)); rec.Code != http.StatusOK {
+		t.Fatalf("the session must survive the race: %d", rec.Code)
+	}
+}
+
+// TC-AUTH-117: each limited operation has its own bucket.
+func TestTC_AUTH_117_SeparateBuckets(t *testing.T) {
+	e := newEnv(t)
+	body := map[string]any{"email": "nobody@example.com", "password": "WrongPass123!"}
+	for range 10 {
+		e.do(t, http.MethodPost, "/api/v1/auth/login", body)
+	}
+	if rec := e.do(t, http.MethodPost, "/api/v1/auth/login", body); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("11th login = %d", rec.Code)
+	}
+	if rec := e.do(t, http.MethodPost, "/api/v1/auth/register", registerBody("fresh@example.com")); rec.Code != http.StatusCreated {
+		t.Fatalf("register must not share the login bucket: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := e.do(t, http.MethodPost, "/api/v1/auth/forgot-password", map[string]any{"email": "a@b.co"}); rec.Code != http.StatusOK {
+		t.Fatalf("forgot must not share the login bucket: %d", rec.Code)
+	}
+}
+
+// TC-AUTH-118: a password under 72 characters but over 72 bytes is a 422
+// field error, never a 500.
+func TestTC_AUTH_118_PasswordBytesHTTP(t *testing.T) {
+	e := newEnv(t)
+	b := registerBody("multi@example.com")
+	b["password"] = "Aa1!" + strings.Repeat("é", 35)
+	rec := e.do(t, http.MethodPost, "/api/v1/auth/register", b)
+	env := decode[httpx.ErrorEnvelope](t, rec)
+	if rec.Code != 422 || env.Error.Code != "VALIDATION_FAILED" || len(env.Errors) != 1 || env.Errors[0].Field != "password" || env.Errors[0].Code != "too_long" {
+		t.Fatalf("got %d %s", rec.Code, rec.Body.String())
+	}
+	access, _ := e.register(t, "budi@example.com")
+	weak := e.do(t, http.MethodPost, "/api/v1/auth/change-password", map[string]any{"current_password": "SecurePass123!", "new_password": "weakpass"}, bearer(access))
+	env = decode[httpx.ErrorEnvelope](t, weak)
+	if weak.Code != 422 || env.Error.Code != "PASSWORD_TOO_WEAK" || len(env.Errors) != 1 || env.Errors[0].Field != "new_password" {
+		t.Fatalf("weak new password = %d %s", weak.Code, weak.Body.String())
+	}
+}
+
+// A user agent with invalid UTF-8, or one cut mid-rune, must not break sign-in.
+func TestUserAgentSanitized(t *testing.T) {
+	e := newEnv(t)
+	ua := "Mozilla\xff\xfe" + strings.Repeat("é", 300)
+	rec := e.do(t, http.MethodPost, "/api/v1/auth/register", registerBody("ua@example.com"), func(r *http.Request) { r.Header.Set("User-Agent", ua) })
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("register = %d %s", rec.Code, rec.Body.String())
+	}
+	got := e.store.Snapshot().Sessions[0].UserAgent
+	if got == nil || !utf8.ValidString(*got) || len(*got) > 512 || !strings.HasPrefix(*got, "Mozilla") {
+		t.Fatalf("stored user agent = %v", got)
+	}
+}
+
+// TC-AUTH-109: the OAuth redirects keep an English user in /en.
+func TestTC_AUTH_109_OAuthLocaleHTTP(t *testing.T) {
+	e := newEnv(t)
+	e.google.Identities["code-en"] = auth.Identity{Subject: "g-en", Email: "en@gmail.com", EmailVerified: true}
+	startAt := func(query string) (state string, binding *http.Cookie) {
+		rec := e.do(t, http.MethodGet, "/api/v1/auth/oauth/google?"+query, nil)
+		loc, _ := url.Parse(rec.Header().Get("Location"))
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == "__Host-findme_oauth" {
+				binding = c
+			}
+		}
+		return loc.Query().Get("state"), binding
+	}
+	state, binding := startAt("next=%2Fen%2Fseeker&age_confirmed=true")
+	ok := e.do(t, http.MethodGet, "/api/v1/auth/oauth/google/callback?code=code-en&state="+state, nil, cookie(binding.Name, binding.Value))
+	if got := ok.Header().Get("Location"); got != "/en/oauth/callback?next=%2Fen%2Fseeker" {
+		t.Fatalf("success redirect = %q", got)
+	}
+	state, binding = startAt("next=%2Fen%2Fseeker")
+	denied := e.do(t, http.MethodGet, "/api/v1/auth/oauth/google/callback?error=access_denied&state="+state, nil, cookie(binding.Name, binding.Value))
+	if got := denied.Header().Get("Location"); got != "/en/login?error=oauth_denied" {
+		t.Fatalf("error redirect = %q", got)
+	}
+	bad := e.do(t, http.MethodGet, "/api/v1/auth/oauth/google?role=admin&next=%2Fen%2Fx", nil)
+	if got := bad.Header().Get("Location"); got != "/en/login?error=oauth_invalid_request" {
+		t.Fatalf("start error redirect = %q", got)
+	}
+	unknown := e.do(t, http.MethodGet, "/api/v1/auth/oauth/google/callback?state=nope", nil, func(r *http.Request) { r.Header.Set("Accept-Language", "en-US,en") })
+	if got := unknown.Header().Get("Location"); got != "/en/login?error=oauth_state_invalid" {
+		t.Fatalf("state error with an English browser = %q", got)
+	}
 }

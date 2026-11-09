@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Rotate the refresh token and issue a new access token
-         * @description Consumes the refresh cookie and issues its successor in the same session in one transaction (FR-107). Presenting an already-rotated token revokes the whole session and clears the cookie. A missing, unknown, expired or revoked token is `401 UNAUTHORIZED` with the cookie cleared.
+         * @description Consumes the refresh cookie and issues its successor in the same session in one transaction (FR-107). Presenting an already-rotated token revokes the whole session and clears the cookie, except within 10 s of its rotation: that is a concurrent refresh of the same browser (another tab), answered with `409 REFRESH_IN_PROGRESS` and no cookie change, so the client retries with the successor cookie. A missing, unknown, expired or revoked token is `401 UNAUTHORIZED` with the cookie cleared.
          */
         post: operations["refresh"];
         delete?: never;
@@ -376,7 +376,7 @@ export interface components {
         };
         /** Format: email */
         Email: string;
-        /** @description Plain password. The policy (FR-102: at least 8 characters with an uppercase letter, a digit and a symbol) is checked by the service and fails with `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so longer values are rejected. */
+        /** @description Plain password. The policy (FR-102: at least 8 characters with an uppercase letter, a digit and a symbol) is checked by the service and fails with `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so a value over 72 bytes in UTF-8 (possible below 72 characters) is `422 VALIDATION_FAILED` with the field error `password` / `too_long`. */
         Password: string;
         /**
          * @description Role a user may pick when registering; `admin` is never accepted (FR-101).
@@ -497,7 +497,8 @@ export interface components {
     parameters: {
         /** @description Opaque refresh token. A missing cookie is `401 UNAUTHORIZED`. */
         RefreshCookie: string;
-        Provider: "google" | "linkedin";
+        /** @description `google` or `linkedin`. Checked by the service, not the schema, because these are browser navigations: an unknown provider redirects to `/login?error=oauth_invalid_request` instead of answering JSON. */
+        Provider: string;
     };
     requestBodies: never;
     headers: {
@@ -665,6 +666,15 @@ export interface operations {
             403: {
                 headers: {
                     "Set-Cookie": components["headers"]["ClearRefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description `REFRESH_IN_PROGRESS`: the token was rotated by a concurrent refresh less than 10 s ago. The cookie is left as it is; retry shortly. */
+            409: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -904,6 +914,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description `google` or `linkedin`. Checked by the service, not the schema, because these are browser navigations: an unknown provider redirects to `/login?error=oauth_invalid_request` instead of answering JSON. */
                 provider: components["parameters"]["Provider"];
             };
             cookie?: never;
@@ -932,6 +943,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description `google` or `linkedin`. Checked by the service, not the schema, because these are browser navigations: an unknown provider redirects to `/login?error=oauth_invalid_request` instead of answering JSON. */
                 provider: components["parameters"]["Provider"];
             };
             cookie?: {

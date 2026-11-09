@@ -28,6 +28,10 @@ type Config struct {
 	ResetTTL time.Duration
 	// OAuthStateTTL is the OAuth state lifetime (API.md §4.9: 300 s).
 	OAuthStateTTL time.Duration
+	// RefreshReuseGrace is how long after a rotation a replay of the old
+	// token counts as a concurrent refresh of the same browser (another tab)
+	// instead of reuse: it is refused without revoking the session.
+	RefreshReuseGrace time.Duration
 	// WebOrigin is the public origin of the web app, used in email links.
 	WebOrigin string
 	// TermsVersion is the version of the terms the user accepts.
@@ -37,13 +41,14 @@ type Config struct {
 // DefaultConfig returns the lifetimes of the SRS and TDD.
 func DefaultConfig(webOrigin, termsVersion string) Config {
 	return Config{
-		AccessTTL:     15 * time.Minute,
-		RefreshTTL:    7 * 24 * time.Hour,
-		VerifyTTL:     24 * time.Hour,
-		ResetTTL:      30 * time.Minute,
-		OAuthStateTTL: 300 * time.Second,
-		WebOrigin:     strings.TrimRight(webOrigin, "/"),
-		TermsVersion:  termsVersion,
+		AccessTTL:         15 * time.Minute,
+		RefreshTTL:        7 * 24 * time.Hour,
+		VerifyTTL:         24 * time.Hour,
+		ResetTTL:          30 * time.Minute,
+		OAuthStateTTL:     300 * time.Second,
+		RefreshReuseGrace: 10 * time.Second,
+		WebOrigin:         strings.TrimRight(webOrigin, "/"),
+		TermsVersion:      termsVersion,
 	}
 }
 
@@ -58,6 +63,10 @@ type Deps struct {
 	Providers map[string]OAuthProvider
 	Clock     func() time.Time
 	Logger    *slog.Logger
+	// Background runs work that must not delay the response, such as the
+	// forgot-password email (its latency would reveal that the account
+	// exists). Default: a goroutine.
+	Background func(func())
 }
 
 // Service implements the Auth use cases.
@@ -76,6 +85,9 @@ func New(cfg Config, d Deps) *Service {
 	}
 	if d.Logger == nil {
 		d.Logger = slog.Default()
+	}
+	if d.Background == nil {
+		d.Background = func(f func()) { go f() }
 	}
 	s := &Service{cfg: cfg, d: d}
 	s.dummyHash, _ = d.Hasher.Hash("Dummy-password-1!")

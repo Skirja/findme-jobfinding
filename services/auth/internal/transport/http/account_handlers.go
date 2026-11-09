@@ -2,7 +2,9 @@ package httptransport
 
 import (
 	"context"
+	"errors"
 
+	"github.com/Skirja/findme-jobfinding/services/auth/internal/domain"
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/transport/http/gen"
 )
 
@@ -50,6 +52,9 @@ func (s *Server) ChangePassword(ctx context.Context, req gen.ChangePasswordReque
 		return nil, err
 	}
 	if err := s.svc.ChangePassword(ctx, a, req.Body.CurrentPassword, req.Body.NewPassword); err != nil {
+		if errors.Is(err, domain.ErrPasswordTooWeak) || errors.Is(err, domain.ErrPasswordTooLong) {
+			return nil, passwordErr(err, "new_password")
+		}
 		return nil, mapErr(err)
 	}
 	return gen.ChangePassword200JSONResponse(ok("Password changed successfully")), nil

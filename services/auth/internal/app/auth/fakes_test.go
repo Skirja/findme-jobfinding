@@ -44,6 +44,8 @@ func newHarness(t *testing.T) *harness {
 		States:    h.states,
 		Providers: map[string]auth.OAuthProvider{"google": h.google},
 		Clock:     func() time.Time { return clockNow },
+		// Run background mail synchronously so tests can read it at once.
+		Background: func(f func()) { f() },
 	})
 	return h
 }

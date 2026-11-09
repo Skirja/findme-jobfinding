@@ -7,12 +7,16 @@ describe('passwordSchema', () => {
 	it.each(['SecurePass123!', 'Abcdef1!'])('accepts %s', (pw) => {
 		expect(passwordSchema.safeParse(pw).success).toBe(true);
 	});
-	it.each(['Abcde1!', 'securepass123!', 'SecurePass!!!', 'SecurePass123', 'A1!' + 'a'.repeat(70)])(
-		'rejects %s',
-		(pw) => {
-			expect(passwordSchema.safeParse(pw).success).toBe(false);
-		}
-	);
+	it.each([
+		'Abcde1!',
+		'securepass123!',
+		'SecurePass!!!',
+		'SecurePass123',
+		'A1!' + 'a'.repeat(70),
+		'Aa1!' + '\u00e9'.repeat(35)
+	])('rejects %s', (pw) => {
+		expect(passwordSchema.safeParse(pw).success).toBe(false);
+	});
 });
 
 // TC-AUTH-101 (web): registration needs a self-service role, age

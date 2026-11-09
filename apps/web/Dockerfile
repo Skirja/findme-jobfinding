@@ -22,6 +22,9 @@ COPY apps/web apps/web
 # Origin for absolute canonical and Open Graph URLs in prerendered pages. Required, so an
 # image never ships URLs for the wrong host; compose passes the dev value.
 ARG FINDME_WEB_ORIGIN
+# Optional: OAuth providers the web shows buttons for (for example google,linkedin).
+ARG VITE_FINDME_OAUTH_PROVIDERS=""
+ENV VITE_FINDME_OAUTH_PROVIDERS=$VITE_FINDME_OAUTH_PROVIDERS
 RUN test -n "$FINDME_WEB_ORIGIN" || { echo 'build arg FINDME_WEB_ORIGIN is required' >&2; exit 1; }; \
 	FINDME_WEB_ORIGIN=$FINDME_WEB_ORIGIN pnpm --filter @findme/web build
 

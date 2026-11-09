@@ -37,6 +37,19 @@ func TestTC_AUTH_102_PasswordPolicy(t *testing.T) {
 	}
 }
 
+// TC-AUTH-118: bcrypt reads 72 bytes, so a password under 72 characters but
+// over 72 bytes is rejected instead of being truncated or failing later.
+func TestTC_AUTH_118_PasswordByteLimit(t *testing.T) {
+	ok := strings.Repeat("A", 70) + "1!" // 72 bytes
+	if err := domain.ValidatePassword(ok); err != nil {
+		t.Fatalf("72 bytes: %v", err)
+	}
+	long := "Aa1!" + strings.Repeat("é", 35) // 39 characters, 74 bytes
+	if err := domain.ValidatePassword(long); !errors.Is(err, domain.ErrPasswordTooLong) {
+		t.Fatalf("74 bytes: %v", err)
+	}
+}
+
 func TestNormalizeEmail(t *testing.T) {
 	if got := domain.NormalizeEmail("  Budi.Santoso@Example.COM "); got != "budi.santoso@example.com" {
 		t.Fatalf("got %q", got)

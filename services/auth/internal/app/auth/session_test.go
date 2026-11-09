@@ -49,6 +49,8 @@ func TestTC_AUTH_107_ReuseRevokesFamily(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Past the concurrent-refresh grace, a replay is reuse.
+	h.advance(h.cfg.RefreshReuseGrace)
 	if _, err := h.svc.Refresh(t.Context(), refreshIn(s0.RefreshToken)); !errors.Is(err, domain.ErrSessionInvalid) {
 		t.Fatalf("reuse: err = %v, want ErrSessionInvalid", err)
 	}
@@ -68,6 +70,29 @@ func TestTC_AUTH_107_ReuseRevokesFamily(t *testing.T) {
 	_ = json.Unmarshal(raw, &d)
 	if d["sid"] != sid.String() || d["reason"] != "refresh_reuse" || d["user_id"] != s0.User.ID.String() {
 		t.Fatalf("data = %s", raw)
+	}
+}
+
+// TC-AUTH-107: two tabs refreshing with the same cookie at once must not log
+// the user out. Within the grace the late request is refused with
+// ErrRefreshInProgress, nothing is revoked and the winner's token keeps
+// working.
+func TestTC_AUTH_107_ConcurrentRefreshGrace(t *testing.T) {
+	h := newHarness(t)
+	s0 := h.register(t, "budi@example.com", domain.RoleSeeker)
+	winner, err := h.svc.Refresh(t.Context(), refreshIn(s0.RefreshToken))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.advance(h.cfg.RefreshReuseGrace - time.Second)
+	if _, err := h.svc.Refresh(t.Context(), refreshIn(s0.RefreshToken)); !errors.Is(err, domain.ErrRefreshInProgress) {
+		t.Fatalf("err = %v, want ErrRefreshInProgress", err)
+	}
+	if h.revoker.Has(actorOf(t, s0).SessionID) || len(h.store.EventsOf("findme.auth.session_revoked.v1")) != 0 {
+		t.Fatal("a concurrent refresh must not revoke the session")
+	}
+	if _, err := h.svc.Refresh(t.Context(), refreshIn(winner.RefreshToken)); err != nil {
+		t.Fatalf("the winner's successor must still work: %v", err)
 	}
 }
 

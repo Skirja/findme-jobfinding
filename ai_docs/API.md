@@ -258,11 +258,11 @@ Content-Type: application/json
 |---|---|---|
 | Authenticated default | 100 requests/minute | User (`sub`) |
 | Anonymous default | per source IP | Source IP |
-| `POST /auth/login`, `POST /auth/register`, `POST /auth/forgot-password` | 10 requests/minute | Source IP (enforced by Auth, Redis) |
-| `POST /auth/resend-verification`, `POST /auth/change-password` | 10 requests/minute | User (`sub`) |
+| `POST /auth/login`, `POST /auth/register`, `POST /auth/forgot-password` | 10 requests/minute each | Source IP (enforced by Auth, Redis) |
+| `POST /auth/resend-verification`, `POST /auth/change-password` | 10 requests/minute each | User (`sub`) |
 | `POST /jobs/{job_id}/apply`, `POST /jobs/{job_id}/quick-apply` | 10 requests/minute | User (`sub`) |
 
-Anonymous and per-IP limits are enforced by Traefik rate-limit middleware, except the Auth credential endpoints above, which Auth limits itself (TDD §5.3). Per-user limits are enforced in the owning service with Redis-backed counters keyed by the verified `sub`, because the gateway does not verify JWTs. Every rejection is HTTP `429`. A service-level rejection always carries `Retry-After` in seconds and the JSON envelope with `RATE_LIMITED`; a Traefik per-IP (coarse) rejection is not guaranteed to carry either `Retry-After` or the envelope. Clients must rely on the status code and back off when `Retry-After` is absent.
+Anonymous and per-IP limits are enforced by Traefik rate-limit middleware, except the Auth credential endpoints above, which Auth limits itself (TDD §5.3). Service-level limits are declared in the OpenAPI contract with the operation extension `x-rate-limit: {per: ip|user, limit, window}`; every operation has its own counter. Per-user limits are enforced in the owning service with Redis-backed counters keyed by the verified `sub`, because the gateway does not verify JWTs. Every rejection is HTTP `429`. A service-level rejection always carries `Retry-After` in seconds and the JSON envelope with `RATE_LIMITED`; a Traefik per-IP (coarse) rejection is not guaranteed to carry either `Retry-After` or the envelope. Clients must rely on the status code and back off when `Retry-After` is absent.
 
 ---
 
@@ -550,6 +550,8 @@ Response `200`:
 
 Errors (the cookie is cleared): `401 UNAUTHORIZED` (missing, unknown, expired, revoked or replayed token), `403 ACCOUNT_UNAVAILABLE`.
 
+Concurrent refresh (owner-approved fix, 2026-11-09): a token presented again less than 10 s after its rotation is a race between tabs of the same browser, not a replay. Auth answers `409 REFRESH_IN_PROGRESS`, revokes nothing and leaves the cookie as it is; the SPA retries shortly with the successor cookie the winning tab received. After 10 s a replay revokes the family as above.
+
 ### 4.4 Logout
 
 `POST /auth/logout` (Bearer)
@@ -633,7 +635,7 @@ When the account exists, Auth sends the reset link through Notification `SendTra
 }
 ```
 
-The reset link is valid for 30 minutes and works once. A successful reset invalidates the user's other reset links and revokes every session of the user (`findme.auth.session_revoked.v1`, reason `password_changed`). Errors: `422 TOKEN_INVALID`, `422 PASSWORD_TOO_WEAK`. A weak password leaves the token unused.
+The reset link is valid for 30 minutes and works once. The email is sent after the response, so the answer time does not reveal whether the account exists. A password over 72 bytes in UTF-8 is `422 VALIDATION_FAILED` (`password` / `too_long`). A successful reset invalidates the user's other reset links and revokes every session of the user (`findme.auth.session_revoked.v1`, reason `password_changed`). Errors: `422 TOKEN_INVALID`, `422 PASSWORD_TOO_WEAK`. A weak password leaves the token unused.
 
 Response `200`:
 
@@ -662,7 +664,7 @@ Auth creates a cryptographically random, single-use `state` stored in Redis for 
 
 `SameSite=Lax` is required because the provider returns to the callback through a cross-site top-level `GET` navigation.
 
-Response `302`: `Location: https://accounts.google.com/o/oauth2/auth?...&state=<state>` (LinkedIn equivalent). An invalid `role`, or a provider that is not configured, returns `302` to `/login?error=oauth_invalid_request`. The state also stores the PKCE (S256) verifier.
+Response `302`: `Location: https://accounts.google.com/o/oauth2/auth?...&state=<state>` (LinkedIn equivalent). An invalid `role`, an unknown provider or a provider that is not configured returns `302` to `/login?error=oauth_invalid_request` (`{provider}` is a plain string in the contract, so the service, not schema validation, answers). Redirects to the web keep the locale: when `next` is under `/en`, or no `next` is known and the browser prefers English, they go to `/en/login` and `/en/oauth/callback`. The state also stores the PKCE (S256) verifier.
 
 ### 4.10 OAuth callback (Google, LinkedIn)
 
@@ -671,7 +673,7 @@ Response `302`: `Location: https://accounts.google.com/o/oauth2/auth?...&state=<
 1. Auth validates that `state` exists in Redis, is unexpired and unused, and matches the `__Host-findme_oauth` cookie; the state is consumed and the binding cookie is cleared in every outcome.
 2. Auth exchanges the authorization code with the provider.
 3. Auth finds the user by provider identity or verified email, or creates one. A first-time user gets the role stored with the state (default `seeker`) and `findme.user.registered.v1` is published.
-4. Auth creates a session and sets the refresh cookie (`__Host-findme_rt`, as in 4.1). A provider email that is not verified never links to an existing account.
+4. Auth creates a session and sets the refresh cookie (`__Host-findme_rt`, as in 4.1). A provider email that is not verified never links to an existing account; a new account with such an email gets the verification email (4.5).
 5. Response `302`: `Location: /oauth/callback?next=<next>` (web route).
 
 The callback never returns a JSON body or an access token. The SPA route `/oauth/callback` calls `POST /auth/refresh` (4.3) to obtain the access token and then navigates to `next`.
@@ -698,7 +700,7 @@ Errors return `302` to `Location: /login?error=<code>`:
 }
 ```
 
-Response `200` `{ "success": true, "message": "Password changed successfully" }`. Every other session of the user is revoked (reason `password_changed`); the calling session stays signed in. A wrong current password (or an OAuth-only account) is `422 VALIDATION_FAILED` with the field error `current_password` / `incorrect`. Also `422 PASSWORD_TOO_WEAK`, `429 RATE_LIMITED` (10/min per user).
+Response `200` `{ "success": true, "message": "Password changed successfully" }`. Every other session of the user is revoked (reason `password_changed`) and pending reset links are invalidated; the calling session stays signed in. A weak or too long new password is reported on the field `new_password`. A wrong current password (or an OAuth-only account) is `422 VALIDATION_FAILED` with the field error `current_password` / `incorrect`. Also `422 PASSWORD_TOO_WEAK`, `429 RATE_LIMITED` (10/min per user).
 
 ### 4.12 Get current user
 
@@ -2914,6 +2916,7 @@ These 15 subjects are the complete catalog; no other events are published.
 | 403 | `ACCOUNT_UNAVAILABLE` | Account is suspended, banned or deleted |
 | 404 | `NOT_FOUND` | Resource not found or not visible to the caller |
 | 409 | `EMAIL_ALREADY_EXISTS` | Email already registered |
+| 409 | `REFRESH_IN_PROGRESS` | Refresh token rotated by a concurrent refresh less than 10 s ago; retry |
 | 409 | `ALREADY_APPLIED` | Already applied to this job |
 | 409 | `DUPLICATE_RESOURCE` | Resource already exists |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | Same `Idempotency-Key` sent with a different request body (same key and same body replays the original response) |

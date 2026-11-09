@@ -41,6 +41,10 @@ paths:
   resend:
     post:
       operationId: resendVerification
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
       tags: [auth]
       summary: Send a new verification email
       description: >-

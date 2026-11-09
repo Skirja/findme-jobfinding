@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -46,8 +47,8 @@ var _ gen.StrictServerInterface = (*Server)(nil)
 
 // Mount registers the API under /api/v1 and the JWKS at its absolute path
 // /.well-known/jwks.json (API.md §4.13). Protected operations need a valid
-// access token, as declared by the contract's security; login, register and
-// forgot-password are limited per source IP (FR-117).
+// access token, as declared by the contract's security, and every operation
+// with `x-rate-limit` in the contract gets its own limit (FR-117).
 func Mount(api chi.Router, o Options) error {
 	spec, err := gen.GetSpec()
 	if err != nil {
@@ -57,12 +58,16 @@ func Mount(api chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
+	limit, err := ratelimit.SpecMiddleware(spec, o.Limiter, o.Logger)
+	if err != nil {
+		return err
+	}
 	srv := &Server{svc: o.Service, keys: o.Keys, logger: o.Logger}
 	strict := gen.NewStrictHandlerWithOptions(srv, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
 	})
-	r := api.With(requestMeta, authenticate, limits(o.Limiter, o.Logger))
+	r := api.With(requestMeta, authenticate, limit)
 	gen.HandlerWithOptions(strict, gen.ChiServerOptions{
 		BaseURL:          "/api/v1",
 		BaseRouter:       r,
@@ -71,31 +76,6 @@ func Mount(api chi.Router, o Options) error {
 	wrapper := gen.ServerInterfaceWrapper{Handler: strict, ErrorHandlerFunc: httpx.RequestErrorHandler}
 	r.Get("/.well-known/jwks.json", wrapper.GetJwks)
 	return nil
-}
-
-// limits applies the per-IP sensitive limit (10/min) to the unauthenticated
-// credential endpoints and the per-user one to the authenticated mail and
-// password endpoints.
-func limits(l ratelimit.Limiter, logger *slog.Logger) func(http.Handler) http.Handler {
-	perIP := ratelimit.Middleware(l, ratelimit.Sensitive, ratelimit.ClientIP, logger)
-	perUser := ratelimit.Middleware(l, ratelimit.Sensitive, ratelimit.UserOrIP, logger)
-	return func(next http.Handler) http.Handler {
-		ip, user := perIP(next), perUser(next)
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodPost {
-				next.ServeHTTP(w, r)
-				return
-			}
-			switch r.URL.Path {
-			case "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/forgot-password":
-				ip.ServeHTTP(w, r)
-			case "/api/v1/auth/resend-verification", "/api/v1/auth/change-password":
-				user.ServeHTTP(w, r)
-			default:
-				next.ServeHTTP(w, r)
-			}
-		})
-	}
 }
 
 type metaKey struct{}
@@ -108,7 +88,7 @@ type meta struct {
 // the context for the strict handlers.
 func requestMeta(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		m := meta{ip: ratelimit.ClientIP(r), userAgent: truncate(r.UserAgent(), 512), locale: "id"}
+		m := meta{ip: ratelimit.ClientIP(r), userAgent: cleanText(r.UserAgent(), 512), locale: "id"}
 		if strings.HasPrefix(strings.ToLower(r.Header.Get("Accept-Language")), "en") {
 			m.locale = "en"
 		}
@@ -121,11 +101,18 @@ func metaFrom(ctx context.Context) meta {
 	return m
 }
 
-func truncate(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
+// cleanText makes a client-supplied header safe to store: invalid UTF-8 is
+// dropped (Postgres rejects it) and the result is cut to at most n bytes on a
+// rune boundary.
+func cleanText(s string, n int) string {
+	s = strings.ToValidUTF8(s, "")
+	if len(s) <= n {
+		return s
 	}
-	return s
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 // actor reads the caller from the verified claims.
@@ -148,6 +135,7 @@ const (
 	codeBadLogin           = "INVALID_CREDENTIALS"
 	codeAccountUnavailable = "ACCOUNT_UNAVAILABLE"
 	codeTokenInvalid       = "TOKEN_INVALID"
+	codeRefreshInProgress  = "REFRESH_IN_PROGRESS"
 )
 
 // mapErr turns a domain error into its HTTP form; anything else stays an
@@ -156,10 +144,8 @@ func mapErr(err error) error {
 	switch {
 	case errors.Is(err, domain.ErrEmailTaken):
 		return httpx.NewError(http.StatusConflict, codeEmailExists, "email already registered")
-	case errors.Is(err, domain.ErrPasswordTooWeak):
-		return httpx.NewError(http.StatusUnprocessableEntity, codePasswordTooWeak,
-			"password needs at least 8 characters with an uppercase letter, a number and a symbol",
-			httpx.FieldError{Field: "password", Code: "too_weak", Message: "password does not meet the policy"})
+	case errors.Is(err, domain.ErrPasswordTooWeak), errors.Is(err, domain.ErrPasswordTooLong):
+		return passwordErr(err, "password")
 	case errors.Is(err, domain.ErrRoleNotAllowed):
 		return validation("role", "not_allowed", "role not allowed")
 	case errors.Is(err, domain.ErrAgeNotConfirmed):
@@ -180,6 +166,17 @@ func mapErr(err error) error {
 		return httpx.NewError(http.StatusNotFound, httpx.CodeNotFound, "not found")
 	}
 	return err
+}
+
+// passwordErr maps a password policy error onto field (`password` or
+// `new_password`).
+func passwordErr(err error, field string) error {
+	if errors.Is(err, domain.ErrPasswordTooLong) {
+		return validation(field, "too_long", "password is longer than 72 bytes")
+	}
+	return httpx.NewError(http.StatusUnprocessableEntity, codePasswordTooWeak,
+		"password needs at least 8 characters with an uppercase letter, a number and a symbol",
+		httpx.FieldError{Field: field, Code: "too_weak", Message: "password does not meet the policy"})
 }
 
 func validation(field, code, msg string) error {

@@ -40,6 +40,12 @@ func (s *Service) Refresh(ctx context.Context, in RefreshInput) (Session, error)
 		if st.RevokedAt != nil || !st.ExpiresAt.After(now) {
 			return domain.ErrSessionInvalid
 		}
+		if st.RotatedAt != nil && now.Sub(*st.RotatedAt) < s.cfg.RefreshReuseGrace {
+			// Another tab of the same browser refreshed a moment ago; its
+			// response carries the successor cookie, so this request only
+			// has to retry (API.md §4.3).
+			return domain.ErrRefreshInProgress
+		}
 		if st.RotatedAt != nil {
 			// Commit the family revocation, then report the failure.
 			reused = &st

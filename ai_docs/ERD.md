@@ -335,7 +335,7 @@ erDiagram
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 | `deleted_at` | TIMESTAMPTZ | NULL | Soft delete (start of the erasure grace period) |
 
-**Indexes**: `idx_users_email` UNIQUE (`email`). Check `users_email_lower` keeps emails lower-cased.
+**Indexes**: `idx_users_email` UNIQUE (`email`). Auth lower-cases emails before storing them (Go `strings.ToLower`); there is no SQL `lower()` check, because its Unicode mapping depends on the database collation.
 
 ### 4.2 `auth.sessions`
 

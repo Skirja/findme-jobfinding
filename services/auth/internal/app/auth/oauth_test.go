@@ -106,6 +106,37 @@ func TestTC_AUTH_110_OAuthLinksVerifiedEmail(t *testing.T) {
 	}
 }
 
+// TC-AUTH-103, TC-AUTH-109: an OAuth sign-up whose provider email is not
+// verified gets the verification email like a registration.
+func TestTC_AUTH_103_OAuthUnverifiedSignUpGetsVerificationEmail(t *testing.T) {
+	h := newHarness(t)
+	h.google.Identities["c"] = auth.Identity{Subject: "g-9", Email: "new@gmail.com", EmailVerified: false}
+	state, binding := startOAuth(t, h, "", "", "true")
+	res, err := callback(h, t, state, binding, "c")
+	if err != nil || res.Session.User.EmailVerified {
+		t.Fatalf("res = %+v, %v", res, err)
+	}
+	m := h.mailer.Last(t)
+	if m.Template != auth.TemplateVerifyEmail || m.To != "new@gmail.com" {
+		t.Fatalf("mail = %+v", m)
+	}
+	if err := h.svc.VerifyEmail(t.Context(), authtest.TokenFromLink(t, m.Link)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Errors after the state was read carry the return path, so the login page
+// keeps the user's locale.
+func TestTC_AUTH_109_OAuthErrorKeepsNext(t *testing.T) {
+	h := newHarness(t)
+	state, binding := startOAuth(t, h, "", "/en/seeker", "")
+	_, err := h.svc.OAuthCallback(t.Context(), auth.OAuthCallbackInput{Provider: "google", State: state, Binding: binding, ProviderError: "access_denied"})
+	var oe *auth.OAuthError
+	if !errors.As(err, &oe) || oe.Code != "oauth_denied" || oe.Next != "/en/seeker" {
+		t.Fatalf("err = %+v", err)
+	}
+}
+
 func TestTC_AUTH_109_OAuthUnverifiedEmailNotLinked(t *testing.T) {
 	h := newHarness(t)
 	h.register(t, "budi@example.com", domain.RoleSeeker)

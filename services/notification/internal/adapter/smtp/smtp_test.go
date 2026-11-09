@@ -11,7 +11,7 @@ import (
 )
 
 // fakeSMTP accepts one message and returns its DATA.
-func fakeSMTP(t *testing.T) (port int, data <-chan string) {
+func fakeSMTP(t *testing.T, dropOnQuit bool) (port int, data <-chan string) {
 	t.Helper()
 	var lc net.ListenConfig
 	lis, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
@@ -53,7 +53,9 @@ func fakeSMTP(t *testing.T) (port int, data <-chan string) {
 				inData = true
 				w("354 go")
 			case cmd == "QUIT":
-				w("221 bye")
+				if !dropOnQuit {
+					w("221 bye")
+				}
 				return
 			default:
 				w("250 ok")
@@ -64,7 +66,7 @@ func fakeSMTP(t *testing.T) (port int, data <-chan string) {
 }
 
 func TestSend(t *testing.T) {
-	port, data := fakeSMTP(t)
+	port, data := fakeSMTP(t, false)
 	err := smtp.Sender{Host: "127.0.0.1", Port: port}.Send(t.Context(), grpctransport.Message{
 		From: "FINDME <no-reply@findme.test>", To: "budi@example.com", Subject: "Verifikasi email",
 		Text: "Klik https://findme.test/verify-email?token=abc", HTML: `<a href="https://findme.test/verify-email?token=abc">x</a>`,
@@ -77,5 +79,20 @@ func TestSend(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Fatalf("message lacks %q:\n%s", want, got)
 		}
+	}
+}
+
+// Once the server accepted the message, a connection dropped at QUIT is not a
+// delivery failure (a retry would send the email twice).
+func TestSendIgnoresQuitFailure(t *testing.T) {
+	port, data := fakeSMTP(t, true)
+	err := smtp.Sender{Host: "127.0.0.1", Port: port}.Send(t.Context(), grpctransport.Message{
+		From: "FINDME <no-reply@findme.test>", To: "budi@example.com", Subject: "x", Text: "t", HTML: "h",
+	})
+	if err != nil {
+		t.Fatalf("accepted message reported as failed: %v", err)
+	}
+	if got := <-data; !strings.Contains(got, "To: budi@example.com") {
+		t.Fatalf("data = %q", got)
 	}
 }

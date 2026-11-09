@@ -23,8 +23,9 @@ components:
       description: >-
         Plain password. The policy (FR-102: at least 8 characters with an uppercase
         letter, a digit and a symbol) is checked by the service and fails with
-        `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so longer values are
-        rejected.
+        `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so a value over 72
+        bytes in UTF-8 (possible below 72 characters) is `422 VALIDATION_FAILED` with
+        the field error `password` / `too_long`.
       minLength: 1
       maxLength: 72
 
@@ -166,6 +167,9 @@ components:
       name: provider
       in: path
       required: true
+      description: >-
+        `google` or `linkedin`. Checked by the service, not the schema, because these
+        are browser navigations: an unknown provider redirects to
+        `/login?error=oauth_invalid_request` instead of answering JSON.
       schema:
         type: string
-        enum: [google, linkedin]

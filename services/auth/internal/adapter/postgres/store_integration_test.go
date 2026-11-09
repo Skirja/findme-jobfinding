@@ -29,7 +29,7 @@ type pgEnv struct {
 	mailer *authtest.FakeMailer
 }
 
-func newPGEnv(t *testing.T) *pgEnv {
+func newPGEnv(t *testing.T, tweak ...func(*auth.Config)) *pgEnv {
 	t.Helper()
 	pg := testkit.StartPostgres(t)
 	ctx := context.Background()
@@ -43,9 +43,14 @@ func newPGEnv(t *testing.T) *pgEnv {
 	}
 	t.Cleanup(pool.Close)
 	e := &pgEnv{pool: pool, mailer: &authtest.FakeMailer{}}
-	e.svc = auth.New(auth.DefaultConfig("https://findme.test", "2026-11-01"), auth.Deps{
+	cfg := auth.DefaultConfig("https://findme.test", "2026-11-01")
+	for _, f := range tweak {
+		f(&cfg)
+	}
+	e.svc = auth.New(cfg, auth.Deps{
 		Store: postgres.NewStore(pool), Hasher: authtest.PlainHasher{}, Signer: authtest.FakeSigner{}, Mailer: e.mailer,
 		Revoker: &authtest.FakeRevoker{}, States: authtest.NewMemStates(time.Now), Clock: time.Now,
+		Background: func(f func()) { f() },
 	})
 	return e
 }
@@ -63,39 +68,48 @@ func register(t *testing.T, e *pgEnv, email string) auth.Session {
 }
 
 // TC-AUTH-107: concurrent refreshes of the same token: exactly one wins
-// (row lock), the losers see a consumed token.
+// (row lock); the losers get ErrRefreshInProgress and the winner's session
+// stays valid (no family revocation for a same-browser race).
 func TestTC_AUTH_107_ConcurrentRefresh(t *testing.T) {
 	e := newPGEnv(t)
 	s := register(t, e, "budi@example.com")
 	const n = 8
 	var wg sync.WaitGroup
-	results := make(chan error, n)
+	type result struct {
+		s   auth.Session
+		err error
+	}
+	results := make(chan result, n)
 	for range n {
 		wg.Go(func() {
-			_, err := e.svc.Refresh(context.Background(), auth.RefreshInput{Token: s.RefreshToken})
-			results <- err
+			sess, err := e.svc.Refresh(context.Background(), auth.RefreshInput{Token: s.RefreshToken})
+			results <- result{sess, err}
 		})
 	}
 	wg.Wait()
 	close(results)
-	ok := 0
-	for err := range results {
+	var winners []auth.Session
+	for r := range results {
 		switch {
-		case err == nil:
-			ok++
-		case !errors.Is(err, domain.ErrSessionInvalid):
-			t.Fatalf("unexpected error: %v", err)
+		case r.err == nil:
+			winners = append(winners, r.s)
+		case !errors.Is(r.err, domain.ErrRefreshInProgress):
+			t.Fatalf("unexpected error: %v", r.err)
 		}
 	}
-	if ok != 1 {
-		t.Fatalf("%d refreshes succeeded, want exactly 1", ok)
+	if len(winners) != 1 {
+		t.Fatalf("%d refreshes succeeded, want exactly 1", len(winners))
+	}
+	if _, err := e.svc.Refresh(t.Context(), auth.RefreshInput{Token: winners[0].RefreshToken}); err != nil {
+		t.Fatalf("the winner's session must survive the race: %v", err)
 	}
 }
 
 // TC-AUTH-101, TC-AUTH-107: the store enforces unique emails, persists the
 // session family and writes schema-valid events to the outbox.
 func TestStoreRoundTrip(t *testing.T) {
-	e := newPGEnv(t)
+	// No grace: the immediate replay below is reuse.
+	e := newPGEnv(t, func(c *auth.Config) { c.RefreshReuseGrace = 0 })
 	s := register(t, e, "Budi@Example.com")
 	if _, err := e.svc.Register(t.Context(), auth.RegisterInput{
 		Email: "budi@example.com", Password: "SecurePass123!", Role: domain.RoleSeeker, FullName: "x", AgeConfirmed: true, TermsAccepted: true,

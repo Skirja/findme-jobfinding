@@ -18,8 +18,7 @@ CREATE TABLE users (
     last_login_at     timestamptz,
     created_at        timestamptz  NOT NULL DEFAULT now(),
     updated_at        timestamptz  NOT NULL DEFAULT now(),
-    deleted_at        timestamptz,
-    CONSTRAINT users_email_lower CHECK (email = lower(email))
+    deleted_at        timestamptz
 );
 
 CREATE UNIQUE INDEX idx_users_email ON users (email);

@@ -19,9 +19,12 @@ const (
 	OAuthAgeConfirmNeeded = "age_confirmation_required"
 )
 
-// OAuthError is an OAuth failure; Code goes to the login page.
+// OAuthError is an OAuth failure; Code goes to the login page. Next is the
+// requested return path when the state was read, so the login page keeps
+// the user's locale.
 type OAuthError struct {
 	Code string
+	Next string
 	Err  error
 }
 
@@ -118,6 +121,15 @@ func (s *Service) OAuthCallback(ctx context.Context, in OAuthCallbackInput) (OAu
 	if err != nil {
 		return OAuthResult{}, err
 	}
+	res, err := s.finishOAuth(ctx, in, st)
+	var oe *OAuthError
+	if errors.As(err, &oe) {
+		oe.Next = st.Next
+	}
+	return res, err
+}
+
+func (s *Service) finishOAuth(ctx context.Context, in OAuthCallbackInput, st OAuthState) (OAuthResult, error) {
 	if in.ProviderError != "" {
 		if in.ProviderError == "access_denied" {
 			return OAuthResult{}, oauthErr(OAuthDenied, nil)
@@ -136,9 +148,12 @@ func (s *Service) OAuthCallback(ctx context.Context, in OAuthCallbackInput) (OAu
 		return OAuthResult{}, oauthErr(OAuthProviderError, errors.New("identity without subject or email"))
 	}
 	now := s.now()
-	var sess Session
+	var (
+		sess        Session
+		verifyToken string
+	)
 	err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-		u, err := s.oauthUser(ctx, tx, in.Provider, st, id, in.IP)
+		u, err := s.oauthUser(ctx, tx, in.Provider, st, id, in.IP, &verifyToken)
 		if err != nil {
 			return err
 		}
@@ -154,6 +169,9 @@ func (s *Service) OAuthCallback(ctx context.Context, in OAuthCallbackInput) (OAu
 	})
 	if err != nil {
 		return OAuthResult{}, err
+	}
+	if verifyToken != "" {
+		s.sendVerification(ctx, sess.User, verifyToken, in.Locale)
 	}
 	return OAuthResult{Next: st.Next, Session: sess}, nil
 }
@@ -181,7 +199,9 @@ func (s *Service) takeState(ctx context.Context, in OAuthCallbackInput) (OAuthSt
 // oauthUser resolves the account of a provider identity: by the linked
 // identity, else by a provider-verified email (linking it), else a new
 // account. An unverified provider email never takes over an account.
-func (s *Service) oauthUser(ctx context.Context, tx Tx, provider string, st OAuthState, id Identity, ip string) (domain.User, error) {
+// A new account whose provider email is not verified gets a verification
+// token in verifyToken, mailed after the commit like at registration.
+func (s *Service) oauthUser(ctx context.Context, tx Tx, provider string, st OAuthState, id Identity, ip string, verifyToken *string) (domain.User, error) {
 	now := s.now()
 	userID, err := tx.OAuthUser(ctx, provider, id.Subject)
 	if err == nil {
@@ -213,6 +233,11 @@ func (s *Service) oauthUser(ctx context.Context, tx Tx, provider string, st OAut
 		}
 		if err := userRegistered(ctx, tx, u, id.Name); err != nil {
 			return domain.User{}, err
+		}
+		if !u.EmailVerified {
+			if *verifyToken, err = s.newOneTimeToken(ctx, tx, TokenVerification, u.ID, now); err != nil {
+				return domain.User{}, err
+			}
 		}
 	default:
 		return domain.User{}, err

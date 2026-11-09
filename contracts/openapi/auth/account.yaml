@@ -4,6 +4,10 @@ paths:
   register:
     post:
       operationId: register
+      x-rate-limit:
+        per: ip
+        limit: 10
+        window: 60
       tags: [auth]
       summary: Register with email and password
       description: >-
@@ -70,6 +74,10 @@ paths:
   login:
     post:
       operationId: login
+      x-rate-limit:
+        per: ip
+        limit: 10
+        window: 60
       tags: [auth]
       summary: Log in with email and password
       description: >-
@@ -128,8 +136,11 @@ paths:
       description: >-
         Consumes the refresh cookie and issues its successor in the same session in
         one transaction (FR-107). Presenting an already-rotated token revokes the
-        whole session and clears the cookie. A missing, unknown, expired or revoked
-        token is `401 UNAUTHORIZED` with the cookie cleared.
+        whole session and clears the cookie, except within 10 s of its rotation: that
+        is a concurrent refresh of the same browser (another tab), answered with `409
+        REFRESH_IN_PROGRESS` and no cookie change, so the client retries with the
+        successor cookie. A missing, unknown, expired or revoked token is `401
+        UNAUTHORIZED` with the cookie cleared.
       security: []
       parameters:
         - $ref: './schemas.yaml#/components/parameters/RefreshCookie'
@@ -161,6 +172,14 @@ paths:
           headers:
             Set-Cookie:
               $ref: './schemas.yaml#/components/headers/ClearRefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+        '409':
+          description: >-
+            `REFRESH_IN_PROGRESS`: the token was rotated by a concurrent refresh less
+            than 10 s ago. The cookie is left as it is; retry shortly.
           content:
             application/json:
               schema:
