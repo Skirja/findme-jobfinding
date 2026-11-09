@@ -1,0 +1,186 @@
+package profile
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/outbox"
+	"github.com/Skirja/findme-jobfinding/services/user/internal/domain"
+)
+
+// SubjectSkillProfileUpdated is published whenever the skills of a profile
+// or their verification change (API.md §14).
+const SubjectSkillProfileUpdated = "findme.user.skill_profile_updated.v1"
+
+// Config holds the limits of the use cases.
+type Config struct {
+	// MaxItems caps each list on a profile (educations, experiences,
+	// skills, resumes, portfolios).
+	MaxItems int
+	// MaxVideoCvs caps the video CVs of a profile.
+	MaxVideoCvs int
+	// UploadTTL is how long a presigned upload and its ticket live.
+	UploadTTL time.Duration
+	// ParseLease is how long a claimed resume parse is owned by a worker
+	// before another worker may retry it.
+	ParseLease time.Duration
+}
+
+// DefaultConfig returns the limits recorded in API.md §5.
+func DefaultConfig() Config {
+	return Config{MaxItems: 50, MaxVideoCvs: 5, UploadTTL: 10 * time.Minute, ParseLease: 2 * time.Minute}
+}
+
+// Deps are the ports of the service.
+type Deps struct {
+	Store   Store
+	Objects ObjectStore
+	Tickets TicketStore
+	Parser  ResumeParser
+	Clock   func() time.Time
+	Logger  *slog.Logger
+	// Kick wakes the resume parse worker after a resume is queued.
+	Kick func()
+}
+
+// Service implements the profile use cases.
+type Service struct {
+	cfg Config
+	d   Deps
+}
+
+// New builds the service.
+func New(cfg Config, d Deps) *Service {
+	if d.Clock == nil {
+		d.Clock = time.Now
+	}
+	if d.Logger == nil {
+		d.Logger = slog.New(slog.DiscardHandler)
+	}
+	if d.Kick == nil {
+		d.Kick = func() {}
+	}
+	return &Service{cfg: cfg, d: d}
+}
+
+// Actor is the caller, from the verified access token.
+type Actor struct {
+	UserID uuid.UUID
+	Role   domain.Role
+}
+
+func (s *Service) now() time.Time { return s.d.Clock().UTC() }
+
+func newID() uuid.UUID { return uuid.Must(uuid.NewV7()) }
+
+// Role sets of the endpoints (API.md §5, TDD §5.2).
+var (
+	profileOwners  = []domain.Role{domain.RoleSeeker, domain.RoleEmployer, domain.RoleCampus}
+	seekerOnly     = []domain.Role{domain.RoleSeeker}
+	profileReaders = []domain.Role{domain.RoleEmployer, domain.RoleCampus, domain.RoleAdmin}
+)
+
+func allow(a Actor, roles []domain.Role) error {
+	if !slices.Contains(roles, a.Role) {
+		return domain.ErrRoleNotAllowed
+	}
+	return nil
+}
+
+// profileErr turns a missing own profile into ErrProfileNotFound.
+func profileErr(err error) error {
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.ErrProfileNotFound
+	}
+	return err
+}
+
+// mutate runs fn in a transaction on the caller's locked profile, then
+// recomputes the completeness. Roles limit who may call it.
+func (s *Service) mutate(ctx context.Context, a Actor, roles []domain.Role, fn func(ctx context.Context, tx Tx, p *domain.Profile) error) error {
+	if err := allow(a, roles); err != nil {
+		return err
+	}
+	return s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		p, err := tx.LockProfile(ctx, a.UserID)
+		if err != nil {
+			return profileErr(err)
+		}
+		if err := fn(ctx, tx, &p); err != nil {
+			return err
+		}
+		return s.refreshCompleteness(ctx, tx, &p)
+	})
+}
+
+// read runs fn in a transaction on the caller's profile.
+func (s *Service) read(ctx context.Context, a Actor, roles []domain.Role, fn func(ctx context.Context, tx Tx, p domain.Profile) error) error {
+	if err := allow(a, roles); err != nil {
+		return err
+	}
+	return s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		p, err := tx.ProfileByUserID(ctx, a.UserID)
+		if err != nil {
+			return profileErr(err)
+		}
+		return fn(ctx, tx, p)
+	})
+}
+
+func (s *Service) refreshCompleteness(ctx context.Context, tx Tx, p *domain.Profile) error {
+	c, err := tx.Counts(ctx, p.ID)
+	if err != nil {
+		return err
+	}
+	score := domain.Completeness(*p, c)
+	if score == p.Completeness {
+		return nil
+	}
+	p.Completeness = score
+	return tx.SetCompleteness(ctx, p.ID, score)
+}
+
+// checkCap fails with ErrLimitReached when a list is full.
+func checkCap(n, limit int) error {
+	if n >= limit {
+		return domain.ErrLimitReached
+	}
+	return nil
+}
+
+// skillProfileUpdated bumps the profile version and publishes the full
+// skill set (findme.user.skill_profile_updated.v1).
+func (s *Service) skillProfileUpdated(ctx context.Context, tx Tx, p *domain.Profile) error {
+	version, err := tx.BumpProfileVersion(ctx, p.ID, s.now())
+	if err != nil {
+		return err
+	}
+	p.ProfileVersion = version
+	all, verified, err := tx.SkillSet(ctx, p.ID)
+	if err != nil {
+		return err
+	}
+	return tx.AddEvent(ctx, outbox.Event{
+		Subject:       SubjectSkillProfileUpdated,
+		AggregateType: "user",
+		AggregateID:   p.UserID,
+		Data: map[string]any{
+			"user_id":            p.UserID,
+			"profile_version":    version,
+			"skill_ids":          nonNil(all),
+			"verified_skill_ids": nonNil(verified),
+		},
+	})
+}
+
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}

@@ -8,19 +8,30 @@ package main
 import (
 	"context"
 	"os"
+	"sync"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go/jetstream"
 
+	userv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/user/v1"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	kitconfig "github.com/Skirja/findme-jobfinding/packages/go-kit/config"
-	"github.com/Skirja/findme-jobfinding/packages/go-kit/grpcx"
-	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/natsx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/pgtx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/s3x"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
 
+	"github.com/Skirja/findme-jobfinding/services/user/internal/adapter/parser"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/adapter/postgres"
+	userredis "github.com/Skirja/findme-jobfinding/services/user/internal/adapter/redis"
+	s3adapter "github.com/Skirja/findme-jobfinding/services/user/internal/adapter/s3"
+	"github.com/Skirja/findme-jobfinding/services/user/internal/app/profile"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/config"
+	eventstransport "github.com/Skirja/findme-jobfinding/services/user/internal/transport/events"
+	grpctransport "github.com/Skirja/findme-jobfinding/services/user/internal/transport/grpc"
 	httptransport "github.com/Skirja/findme-jobfinding/services/user/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/transport/http/gen"
 	"github.com/Skirja/findme-jobfinding/services/user/migrations"
@@ -52,7 +63,11 @@ func streamConfig() *jetstream.StreamConfig {
 
 // grpcAllowlist maps each provided RPC to the services allowed to call it
 // (TDD §4.2). Slices add entries when they implement an RPC.
-var grpcAllowlist = grpcx.Allowlist{}
+var grpcAllowlist = grpctransport.Allowlist
+
+// parseInterval is how often the resume parse worker looks for pending
+// resumes it was not kicked for (another replica, an expired lease).
+const parseInterval = 30 * time.Second
 
 func serve(ctx context.Context) error {
 	cfg, err := config.Load()
@@ -63,6 +78,26 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	objects := s3adapter.Objects{Client: s3x.New(s3x.Config{
+		Endpoint: cfg.S3Endpoint, PublicEndpoint: cfg.S3PublicEndpoint, Region: cfg.S3Region,
+		AccessKeyID: cfg.S3AccessKeyID, SecretAccessKey: cfg.S3SecretAccessKey,
+	})}
+	kicker := profile.NewKicker()
+	var (
+		once  sync.Once
+		svc   *profile.Service
+		store *postgres.Store
+	)
+	build := func(d *service.Deps) *profile.Service {
+		once.Do(func() {
+			store = postgres.NewStore(d.Pool)
+			svc = profile.New(profile.DefaultConfig(), profile.Deps{
+				Store: store, Objects: objects, Tickets: userredis.Tickets{Client: d.Redis}, Parser: parser.New(),
+				Logger: d.Logger, Kick: kicker.Kick,
+			})
+		})
+		return svc
+	}
 	return service.Run(ctx, service.Spec{
 		Name:        config.Name,
 		LogLevel:    cfg.LogLevel,
@@ -70,8 +105,16 @@ func serve(ctx context.Context) error {
 		DatabaseURL: cfg.DatabaseURL,
 		RedisURL:    cfg.RedisURL,
 		OpenAPI:     gen.GetSpec,
-		MountAPI:    mountAPI,
-		Events:      func(p *pgxpool.Pool) service.EventStore { return postgres.NewEventStore(p) },
+		MountAPI: func(api chi.Router, d *service.Deps) error {
+			marks := authjwt.RedisRevocations{Client: d.Redis}
+			return httptransport.Mount(api, httptransport.Options{
+				Service:  build(d),
+				Verifier: authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
+				Limiter:  ratelimit.NewRedis(d.Redis, "user"),
+				Logger:   d.Logger,
+			})
+		},
+		Events: func(p *pgxpool.Pool) service.EventStore { return postgres.NewEventStore(p) },
 		NATS: &service.NATSSpec{
 			URL:      cfg.NATSURL,
 			Password: cfg.NATSPassword,
@@ -79,19 +122,17 @@ func serve(ctx context.Context) error {
 			Consumes: true,
 		},
 		GRPC: &service.GRPCSpec{Port: cfg.GRPCPort, CallerTokens: callers, Allowlist: grpcAllowlist},
+		Setup: func(_ context.Context, d *service.Deps) error {
+			s := build(d)
+			userv1.RegisterProfileServiceServer(d.GRPC, grpctransport.NewServer(s))
+			c, err := natsx.NewConsumer(d.JS, eventstransport.UserRegisteredConsumer, pgtx.Pool{DB: d.Pool}, d.Events,
+				eventstransport.UserRegisteredHandler(s, store), d.Logger)
+			if err != nil {
+				return err
+			}
+			d.Group.Go(c.Start)
+			d.Group.Go(func(ctx context.Context) error { return profile.RunParser(ctx, s, kicker, parseInterval) })
+			return nil
+		},
 	})
-}
-
-// mountAPI registers the generated strict server under /api/v1.
-func mountAPI(api chi.Router, _ *service.Deps) error {
-	strict := gen.NewStrictHandlerWithOptions(&httptransport.Server{}, nil, gen.StrictHTTPServerOptions{
-		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
-		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
-	})
-	gen.HandlerWithOptions(strict, gen.ChiServerOptions{
-		BaseURL:          "/api/v1",
-		BaseRouter:       api,
-		ErrorHandlerFunc: httpx.RequestErrorHandler,
-	})
-	return nil
 }

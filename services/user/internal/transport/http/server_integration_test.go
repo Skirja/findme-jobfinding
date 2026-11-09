@@ -62,6 +62,12 @@ func (s *stackEnv) user(t *testing.T, role domain.Role, name string) (uuid.UUID,
 	return id, s.token(t, id.String(), string(role))
 }
 
+func (r response) code() string {
+	e, _ := r.Body["error"].(map[string]any)
+	s, _ := e["code"].(string)
+	return s
+}
+
 func want(t *testing.T, r response, status int, code string) {
 	t.Helper()
 	if r.Status != status || (code != "" && r.code() != code) {

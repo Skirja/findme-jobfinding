@@ -85,12 +85,6 @@ type response struct {
 	Header http.Header
 }
 
-func (r response) code() string {
-	e, _ := r.Body["error"].(map[string]any)
-	s, _ := e["code"].(string)
-	return s
-}
-
 func (r response) fieldCodes() map[string]string {
 	out := map[string]string{}
 	errs, _ := r.Body["errors"].([]any)

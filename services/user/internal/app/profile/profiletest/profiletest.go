@@ -7,10 +7,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"maps"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/Skirja/findme-jobfinding/services/user/internal/app/profile"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/domain"
@@ -138,31 +139,21 @@ func NewTickets() *Tickets { return &Tickets{m: map[string]profile.Ticket{}} }
 func (s *Tickets) Put(_ context.Context, t profile.Ticket, _ time.Duration) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.m[t.Key] = t
+	s.m[t.UserID.String()+":"+t.Key] = t
 	return nil
 }
 
 // Take implements profile.TicketStore.
-func (s *Tickets) Take(_ context.Context, key string) (profile.Ticket, error) {
+func (s *Tickets) Take(_ context.Context, userID uuid.UUID, key string) (profile.Ticket, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	t, ok := s.m[key]
+	k := userID.String() + ":" + key
+	t, ok := s.m[k]
 	if !ok {
 		return profile.Ticket{}, domain.ErrUploadNotFound
 	}
-	delete(s.m, key)
+	delete(s.m, k)
 	return t, nil
-}
-
-// Keys lists the outstanding tickets.
-func (s *Tickets) Keys() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var out []string
-	for k := range maps.Keys(s.m) {
-		out = append(out, k)
-	}
-	return out
 }
 
 // Parser is a profile.ResumeParser that returns Result, or Err when set.

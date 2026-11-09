@@ -15,7 +15,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/user/v1"
+	userv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/user/v1"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/natsx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/testkit"
@@ -62,7 +62,7 @@ func (e *env) deliver(t *testing.T, data string) error {
 	t.Helper()
 	h := eventstransport.UserRegisteredHandler(e.svc, e.store)
 	return pgx.BeginFunc(t.Context(), e.pool, func(tx pgx.Tx) error {
-		return h(t.Context(), tx, natsx.Event{ID: uuid.NewString(), Type: "findme.user.registered.v1", Data: []byte(data)})
+		return h(t.Context(), tx, natsx.Event{ID: uuid.New(), Type: "findme.user.registered.v1", Data: []byte(data)})
 	})
 }
 

@@ -38,22 +38,13 @@ type env struct {
 	kicks   int
 }
 
-// pgOnce shares one Postgres container per test binary; each test gets
-// fresh users, so tests stay independent.
-var (
-	pgOnce sync.Once
-	pgDSN  string
-)
-
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	pgOnce.Do(func() {
-		pg := testkit.StartPostgres(t)
-		pgDSN = pg.ServiceURL(config.Name)
-		if err := service.Migrate(context.Background(), pgDSN, config.Schema, migrations.FS, "up", io.Discard); err != nil {
-			t.Fatal(err)
-		}
-	})
+	pg := testkit.StartPostgres(t)
+	pgDSN := pg.ServiceURL(config.Name)
+	if err := service.Migrate(context.Background(), pgDSN, config.Schema, migrations.FS, "up", io.Discard); err != nil {
+		t.Fatal(err)
+	}
 	pool, err := pgxpool.New(context.Background(), pgDSN)
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +59,9 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-func actor(id uuid.UUID, role domain.Role) profile.Actor { return profile.Actor{UserID: id, Role: role} }
+func actor(id uuid.UUID, role domain.Role) profile.Actor {
+	return profile.Actor{UserID: id, Role: role}
+}
 
 // register creates the profile the way the findme.user.registered.v1
 // consumer does.
@@ -709,4 +702,27 @@ func TestTC_USER_212_PublicProfile(t *testing.T) {
 	}
 	_, err = e.svc.ProfileForService(ctx, emp.UserID)
 	mustErr(t, err, domain.ErrNotFound)
+}
+
+// The S2 migration has a working Down section: up, down to the F2
+// baseline, and up again.
+func TestUserProfileMigrationDownUp(t *testing.T) {
+	pg := testkit.StartPostgres(t)
+	dsn := pg.ServiceURL(config.Name)
+	ctx := context.Background()
+	for _, step := range []string{"up", "down", "up"} {
+		if err := service.Migrate(ctx, dsn, config.Schema, migrations.FS, step, io.Discard); err != nil {
+			t.Fatalf("migrate %s: %v", step, err)
+		}
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'user_profile' AND table_name IN
+		('profiles','educations','experiences','skills','user_skills','resumes','portfolios','video_cvs')`).Scan(&n); err != nil || n != 8 {
+		t.Fatalf("tables after down/up = %d %v", n, err)
+	}
 }
