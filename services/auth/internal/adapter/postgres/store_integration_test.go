@@ -44,6 +44,7 @@ func newPGEnv(t *testing.T, tweak ...func(*auth.Config)) *pgEnv {
 	t.Cleanup(pool.Close)
 	e := &pgEnv{pool: pool, mailer: &authtest.FakeMailer{}}
 	cfg := auth.DefaultConfig("https://findme.test", "2026-11-01")
+	cfg.MailRetryDelay = 0
 	for _, f := range tweak {
 		f(&cfg)
 	}

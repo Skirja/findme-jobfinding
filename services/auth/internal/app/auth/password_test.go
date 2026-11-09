@@ -82,7 +82,7 @@ func TestTC_AUTH_111_ForgotPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := h.mailer.Last(t)
-	if m.Template != auth.TemplateResetPassword || m.To != "budi@example.com" || !strings.HasPrefix(m.Link, "https://findme.test/reset-password?token=") {
+	if m.Template != auth.TemplateResetPassword || m.To != "budi@example.com" || !strings.HasPrefix(m.Link, "https://findme.test/en/reset-password?token=") {
 		t.Fatalf("mail = %+v", m)
 	}
 	toks := h.store.Snapshot().Tokens[auth.TokenReset]

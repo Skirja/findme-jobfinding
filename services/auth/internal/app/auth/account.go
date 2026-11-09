@@ -168,14 +168,44 @@ func (s *Service) CreateAdmin(ctx context.Context, email, password string) (doma
 func (s *Service) sendVerification(ctx context.Context, u domain.User, token, locale string) {
 	s.send(ctx, Email{
 		Template: TemplateVerifyEmail, To: u.Email, UserID: u.ID, Locale: locale,
-		Link: s.cfg.WebOrigin + "/verify-email?token=" + token, IdempotencyKey: "verify:" + HashToken(token),
+		Link: s.webLink(locale, "/verify-email?token="+token), IdempotencyKey: "verify:" + HashToken(token),
 	})
 }
 
-func (s *Service) send(ctx context.Context, e Email) {
-	if err := s.d.Mailer.Send(ctx, e); err != nil {
-		s.d.Logger.ErrorContext(ctx, "send transactional email", "template", e.Template, "user_id", e.UserID.String(), "error", err.Error())
+// webLink is an absolute link to a web page in the email's locale (`/en`
+// prefix for English, none for Indonesian).
+func (s *Service) webLink(locale, path string) string {
+	if locale == "en" {
+		path = "/en" + path
 	}
+	return s.cfg.WebOrigin + path
+}
+
+// mailAttempts is how many times a transactional email is tried; the
+// idempotency key makes a retry safe if an earlier try was delivered.
+const mailAttempts = 3
+
+// send delivers e in the background, after the response: the request does
+// not wait for Notification (whose SMTP latency would also reveal whether
+// an account exists) and a slow or failed try is retried instead of being
+// lost.
+func (s *Service) send(ctx context.Context, e Email) {
+	bg := context.WithoutCancel(ctx)
+	s.d.Background(func() {
+		var err error
+		for attempt := range mailAttempts {
+			if attempt > 0 {
+				time.Sleep(time.Duration(attempt) * s.cfg.MailRetryDelay)
+			}
+			sendCtx, cancel := context.WithTimeout(bg, 15*time.Second)
+			err = s.d.Mailer.Send(sendCtx, e)
+			cancel()
+			if err == nil {
+				return
+			}
+		}
+		s.d.Logger.ErrorContext(bg, "send transactional email", "template", e.Template, "user_id", e.UserID.String(), "attempts", mailAttempts, "error", err.Error())
+	})
 }
 
 // newOneTimeToken invalidates the user's earlier tokens of kind and stores a

@@ -35,6 +35,7 @@ func newHarness(t *testing.T) *harness {
 	}
 	t.Cleanup(func() { clockNow = time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC) })
 	h.cfg = auth.DefaultConfig("https://findme.test", "2026-11-01")
+	h.cfg.MailRetryDelay = 0
 	h.svc = auth.New(h.cfg, auth.Deps{
 		Store:     h.store,
 		Hasher:    authtest.PlainHasher{},

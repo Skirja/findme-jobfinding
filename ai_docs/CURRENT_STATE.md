@@ -130,6 +130,11 @@
 - **Provider OAuth:** di kontrak berupa string (bukan enum), jadi provider tidak dikenal di-redirect.
 - **Redirect OAuth:** prefix `/en` kalau `next` berada di bawah `/en`, atau kalau `next` kosong dan Accept-Language en.
 - One-time link hanya lewat gRPC `SendTransactionalEmail`, tidak pernah lewat NATS.
+- **Pengiriman email Auth:**
+  - selalu di background dengan 3 percobaan (`Config.MailRetryDelay`; di tes diset 0);
+  - bahasa email dan link mengikuti `Accept-Language` (`id` atau `en`), dengan link `/en/...` untuk en;
+  - halaman web mengirim locale UI lewat `mailLocaleHeaders()`.
+- Host SMTP dev adalah `127.0.0.1`, bukan `localhost`: `::1` lewat port proxy Docker kadang timeout.
 
 ### Gateway (Traefik)
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.

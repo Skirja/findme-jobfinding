@@ -175,6 +175,16 @@ Kode final belum direview ulang. Verifikasi setelah perbaikan: gen bersih, lint/
 - Dugaan retry loop 401 tidak terbukti: log Auth hanya mencatat 7 refresh dengan status 401.
 - Verifikasi: lint, typecheck, unit 90/90, Playwright 62/62 (termasuk `ui/auth-pages.e2e.ts` yang baru), email verifikasi dan reset berbahasa Indonesia di Mailpit, form ganti password terkosongkan (dicek di browser).
 
+## Re-review browser (Opus low)
+- Bagian A (11 perbaikan) dan bagian B (journey) lulus semua.
+- Dua temuan baru, sudah diperbaiki:
+  1. **Email verifikasi sekali hilang.**
+     - Penyebab (dari log): SMTP ke `localhost:1025` yang di-resolve ke `::1` timeout saat HELO, lalu Auth menyerah setelah batas waktu gRPC 2 detik.
+     - Perbaikan: semua email Auth dikirim di background dengan 3 percobaan (timeout 15 detik per percobaan, jeda `MailRetryDelay`), dan host SMTP dev diganti ke `127.0.0.1`.
+  2. **Link di email English membuka UI Indonesia.** Perbaikan: link sekarang memakai prefix `/en`.
+- Asersi tes `TestTC_AUTH_111_ForgotPassword` ikut diubah karena perilaku link berubah. Perubahan perilaku ini dicatat di API.md.
+- Verifikasi: auth 90 tes dan integrasi postgres lulus; notification lulus; Playwright 62/62; cek langsung email id/en (subjek dan link sesuai locale).
+
 ## Batasan saat ini
 
 **Kunci dan konfigurasi**

@@ -581,6 +581,8 @@ Response `200`:
 
 An unknown, expired (24 hours) or used token is `422 TOKEN_INVALID`.
 
+Transactional emails are sent after the response and retried up to 3 times (the idempotency key makes a retry safe). Their language and their links follow the request's `Accept-Language` (`id` or `en`); English links point to `/en/verify-email` and `/en/reset-password`.
+
 Response `200`:
 
 ```json

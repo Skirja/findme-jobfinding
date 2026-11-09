@@ -69,6 +69,7 @@ func newEnv(t *testing.T, tweak ...func(*auth.Config)) *env {
 		keys:    ks,
 	}
 	cfg := auth.DefaultConfig("https://findme.test", "2026-11-01")
+	cfg.MailRetryDelay = 0
 	for _, f := range tweak {
 		f(&cfg)
 	}

@@ -32,6 +32,9 @@ type Config struct {
 	// token counts as a concurrent refresh of the same browser (another tab)
 	// instead of reuse: it is refused without revoking the session.
 	RefreshReuseGrace time.Duration
+	// MailRetryDelay is the base delay between tries of a transactional
+	// email (1x, then 2x).
+	MailRetryDelay time.Duration
 	// WebOrigin is the public origin of the web app, used in email links.
 	WebOrigin string
 	// TermsVersion is the version of the terms the user accepts.
@@ -47,6 +50,7 @@ func DefaultConfig(webOrigin, termsVersion string) Config {
 		ResetTTL:          30 * time.Minute,
 		OAuthStateTTL:     300 * time.Second,
 		RefreshReuseGrace: 10 * time.Second,
+		MailRetryDelay:    2 * time.Second,
 		WebOrigin:         strings.TrimRight(webOrigin, "/"),
 		TermsVersion:      termsVersion,
 	}

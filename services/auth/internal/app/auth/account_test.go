@@ -225,3 +225,36 @@ func (h *harness) setStatus(t *testing.T, email string, st domain.Status) {
 	}
 	t.Fatalf("no user %s", email)
 }
+
+// TC-AUTH-103: a failed send is retried, so a transient Notification or SMTP
+// error does not lose the verification email; after the last try it is
+// logged and the account stays (resend is available).
+func TestTC_AUTH_103_VerificationEmailRetried(t *testing.T) {
+	h := newHarness(t)
+	h.mailer.FailTimes = 2
+	h.register(t, "retry@example.com", domain.RoleSeeker)
+	if h.mailer.Count() != 1 || h.mailer.Attempts() != 3 {
+		t.Fatalf("sent=%d attempts=%d, want the third try to deliver", h.mailer.Count(), h.mailer.Attempts())
+	}
+}
+
+// TC-AUTH-103, TC-AUTH-111: email links open the web in the email's locale.
+func TestTC_AUTH_103_EmailLinksFollowLocale(t *testing.T) {
+	h := newHarness(t)
+	in := validRegister("en@example.com", domain.RoleSeeker)
+	in.Locale = "en"
+	if _, err := h.svc.Register(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	if l := h.mailer.Last(t).Link; !strings.HasPrefix(l, "https://findme.test/en/verify-email?token=") {
+		t.Fatalf("en verify link = %q", l)
+	}
+	_ = h.svc.ForgotPassword(t.Context(), "en@example.com", "en")
+	if l := h.mailer.Last(t).Link; !strings.HasPrefix(l, "https://findme.test/en/reset-password?token=") {
+		t.Fatalf("en reset link = %q", l)
+	}
+	_ = h.svc.ForgotPassword(t.Context(), "en@example.com", "id")
+	if l := h.mailer.Last(t).Link; !strings.HasPrefix(l, "https://findme.test/reset-password?token=") {
+		t.Fatalf("id reset link = %q", l)
+	}
+}

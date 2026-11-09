@@ -299,17 +299,32 @@ type FakeMailer struct {
 	mu   sync.Mutex
 	sent []auth.Email
 	Err  error
+	// FailTimes makes the next n sends fail.
+	FailTimes int
+	attempts  int
 }
 
 // Send implements auth.Mailer.
 func (m *FakeMailer) Send(_ context.Context, e auth.Email) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.attempts++
 	if m.Err != nil {
 		return m.Err
 	}
+	if m.FailTimes > 0 {
+		m.FailTimes--
+		return errors.New("transient mail failure")
+	}
 	m.sent = append(m.sent, e)
 	return nil
+}
+
+// Attempts is the number of Send calls, failed or not.
+func (m *FakeMailer) Attempts() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.attempts
 }
 
 // Last returns the latest email.

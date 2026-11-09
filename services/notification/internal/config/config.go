@@ -23,7 +23,7 @@ type Config struct {
 	LogLevel         string   `env:"FINDME_LOG_LEVEL" default:"info"`
 
 	// SMTPHost and SMTPPort reach the dev mail server (Mailpit).
-	SMTPHost string `env:"FINDME_NOTIFICATION_SMTP_HOST" default:"localhost"`
+	SMTPHost string `env:"FINDME_NOTIFICATION_SMTP_HOST" default:"127.0.0.1"`
 	SMTPPort int    `env:"FINDME_NOTIFICATION_SMTP_PORT" default:"1025"`
 	// EmailFrom is the sender of every email.
 	EmailFrom string `env:"FINDME_NOTIFICATION_EMAIL_FROM" default:"FINDME <no-reply@findme.local>"`
