@@ -567,6 +567,9 @@ services:
       FINDME_NATS_URL: nats://nats:4222
       FINDME_NATS_NOTIFICATION_PASSWORD: ${FINDME_NATS_NOTIFICATION_PASSWORD:-nats_notification_dev}
       FINDME_NOTIFICATION_GRPC_CALLER_TOKENS: ${FINDME_NOTIFICATION_GRPC_CALLER_TOKENS:-auth:dev-auth-service-token,job:dev-job-service-token}
+      FINDME_NOTIFICATION_SMTP_HOST: mailpit
+      FINDME_NOTIFICATION_SMTP_PORT: "1025"
+      FINDME_NOTIFICATION_EMAIL_FROM: ${FINDME_NOTIFICATION_EMAIL_FROM:-FINDME <no-reply@findme.local>}
     ports: ["8008:8008"]
     expose: ["9008"]
     depends_on:

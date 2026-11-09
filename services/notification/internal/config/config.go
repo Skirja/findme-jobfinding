@@ -21,6 +21,12 @@ type Config struct {
 	// GRPCCallerTokens is a list of caller:token pairs (TDD §4.2).
 	GRPCCallerTokens []string `env:"FINDME_NOTIFICATION_GRPC_CALLER_TOKENS"`
 	LogLevel         string   `env:"FINDME_LOG_LEVEL" default:"info"`
+
+	// SMTPHost and SMTPPort reach the dev mail server (Mailpit).
+	SMTPHost string `env:"FINDME_NOTIFICATION_SMTP_HOST" default:"localhost"`
+	SMTPPort int    `env:"FINDME_NOTIFICATION_SMTP_PORT" default:"1025"`
+	// EmailFrom is the sender of every email.
+	EmailFrom string `env:"FINDME_NOTIFICATION_EMAIL_FROM" default:"FINDME <no-reply@findme.local>"`
 }
 
 // Load reads and validates the configuration.

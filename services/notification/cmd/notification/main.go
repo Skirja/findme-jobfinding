@@ -12,13 +12,16 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	notificationv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/notification/v1"
 	kitconfig "github.com/Skirja/findme-jobfinding/packages/go-kit/config"
-	"github.com/Skirja/findme-jobfinding/packages/go-kit/grpcx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
 
 	"github.com/Skirja/findme-jobfinding/services/notification/internal/adapter/postgres"
+	notifredis "github.com/Skirja/findme-jobfinding/services/notification/internal/adapter/redis"
+	"github.com/Skirja/findme-jobfinding/services/notification/internal/adapter/smtp"
 	"github.com/Skirja/findme-jobfinding/services/notification/internal/config"
+	grpctransport "github.com/Skirja/findme-jobfinding/services/notification/internal/transport/grpc"
 	httptransport "github.com/Skirja/findme-jobfinding/services/notification/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/notification/internal/transport/http/gen"
 	"github.com/Skirja/findme-jobfinding/services/notification/migrations"
@@ -43,7 +46,7 @@ func app() service.App {
 
 // grpcAllowlist maps each provided RPC to the services allowed to call it
 // (TDD §4.2). Slices add entries when they implement an RPC.
-var grpcAllowlist = grpcx.Allowlist{}
+var grpcAllowlist = grpctransport.Allowlist
 
 func serve(ctx context.Context) error {
 	cfg, err := config.Load()
@@ -69,6 +72,12 @@ func serve(ctx context.Context) error {
 			Consumes: true,
 		},
 		GRPC: &service.GRPCSpec{Port: cfg.GRPCPort, CallerTokens: callers, Allowlist: grpcAllowlist},
+		Setup: func(_ context.Context, d *service.Deps) error {
+			notificationv1.RegisterEmailServiceServer(d.GRPC, grpctransport.NewEmailServer(
+				smtp.Sender{Host: cfg.SMTPHost, Port: cfg.SMTPPort},
+				notifredis.Idempotency{Client: d.Redis}, cfg.EmailFrom, d.Logger))
+			return nil
+		},
 	})
 }
 
