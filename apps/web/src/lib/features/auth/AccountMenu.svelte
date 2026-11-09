@@ -40,6 +40,11 @@
 			<DropdownMenu.Item onSelect={() => goto(resolve(localized(homeFor(session.role!))))}>
 				{m.shell_nav_dashboard()}
 			</DropdownMenu.Item>
+			{#if session.role === 'seeker'}
+				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/seeker/profile')))}>
+					{m.profile_nav_profile()}
+				</DropdownMenu.Item>
+			{/if}
 			<DropdownMenu.Item onSelect={() => goto(resolve(localized('/account')))}>
 				{m.shell_nav_account()}
 			</DropdownMenu.Item>

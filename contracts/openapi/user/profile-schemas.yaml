@@ -1,0 +1,639 @@
+# Schemas, parameters and responses shared by the seeker profile files
+# (API.md §5.1–5.10, ERD §5). Referenced as ./profile-schemas.yaml#/components/...
+# Every *_url field in a response is a short-lived presigned GET URL generated
+# at read time; the database stores only object keys (ERD §1.10).
+components:
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    UiLanguage:
+      type: string
+      description: UI language preference (FR-1202).
+      enum: [id, en]
+
+    SocialLinks:
+      type: object
+      additionalProperties: false
+      description: Social profile handles or URLs; every key is optional.
+      properties:
+        github:
+          type: [string, 'null']
+          maxLength: 255
+        linkedin:
+          type: [string, 'null']
+          maxLength: 255
+        twitter:
+          type: [string, 'null']
+          maxLength: 255
+        website:
+          type: [string, 'null']
+          maxLength: 255
+
+    Preferences:
+      type: object
+      additionalProperties: false
+      description: Job preferences used by recommendations (FR-214).
+      properties:
+        employment_type:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            type: string
+            enum: [full_time, part_time, contract, freelance, internship]
+        experience_level:
+          type: array
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum: [internship, entry_level]
+        salary_min:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Monthly IDR.
+        salary_max:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Monthly IDR; not below salary_min (`422 salary_range`).
+        remote:
+          type: [boolean, 'null']
+        industries:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+
+    Profile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - user_id
+        - full_name
+        - phone
+        - bio
+        - location_city
+        - location_province
+        - avatar_url
+        - headline
+        - language
+        - profile_completeness
+        - social_links
+        - preferences
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        phone:
+          type: [string, 'null']
+        bio:
+          type: [string, 'null']
+        location_city:
+          type: [string, 'null']
+        location_province:
+          type: [string, 'null']
+        avatar_url:
+          type: [string, 'null']
+          description: Presigned GET URL of the avatar, valid for 5 minutes.
+        headline:
+          type: [string, 'null']
+        language:
+          $ref: '#/components/schemas/UiLanguage'
+        profile_completeness:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: Weighted completeness (FR-203, SRS §3.2 formula).
+        social_links:
+          $ref: '#/components/schemas/SocialLinks'
+        preferences:
+          $ref: '#/components/schemas/Preferences'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ProfileUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Partial update (FR-213). Absent fields are unchanged; `null` clears a
+        nullable field. `social_links` and `preferences` replace the stored object.
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        phone:
+          type: [string, 'null']
+          pattern: '^\+62[0-9]{8,13}$'
+          description: Indonesian number in +62 format (LOC-05).
+        bio:
+          type: [string, 'null']
+          maxLength: 2000
+        location_city:
+          type: [string, 'null']
+          maxLength: 100
+        location_province:
+          type: [string, 'null']
+          maxLength: 100
+        headline:
+          type: [string, 'null']
+          maxLength: 255
+        language:
+          $ref: '#/components/schemas/UiLanguage'
+        social_links:
+          $ref: '#/components/schemas/SocialLinks'
+        preferences:
+          $ref: '#/components/schemas/Preferences'
+
+    UploadRequest:
+      type: object
+      additionalProperties: false
+      required: [content_type, content_length, file_name]
+      properties:
+        content_type:
+          type: string
+          description: MIME type the browser will send; must match the file kind.
+          maxLength: 100
+        content_length:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Exact size in bytes; bound into the presigned signature.
+        file_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+
+    UploadTicket:
+      type: object
+      additionalProperties: false
+      required: [object_key, url, method, headers, expires_at]
+      description: >-
+        Presigned PUT (ADR-0012). The browser sends the file to `url` with
+        `method` and every header in `headers`, then confirms with `object_key`.
+      properties:
+        object_key:
+          type: string
+        url:
+          type: string
+        method:
+          type: string
+          enum: [PUT]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+
+    UploadTicketEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/UploadTicket'
+
+    ObjectKey:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: The `object_key` of an upload ticket issued to the caller in the last 10 minutes.
+
+    Degree:
+      type: string
+      enum: [SMA/SMK, D3, S1, S2]
+
+    Education:
+      type: object
+      additionalProperties: false
+      required: [id, institution, degree, field_of_study, gpa, start_date, end_date, is_current, description]
+      properties:
+        id:
+          type: string
+          format: uuid
+        institution:
+          type: string
+        degree:
+          $ref: '#/components/schemas/Degree'
+        field_of_study:
+          type: [string, 'null']
+        gpa:
+          type: [string, 'null']
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+        is_current:
+          type: boolean
+        description:
+          type: [string, 'null']
+
+    EducationInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        `end_date` is required unless `is_current`, must be null when `is_current`,
+        and is not before `start_date` (`422 date_range`). GPA is 0.00–4.00.
+      properties:
+        institution:
+          type: string
+          minLength: 1
+          maxLength: 255
+        degree:
+          $ref: '#/components/schemas/Degree'
+        field_of_study:
+          type: [string, 'null']
+          maxLength: 255
+        gpa:
+          type: [string, 'null']
+          pattern: '^[0-4](\.[0-9]{1,2})?$'
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+        is_current:
+          type: boolean
+        description:
+          type: [string, 'null']
+          maxLength: 2000
+
+    EmploymentType:
+      type: string
+      enum: [internship, full_time, part_time, freelance]
+
+    Experience:
+      type: object
+      additionalProperties: false
+      required: [id, company_name, position, employment_type, start_date, end_date, is_current, description, achievements]
+      properties:
+        id:
+          type: string
+          format: uuid
+        company_name:
+          type: string
+        position:
+          type: string
+        employment_type:
+          $ref: '#/components/schemas/EmploymentType'
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+        is_current:
+          type: boolean
+        description:
+          type: [string, 'null']
+        achievements:
+          type: array
+          items:
+            type: string
+
+    ExperienceInput:
+      type: object
+      additionalProperties: false
+      description: Same date rules as EducationInput.
+      properties:
+        company_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        position:
+          type: string
+          minLength: 1
+          maxLength: 255
+        employment_type:
+          $ref: '#/components/schemas/EmploymentType'
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+        is_current:
+          type: boolean
+        description:
+          type: [string, 'null']
+          maxLength: 2000
+        achievements:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 255
+
+    SkillCategory:
+      type: string
+      enum: [technical, soft, language, tool]
+
+    SkillLevel:
+      type: string
+      enum: [beginner, intermediate, advanced, expert]
+
+    Skill:
+      type: object
+      additionalProperties: false
+      required: [id, name, category, icon_url]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/SkillCategory'
+        icon_url:
+          type: [string, 'null']
+
+    UserSkill:
+      type: object
+      additionalProperties: false
+      required: [id, skill_id, name, category, level, verified, verified_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        skill_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/SkillCategory'
+        level:
+          $ref: '#/components/schemas/SkillLevel'
+        verified:
+          type: boolean
+          description: Set by an AI skill assessment (FR-635, S14).
+        verified_at:
+          type: [string, 'null']
+          format: date-time
+
+    ParseStatus:
+      type: string
+      enum: [pending, parsed, parse_failed]
+
+    ParsedResume:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [name, email, skills, experience, education]
+      description: Fields extracted from the resume (FR-208); null until parsed.
+      properties:
+        name:
+          type: [string, 'null']
+        email:
+          type: [string, 'null']
+        skills:
+          type: array
+          items:
+            type: string
+        experience:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [company_name, position, start_date, end_date]
+            properties:
+              company_name:
+                type: string
+              position:
+                type: string
+              start_date:
+                type: [string, 'null']
+                format: date
+              end_date:
+                type: [string, 'null']
+                format: date
+        education:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [institution, degree, start_date, end_date]
+            properties:
+              institution:
+                type: string
+              degree:
+                type: [string, 'null']
+              start_date:
+                type: [string, 'null']
+                format: date
+              end_date:
+                type: [string, 'null']
+                format: date
+
+    Resume:
+      type: object
+      additionalProperties: false
+      required: [id, file_url, file_name, file_type, file_size_kb, parse_status, parse_error, parsed_data, is_primary, uploaded_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        file_url:
+          type: string
+          description: Presigned GET URL, valid for 5 minutes.
+        file_name:
+          type: string
+        file_type:
+          type: string
+          enum: [pdf, docx]
+        file_size_kb:
+          type: integer
+          format: int32
+          minimum: 0
+        parse_status:
+          $ref: '#/components/schemas/ParseStatus'
+        parse_error:
+          type: [string, 'null']
+          description: >-
+            Safe failure code, for example `NO_TEXT` or `UNREADABLE`; never resume
+            content.
+        parsed_data:
+          $ref: '#/components/schemas/ParsedResume'
+        is_primary:
+          type: boolean
+        uploaded_at:
+          type: string
+          format: date-time
+
+    PortfolioType:
+      type: string
+      enum: [github, behance, linkedin, website, other]
+
+    Portfolio:
+      type: object
+      additionalProperties: false
+      required: [id, title, url, type, description]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        url:
+          type: string
+        type:
+          $ref: '#/components/schemas/PortfolioType'
+        description:
+          type: [string, 'null']
+
+    PortfolioInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        url:
+          type: string
+          format: uri
+          maxLength: 500
+          description: Absolute http(s) URL.
+        type:
+          $ref: '#/components/schemas/PortfolioType'
+        description:
+          type: [string, 'null']
+          maxLength: 2000
+
+    VideoCv:
+      type: object
+      additionalProperties: false
+      required: [id, video_url, thumbnail_url, duration_seconds, file_type, uploaded_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        video_url:
+          type: string
+          description: Presigned GET URL, valid for 5 minutes.
+        thumbnail_url:
+          type: [string, 'null']
+        duration_seconds:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 60
+        file_type:
+          type: string
+          enum: [mp4, webm]
+        uploaded_at:
+          type: string
+          format: date-time
+
+    PublicProfile:
+      type: object
+      additionalProperties: false
+      description: >-
+        Seeker profile for authorized readers (FR-212). Never contains contact
+        data (phone, email, social links) or resume files.
+      required: [user_id, full_name, headline, avatar_url, bio, location_city, skills, educations, experiences, portfolios, skill_badges]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        headline:
+          type: [string, 'null']
+        avatar_url:
+          type: [string, 'null']
+        bio:
+          type: [string, 'null']
+        location_city:
+          type: [string, 'null']
+        skills:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, level, verified]
+            properties:
+              name:
+                type: string
+              level:
+                $ref: '#/components/schemas/SkillLevel'
+              verified:
+                type: boolean
+        educations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Education'
+        experiences:
+          type: array
+          items:
+            $ref: '#/components/schemas/Experience'
+        portfolios:
+          type: array
+          items:
+            $ref: '#/components/schemas/Portfolio'
+        skill_badges:
+          type: array
+          description: Skill badges (FR-638); filled from S14, empty until then.
+          items:
+            type: object
+
+    MessageEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+
+  responses:
+    Deleted:
+      description: Deleted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageEnvelope'
+    ProfileNotFound:
+      description: >-
+        `PROFILE_NOT_FOUND`: the profile is created asynchronously after
+        registration (`findme.user.registered.v1`); retry shortly.
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'

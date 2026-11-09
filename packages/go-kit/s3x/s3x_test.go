@@ -134,3 +134,35 @@ func TestMIME(t *testing.T) {
 		t.Fatal("mime mapping broken")
 	}
 }
+
+// Presigned URLs go to the browser, so they are signed for PublicEndpoint
+// when it is set, while the service itself talks to Endpoint.
+func TestPresignUsesPublicEndpoint(t *testing.T) {
+	c := New(Config{Endpoint: "http://garage:3900", PublicEndpoint: "http://localhost:3900", Region: "garage",
+		AccessKeyID: "k", SecretAccessKey: "s"})
+	put, err := c.PresignPut(t.Context(), PutRequest{Bucket: BucketMedia, Key: "user/avatar/x", ContentType: "image/png",
+		ContentLength: 10, MaxBytes: MaxImageBytes, Allowed: ImageKinds})
+	if err != nil {
+		t.Fatal(err)
+	}
+	get, err := c.PresignGet(t.Context(), BucketMedia, "user/avatar/x", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	internal, err := c.PresignGetInternal(t.Context(), BucketMedia, "user/avatar/x", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := url.Parse(internal.URL); u.Host != "garage:3900" {
+		t.Fatalf("internal presigned host = %q, want garage:3900", u.Host)
+	}
+	for _, raw := range []string{put.URL, get.URL} {
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u.Host != "localhost:3900" {
+			t.Fatalf("presigned host = %q, want localhost:3900", u.Host)
+		}
+	}
+}

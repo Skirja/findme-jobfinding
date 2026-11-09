@@ -1,0 +1,161 @@
+// User gRPC API: seeker profile reads for Job and AI (API.md §13.2, TDD §4.2).
+// Defined in S2. GetUserProfile, GetApplicationResume and GetResumeForAnalysis
+// are implemented in S2; MarkUserSkillVerified in S14; CheckCampusAudienceAccess
+// in S10. Out-of-scope requests (another user's resume) are PermissionDenied so
+// existence is not leaked.
+edition = "2024";
+
+package findme.user.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ProfileService exposes seeker profile data to other services.
+service ProfileService {
+  // GetUserProfile returns a profile with skills, educations, experiences and
+  // preferences (callers: Job, AI).
+  rpc GetUserProfile(GetUserProfileRequest) returns (GetUserProfileResponse);
+  // GetApplicationResume returns owner-checked metadata and a short-lived
+  // download URL of one resume, so Job can copy an immutable snapshot at apply
+  // time (FR-209, FR-331, FR-332, FR-341; caller: Job).
+  rpc GetApplicationResume(GetApplicationResumeRequest) returns (GetApplicationResumeResponse);
+  // GetResumeForAnalysis returns owner-checked metadata and a short-lived
+  // download URL of one resume (FR-611; caller: AI).
+  rpc GetResumeForAnalysis(GetResumeForAnalysisRequest) returns (GetResumeForAnalysisResponse);
+  // MarkUserSkillVerified records a passed assessment idempotently (FR-635;
+  // caller: AI; implemented in S14).
+  rpc MarkUserSkillVerified(MarkUserSkillVerifiedRequest) returns (MarkUserSkillVerifiedResponse);
+  // CheckCampusAudienceAccess reports whether a user has a verified affiliation
+  // with a campus organization (FR-802; caller: Job; implemented in S10).
+  rpc CheckCampusAudienceAccess(CheckCampusAudienceAccessRequest) returns (CheckCampusAudienceAccessResponse);
+}
+
+// UserSkill is one skill on a profile.
+message UserSkill {
+  string skill_id = 1;
+  string name = 2;
+  // technical, soft, language or tool.
+  string category = 3;
+  // beginner, intermediate, advanced or expert.
+  string level = 4;
+  bool verified = 5;
+}
+
+// Education is one education entry. Dates are ISO yyyy-mm-dd; end_date is empty
+// when current.
+message Education {
+  string id = 1;
+  string institution = 2;
+  string degree = 3;
+  string field_of_study = 4;
+  string gpa = 5;
+  string start_date = 6;
+  string end_date = 7;
+  bool is_current = 8;
+}
+
+// Experience is one work experience entry.
+message Experience {
+  string id = 1;
+  string company_name = 2;
+  string position = 3;
+  // internship, full_time, part_time or freelance.
+  string employment_type = 4;
+  string start_date = 5;
+  string end_date = 6;
+  bool is_current = 7;
+}
+
+// Preferences are the seeker's job preferences (FR-214).
+message Preferences {
+  repeated string employment_type = 1;
+  repeated string experience_level = 2;
+  // Monthly IDR; 0 when not set.
+  int64 salary_min = 3;
+  int64 salary_max = 4;
+  // Whether remote work is preferred; unset when the seeker has not said.
+  bool remote = 5;
+  repeated string industries = 6;
+}
+
+message GetUserProfileRequest {
+  string user_id = 1;
+}
+
+message GetUserProfileResponse {
+  string user_id = 1;
+  string full_name = 2;
+  string headline = 3;
+  string location_city = 4;
+  string location_province = 5;
+  // Avatar object key in the findme-media bucket; empty when none.
+  string avatar_object_key = 6;
+  int32 profile_completeness = 7;
+  // id or en.
+  string language = 8;
+  repeated UserSkill skills = 9;
+  repeated Education educations = 10;
+  repeated Experience experiences = 11;
+  Preferences preferences = 12;
+  // Monotonic version of the skill profile, as in skill_profile_updated.v1.
+  int64 profile_version = 13;
+}
+
+// ResumeFile is owner-checked metadata of one stored resume.
+message ResumeFile {
+  string resume_id = 1;
+  string file_name = 2;
+  // application/pdf or the DOCX MIME type.
+  string content_type = 3;
+  int32 file_size_kb = 4;
+  // Hex SHA-256 of the stored object, computed at confirm time.
+  string checksum_sha256 = 5;
+  // Presigned GET URL, valid for 5 minutes.
+  string download_url = 6;
+  google.protobuf.Timestamp download_url_expires_at = 7;
+  // pending, parsed or parse_failed.
+  string parse_status = 8;
+}
+
+message GetApplicationResumeRequest {
+  string user_id = 1;
+  // Resume to use; ignored when use_primary is true.
+  string resume_id = 2;
+  // Use the user's primary resume (quick apply, FR-332).
+  bool use_primary = 3;
+}
+
+message GetApplicationResumeResponse {
+  ResumeFile resume = 1;
+}
+
+message GetResumeForAnalysisRequest {
+  string user_id = 1;
+  string resume_id = 2;
+}
+
+message GetResumeForAnalysisResponse {
+  ResumeFile resume = 1;
+}
+
+message MarkUserSkillVerifiedRequest {
+  string user_id = 1;
+  string skill_id = 2;
+  string assessment_id = 3;
+  // 0-100.
+  int32 score = 4;
+  string idempotency_key = 5;
+}
+
+message MarkUserSkillVerifiedResponse {
+  bool verified = 1;
+  google.protobuf.Timestamp verified_at = 2;
+}
+
+message CheckCampusAudienceAccessRequest {
+  string user_id = 1;
+  string audience_organization_id = 2;
+}
+
+message CheckCampusAudienceAccessResponse {
+  bool allowed = 1;
+}

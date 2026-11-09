@@ -324,6 +324,432 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my profile
+         * @description The caller's profile with its completeness (FR-201, FR-203). Roles seeker, employer and campus; every account has a profile so the language preference can be stored (FR-1202).
+         */
+        get: operations["getMyProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update my profile
+         * @description Partial update (FR-213), including preferences (FR-214) and the language preference (FR-1202). Recomputes `profile_completeness`.
+         */
+        patch: operations["updateMyProfile"];
+        trace?: never;
+    };
+    "/users/profile/avatar/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a presigned avatar upload
+         * @description Issues a presigned PUT for a jpg, png or webp image of at most 2 MB (FR-202). A wrong type or size is `422 INVALID_FILE`.
+         */
+        post: operations["createAvatarUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an uploaded avatar
+         * @description Checks the uploaded object (size, type, magic bytes) and sets it as the avatar. A failed check deletes the object and returns `422 INVALID_FILE`; an unknown or foreign `object_key` is `422 UPLOAD_NOT_FOUND`.
+         */
+        post: operations["confirmAvatar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a seeker profile (authorized readers)
+         * @description Seeker profile for employer, campus and admin readers, which is what the `seeker_profile:read` permission means (FR-212, TDD §5.2). Anonymous callers get `401`; seekers and other roles get `403 ROLE_NOT_ALLOWED`. An unknown user or a user without a seeker profile is `404`. Never returns contact data or resume files.
+         */
+        get: operations["getSeekerProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/educations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List my educations */
+        get: operations["listEducations"];
+        put?: never;
+        /** Add an education */
+        post: operations["createEducation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/educations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an education */
+        delete: operations["deleteEducation"];
+        options?: never;
+        head?: never;
+        /** Update an education */
+        patch: operations["updateEducation"];
+        trace?: never;
+    };
+    "/users/profile/experiences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List my experiences */
+        get: operations["listExperiences"];
+        put?: never;
+        /** Add a experience */
+        post: operations["createExperience"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/experiences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a experience */
+        delete: operations["deleteExperience"];
+        options?: never;
+        head?: never;
+        /** Update a experience */
+        patch: operations["updateExperience"];
+        trace?: never;
+    };
+    "/users/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the skills master list
+         * @description Searchable master data (FR-206). `q` matches by prefix and similarity (pg_trgm); without `q` the list is alphabetical. Any authenticated role.
+         */
+        get: operations["searchSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List my skills */
+        get: operations["listUserSkills"];
+        put?: never;
+        /**
+         * Add a skill to my profile
+         * @description Adds a master skill with a level (FR-207). A skill already on the profile is `409 DUPLICATE_RESOURCE`; an unknown `skill_id` is `422`.
+         */
+        post: operations["addUserSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/skills/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove one of my skills */
+        delete: operations["deleteUserSkill"];
+        options?: never;
+        head?: never;
+        /** Change the level of one of my skills */
+        patch: operations["updateUserSkill"];
+        trace?: never;
+    };
+    "/users/profile/resumes/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a presigned resume upload
+         * @description Issues a presigned PUT for a PDF or DOCX of at most 5 MB (FR-208). A wrong type or size is `422 INVALID_FILE`.
+         */
+        post: operations["createResumeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/resumes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List my resumes */
+        get: operations["listResumes"];
+        put?: never;
+        /**
+         * Confirm an uploaded resume
+         * @description Checks the uploaded object (size, type, magic bytes), stores the resume and queues parsing. The first resume, or one sent with `is_primary`, becomes the primary resume (FR-209). A failed check deletes the object and returns `422 INVALID_FILE`; nothing is stored.
+         */
+        post: operations["confirmResume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/resumes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a resume
+         * @description Soft-deletes the resume (ERD §15.3). If it was primary, the newest remaining resume becomes primary. Submitted applications keep their own snapshot (FR-341).
+         */
+        delete: operations["deleteResume"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/resumes/{id}/primary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set my primary resume
+         * @description Makes this resume the only primary one (FR-209).
+         */
+        patch: operations["setPrimaryResume"];
+        trace?: never;
+    };
+    "/users/profile/resumes/{id}/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry parsing a resume
+         * @description Queues another parse of the stored file (FR-208). Only a resume with `parse_status = parse_failed` can be retried; otherwise `409 PARSE_NOT_RETRYABLE`.
+         */
+        post: operations["retryResumeParse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/portfolios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List my portfolios */
+        get: operations["listPortfolios"];
+        put?: never;
+        /** Add a portfolio link */
+        post: operations["createPortfolio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/portfolios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a portfolio link */
+        delete: operations["deletePortfolio"];
+        options?: never;
+        head?: never;
+        /** Update a portfolio link */
+        patch: operations["updatePortfolio"];
+        trace?: never;
+    };
+    "/users/profile/video-cvs/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a presigned video CV upload
+         * @description Issues a presigned PUT for an MP4 or WebM of at most 50 MB. A wrong type or size is `422 INVALID_FILE`.
+         */
+        post: operations["createVideoCvUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/video-cvs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List my video CVs */
+        get: operations["listVideoCvs"];
+        put?: never;
+        /**
+         * Confirm an uploaded video CV
+         * @description Checks the uploaded object (size, type, magic bytes) and stores the video CV. A failed check deletes the object and returns `422 INVALID_FILE`.
+         */
+        post: operations["confirmVideoCv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/profile/video-cvs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a video CV */
+        delete: operations["deleteVideoCv"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -445,6 +871,310 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
         };
+        /**
+         * @description UI language preference (FR-1202).
+         * @enum {string}
+         */
+        UiLanguage: "id" | "en";
+        /** @description Social profile handles or URLs; every key is optional. */
+        SocialLinks: {
+            github?: string | null;
+            linkedin?: string | null;
+            twitter?: string | null;
+            website?: string | null;
+        };
+        /** @description Job preferences used by recommendations (FR-214). */
+        Preferences: {
+            employment_type?: ("full_time" | "part_time" | "contract" | "freelance" | "internship")[];
+            experience_level?: ("internship" | "entry_level")[];
+            /**
+             * Format: int64
+             * @description Monthly IDR.
+             */
+            salary_min?: number | null;
+            /**
+             * Format: int64
+             * @description Monthly IDR; not below salary_min (`422 salary_range`).
+             */
+            salary_max?: number | null;
+            remote?: boolean | null;
+            industries?: string[];
+        };
+        Profile: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            phone: string | null;
+            bio: string | null;
+            location_city: string | null;
+            location_province: string | null;
+            /** @description Presigned GET URL of the avatar, valid for 5 minutes. */
+            avatar_url: string | null;
+            headline: string | null;
+            language: components["schemas"]["UiLanguage"];
+            /**
+             * Format: int32
+             * @description Weighted completeness (FR-203, SRS §3.2 formula).
+             */
+            profile_completeness: number;
+            social_links: components["schemas"]["SocialLinks"];
+            preferences: components["schemas"]["Preferences"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ProfileEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Profile"];
+        };
+        /** @description Partial update (FR-213). Absent fields are unchanged; `null` clears a nullable field. `social_links` and `preferences` replace the stored object. */
+        ProfileUpdate: {
+            full_name?: string;
+            /** @description Indonesian number in +62 format (LOC-05). */
+            phone?: string | null;
+            bio?: string | null;
+            location_city?: string | null;
+            location_province?: string | null;
+            headline?: string | null;
+            language?: components["schemas"]["UiLanguage"];
+            social_links?: components["schemas"]["SocialLinks"];
+            preferences?: components["schemas"]["Preferences"];
+        };
+        UploadRequest: {
+            /** @description MIME type the browser will send; must match the file kind. */
+            content_type: string;
+            /**
+             * Format: int64
+             * @description Exact size in bytes; bound into the presigned signature.
+             */
+            content_length: number;
+            file_name: string;
+        };
+        /** @description Presigned PUT (ADR-0012). The browser sends the file to `url` with `method` and every header in `headers`, then confirms with `object_key`. */
+        UploadTicket: {
+            object_key: string;
+            url: string;
+            /** @enum {string} */
+            method: "PUT";
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expires_at: string;
+        };
+        UploadTicketEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["UploadTicket"];
+        };
+        /** @description The `object_key` of an upload ticket issued to the caller in the last 10 minutes. */
+        ObjectKey: string;
+        /** @enum {string} */
+        SkillLevel: "beginner" | "intermediate" | "advanced" | "expert";
+        /** @enum {string} */
+        Degree: "SMA/SMK" | "D3" | "S1" | "S2";
+        Education: {
+            /** Format: uuid */
+            id: string;
+            institution: string;
+            degree: components["schemas"]["Degree"];
+            field_of_study: string | null;
+            gpa: string | null;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string | null;
+            is_current: boolean;
+            description: string | null;
+        };
+        /** @enum {string} */
+        EmploymentType: "internship" | "full_time" | "part_time" | "freelance";
+        Experience: {
+            /** Format: uuid */
+            id: string;
+            company_name: string;
+            position: string;
+            employment_type: components["schemas"]["EmploymentType"];
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string | null;
+            is_current: boolean;
+            description: string | null;
+            achievements: string[];
+        };
+        /** @enum {string} */
+        PortfolioType: "github" | "behance" | "linkedin" | "website" | "other";
+        Portfolio: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            url: string;
+            type: components["schemas"]["PortfolioType"];
+            description: string | null;
+        };
+        /** @description Seeker profile for authorized readers (FR-212). Never contains contact data (phone, email, social links) or resume files. */
+        PublicProfile: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            headline: string | null;
+            avatar_url: string | null;
+            bio: string | null;
+            location_city: string | null;
+            skills: {
+                name: string;
+                level: components["schemas"]["SkillLevel"];
+                verified: boolean;
+            }[];
+            educations: components["schemas"]["Education"][];
+            experiences: components["schemas"]["Experience"][];
+            portfolios: components["schemas"]["Portfolio"][];
+            /** @description Skill badges (FR-638); filled from S14, empty until then. */
+            skill_badges: Record<string, never>[];
+        };
+        /** @description `end_date` is required unless `is_current`, must be null when `is_current`, and is not before `start_date` (`422 date_range`). GPA is 0.00–4.00. */
+        EducationInput: {
+            institution?: string;
+            degree?: components["schemas"]["Degree"];
+            field_of_study?: string | null;
+            gpa?: string | null;
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string | null;
+            is_current?: boolean;
+            description?: string | null;
+        };
+        EducationEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Education"];
+        };
+        /** @description Same date rules as EducationInput. */
+        ExperienceInput: {
+            company_name?: string;
+            position?: string;
+            employment_type?: components["schemas"]["EmploymentType"];
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string | null;
+            is_current?: boolean;
+            description?: string | null;
+            achievements?: string[];
+        };
+        ExperienceEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Experience"];
+        };
+        /** @enum {string} */
+        SkillCategory: "technical" | "soft" | "language" | "tool";
+        Skill: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            category: components["schemas"]["SkillCategory"];
+            icon_url: string | null;
+        };
+        UserSkill: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            skill_id: string;
+            name: string;
+            category: components["schemas"]["SkillCategory"];
+            level: components["schemas"]["SkillLevel"];
+            /** @description Set by an AI skill assessment (FR-635, S14). */
+            verified: boolean;
+            /** Format: date-time */
+            verified_at: string | null;
+        };
+        UserSkillEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["UserSkill"];
+        };
+        /** @enum {string} */
+        ParseStatus: "pending" | "parsed" | "parse_failed";
+        /** @description Fields extracted from the resume (FR-208); null until parsed. */
+        ParsedResume: {
+            name: string | null;
+            email: string | null;
+            skills: string[];
+            experience: {
+                company_name: string;
+                position: string;
+                /** Format: date */
+                start_date: string | null;
+                /** Format: date */
+                end_date: string | null;
+            }[];
+            education: {
+                institution: string;
+                degree: string | null;
+                /** Format: date */
+                start_date: string | null;
+                /** Format: date */
+                end_date: string | null;
+            }[];
+        } | null;
+        Resume: {
+            /** Format: uuid */
+            id: string;
+            /** @description Presigned GET URL, valid for 5 minutes. */
+            file_url: string;
+            file_name: string;
+            /** @enum {string} */
+            file_type: "pdf" | "docx";
+            /** Format: int32 */
+            file_size_kb: number;
+            parse_status: components["schemas"]["ParseStatus"];
+            /** @description Safe failure code, for example `NO_TEXT` or `UNREADABLE`; never resume content. */
+            parse_error: string | null;
+            parsed_data: components["schemas"]["ParsedResume"];
+            is_primary: boolean;
+            /** Format: date-time */
+            uploaded_at: string;
+        };
+        ResumeEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Resume"];
+        };
+        PortfolioInput: {
+            title?: string;
+            /**
+             * Format: uri
+             * @description Absolute http(s) URL.
+             */
+            url?: string;
+            type?: components["schemas"]["PortfolioType"];
+            description?: string | null;
+        };
+        PortfolioEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Portfolio"];
+        };
+        VideoCv: {
+            /** Format: uuid */
+            id: string;
+            /** @description Presigned GET URL, valid for 5 minutes. */
+            video_url: string;
+            thumbnail_url: string | null;
+            /** Format: int32 */
+            duration_seconds: number;
+            /** @enum {string} */
+            file_type: "mp4" | "webm";
+            /** Format: date-time */
+            uploaded_at: string;
+        };
     };
     responses: {
         /** @description Malformed request (`INVALID_REQUEST`). */
@@ -493,12 +1223,51 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description Authenticated but not allowed (`FORBIDDEN`, `ROLE_NOT_ALLOWED`). */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description `PROFILE_NOT_FOUND`: the profile is created asynchronously after registration (`findme.user.registered.v1`); retry shortly. */
+        ProfileNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description Deleted. */
+        Deleted: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["MessageEnvelope"];
+            };
+        };
+        /** @description Conflict with the current state (API.md §15, 409 codes). */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
     };
     parameters: {
         /** @description Opaque refresh token. A missing cookie is `401 UNAUTHORIZED`. */
         RefreshCookie: string;
         /** @description `google` or `linkedin`. Checked by the service, not the schema, because these are browser navigations: an unknown provider redirects to `/login?error=oauth_invalid_request` instead of answering JSON. */
         Provider: string;
+        ResourceId: string;
+        Page: number;
+        PerPage: number;
     };
     requestBodies: never;
     headers: {
@@ -1075,6 +1844,889 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    getMyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+        };
+    };
+    updateMyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    createAvatarUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Upload ticket. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    confirmAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    object_key: components["schemas"]["ObjectKey"];
+                };
+            };
+        };
+        responses: {
+            /** @description Avatar set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: {
+                            avatar_url: string;
+                            /** Format: int32 */
+                            profile_completeness: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getSeekerProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Seeker profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["PublicProfile"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listEducations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Educations, newest start date first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Education"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+        };
+    };
+    createEducation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EducationInput"] & unknown;
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EducationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    deleteEducation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    updateEducation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EducationInput"] & unknown;
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EducationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listExperiences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Experiences, newest start date first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Experience"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+        };
+    };
+    createExperience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperienceInput"] & unknown;
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperienceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    deleteExperience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    updateExperience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperienceInput"] & unknown;
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperienceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    searchSkills: {
+        parameters: {
+            query?: {
+                q?: string;
+                category?: components["schemas"]["SkillCategory"];
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching skills. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Skill"][];
+                        meta: components["schemas"]["PageMeta"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listUserSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Skills on the profile, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["UserSkill"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+        };
+    };
+    addUserSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    skill_id: string;
+                    level: components["schemas"]["SkillLevel"];
+                };
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSkillEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    deleteUserSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    updateUserSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    level: components["schemas"]["SkillLevel"];
+                };
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSkillEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    createResumeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Upload ticket. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listResumes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumes, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Resume"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+        };
+    };
+    confirmResume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    object_key: components["schemas"]["ObjectKey"];
+                    /** @default false */
+                    is_primary?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored; parsing is pending. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    deleteResume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    setPrimaryResume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Primary resume set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    retryResumeParse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Parsing queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listPortfolios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portfolios, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Portfolio"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+        };
+    };
+    createPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioInput"] & unknown;
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    deletePortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    updatePortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioInput"] & unknown;
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    createVideoCvUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Upload ticket. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listVideoCvs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Video CVs, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["VideoCv"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+        };
+    };
+    confirmVideoCv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    object_key: components["schemas"]["ObjectKey"];
+                    /** Format: int32 */
+                    duration_seconds: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["VideoCv"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    deleteVideoCv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
 }

@@ -57,6 +57,28 @@ func TestPresignedUploadAndConfirm(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	body, err := c.Get(ctx, BucketResumes, good, MaxResumeBytes)
+	if err != nil || string(body) != "%PDF-1.7\nhello" {
+		t.Fatalf("get: %q %v", body, err)
+	}
+	if _, err := c.Get(ctx, BucketResumes, good, 4); !errors.Is(err, ErrInvalidFile) {
+		t.Fatalf("get over limit: want ErrInvalidFile, got %v", err)
+	}
+
+	if _, err := c.Get(ctx, BucketResumes, "user/resume/missing", MaxResumeBytes); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("get missing: want ErrNotFound, got %v", err)
+	}
+	if _, err := c.Confirm(ctx, BucketResumes, "user/resume/missing", MaxResumeBytes, ResumeKinds); !errors.Is(err, ErrInvalidFile) {
+		t.Fatalf("confirm missing: want ErrInvalidFile, got %v", err)
+	}
+	copied := Key("user", "resume")
+	if err := c.Copy(ctx, BucketResumes, good, copied); err != nil {
+		t.Fatal(err)
+	}
+	if body, err := c.Get(ctx, BucketResumes, copied, MaxResumeBytes); err != nil || len(body) != 14 {
+		t.Fatalf("copied object: %q %v", body, err)
+	}
+
 	g, err := c.PresignGet(ctx, BucketResumes, good, 0)
 	if err != nil {
 		t.Fatal(err)

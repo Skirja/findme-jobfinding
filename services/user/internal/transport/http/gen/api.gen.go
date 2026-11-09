@@ -8,23 +8,1481 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
+	"github.com/oapi-codegen/nullable"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for Degree.
+const (
+	D3     Degree = "D3"
+	S1     Degree = "S1"
+	S2     Degree = "S2"
+	SMASMK Degree = "SMA/SMK"
+)
+
+// Valid indicates whether the value is a known member of the Degree enum.
+func (e Degree) Valid() bool {
+	switch e {
+	case D3:
+		return true
+	case S1:
+		return true
+	case S2:
+		return true
+	case SMASMK:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EducationEnvelopeSuccess.
+const (
+	EducationEnvelopeSuccessTrue EducationEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the EducationEnvelopeSuccess enum.
+func (e EducationEnvelopeSuccess) Valid() bool {
+	switch e {
+	case EducationEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmploymentType.
+const (
+	EmploymentTypeFreelance  EmploymentType = "freelance"
+	EmploymentTypeFullTime   EmploymentType = "full_time"
+	EmploymentTypeInternship EmploymentType = "internship"
+	EmploymentTypePartTime   EmploymentType = "part_time"
+)
+
+// Valid indicates whether the value is a known member of the EmploymentType enum.
+func (e EmploymentType) Valid() bool {
+	switch e {
+	case EmploymentTypeFreelance:
+		return true
+	case EmploymentTypeFullTime:
+		return true
+	case EmploymentTypeInternship:
+		return true
+	case EmploymentTypePartTime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ErrorEnvelopeSuccess.
+const (
+	False ErrorEnvelopeSuccess = false
+)
+
+// Valid indicates whether the value is a known member of the ErrorEnvelopeSuccess enum.
+func (e ErrorEnvelopeSuccess) Valid() bool {
+	switch e {
+	case False:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExperienceEnvelopeSuccess.
+const (
+	ExperienceEnvelopeSuccessTrue ExperienceEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ExperienceEnvelopeSuccess enum.
+func (e ExperienceEnvelopeSuccess) Valid() bool {
+	switch e {
+	case ExperienceEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageEnvelopeSuccess.
+const (
+	MessageEnvelopeSuccessTrue MessageEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the MessageEnvelopeSuccess enum.
+func (e MessageEnvelopeSuccess) Valid() bool {
+	switch e {
+	case MessageEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ParseStatus.
+const (
+	ParseFailed ParseStatus = "parse_failed"
+	Parsed      ParseStatus = "parsed"
+	Pending     ParseStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ParseStatus enum.
+func (e ParseStatus) Valid() bool {
+	switch e {
+	case ParseFailed:
+		return true
+	case Parsed:
+		return true
+	case Pending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortfolioEnvelopeSuccess.
+const (
+	PortfolioEnvelopeSuccessTrue PortfolioEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the PortfolioEnvelopeSuccess enum.
+func (e PortfolioEnvelopeSuccess) Valid() bool {
+	switch e {
+	case PortfolioEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortfolioType.
+const (
+	Behance  PortfolioType = "behance"
+	Github   PortfolioType = "github"
+	Linkedin PortfolioType = "linkedin"
+	Other    PortfolioType = "other"
+	Website  PortfolioType = "website"
+)
+
+// Valid indicates whether the value is a known member of the PortfolioType enum.
+func (e PortfolioType) Valid() bool {
+	switch e {
+	case Behance:
+		return true
+	case Github:
+		return true
+	case Linkedin:
+		return true
+	case Other:
+		return true
+	case Website:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PreferencesEmploymentType.
+const (
+	PreferencesEmploymentTypeContract   PreferencesEmploymentType = "contract"
+	PreferencesEmploymentTypeFreelance  PreferencesEmploymentType = "freelance"
+	PreferencesEmploymentTypeFullTime   PreferencesEmploymentType = "full_time"
+	PreferencesEmploymentTypeInternship PreferencesEmploymentType = "internship"
+	PreferencesEmploymentTypePartTime   PreferencesEmploymentType = "part_time"
+)
+
+// Valid indicates whether the value is a known member of the PreferencesEmploymentType enum.
+func (e PreferencesEmploymentType) Valid() bool {
+	switch e {
+	case PreferencesEmploymentTypeContract:
+		return true
+	case PreferencesEmploymentTypeFreelance:
+		return true
+	case PreferencesEmploymentTypeFullTime:
+		return true
+	case PreferencesEmploymentTypeInternship:
+		return true
+	case PreferencesEmploymentTypePartTime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PreferencesExperienceLevel.
+const (
+	PreferencesExperienceLevelEntryLevel PreferencesExperienceLevel = "entry_level"
+	PreferencesExperienceLevelInternship PreferencesExperienceLevel = "internship"
+)
+
+// Valid indicates whether the value is a known member of the PreferencesExperienceLevel enum.
+func (e PreferencesExperienceLevel) Valid() bool {
+	switch e {
+	case PreferencesExperienceLevelEntryLevel:
+		return true
+	case PreferencesExperienceLevelInternship:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProfileEnvelopeSuccess.
+const (
+	ProfileEnvelopeSuccessTrue ProfileEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ProfileEnvelopeSuccess enum.
+func (e ProfileEnvelopeSuccess) Valid() bool {
+	switch e {
+	case ProfileEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResumeFileType.
+const (
+	Docx ResumeFileType = "docx"
+	Pdf  ResumeFileType = "pdf"
+)
+
+// Valid indicates whether the value is a known member of the ResumeFileType enum.
+func (e ResumeFileType) Valid() bool {
+	switch e {
+	case Docx:
+		return true
+	case Pdf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResumeEnvelopeSuccess.
+const (
+	ResumeEnvelopeSuccessTrue ResumeEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ResumeEnvelopeSuccess enum.
+func (e ResumeEnvelopeSuccess) Valid() bool {
+	switch e {
+	case ResumeEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SkillCategory.
+const (
+	Language  SkillCategory = "language"
+	Soft      SkillCategory = "soft"
+	Technical SkillCategory = "technical"
+	Tool      SkillCategory = "tool"
+)
+
+// Valid indicates whether the value is a known member of the SkillCategory enum.
+func (e SkillCategory) Valid() bool {
+	switch e {
+	case Language:
+		return true
+	case Soft:
+		return true
+	case Technical:
+		return true
+	case Tool:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SkillLevel.
+const (
+	Advanced     SkillLevel = "advanced"
+	Beginner     SkillLevel = "beginner"
+	Expert       SkillLevel = "expert"
+	Intermediate SkillLevel = "intermediate"
+)
+
+// Valid indicates whether the value is a known member of the SkillLevel enum.
+func (e SkillLevel) Valid() bool {
+	switch e {
+	case Advanced:
+		return true
+	case Beginner:
+		return true
+	case Expert:
+		return true
+	case Intermediate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UiLanguage.
+const (
+	En UiLanguage = "en"
+	Id UiLanguage = "id"
+)
+
+// Valid indicates whether the value is a known member of the UiLanguage enum.
+func (e UiLanguage) Valid() bool {
+	switch e {
+	case En:
+		return true
+	case Id:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UploadTicketMethod.
+const (
+	PUT UploadTicketMethod = "PUT"
+)
+
+// Valid indicates whether the value is a known member of the UploadTicketMethod enum.
+func (e UploadTicketMethod) Valid() bool {
+	switch e {
+	case PUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UploadTicketEnvelopeSuccess.
+const (
+	UploadTicketEnvelopeSuccessTrue UploadTicketEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the UploadTicketEnvelopeSuccess enum.
+func (e UploadTicketEnvelopeSuccess) Valid() bool {
+	switch e {
+	case UploadTicketEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UserSkillEnvelopeSuccess.
+const (
+	UserSkillEnvelopeSuccessTrue UserSkillEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the UserSkillEnvelopeSuccess enum.
+func (e UserSkillEnvelopeSuccess) Valid() bool {
+	switch e {
+	case UserSkillEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VideoCvFileType.
+const (
+	Mp4  VideoCvFileType = "mp4"
+	Webm VideoCvFileType = "webm"
+)
+
+// Valid indicates whether the value is a known member of the VideoCvFileType enum.
+func (e VideoCvFileType) Valid() bool {
+	switch e {
+	case Mp4:
+		return true
+	case Webm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConfirmAvatar200JSONResponseBodySuccess.
+const (
+	ConfirmAvatar200JSONResponseBodySuccessTrue ConfirmAvatar200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ConfirmAvatar200JSONResponseBodySuccess enum.
+func (e ConfirmAvatar200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ConfirmAvatar200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListEducations200JSONResponseBodySuccess.
+const (
+	ListEducations200JSONResponseBodySuccessTrue ListEducations200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListEducations200JSONResponseBodySuccess enum.
+func (e ListEducations200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListEducations200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListExperiences200JSONResponseBodySuccess.
+const (
+	ListExperiences200JSONResponseBodySuccessTrue ListExperiences200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListExperiences200JSONResponseBodySuccess enum.
+func (e ListExperiences200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListExperiences200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListPortfolios200JSONResponseBodySuccess.
+const (
+	ListPortfolios200JSONResponseBodySuccessTrue ListPortfolios200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListPortfolios200JSONResponseBodySuccess enum.
+func (e ListPortfolios200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListPortfolios200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListResumes200JSONResponseBodySuccess.
+const (
+	ListResumes200JSONResponseBodySuccessTrue ListResumes200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListResumes200JSONResponseBodySuccess enum.
+func (e ListResumes200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListResumes200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListUserSkills200JSONResponseBodySuccess.
+const (
+	ListUserSkills200JSONResponseBodySuccessTrue ListUserSkills200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListUserSkills200JSONResponseBodySuccess enum.
+func (e ListUserSkills200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListUserSkills200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListVideoCvs200JSONResponseBodySuccess.
+const (
+	ListVideoCvs200JSONResponseBodySuccessTrue ListVideoCvs200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListVideoCvs200JSONResponseBodySuccess enum.
+func (e ListVideoCvs200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListVideoCvs200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConfirmVideoCv201JSONResponseBodySuccess.
+const (
+	ConfirmVideoCv201JSONResponseBodySuccessTrue ConfirmVideoCv201JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ConfirmVideoCv201JSONResponseBodySuccess enum.
+func (e ConfirmVideoCv201JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ConfirmVideoCv201JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchSkills200JSONResponseBodySuccess.
+const (
+	SearchSkills200JSONResponseBodySuccessTrue SearchSkills200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the SearchSkills200JSONResponseBodySuccess enum.
+func (e SearchSkills200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case SearchSkills200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetSeekerProfile200JSONResponseBodySuccess.
+const (
+	GetSeekerProfile200JSONResponseBodySuccessTrue GetSeekerProfile200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the GetSeekerProfile200JSONResponseBodySuccess enum.
+func (e GetSeekerProfile200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case GetSeekerProfile200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Degree defines model for Degree.
+type Degree string
+
+// Education defines model for Education.
+type Education struct {
+	Degree       Degree                                `json:"degree"`
+	Description  nullable.Nullable[string]             `json:"description"`
+	EndDate      nullable.Nullable[openapi_types.Date] `json:"end_date"`
+	FieldOfStudy nullable.Nullable[string]             `json:"field_of_study"`
+	Gpa          nullable.Nullable[string]             `json:"gpa"`
+	Id           openapi_types.UUID                    `json:"id"`
+	Institution  string                                `json:"institution"`
+	IsCurrent    bool                                  `json:"is_current"`
+	StartDate    openapi_types.Date                    `json:"start_date"`
+}
+
+// EducationEnvelope defines model for EducationEnvelope.
+type EducationEnvelope struct {
+	Data    Education                `json:"data"`
+	Success EducationEnvelopeSuccess `json:"success"`
+}
+
+// EducationEnvelopeSuccess defines model for EducationEnvelope.Success.
+type EducationEnvelopeSuccess bool
+
+// EducationInput `end_date` is required unless `is_current`, must be null when `is_current`, and is not before `start_date` (`422 date_range`). GPA is 0.00–4.00.
+type EducationInput struct {
+	Degree       *Degree                               `json:"degree,omitempty"`
+	Description  nullable.Nullable[string]             `json:"description,omitempty"`
+	EndDate      nullable.Nullable[openapi_types.Date] `json:"end_date,omitempty"`
+	FieldOfStudy nullable.Nullable[string]             `json:"field_of_study,omitempty"`
+	Gpa          nullable.Nullable[string]             `json:"gpa,omitempty"`
+	Institution  *string                               `json:"institution,omitempty"`
+	IsCurrent    *bool                                 `json:"is_current,omitempty"`
+	StartDate    *openapi_types.Date                   `json:"start_date,omitempty"`
+}
+
+// EmploymentType defines model for EmploymentType.
+type EmploymentType string
+
+// ErrorDetail defines model for ErrorDetail.
+type ErrorDetail struct {
+	// Code Error code from API.md §15, for example `VALIDATION_FAILED`.
+	Code string `json:"code"`
+}
+
+// ErrorEnvelope Body of every non-2xx response.
+type ErrorEnvelope struct {
+	Error   ErrorDetail          `json:"error"`
+	Errors  *[]ValidationError   `json:"errors,omitempty"`
+	Message string               `json:"message"`
+	Success ErrorEnvelopeSuccess `json:"success"`
+}
+
+// ErrorEnvelopeSuccess defines model for ErrorEnvelope.Success.
+type ErrorEnvelopeSuccess bool
+
+// Experience defines model for Experience.
+type Experience struct {
+	Achievements   []string                              `json:"achievements"`
+	CompanyName    string                                `json:"company_name"`
+	Description    nullable.Nullable[string]             `json:"description"`
+	EmploymentType EmploymentType                        `json:"employment_type"`
+	EndDate        nullable.Nullable[openapi_types.Date] `json:"end_date"`
+	Id             openapi_types.UUID                    `json:"id"`
+	IsCurrent      bool                                  `json:"is_current"`
+	Position       string                                `json:"position"`
+	StartDate      openapi_types.Date                    `json:"start_date"`
+}
+
+// ExperienceEnvelope defines model for ExperienceEnvelope.
+type ExperienceEnvelope struct {
+	Data    Experience                `json:"data"`
+	Success ExperienceEnvelopeSuccess `json:"success"`
+}
+
+// ExperienceEnvelopeSuccess defines model for ExperienceEnvelope.Success.
+type ExperienceEnvelopeSuccess bool
+
+// ExperienceInput Same date rules as EducationInput.
+type ExperienceInput struct {
+	Achievements   *[]string                             `json:"achievements,omitempty"`
+	CompanyName    *string                               `json:"company_name,omitempty"`
+	Description    nullable.Nullable[string]             `json:"description,omitempty"`
+	EmploymentType *EmploymentType                       `json:"employment_type,omitempty"`
+	EndDate        nullable.Nullable[openapi_types.Date] `json:"end_date,omitempty"`
+	IsCurrent      *bool                                 `json:"is_current,omitempty"`
+	Position       *string                               `json:"position,omitempty"`
+	StartDate      *openapi_types.Date                   `json:"start_date,omitempty"`
+}
+
+// MessageEnvelope defines model for MessageEnvelope.
+type MessageEnvelope struct {
+	Message string                 `json:"message"`
+	Success MessageEnvelopeSuccess `json:"success"`
+}
+
+// MessageEnvelopeSuccess defines model for MessageEnvelope.Success.
+type MessageEnvelopeSuccess bool
+
+// ObjectKey The `object_key` of an upload ticket issued to the caller in the last 10 minutes.
+type ObjectKey = string
+
+// PageMeta Meta of a page-based list (API.md §1.6).
+type PageMeta struct {
+	Page       int32 `json:"page"`
+	PerPage    int32 `json:"per_page"`
+	Total      int64 `json:"total"`
+	TotalPages int32 `json:"total_pages"`
+}
+
+// ParseStatus defines model for ParseStatus.
+type ParseStatus string
+
+// ParsedResume Fields extracted from the resume (FR-208); null until parsed.
+type ParsedResume struct {
+	Education []struct {
+		Degree      nullable.Nullable[string]             `json:"degree"`
+		EndDate     nullable.Nullable[openapi_types.Date] `json:"end_date"`
+		Institution string                                `json:"institution"`
+		StartDate   nullable.Nullable[openapi_types.Date] `json:"start_date"`
+	} `json:"education"`
+	Email      nullable.Nullable[string] `json:"email"`
+	Experience []struct {
+		CompanyName string                                `json:"company_name"`
+		EndDate     nullable.Nullable[openapi_types.Date] `json:"end_date"`
+		Position    string                                `json:"position"`
+		StartDate   nullable.Nullable[openapi_types.Date] `json:"start_date"`
+	} `json:"experience"`
+	Name   nullable.Nullable[string] `json:"name"`
+	Skills []string                  `json:"skills"`
+}
+
+// Portfolio defines model for Portfolio.
+type Portfolio struct {
+	Description nullable.Nullable[string] `json:"description"`
+	Id          openapi_types.UUID        `json:"id"`
+	Title       string                    `json:"title"`
+	Type        PortfolioType             `json:"type"`
+	Url         string                    `json:"url"`
+}
+
+// PortfolioEnvelope defines model for PortfolioEnvelope.
+type PortfolioEnvelope struct {
+	Data    Portfolio                `json:"data"`
+	Success PortfolioEnvelopeSuccess `json:"success"`
+}
+
+// PortfolioEnvelopeSuccess defines model for PortfolioEnvelope.Success.
+type PortfolioEnvelopeSuccess bool
+
+// PortfolioInput defines model for PortfolioInput.
+type PortfolioInput struct {
+	Description nullable.Nullable[string] `json:"description,omitempty"`
+	Title       *string                   `json:"title,omitempty"`
+	Type        *PortfolioType            `json:"type,omitempty"`
+
+	// Url Absolute http(s) URL.
+	Url *string `json:"url,omitempty"`
+}
+
+// PortfolioType defines model for PortfolioType.
+type PortfolioType string
+
+// Preferences Job preferences used by recommendations (FR-214).
+type Preferences struct {
+	EmploymentType  *[]PreferencesEmploymentType  `json:"employment_type,omitempty"`
+	ExperienceLevel *[]PreferencesExperienceLevel `json:"experience_level,omitempty"`
+	Industries      *[]string                     `json:"industries,omitempty"`
+	Remote          nullable.Nullable[bool]       `json:"remote,omitempty"`
+
+	// SalaryMax Monthly IDR; not below salary_min (`422 salary_range`).
+	SalaryMax nullable.Nullable[int64] `json:"salary_max,omitempty"`
+
+	// SalaryMin Monthly IDR.
+	SalaryMin nullable.Nullable[int64] `json:"salary_min,omitempty"`
+}
+
+// PreferencesEmploymentType defines model for Preferences.EmploymentType.
+type PreferencesEmploymentType string
+
+// PreferencesExperienceLevel defines model for Preferences.ExperienceLevel.
+type PreferencesExperienceLevel string
+
+// Profile defines model for Profile.
+type Profile struct {
+	// AvatarUrl Presigned GET URL of the avatar, valid for 5 minutes.
+	AvatarUrl nullable.Nullable[string] `json:"avatar_url"`
+	Bio       nullable.Nullable[string] `json:"bio"`
+	CreatedAt time.Time                 `json:"created_at"`
+	FullName  string                    `json:"full_name"`
+	Headline  nullable.Nullable[string] `json:"headline"`
+	Id        openapi_types.UUID        `json:"id"`
+
+	// Language UI language preference (FR-1202).
+	Language         UiLanguage                `json:"language"`
+	LocationCity     nullable.Nullable[string] `json:"location_city"`
+	LocationProvince nullable.Nullable[string] `json:"location_province"`
+	Phone            nullable.Nullable[string] `json:"phone"`
+
+	// Preferences Job preferences used by recommendations (FR-214).
+	Preferences Preferences `json:"preferences"`
+
+	// ProfileCompleteness Weighted completeness (FR-203, SRS §3.2 formula).
+	ProfileCompleteness int32 `json:"profile_completeness"`
+
+	// SocialLinks Social profile handles or URLs; every key is optional.
+	SocialLinks SocialLinks        `json:"social_links"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+	UserId      openapi_types.UUID `json:"user_id"`
+}
+
+// ProfileEnvelope defines model for ProfileEnvelope.
+type ProfileEnvelope struct {
+	Data    Profile                `json:"data"`
+	Success ProfileEnvelopeSuccess `json:"success"`
+}
+
+// ProfileEnvelopeSuccess defines model for ProfileEnvelope.Success.
+type ProfileEnvelopeSuccess bool
+
+// ProfileUpdate Partial update (FR-213). Absent fields are unchanged; `null` clears a nullable field. `social_links` and `preferences` replace the stored object.
+type ProfileUpdate struct {
+	Bio      nullable.Nullable[string] `json:"bio,omitempty"`
+	FullName *string                   `json:"full_name,omitempty"`
+	Headline nullable.Nullable[string] `json:"headline,omitempty"`
+
+	// Language UI language preference (FR-1202).
+	Language         *UiLanguage               `json:"language,omitempty"`
+	LocationCity     nullable.Nullable[string] `json:"location_city,omitempty"`
+	LocationProvince nullable.Nullable[string] `json:"location_province,omitempty"`
+
+	// Phone Indonesian number in +62 format (LOC-05).
+	Phone nullable.Nullable[string] `json:"phone,omitempty"`
+
+	// Preferences Job preferences used by recommendations (FR-214).
+	Preferences *Preferences `json:"preferences,omitempty"`
+
+	// SocialLinks Social profile handles or URLs; every key is optional.
+	SocialLinks *SocialLinks `json:"social_links,omitempty"`
+}
+
+// PublicProfile Seeker profile for authorized readers (FR-212). Never contains contact data (phone, email, social links) or resume files.
+type PublicProfile struct {
+	AvatarUrl    nullable.Nullable[string] `json:"avatar_url"`
+	Bio          nullable.Nullable[string] `json:"bio"`
+	Educations   []Education               `json:"educations"`
+	Experiences  []Experience              `json:"experiences"`
+	FullName     string                    `json:"full_name"`
+	Headline     nullable.Nullable[string] `json:"headline"`
+	LocationCity nullable.Nullable[string] `json:"location_city"`
+	Portfolios   []Portfolio               `json:"portfolios"`
+
+	// SkillBadges Skill badges (FR-638); filled from S14, empty until then.
+	SkillBadges []map[string]interface{} `json:"skill_badges"`
+	Skills      []struct {
+		Level    SkillLevel `json:"level"`
+		Name     string     `json:"name"`
+		Verified bool       `json:"verified"`
+	} `json:"skills"`
+	UserId openapi_types.UUID `json:"user_id"`
+}
+
+// Resume defines model for Resume.
+type Resume struct {
+	FileName   string         `json:"file_name"`
+	FileSizeKb int32          `json:"file_size_kb"`
+	FileType   ResumeFileType `json:"file_type"`
+
+	// FileUrl Presigned GET URL, valid for 5 minutes.
+	FileUrl   string             `json:"file_url"`
+	Id        openapi_types.UUID `json:"id"`
+	IsPrimary bool               `json:"is_primary"`
+
+	// ParseError Safe failure code, for example `NO_TEXT` or `UNREADABLE`; never resume content.
+	ParseError  nullable.Nullable[string] `json:"parse_error"`
+	ParseStatus ParseStatus               `json:"parse_status"`
+
+	// ParsedData Fields extracted from the resume (FR-208); null until parsed.
+	ParsedData nullable.Nullable[ParsedResume] `json:"parsed_data"`
+	UploadedAt time.Time                       `json:"uploaded_at"`
+}
+
+// ResumeFileType defines model for Resume.FileType.
+type ResumeFileType string
+
+// ResumeEnvelope defines model for ResumeEnvelope.
+type ResumeEnvelope struct {
+	Data    Resume                `json:"data"`
+	Success ResumeEnvelopeSuccess `json:"success"`
+}
+
+// ResumeEnvelopeSuccess defines model for ResumeEnvelope.Success.
+type ResumeEnvelopeSuccess bool
+
+// Skill defines model for Skill.
+type Skill struct {
+	Category SkillCategory             `json:"category"`
+	IconUrl  nullable.Nullable[string] `json:"icon_url"`
+	Id       openapi_types.UUID        `json:"id"`
+	Name     string                    `json:"name"`
+}
+
+// SkillCategory defines model for SkillCategory.
+type SkillCategory string
+
+// SkillLevel defines model for SkillLevel.
+type SkillLevel string
+
+// SocialLinks Social profile handles or URLs; every key is optional.
+type SocialLinks struct {
+	Github   nullable.Nullable[string] `json:"github,omitempty"`
+	Linkedin nullable.Nullable[string] `json:"linkedin,omitempty"`
+	Twitter  nullable.Nullable[string] `json:"twitter,omitempty"`
+	Website  nullable.Nullable[string] `json:"website,omitempty"`
+}
+
+// UiLanguage UI language preference (FR-1202).
+type UiLanguage string
+
+// UploadRequest defines model for UploadRequest.
+type UploadRequest struct {
+	// ContentLength Exact size in bytes; bound into the presigned signature.
+	ContentLength int64 `json:"content_length"`
+
+	// ContentType MIME type the browser will send; must match the file kind.
+	ContentType string `json:"content_type"`
+	FileName    string `json:"file_name"`
+}
+
+// UploadTicket Presigned PUT (ADR-0012). The browser sends the file to `url` with `method` and every header in `headers`, then confirms with `object_key`.
+type UploadTicket struct {
+	ExpiresAt time.Time          `json:"expires_at"`
+	Headers   map[string]string  `json:"headers"`
+	Method    UploadTicketMethod `json:"method"`
+	ObjectKey string             `json:"object_key"`
+	Url       string             `json:"url"`
+}
+
+// UploadTicketMethod defines model for UploadTicket.Method.
+type UploadTicketMethod string
+
+// UploadTicketEnvelope defines model for UploadTicketEnvelope.
+type UploadTicketEnvelope struct {
+	// Data Presigned PUT (ADR-0012). The browser sends the file to `url` with `method` and every header in `headers`, then confirms with `object_key`.
+	Data    UploadTicket                `json:"data"`
+	Success UploadTicketEnvelopeSuccess `json:"success"`
+}
+
+// UploadTicketEnvelopeSuccess defines model for UploadTicketEnvelope.Success.
+type UploadTicketEnvelopeSuccess bool
+
+// UserSkill defines model for UserSkill.
+type UserSkill struct {
+	Category SkillCategory      `json:"category"`
+	Id       openapi_types.UUID `json:"id"`
+	Level    SkillLevel         `json:"level"`
+	Name     string             `json:"name"`
+	SkillId  openapi_types.UUID `json:"skill_id"`
+
+	// Verified Set by an AI skill assessment (FR-635, S14).
+	Verified   bool                         `json:"verified"`
+	VerifiedAt nullable.Nullable[time.Time] `json:"verified_at"`
+}
+
+// UserSkillEnvelope defines model for UserSkillEnvelope.
+type UserSkillEnvelope struct {
+	Data    UserSkill                `json:"data"`
+	Success UserSkillEnvelopeSuccess `json:"success"`
+}
+
+// UserSkillEnvelopeSuccess defines model for UserSkillEnvelope.Success.
+type UserSkillEnvelopeSuccess bool
+
+// ValidationError One field-level validation failure.
+type ValidationError struct {
+	// Code Machine-readable reason, for example `required` or `too_long`.
+	Code string `json:"code"`
+
+	// Field Field path in the request, for example `email` or `educations[0].start_date`.
+	Field string `json:"field"`
+
+	// Message Human-readable message.
+	Message string `json:"message"`
+}
+
+// VideoCv defines model for VideoCv.
+type VideoCv struct {
+	DurationSeconds int32                     `json:"duration_seconds"`
+	FileType        VideoCvFileType           `json:"file_type"`
+	Id              openapi_types.UUID        `json:"id"`
+	ThumbnailUrl    nullable.Nullable[string] `json:"thumbnail_url"`
+	UploadedAt      time.Time                 `json:"uploaded_at"`
+
+	// VideoUrl Presigned GET URL, valid for 5 minutes.
+	VideoUrl string `json:"video_url"`
+}
+
+// VideoCvFileType defines model for VideoCv.FileType.
+type VideoCvFileType string
+
+// Page defines model for Page.
+type Page = int32
+
+// PerPage defines model for PerPage.
+type PerPage = int32
+
+// ResourceId defines model for ResourceId.
+type ResourceId = openapi_types.UUID
+
+// BadRequest Body of every non-2xx response.
+type BadRequest = ErrorEnvelope
+
+// Conflict Body of every non-2xx response.
+type Conflict = ErrorEnvelope
+
+// Deleted defines model for Deleted.
+type Deleted = MessageEnvelope
+
+// Forbidden Body of every non-2xx response.
+type Forbidden = ErrorEnvelope
+
+// NotFound Body of every non-2xx response.
+type NotFound = ErrorEnvelope
+
+// ProfileNotFound Body of every non-2xx response.
+type ProfileNotFound = ErrorEnvelope
+
+// TooManyRequests Body of every non-2xx response.
+type TooManyRequests = ErrorEnvelope
+
+// Unauthorized Body of every non-2xx response.
+type Unauthorized = ErrorEnvelope
+
+// UnprocessableEntity Body of every non-2xx response.
+type UnprocessableEntity = ErrorEnvelope
+
+// ConfirmAvatarJSONBody defines parameters for ConfirmAvatar.
+type ConfirmAvatarJSONBody struct {
+	// ObjectKey The `object_key` of an upload ticket issued to the caller in the last 10 minutes.
+	ObjectKey ObjectKey `json:"object_key"`
+}
+
+// ConfirmAvatar200JSONResponseBodySuccess defines parameters for ConfirmAvatar.
+type ConfirmAvatar200JSONResponseBodySuccess bool
+
+// ListEducations200JSONResponseBodySuccess defines parameters for ListEducations.
+type ListEducations200JSONResponseBodySuccess bool
+
+// CreateEducationJSONBody defines parameters for CreateEducation.
+type CreateEducationJSONBody struct {
+	Degree       Degree                                `json:"degree"`
+	Description  nullable.Nullable[string]             `json:"description,omitempty"`
+	EndDate      nullable.Nullable[openapi_types.Date] `json:"end_date,omitempty"`
+	FieldOfStudy nullable.Nullable[string]             `json:"field_of_study,omitempty"`
+	Gpa          nullable.Nullable[string]             `json:"gpa,omitempty"`
+	Institution  string                                `json:"institution"`
+	IsCurrent    bool                                  `json:"is_current"`
+	StartDate    openapi_types.Date                    `json:"start_date"`
+}
+
+// UpdateEducationJSONBody defines parameters for UpdateEducation.
+type UpdateEducationJSONBody struct {
+	Degree       *Degree                               `json:"degree,omitempty"`
+	Description  nullable.Nullable[string]             `json:"description,omitempty"`
+	EndDate      nullable.Nullable[openapi_types.Date] `json:"end_date,omitempty"`
+	FieldOfStudy nullable.Nullable[string]             `json:"field_of_study,omitempty"`
+	Gpa          nullable.Nullable[string]             `json:"gpa,omitempty"`
+	Institution  *string                               `json:"institution,omitempty"`
+	IsCurrent    *bool                                 `json:"is_current,omitempty"`
+	StartDate    *openapi_types.Date                   `json:"start_date,omitempty"`
+}
+
+// ListExperiences200JSONResponseBodySuccess defines parameters for ListExperiences.
+type ListExperiences200JSONResponseBodySuccess bool
+
+// CreateExperienceJSONBody defines parameters for CreateExperience.
+type CreateExperienceJSONBody struct {
+	Achievements   *[]string                             `json:"achievements,omitempty"`
+	CompanyName    string                                `json:"company_name"`
+	Description    nullable.Nullable[string]             `json:"description,omitempty"`
+	EmploymentType EmploymentType                        `json:"employment_type"`
+	EndDate        nullable.Nullable[openapi_types.Date] `json:"end_date,omitempty"`
+	IsCurrent      bool                                  `json:"is_current"`
+	Position       string                                `json:"position"`
+	StartDate      openapi_types.Date                    `json:"start_date"`
+}
+
+// UpdateExperienceJSONBody defines parameters for UpdateExperience.
+type UpdateExperienceJSONBody struct {
+	Achievements   *[]string                             `json:"achievements,omitempty"`
+	CompanyName    *string                               `json:"company_name,omitempty"`
+	Description    nullable.Nullable[string]             `json:"description,omitempty"`
+	EmploymentType *EmploymentType                       `json:"employment_type,omitempty"`
+	EndDate        nullable.Nullable[openapi_types.Date] `json:"end_date,omitempty"`
+	IsCurrent      *bool                                 `json:"is_current,omitempty"`
+	Position       *string                               `json:"position,omitempty"`
+	StartDate      *openapi_types.Date                   `json:"start_date,omitempty"`
+}
+
+// ListPortfolios200JSONResponseBodySuccess defines parameters for ListPortfolios.
+type ListPortfolios200JSONResponseBodySuccess bool
+
+// CreatePortfolioJSONBody defines parameters for CreatePortfolio.
+type CreatePortfolioJSONBody struct {
+	Description nullable.Nullable[string] `json:"description,omitempty"`
+	Title       string                    `json:"title"`
+	Type        PortfolioType             `json:"type"`
+
+	// Url Absolute http(s) URL.
+	Url string `json:"url"`
+}
+
+// UpdatePortfolioJSONBody defines parameters for UpdatePortfolio.
+type UpdatePortfolioJSONBody struct {
+	Description nullable.Nullable[string] `json:"description,omitempty"`
+	Title       *string                   `json:"title,omitempty"`
+	Type        *PortfolioType            `json:"type,omitempty"`
+
+	// Url Absolute http(s) URL.
+	Url *string `json:"url,omitempty"`
+}
+
+// ListResumes200JSONResponseBodySuccess defines parameters for ListResumes.
+type ListResumes200JSONResponseBodySuccess bool
+
+// ConfirmResumeJSONBody defines parameters for ConfirmResume.
+type ConfirmResumeJSONBody struct {
+	IsPrimary *bool `json:"is_primary,omitempty"`
+
+	// ObjectKey The `object_key` of an upload ticket issued to the caller in the last 10 minutes.
+	ObjectKey ObjectKey `json:"object_key"`
+}
+
+// ListUserSkills200JSONResponseBodySuccess defines parameters for ListUserSkills.
+type ListUserSkills200JSONResponseBodySuccess bool
+
+// AddUserSkillJSONBody defines parameters for AddUserSkill.
+type AddUserSkillJSONBody struct {
+	Level   SkillLevel         `json:"level"`
+	SkillId openapi_types.UUID `json:"skill_id"`
+}
+
+// UpdateUserSkillJSONBody defines parameters for UpdateUserSkill.
+type UpdateUserSkillJSONBody struct {
+	Level SkillLevel `json:"level"`
+}
+
+// ListVideoCvs200JSONResponseBodySuccess defines parameters for ListVideoCvs.
+type ListVideoCvs200JSONResponseBodySuccess bool
+
+// ConfirmVideoCvJSONBody defines parameters for ConfirmVideoCv.
+type ConfirmVideoCvJSONBody struct {
+	DurationSeconds int32 `json:"duration_seconds"`
+
+	// ObjectKey The `object_key` of an upload ticket issued to the caller in the last 10 minutes.
+	ObjectKey ObjectKey `json:"object_key"`
+}
+
+// ConfirmVideoCv201JSONResponseBodySuccess defines parameters for ConfirmVideoCv.
+type ConfirmVideoCv201JSONResponseBodySuccess bool
+
+// SearchSkillsParams defines parameters for SearchSkills.
+type SearchSkillsParams struct {
+	Q        *string        `form:"q,omitempty" json:"q,omitempty"`
+	Category *SkillCategory `form:"category,omitempty" json:"category,omitempty"`
+	Page     *Page          `form:"page,omitempty" json:"page,omitempty"`
+	PerPage  *PerPage       `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// SearchSkills200JSONResponseBodySuccess defines parameters for SearchSkills.
+type SearchSkills200JSONResponseBodySuccess bool
+
+// GetSeekerProfile200JSONResponseBodySuccess defines parameters for GetSeekerProfile.
+type GetSeekerProfile200JSONResponseBodySuccess bool
+
+// UpdateMyProfileJSONRequestBody defines body for UpdateMyProfile for application/json ContentType.
+type UpdateMyProfileJSONRequestBody = ProfileUpdate
+
+// ConfirmAvatarJSONRequestBody defines body for ConfirmAvatar for application/json ContentType.
+type ConfirmAvatarJSONRequestBody ConfirmAvatarJSONBody
+
+// CreateAvatarUploadJSONRequestBody defines body for CreateAvatarUpload for application/json ContentType.
+type CreateAvatarUploadJSONRequestBody = UploadRequest
+
+// CreateEducationJSONRequestBody defines body for CreateEducation for application/json ContentType.
+type CreateEducationJSONRequestBody CreateEducationJSONBody
+
+// UpdateEducationJSONRequestBody defines body for UpdateEducation for application/json ContentType.
+type UpdateEducationJSONRequestBody UpdateEducationJSONBody
+
+// CreateExperienceJSONRequestBody defines body for CreateExperience for application/json ContentType.
+type CreateExperienceJSONRequestBody CreateExperienceJSONBody
+
+// UpdateExperienceJSONRequestBody defines body for UpdateExperience for application/json ContentType.
+type UpdateExperienceJSONRequestBody UpdateExperienceJSONBody
+
+// CreatePortfolioJSONRequestBody defines body for CreatePortfolio for application/json ContentType.
+type CreatePortfolioJSONRequestBody CreatePortfolioJSONBody
+
+// UpdatePortfolioJSONRequestBody defines body for UpdatePortfolio for application/json ContentType.
+type UpdatePortfolioJSONRequestBody UpdatePortfolioJSONBody
+
+// ConfirmResumeJSONRequestBody defines body for ConfirmResume for application/json ContentType.
+type ConfirmResumeJSONRequestBody ConfirmResumeJSONBody
+
+// CreateResumeUploadJSONRequestBody defines body for CreateResumeUpload for application/json ContentType.
+type CreateResumeUploadJSONRequestBody = UploadRequest
+
+// AddUserSkillJSONRequestBody defines body for AddUserSkill for application/json ContentType.
+type AddUserSkillJSONRequestBody AddUserSkillJSONBody
+
+// UpdateUserSkillJSONRequestBody defines body for UpdateUserSkill for application/json ContentType.
+type UpdateUserSkillJSONRequestBody UpdateUserSkillJSONBody
+
+// ConfirmVideoCvJSONRequestBody defines body for ConfirmVideoCv for application/json ContentType.
+type ConfirmVideoCvJSONRequestBody ConfirmVideoCvJSONBody
+
+// CreateVideoCvUploadJSONRequestBody defines body for CreateVideoCvUpload for application/json ContentType.
+type CreateVideoCvUploadJSONRequestBody = UploadRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetMyProfile Get my profile
+	// (GET /users/profile)
+	GetMyProfile(w http.ResponseWriter, r *http.Request)
+	// UpdateMyProfile Update my profile
+	// (PATCH /users/profile)
+	UpdateMyProfile(w http.ResponseWriter, r *http.Request)
+	// ConfirmAvatar Confirm an uploaded avatar
+	// (POST /users/profile/avatar)
+	ConfirmAvatar(w http.ResponseWriter, r *http.Request)
+	// CreateAvatarUpload Get a presigned avatar upload
+	// (POST /users/profile/avatar/uploads)
+	CreateAvatarUpload(w http.ResponseWriter, r *http.Request)
+	// ListEducations List my educations
+	// (GET /users/profile/educations)
+	ListEducations(w http.ResponseWriter, r *http.Request)
+	// CreateEducation Add an education
+	// (POST /users/profile/educations)
+	CreateEducation(w http.ResponseWriter, r *http.Request)
+	// DeleteEducation Delete an education
+	// (DELETE /users/profile/educations/{id})
+	DeleteEducation(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// UpdateEducation Update an education
+	// (PATCH /users/profile/educations/{id})
+	UpdateEducation(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// ListExperiences List my experiences
+	// (GET /users/profile/experiences)
+	ListExperiences(w http.ResponseWriter, r *http.Request)
+	// CreateExperience Add a experience
+	// (POST /users/profile/experiences)
+	CreateExperience(w http.ResponseWriter, r *http.Request)
+	// DeleteExperience Delete a experience
+	// (DELETE /users/profile/experiences/{id})
+	DeleteExperience(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// UpdateExperience Update a experience
+	// (PATCH /users/profile/experiences/{id})
+	UpdateExperience(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// ListPortfolios List my portfolios
+	// (GET /users/profile/portfolios)
+	ListPortfolios(w http.ResponseWriter, r *http.Request)
+	// CreatePortfolio Add a portfolio link
+	// (POST /users/profile/portfolios)
+	CreatePortfolio(w http.ResponseWriter, r *http.Request)
+	// DeletePortfolio Delete a portfolio link
+	// (DELETE /users/profile/portfolios/{id})
+	DeletePortfolio(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// UpdatePortfolio Update a portfolio link
+	// (PATCH /users/profile/portfolios/{id})
+	UpdatePortfolio(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// ListResumes List my resumes
+	// (GET /users/profile/resumes)
+	ListResumes(w http.ResponseWriter, r *http.Request)
+	// ConfirmResume Confirm an uploaded resume
+	// (POST /users/profile/resumes)
+	ConfirmResume(w http.ResponseWriter, r *http.Request)
+	// CreateResumeUpload Get a presigned resume upload
+	// (POST /users/profile/resumes/uploads)
+	CreateResumeUpload(w http.ResponseWriter, r *http.Request)
+	// DeleteResume Delete a resume
+	// (DELETE /users/profile/resumes/{id})
+	DeleteResume(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// RetryResumeParse Retry parsing a resume
+	// (POST /users/profile/resumes/{id}/parse)
+	RetryResumeParse(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// SetPrimaryResume Set my primary resume
+	// (PATCH /users/profile/resumes/{id}/primary)
+	SetPrimaryResume(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// ListUserSkills List my skills
+	// (GET /users/profile/skills)
+	ListUserSkills(w http.ResponseWriter, r *http.Request)
+	// AddUserSkill Add a skill to my profile
+	// (POST /users/profile/skills)
+	AddUserSkill(w http.ResponseWriter, r *http.Request)
+	// DeleteUserSkill Remove one of my skills
+	// (DELETE /users/profile/skills/{id})
+	DeleteUserSkill(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// UpdateUserSkill Change the level of one of my skills
+	// (PATCH /users/profile/skills/{id})
+	UpdateUserSkill(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// ListVideoCvs List my video CVs
+	// (GET /users/profile/video-cvs)
+	ListVideoCvs(w http.ResponseWriter, r *http.Request)
+	// ConfirmVideoCv Confirm an uploaded video CV
+	// (POST /users/profile/video-cvs)
+	ConfirmVideoCv(w http.ResponseWriter, r *http.Request)
+	// CreateVideoCvUpload Get a presigned video CV upload
+	// (POST /users/profile/video-cvs/uploads)
+	CreateVideoCvUpload(w http.ResponseWriter, r *http.Request)
+	// DeleteVideoCv Delete a video CV
+	// (DELETE /users/profile/video-cvs/{id})
+	DeleteVideoCv(w http.ResponseWriter, r *http.Request, id ResourceId)
+	// SearchSkills Search the skills master list
+	// (GET /users/skills)
+	SearchSkills(w http.ResponseWriter, r *http.Request, params SearchSkillsParams)
+	// GetSeekerProfile Get a seeker profile (authorized readers)
+	// (GET /users/{user_id})
+	GetSeekerProfile(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// GetMyProfile Get my profile
+// (GET /users/profile)
+func (_ Unimplemented) GetMyProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMyProfile Update my profile
+// (PATCH /users/profile)
+func (_ Unimplemented) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConfirmAvatar Confirm an uploaded avatar
+// (POST /users/profile/avatar)
+func (_ Unimplemented) ConfirmAvatar(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAvatarUpload Get a presigned avatar upload
+// (POST /users/profile/avatar/uploads)
+func (_ Unimplemented) CreateAvatarUpload(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListEducations List my educations
+// (GET /users/profile/educations)
+func (_ Unimplemented) ListEducations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateEducation Add an education
+// (POST /users/profile/educations)
+func (_ Unimplemented) CreateEducation(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteEducation Delete an education
+// (DELETE /users/profile/educations/{id})
+func (_ Unimplemented) DeleteEducation(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateEducation Update an education
+// (PATCH /users/profile/educations/{id})
+func (_ Unimplemented) UpdateEducation(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListExperiences List my experiences
+// (GET /users/profile/experiences)
+func (_ Unimplemented) ListExperiences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateExperience Add a experience
+// (POST /users/profile/experiences)
+func (_ Unimplemented) CreateExperience(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteExperience Delete a experience
+// (DELETE /users/profile/experiences/{id})
+func (_ Unimplemented) DeleteExperience(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateExperience Update a experience
+// (PATCH /users/profile/experiences/{id})
+func (_ Unimplemented) UpdateExperience(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPortfolios List my portfolios
+// (GET /users/profile/portfolios)
+func (_ Unimplemented) ListPortfolios(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreatePortfolio Add a portfolio link
+// (POST /users/profile/portfolios)
+func (_ Unimplemented) CreatePortfolio(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeletePortfolio Delete a portfolio link
+// (DELETE /users/profile/portfolios/{id})
+func (_ Unimplemented) DeletePortfolio(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdatePortfolio Update a portfolio link
+// (PATCH /users/profile/portfolios/{id})
+func (_ Unimplemented) UpdatePortfolio(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListResumes List my resumes
+// (GET /users/profile/resumes)
+func (_ Unimplemented) ListResumes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConfirmResume Confirm an uploaded resume
+// (POST /users/profile/resumes)
+func (_ Unimplemented) ConfirmResume(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateResumeUpload Get a presigned resume upload
+// (POST /users/profile/resumes/uploads)
+func (_ Unimplemented) CreateResumeUpload(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteResume Delete a resume
+// (DELETE /users/profile/resumes/{id})
+func (_ Unimplemented) DeleteResume(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RetryResumeParse Retry parsing a resume
+// (POST /users/profile/resumes/{id}/parse)
+func (_ Unimplemented) RetryResumeParse(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetPrimaryResume Set my primary resume
+// (PATCH /users/profile/resumes/{id}/primary)
+func (_ Unimplemented) SetPrimaryResume(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListUserSkills List my skills
+// (GET /users/profile/skills)
+func (_ Unimplemented) ListUserSkills(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddUserSkill Add a skill to my profile
+// (POST /users/profile/skills)
+func (_ Unimplemented) AddUserSkill(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteUserSkill Remove one of my skills
+// (DELETE /users/profile/skills/{id})
+func (_ Unimplemented) DeleteUserSkill(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateUserSkill Change the level of one of my skills
+// (PATCH /users/profile/skills/{id})
+func (_ Unimplemented) UpdateUserSkill(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListVideoCvs List my video CVs
+// (GET /users/profile/video-cvs)
+func (_ Unimplemented) ListVideoCvs(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConfirmVideoCv Confirm an uploaded video CV
+// (POST /users/profile/video-cvs)
+func (_ Unimplemented) ConfirmVideoCv(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateVideoCvUpload Get a presigned video CV upload
+// (POST /users/profile/video-cvs/uploads)
+func (_ Unimplemented) CreateVideoCvUpload(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteVideoCv Delete a video CV
+// (DELETE /users/profile/video-cvs/{id})
+func (_ Unimplemented) DeleteVideoCv(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchSkills Search the skills master list
+// (GET /users/skills)
+func (_ Unimplemented) SearchSkills(w http.ResponseWriter, r *http.Request, params SearchSkillsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSeekerProfile Get a seeker profile (authorized readers)
+// (GET /users/{user_id})
+func (_ Unimplemented) GetSeekerProfile(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
@@ -34,6 +1492,668 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetMyProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMyProfile operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMyProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmAvatar operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmAvatar(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmAvatar(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAvatarUpload operation middleware
+func (siw *ServerInterfaceWrapper) CreateAvatarUpload(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAvatarUpload(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEducations operation middleware
+func (siw *ServerInterfaceWrapper) ListEducations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEducations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateEducation operation middleware
+func (siw *ServerInterfaceWrapper) CreateEducation(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateEducation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteEducation operation middleware
+func (siw *ServerInterfaceWrapper) DeleteEducation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteEducation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateEducation operation middleware
+func (siw *ServerInterfaceWrapper) UpdateEducation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateEducation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExperiences operation middleware
+func (siw *ServerInterfaceWrapper) ListExperiences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExperiences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateExperience operation middleware
+func (siw *ServerInterfaceWrapper) CreateExperience(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateExperience(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteExperience operation middleware
+func (siw *ServerInterfaceWrapper) DeleteExperience(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteExperience(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateExperience operation middleware
+func (siw *ServerInterfaceWrapper) UpdateExperience(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateExperience(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPortfolios operation middleware
+func (siw *ServerInterfaceWrapper) ListPortfolios(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPortfolios(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePortfolio operation middleware
+func (siw *ServerInterfaceWrapper) CreatePortfolio(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePortfolio(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePortfolio operation middleware
+func (siw *ServerInterfaceWrapper) DeletePortfolio(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePortfolio(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePortfolio operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePortfolio(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePortfolio(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListResumes operation middleware
+func (siw *ServerInterfaceWrapper) ListResumes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListResumes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmResume operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmResume(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmResume(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateResumeUpload operation middleware
+func (siw *ServerInterfaceWrapper) CreateResumeUpload(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateResumeUpload(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteResume operation middleware
+func (siw *ServerInterfaceWrapper) DeleteResume(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteResume(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryResumeParse operation middleware
+func (siw *ServerInterfaceWrapper) RetryResumeParse(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryResumeParse(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPrimaryResume operation middleware
+func (siw *ServerInterfaceWrapper) SetPrimaryResume(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPrimaryResume(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUserSkills operation middleware
+func (siw *ServerInterfaceWrapper) ListUserSkills(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUserSkills(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddUserSkill operation middleware
+func (siw *ServerInterfaceWrapper) AddUserSkill(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddUserSkill(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteUserSkill operation middleware
+func (siw *ServerInterfaceWrapper) DeleteUserSkill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteUserSkill(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateUserSkill operation middleware
+func (siw *ServerInterfaceWrapper) UpdateUserSkill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateUserSkill(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListVideoCvs operation middleware
+func (siw *ServerInterfaceWrapper) ListVideoCvs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVideoCvs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmVideoCv operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmVideoCv(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmVideoCv(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateVideoCvUpload operation middleware
+func (siw *ServerInterfaceWrapper) CreateVideoCvUpload(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateVideoCvUpload(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteVideoCv operation middleware
+func (siw *ServerInterfaceWrapper) DeleteVideoCv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteVideoCv(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchSkills operation middleware
+func (siw *ServerInterfaceWrapper) SearchSkills(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchSkillsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchSkills(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSeekerProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetSeekerProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "user_id" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSeekerProfile(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 type UnescapedCookieParamError struct {
 	ParamName string
@@ -142,12 +2262,2972 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		}
 	}
+	wrapper := ServerInterfaceWrapper{
+		Handler:            si,
+		HandlerMiddlewares: options.Middlewares,
+		ErrorHandlerFunc:   options.ErrorHandlerFunc,
+	}
+
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/profile", wrapper.GetMyProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/users/profile", wrapper.UpdateMyProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/avatar/uploads", wrapper.CreateAvatarUpload)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/avatar", wrapper.ConfirmAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/{user_id}", wrapper.GetSeekerProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/profile/educations", wrapper.ListEducations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/educations", wrapper.CreateEducation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/users/profile/educations/{id}", wrapper.DeleteEducation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/users/profile/educations/{id}", wrapper.UpdateEducation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/profile/experiences", wrapper.ListExperiences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/experiences", wrapper.CreateExperience)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/users/profile/experiences/{id}", wrapper.DeleteExperience)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/users/profile/experiences/{id}", wrapper.UpdateExperience)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/skills", wrapper.SearchSkills)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/profile/skills", wrapper.ListUserSkills)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/skills", wrapper.AddUserSkill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/users/profile/skills/{id}", wrapper.DeleteUserSkill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/users/profile/skills/{id}", wrapper.UpdateUserSkill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/resumes/uploads", wrapper.CreateResumeUpload)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/profile/resumes", wrapper.ListResumes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/resumes", wrapper.ConfirmResume)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/users/profile/resumes/{id}", wrapper.DeleteResume)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/users/profile/resumes/{id}/primary", wrapper.SetPrimaryResume)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/resumes/{id}/parse", wrapper.RetryResumeParse)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/profile/portfolios", wrapper.ListPortfolios)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/portfolios", wrapper.CreatePortfolio)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/users/profile/portfolios/{id}", wrapper.DeletePortfolio)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/users/profile/portfolios/{id}", wrapper.UpdatePortfolio)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/video-cvs/uploads", wrapper.CreateVideoCvUpload)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/profile/video-cvs", wrapper.ListVideoCvs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/profile/video-cvs", wrapper.ConfirmVideoCv)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/users/profile/video-cvs/{id}", wrapper.DeleteVideoCv)
+	})
 
 	return r
 }
 
+type BadRequestJSONResponse ErrorEnvelope
+
+type ConflictJSONResponse ErrorEnvelope
+
+type DeletedJSONResponse MessageEnvelope
+
+type ForbiddenJSONResponse ErrorEnvelope
+
+type NotFoundJSONResponse ErrorEnvelope
+
+type ProfileNotFoundJSONResponse ErrorEnvelope
+
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter int32
+}
+type TooManyRequestsJSONResponse struct {
+	Body ErrorEnvelope
+
+	Headers TooManyRequestsResponseHeaders
+}
+
+type UnauthorizedJSONResponse ErrorEnvelope
+
+type UnprocessableEntityJSONResponse ErrorEnvelope
+
+type GetMyProfileRequestObject struct {
+}
+
+type GetMyProfileResponseObject interface {
+	VisitGetMyProfileResponse(w http.ResponseWriter) error
+}
+
+type GetMyProfile200JSONResponse ProfileEnvelope
+
+func (response GetMyProfile200JSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfile401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMyProfile401JSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfile403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetMyProfile403JSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfile404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response GetMyProfile404JSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyProfileRequestObject struct {
+	Body *UpdateMyProfileJSONRequestBody
+}
+
+type UpdateMyProfileResponseObject interface {
+	VisitUpdateMyProfileResponse(w http.ResponseWriter) error
+}
+
+type UpdateMyProfile200JSONResponse ProfileEnvelope
+
+func (response UpdateMyProfile200JSONResponse) VisitUpdateMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyProfile400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateMyProfile400JSONResponse) VisitUpdateMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyProfile401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateMyProfile401JSONResponse) VisitUpdateMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyProfile403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateMyProfile403JSONResponse) VisitUpdateMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyProfile404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response UpdateMyProfile404JSONResponse) VisitUpdateMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyProfile422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdateMyProfile422JSONResponse) VisitUpdateMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmAvatarRequestObject struct {
+	Body *ConfirmAvatarJSONRequestBody
+}
+
+type ConfirmAvatarResponseObject interface {
+	VisitConfirmAvatarResponse(w http.ResponseWriter) error
+}
+
+type ConfirmAvatar200JSONResponse struct {
+	Data struct {
+		AvatarUrl           string `json:"avatar_url"`
+		ProfileCompleteness int32  `json:"profile_completeness"`
+	} `json:"data"`
+	Success ConfirmAvatar200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ConfirmAvatar200JSONResponse) VisitConfirmAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmAvatar400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ConfirmAvatar400JSONResponse) VisitConfirmAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmAvatar401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ConfirmAvatar401JSONResponse) VisitConfirmAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmAvatar403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ConfirmAvatar403JSONResponse) VisitConfirmAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmAvatar404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response ConfirmAvatar404JSONResponse) VisitConfirmAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmAvatar422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ConfirmAvatar422JSONResponse) VisitConfirmAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAvatarUploadRequestObject struct {
+	Body *CreateAvatarUploadJSONRequestBody
+}
+
+type CreateAvatarUploadResponseObject interface {
+	VisitCreateAvatarUploadResponse(w http.ResponseWriter) error
+}
+
+type CreateAvatarUpload201JSONResponse UploadTicketEnvelope
+
+func (response CreateAvatarUpload201JSONResponse) VisitCreateAvatarUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAvatarUpload400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateAvatarUpload400JSONResponse) VisitCreateAvatarUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAvatarUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateAvatarUpload401JSONResponse) VisitCreateAvatarUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAvatarUpload403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateAvatarUpload403JSONResponse) VisitCreateAvatarUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAvatarUpload404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response CreateAvatarUpload404JSONResponse) VisitCreateAvatarUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAvatarUpload422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateAvatarUpload422JSONResponse) VisitCreateAvatarUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAvatarUpload429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateAvatarUpload429JSONResponse) VisitCreateAvatarUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEducationsRequestObject struct {
+}
+
+type ListEducationsResponseObject interface {
+	VisitListEducationsResponse(w http.ResponseWriter) error
+}
+
+type ListEducations200JSONResponse struct {
+	Data    []Education                              `json:"data"`
+	Success ListEducations200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListEducations200JSONResponse) VisitListEducationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEducations401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListEducations401JSONResponse) VisitListEducationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEducations403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListEducations403JSONResponse) VisitListEducationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEducations404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response ListEducations404JSONResponse) VisitListEducationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEducationRequestObject struct {
+	Body *CreateEducationJSONRequestBody
+}
+
+type CreateEducationResponseObject interface {
+	VisitCreateEducationResponse(w http.ResponseWriter) error
+}
+
+type CreateEducation201JSONResponse EducationEnvelope
+
+func (response CreateEducation201JSONResponse) VisitCreateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEducation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateEducation400JSONResponse) VisitCreateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEducation401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateEducation401JSONResponse) VisitCreateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEducation403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateEducation403JSONResponse) VisitCreateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEducation404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response CreateEducation404JSONResponse) VisitCreateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEducation422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateEducation422JSONResponse) VisitCreateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteEducationRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type DeleteEducationResponseObject interface {
+	VisitDeleteEducationResponse(w http.ResponseWriter) error
+}
+
+type DeleteEducation200JSONResponse struct{ DeletedJSONResponse }
+
+func (response DeleteEducation200JSONResponse) VisitDeleteEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteEducation401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteEducation401JSONResponse) VisitDeleteEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteEducation403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteEducation403JSONResponse) VisitDeleteEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteEducation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteEducation404JSONResponse) VisitDeleteEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteEducation422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response DeleteEducation422JSONResponse) VisitDeleteEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEducationRequestObject struct {
+	Id   ResourceId `json:"id"`
+	Body *UpdateEducationJSONRequestBody
+}
+
+type UpdateEducationResponseObject interface {
+	VisitUpdateEducationResponse(w http.ResponseWriter) error
+}
+
+type UpdateEducation200JSONResponse EducationEnvelope
+
+func (response UpdateEducation200JSONResponse) VisitUpdateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEducation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateEducation400JSONResponse) VisitUpdateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEducation401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateEducation401JSONResponse) VisitUpdateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEducation403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateEducation403JSONResponse) VisitUpdateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEducation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateEducation404JSONResponse) VisitUpdateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEducation422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdateEducation422JSONResponse) VisitUpdateEducationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperiencesRequestObject struct {
+}
+
+type ListExperiencesResponseObject interface {
+	VisitListExperiencesResponse(w http.ResponseWriter) error
+}
+
+type ListExperiences200JSONResponse struct {
+	Data    []Experience                              `json:"data"`
+	Success ListExperiences200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListExperiences200JSONResponse) VisitListExperiencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperiences401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListExperiences401JSONResponse) VisitListExperiencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperiences403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListExperiences403JSONResponse) VisitListExperiencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExperiences404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response ListExperiences404JSONResponse) VisitListExperiencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateExperienceRequestObject struct {
+	Body *CreateExperienceJSONRequestBody
+}
+
+type CreateExperienceResponseObject interface {
+	VisitCreateExperienceResponse(w http.ResponseWriter) error
+}
+
+type CreateExperience201JSONResponse ExperienceEnvelope
+
+func (response CreateExperience201JSONResponse) VisitCreateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateExperience400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateExperience400JSONResponse) VisitCreateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateExperience401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateExperience401JSONResponse) VisitCreateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateExperience403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateExperience403JSONResponse) VisitCreateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateExperience404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response CreateExperience404JSONResponse) VisitCreateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateExperience422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateExperience422JSONResponse) VisitCreateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteExperienceRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type DeleteExperienceResponseObject interface {
+	VisitDeleteExperienceResponse(w http.ResponseWriter) error
+}
+
+type DeleteExperience200JSONResponse struct{ DeletedJSONResponse }
+
+func (response DeleteExperience200JSONResponse) VisitDeleteExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteExperience401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteExperience401JSONResponse) VisitDeleteExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteExperience403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteExperience403JSONResponse) VisitDeleteExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteExperience404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteExperience404JSONResponse) VisitDeleteExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteExperience422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response DeleteExperience422JSONResponse) VisitDeleteExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateExperienceRequestObject struct {
+	Id   ResourceId `json:"id"`
+	Body *UpdateExperienceJSONRequestBody
+}
+
+type UpdateExperienceResponseObject interface {
+	VisitUpdateExperienceResponse(w http.ResponseWriter) error
+}
+
+type UpdateExperience200JSONResponse ExperienceEnvelope
+
+func (response UpdateExperience200JSONResponse) VisitUpdateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateExperience400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateExperience400JSONResponse) VisitUpdateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateExperience401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateExperience401JSONResponse) VisitUpdateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateExperience403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateExperience403JSONResponse) VisitUpdateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateExperience404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateExperience404JSONResponse) VisitUpdateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateExperience422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdateExperience422JSONResponse) VisitUpdateExperienceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortfoliosRequestObject struct {
+}
+
+type ListPortfoliosResponseObject interface {
+	VisitListPortfoliosResponse(w http.ResponseWriter) error
+}
+
+type ListPortfolios200JSONResponse struct {
+	Data    []Portfolio                              `json:"data"`
+	Success ListPortfolios200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListPortfolios200JSONResponse) VisitListPortfoliosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortfolios401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListPortfolios401JSONResponse) VisitListPortfoliosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortfolios403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListPortfolios403JSONResponse) VisitListPortfoliosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortfolios404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response ListPortfolios404JSONResponse) VisitListPortfoliosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortfolioRequestObject struct {
+	Body *CreatePortfolioJSONRequestBody
+}
+
+type CreatePortfolioResponseObject interface {
+	VisitCreatePortfolioResponse(w http.ResponseWriter) error
+}
+
+type CreatePortfolio201JSONResponse PortfolioEnvelope
+
+func (response CreatePortfolio201JSONResponse) VisitCreatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortfolio400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreatePortfolio400JSONResponse) VisitCreatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortfolio401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreatePortfolio401JSONResponse) VisitCreatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortfolio403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreatePortfolio403JSONResponse) VisitCreatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortfolio404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response CreatePortfolio404JSONResponse) VisitCreatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortfolio422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreatePortfolio422JSONResponse) VisitCreatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortfolioRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type DeletePortfolioResponseObject interface {
+	VisitDeletePortfolioResponse(w http.ResponseWriter) error
+}
+
+type DeletePortfolio200JSONResponse struct{ DeletedJSONResponse }
+
+func (response DeletePortfolio200JSONResponse) VisitDeletePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortfolio401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeletePortfolio401JSONResponse) VisitDeletePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortfolio403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeletePortfolio403JSONResponse) VisitDeletePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortfolio404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeletePortfolio404JSONResponse) VisitDeletePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortfolio422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response DeletePortfolio422JSONResponse) VisitDeletePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortfolioRequestObject struct {
+	Id   ResourceId `json:"id"`
+	Body *UpdatePortfolioJSONRequestBody
+}
+
+type UpdatePortfolioResponseObject interface {
+	VisitUpdatePortfolioResponse(w http.ResponseWriter) error
+}
+
+type UpdatePortfolio200JSONResponse PortfolioEnvelope
+
+func (response UpdatePortfolio200JSONResponse) VisitUpdatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortfolio400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdatePortfolio400JSONResponse) VisitUpdatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortfolio401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdatePortfolio401JSONResponse) VisitUpdatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortfolio403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdatePortfolio403JSONResponse) VisitUpdatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortfolio404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdatePortfolio404JSONResponse) VisitUpdatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortfolio422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdatePortfolio422JSONResponse) VisitUpdatePortfolioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListResumesRequestObject struct {
+}
+
+type ListResumesResponseObject interface {
+	VisitListResumesResponse(w http.ResponseWriter) error
+}
+
+type ListResumes200JSONResponse struct {
+	Data    []Resume                              `json:"data"`
+	Success ListResumes200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListResumes200JSONResponse) VisitListResumesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListResumes401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListResumes401JSONResponse) VisitListResumesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListResumes403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListResumes403JSONResponse) VisitListResumesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListResumes404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response ListResumes404JSONResponse) VisitListResumesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmResumeRequestObject struct {
+	Body *ConfirmResumeJSONRequestBody
+}
+
+type ConfirmResumeResponseObject interface {
+	VisitConfirmResumeResponse(w http.ResponseWriter) error
+}
+
+type ConfirmResume201JSONResponse ResumeEnvelope
+
+func (response ConfirmResume201JSONResponse) VisitConfirmResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmResume400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ConfirmResume400JSONResponse) VisitConfirmResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmResume401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ConfirmResume401JSONResponse) VisitConfirmResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmResume403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ConfirmResume403JSONResponse) VisitConfirmResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmResume404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response ConfirmResume404JSONResponse) VisitConfirmResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmResume422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ConfirmResume422JSONResponse) VisitConfirmResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateResumeUploadRequestObject struct {
+	Body *CreateResumeUploadJSONRequestBody
+}
+
+type CreateResumeUploadResponseObject interface {
+	VisitCreateResumeUploadResponse(w http.ResponseWriter) error
+}
+
+type CreateResumeUpload201JSONResponse UploadTicketEnvelope
+
+func (response CreateResumeUpload201JSONResponse) VisitCreateResumeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateResumeUpload400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateResumeUpload400JSONResponse) VisitCreateResumeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateResumeUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateResumeUpload401JSONResponse) VisitCreateResumeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateResumeUpload403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateResumeUpload403JSONResponse) VisitCreateResumeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateResumeUpload404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response CreateResumeUpload404JSONResponse) VisitCreateResumeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateResumeUpload422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateResumeUpload422JSONResponse) VisitCreateResumeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateResumeUpload429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateResumeUpload429JSONResponse) VisitCreateResumeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteResumeRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type DeleteResumeResponseObject interface {
+	VisitDeleteResumeResponse(w http.ResponseWriter) error
+}
+
+type DeleteResume200JSONResponse struct{ DeletedJSONResponse }
+
+func (response DeleteResume200JSONResponse) VisitDeleteResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteResume401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteResume401JSONResponse) VisitDeleteResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteResume403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteResume403JSONResponse) VisitDeleteResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteResume404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteResume404JSONResponse) VisitDeleteResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteResume422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response DeleteResume422JSONResponse) VisitDeleteResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryResumeParseRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type RetryResumeParseResponseObject interface {
+	VisitRetryResumeParseResponse(w http.ResponseWriter) error
+}
+
+type RetryResumeParse202JSONResponse ResumeEnvelope
+
+func (response RetryResumeParse202JSONResponse) VisitRetryResumeParseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryResumeParse401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RetryResumeParse401JSONResponse) VisitRetryResumeParseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryResumeParse403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RetryResumeParse403JSONResponse) VisitRetryResumeParseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryResumeParse404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RetryResumeParse404JSONResponse) VisitRetryResumeParseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryResumeParse409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RetryResumeParse409JSONResponse) VisitRetryResumeParseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryResumeParse422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response RetryResumeParse422JSONResponse) VisitRetryResumeParseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPrimaryResumeRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type SetPrimaryResumeResponseObject interface {
+	VisitSetPrimaryResumeResponse(w http.ResponseWriter) error
+}
+
+type SetPrimaryResume200JSONResponse ResumeEnvelope
+
+func (response SetPrimaryResume200JSONResponse) VisitSetPrimaryResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPrimaryResume401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetPrimaryResume401JSONResponse) VisitSetPrimaryResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPrimaryResume403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SetPrimaryResume403JSONResponse) VisitSetPrimaryResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPrimaryResume404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SetPrimaryResume404JSONResponse) VisitSetPrimaryResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPrimaryResume422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response SetPrimaryResume422JSONResponse) VisitSetPrimaryResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUserSkillsRequestObject struct {
+}
+
+type ListUserSkillsResponseObject interface {
+	VisitListUserSkillsResponse(w http.ResponseWriter) error
+}
+
+type ListUserSkills200JSONResponse struct {
+	Data    []UserSkill                              `json:"data"`
+	Success ListUserSkills200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListUserSkills200JSONResponse) VisitListUserSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUserSkills401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListUserSkills401JSONResponse) VisitListUserSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUserSkills403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListUserSkills403JSONResponse) VisitListUserSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUserSkills404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response ListUserSkills404JSONResponse) VisitListUserSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUserSkillRequestObject struct {
+	Body *AddUserSkillJSONRequestBody
+}
+
+type AddUserSkillResponseObject interface {
+	VisitAddUserSkillResponse(w http.ResponseWriter) error
+}
+
+type AddUserSkill201JSONResponse UserSkillEnvelope
+
+func (response AddUserSkill201JSONResponse) VisitAddUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUserSkill400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AddUserSkill400JSONResponse) VisitAddUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUserSkill401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AddUserSkill401JSONResponse) VisitAddUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUserSkill403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AddUserSkill403JSONResponse) VisitAddUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUserSkill404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response AddUserSkill404JSONResponse) VisitAddUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUserSkill409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AddUserSkill409JSONResponse) VisitAddUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUserSkill422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AddUserSkill422JSONResponse) VisitAddUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserSkillRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type DeleteUserSkillResponseObject interface {
+	VisitDeleteUserSkillResponse(w http.ResponseWriter) error
+}
+
+type DeleteUserSkill200JSONResponse struct{ DeletedJSONResponse }
+
+func (response DeleteUserSkill200JSONResponse) VisitDeleteUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserSkill401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteUserSkill401JSONResponse) VisitDeleteUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserSkill403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteUserSkill403JSONResponse) VisitDeleteUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserSkill404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteUserSkill404JSONResponse) VisitDeleteUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserSkill422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response DeleteUserSkill422JSONResponse) VisitDeleteUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserSkillRequestObject struct {
+	Id   ResourceId `json:"id"`
+	Body *UpdateUserSkillJSONRequestBody
+}
+
+type UpdateUserSkillResponseObject interface {
+	VisitUpdateUserSkillResponse(w http.ResponseWriter) error
+}
+
+type UpdateUserSkill200JSONResponse UserSkillEnvelope
+
+func (response UpdateUserSkill200JSONResponse) VisitUpdateUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserSkill400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateUserSkill400JSONResponse) VisitUpdateUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserSkill401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateUserSkill401JSONResponse) VisitUpdateUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserSkill403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateUserSkill403JSONResponse) VisitUpdateUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserSkill404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateUserSkill404JSONResponse) VisitUpdateUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserSkill422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdateUserSkill422JSONResponse) VisitUpdateUserSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVideoCvsRequestObject struct {
+}
+
+type ListVideoCvsResponseObject interface {
+	VisitListVideoCvsResponse(w http.ResponseWriter) error
+}
+
+type ListVideoCvs200JSONResponse struct {
+	Data    []VideoCv                              `json:"data"`
+	Success ListVideoCvs200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListVideoCvs200JSONResponse) VisitListVideoCvsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVideoCvs401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListVideoCvs401JSONResponse) VisitListVideoCvsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVideoCvs403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListVideoCvs403JSONResponse) VisitListVideoCvsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVideoCvs404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response ListVideoCvs404JSONResponse) VisitListVideoCvsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmVideoCvRequestObject struct {
+	Body *ConfirmVideoCvJSONRequestBody
+}
+
+type ConfirmVideoCvResponseObject interface {
+	VisitConfirmVideoCvResponse(w http.ResponseWriter) error
+}
+
+type ConfirmVideoCv201JSONResponse struct {
+	Data    VideoCv                                  `json:"data"`
+	Success ConfirmVideoCv201JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ConfirmVideoCv201JSONResponse) VisitConfirmVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmVideoCv400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ConfirmVideoCv400JSONResponse) VisitConfirmVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmVideoCv401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ConfirmVideoCv401JSONResponse) VisitConfirmVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmVideoCv403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ConfirmVideoCv403JSONResponse) VisitConfirmVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmVideoCv404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response ConfirmVideoCv404JSONResponse) VisitConfirmVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmVideoCv422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ConfirmVideoCv422JSONResponse) VisitConfirmVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVideoCvUploadRequestObject struct {
+	Body *CreateVideoCvUploadJSONRequestBody
+}
+
+type CreateVideoCvUploadResponseObject interface {
+	VisitCreateVideoCvUploadResponse(w http.ResponseWriter) error
+}
+
+type CreateVideoCvUpload201JSONResponse UploadTicketEnvelope
+
+func (response CreateVideoCvUpload201JSONResponse) VisitCreateVideoCvUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVideoCvUpload400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateVideoCvUpload400JSONResponse) VisitCreateVideoCvUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVideoCvUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateVideoCvUpload401JSONResponse) VisitCreateVideoCvUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVideoCvUpload403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateVideoCvUpload403JSONResponse) VisitCreateVideoCvUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVideoCvUpload404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response CreateVideoCvUpload404JSONResponse) VisitCreateVideoCvUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVideoCvUpload422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateVideoCvUpload422JSONResponse) VisitCreateVideoCvUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVideoCvUpload429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateVideoCvUpload429JSONResponse) VisitCreateVideoCvUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVideoCvRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type DeleteVideoCvResponseObject interface {
+	VisitDeleteVideoCvResponse(w http.ResponseWriter) error
+}
+
+type DeleteVideoCv200JSONResponse struct{ DeletedJSONResponse }
+
+func (response DeleteVideoCv200JSONResponse) VisitDeleteVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVideoCv401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteVideoCv401JSONResponse) VisitDeleteVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVideoCv403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteVideoCv403JSONResponse) VisitDeleteVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVideoCv404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteVideoCv404JSONResponse) VisitDeleteVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVideoCv422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response DeleteVideoCv422JSONResponse) VisitDeleteVideoCvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchSkillsRequestObject struct {
+	Params SearchSkillsParams
+}
+
+type SearchSkillsResponseObject interface {
+	VisitSearchSkillsResponse(w http.ResponseWriter) error
+}
+
+type SearchSkills200JSONResponse struct {
+	Data []Skill `json:"data"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta                               `json:"meta"`
+	Success SearchSkills200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response SearchSkills200JSONResponse) VisitSearchSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchSkills401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SearchSkills401JSONResponse) VisitSearchSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchSkills422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response SearchSkills422JSONResponse) VisitSearchSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSeekerProfileRequestObject struct {
+	UserId openapi_types.UUID `json:"user_id"`
+}
+
+type GetSeekerProfileResponseObject interface {
+	VisitGetSeekerProfileResponse(w http.ResponseWriter) error
+}
+
+type GetSeekerProfile200JSONResponse struct {
+	// Data Seeker profile for authorized readers (FR-212). Never contains contact data (phone, email, social links) or resume files.
+	Data    PublicProfile                              `json:"data"`
+	Success GetSeekerProfile200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response GetSeekerProfile200JSONResponse) VisitGetSeekerProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSeekerProfile401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetSeekerProfile401JSONResponse) VisitGetSeekerProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSeekerProfile403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetSeekerProfile403JSONResponse) VisitGetSeekerProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSeekerProfile404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetSeekerProfile404JSONResponse) VisitGetSeekerProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSeekerProfile422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response GetSeekerProfile422JSONResponse) VisitGetSeekerProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetMyProfile Get my profile
+	// (GET /users/profile)
+	GetMyProfile(ctx context.Context, request GetMyProfileRequestObject) (GetMyProfileResponseObject, error)
+	// UpdateMyProfile Update my profile
+	// (PATCH /users/profile)
+	UpdateMyProfile(ctx context.Context, request UpdateMyProfileRequestObject) (UpdateMyProfileResponseObject, error)
+	// ConfirmAvatar Confirm an uploaded avatar
+	// (POST /users/profile/avatar)
+	ConfirmAvatar(ctx context.Context, request ConfirmAvatarRequestObject) (ConfirmAvatarResponseObject, error)
+	// CreateAvatarUpload Get a presigned avatar upload
+	// (POST /users/profile/avatar/uploads)
+	CreateAvatarUpload(ctx context.Context, request CreateAvatarUploadRequestObject) (CreateAvatarUploadResponseObject, error)
+	// ListEducations List my educations
+	// (GET /users/profile/educations)
+	ListEducations(ctx context.Context, request ListEducationsRequestObject) (ListEducationsResponseObject, error)
+	// CreateEducation Add an education
+	// (POST /users/profile/educations)
+	CreateEducation(ctx context.Context, request CreateEducationRequestObject) (CreateEducationResponseObject, error)
+	// DeleteEducation Delete an education
+	// (DELETE /users/profile/educations/{id})
+	DeleteEducation(ctx context.Context, request DeleteEducationRequestObject) (DeleteEducationResponseObject, error)
+	// UpdateEducation Update an education
+	// (PATCH /users/profile/educations/{id})
+	UpdateEducation(ctx context.Context, request UpdateEducationRequestObject) (UpdateEducationResponseObject, error)
+	// ListExperiences List my experiences
+	// (GET /users/profile/experiences)
+	ListExperiences(ctx context.Context, request ListExperiencesRequestObject) (ListExperiencesResponseObject, error)
+	// CreateExperience Add a experience
+	// (POST /users/profile/experiences)
+	CreateExperience(ctx context.Context, request CreateExperienceRequestObject) (CreateExperienceResponseObject, error)
+	// DeleteExperience Delete a experience
+	// (DELETE /users/profile/experiences/{id})
+	DeleteExperience(ctx context.Context, request DeleteExperienceRequestObject) (DeleteExperienceResponseObject, error)
+	// UpdateExperience Update a experience
+	// (PATCH /users/profile/experiences/{id})
+	UpdateExperience(ctx context.Context, request UpdateExperienceRequestObject) (UpdateExperienceResponseObject, error)
+	// ListPortfolios List my portfolios
+	// (GET /users/profile/portfolios)
+	ListPortfolios(ctx context.Context, request ListPortfoliosRequestObject) (ListPortfoliosResponseObject, error)
+	// CreatePortfolio Add a portfolio link
+	// (POST /users/profile/portfolios)
+	CreatePortfolio(ctx context.Context, request CreatePortfolioRequestObject) (CreatePortfolioResponseObject, error)
+	// DeletePortfolio Delete a portfolio link
+	// (DELETE /users/profile/portfolios/{id})
+	DeletePortfolio(ctx context.Context, request DeletePortfolioRequestObject) (DeletePortfolioResponseObject, error)
+	// UpdatePortfolio Update a portfolio link
+	// (PATCH /users/profile/portfolios/{id})
+	UpdatePortfolio(ctx context.Context, request UpdatePortfolioRequestObject) (UpdatePortfolioResponseObject, error)
+	// ListResumes List my resumes
+	// (GET /users/profile/resumes)
+	ListResumes(ctx context.Context, request ListResumesRequestObject) (ListResumesResponseObject, error)
+	// ConfirmResume Confirm an uploaded resume
+	// (POST /users/profile/resumes)
+	ConfirmResume(ctx context.Context, request ConfirmResumeRequestObject) (ConfirmResumeResponseObject, error)
+	// CreateResumeUpload Get a presigned resume upload
+	// (POST /users/profile/resumes/uploads)
+	CreateResumeUpload(ctx context.Context, request CreateResumeUploadRequestObject) (CreateResumeUploadResponseObject, error)
+	// DeleteResume Delete a resume
+	// (DELETE /users/profile/resumes/{id})
+	DeleteResume(ctx context.Context, request DeleteResumeRequestObject) (DeleteResumeResponseObject, error)
+	// RetryResumeParse Retry parsing a resume
+	// (POST /users/profile/resumes/{id}/parse)
+	RetryResumeParse(ctx context.Context, request RetryResumeParseRequestObject) (RetryResumeParseResponseObject, error)
+	// SetPrimaryResume Set my primary resume
+	// (PATCH /users/profile/resumes/{id}/primary)
+	SetPrimaryResume(ctx context.Context, request SetPrimaryResumeRequestObject) (SetPrimaryResumeResponseObject, error)
+	// ListUserSkills List my skills
+	// (GET /users/profile/skills)
+	ListUserSkills(ctx context.Context, request ListUserSkillsRequestObject) (ListUserSkillsResponseObject, error)
+	// AddUserSkill Add a skill to my profile
+	// (POST /users/profile/skills)
+	AddUserSkill(ctx context.Context, request AddUserSkillRequestObject) (AddUserSkillResponseObject, error)
+	// DeleteUserSkill Remove one of my skills
+	// (DELETE /users/profile/skills/{id})
+	DeleteUserSkill(ctx context.Context, request DeleteUserSkillRequestObject) (DeleteUserSkillResponseObject, error)
+	// UpdateUserSkill Change the level of one of my skills
+	// (PATCH /users/profile/skills/{id})
+	UpdateUserSkill(ctx context.Context, request UpdateUserSkillRequestObject) (UpdateUserSkillResponseObject, error)
+	// ListVideoCvs List my video CVs
+	// (GET /users/profile/video-cvs)
+	ListVideoCvs(ctx context.Context, request ListVideoCvsRequestObject) (ListVideoCvsResponseObject, error)
+	// ConfirmVideoCv Confirm an uploaded video CV
+	// (POST /users/profile/video-cvs)
+	ConfirmVideoCv(ctx context.Context, request ConfirmVideoCvRequestObject) (ConfirmVideoCvResponseObject, error)
+	// CreateVideoCvUpload Get a presigned video CV upload
+	// (POST /users/profile/video-cvs/uploads)
+	CreateVideoCvUpload(ctx context.Context, request CreateVideoCvUploadRequestObject) (CreateVideoCvUploadResponseObject, error)
+	// DeleteVideoCv Delete a video CV
+	// (DELETE /users/profile/video-cvs/{id})
+	DeleteVideoCv(ctx context.Context, request DeleteVideoCvRequestObject) (DeleteVideoCvResponseObject, error)
+	// SearchSkills Search the skills master list
+	// (GET /users/skills)
+	SearchSkills(ctx context.Context, request SearchSkillsRequestObject) (SearchSkillsResponseObject, error)
+	// GetSeekerProfile Get a seeker profile (authorized readers)
+	// (GET /users/{user_id})
+	GetSeekerProfile(ctx context.Context, request GetSeekerProfileRequestObject) (GetSeekerProfileResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -189,17 +5269,1016 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// GetMyProfile operation middleware
+func (sh *strictHandler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
+	var request GetMyProfileRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMyProfile(ctx, request.(GetMyProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyProfileResponseObject); ok {
+		if err := validResponse.VisitGetMyProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMyProfile operation middleware
+func (sh *strictHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
+	var request UpdateMyProfileRequestObject
+
+	var body UpdateMyProfileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateMyProfile(ctx, request.(UpdateMyProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMyProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMyProfileResponseObject); ok {
+		if err := validResponse.VisitUpdateMyProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmAvatar operation middleware
+func (sh *strictHandler) ConfirmAvatar(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmAvatarRequestObject
+
+	var body ConfirmAvatarJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmAvatar(ctx, request.(ConfirmAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmAvatarResponseObject); ok {
+		if err := validResponse.VisitConfirmAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAvatarUpload operation middleware
+func (sh *strictHandler) CreateAvatarUpload(w http.ResponseWriter, r *http.Request) {
+	var request CreateAvatarUploadRequestObject
+
+	var body CreateAvatarUploadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAvatarUpload(ctx, request.(CreateAvatarUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAvatarUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAvatarUploadResponseObject); ok {
+		if err := validResponse.VisitCreateAvatarUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListEducations operation middleware
+func (sh *strictHandler) ListEducations(w http.ResponseWriter, r *http.Request) {
+	var request ListEducationsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListEducations(ctx, request.(ListEducationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListEducations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListEducationsResponseObject); ok {
+		if err := validResponse.VisitListEducationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateEducation operation middleware
+func (sh *strictHandler) CreateEducation(w http.ResponseWriter, r *http.Request) {
+	var request CreateEducationRequestObject
+
+	var body CreateEducationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateEducation(ctx, request.(CreateEducationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateEducation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateEducationResponseObject); ok {
+		if err := validResponse.VisitCreateEducationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteEducation operation middleware
+func (sh *strictHandler) DeleteEducation(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request DeleteEducationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteEducation(ctx, request.(DeleteEducationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteEducation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteEducationResponseObject); ok {
+		if err := validResponse.VisitDeleteEducationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateEducation operation middleware
+func (sh *strictHandler) UpdateEducation(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request UpdateEducationRequestObject
+
+	request.Id = id
+
+	var body UpdateEducationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateEducation(ctx, request.(UpdateEducationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateEducation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateEducationResponseObject); ok {
+		if err := validResponse.VisitUpdateEducationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListExperiences operation middleware
+func (sh *strictHandler) ListExperiences(w http.ResponseWriter, r *http.Request) {
+	var request ListExperiencesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListExperiences(ctx, request.(ListExperiencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListExperiences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListExperiencesResponseObject); ok {
+		if err := validResponse.VisitListExperiencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateExperience operation middleware
+func (sh *strictHandler) CreateExperience(w http.ResponseWriter, r *http.Request) {
+	var request CreateExperienceRequestObject
+
+	var body CreateExperienceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateExperience(ctx, request.(CreateExperienceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateExperience")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateExperienceResponseObject); ok {
+		if err := validResponse.VisitCreateExperienceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteExperience operation middleware
+func (sh *strictHandler) DeleteExperience(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request DeleteExperienceRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteExperience(ctx, request.(DeleteExperienceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteExperience")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteExperienceResponseObject); ok {
+		if err := validResponse.VisitDeleteExperienceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateExperience operation middleware
+func (sh *strictHandler) UpdateExperience(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request UpdateExperienceRequestObject
+
+	request.Id = id
+
+	var body UpdateExperienceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateExperience(ctx, request.(UpdateExperienceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateExperience")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateExperienceResponseObject); ok {
+		if err := validResponse.VisitUpdateExperienceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPortfolios operation middleware
+func (sh *strictHandler) ListPortfolios(w http.ResponseWriter, r *http.Request) {
+	var request ListPortfoliosRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListPortfolios(ctx, request.(ListPortfoliosRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPortfolios")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPortfoliosResponseObject); ok {
+		if err := validResponse.VisitListPortfoliosResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePortfolio operation middleware
+func (sh *strictHandler) CreatePortfolio(w http.ResponseWriter, r *http.Request) {
+	var request CreatePortfolioRequestObject
+
+	var body CreatePortfolioJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreatePortfolio(ctx, request.(CreatePortfolioRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePortfolio")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePortfolioResponseObject); ok {
+		if err := validResponse.VisitCreatePortfolioResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePortfolio operation middleware
+func (sh *strictHandler) DeletePortfolio(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request DeletePortfolioRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeletePortfolio(ctx, request.(DeletePortfolioRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePortfolio")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePortfolioResponseObject); ok {
+		if err := validResponse.VisitDeletePortfolioResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdatePortfolio operation middleware
+func (sh *strictHandler) UpdatePortfolio(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request UpdatePortfolioRequestObject
+
+	request.Id = id
+
+	var body UpdatePortfolioJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdatePortfolio(ctx, request.(UpdatePortfolioRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdatePortfolio")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdatePortfolioResponseObject); ok {
+		if err := validResponse.VisitUpdatePortfolioResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListResumes operation middleware
+func (sh *strictHandler) ListResumes(w http.ResponseWriter, r *http.Request) {
+	var request ListResumesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListResumes(ctx, request.(ListResumesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListResumes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListResumesResponseObject); ok {
+		if err := validResponse.VisitListResumesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmResume operation middleware
+func (sh *strictHandler) ConfirmResume(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmResumeRequestObject
+
+	var body ConfirmResumeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmResume(ctx, request.(ConfirmResumeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmResume")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmResumeResponseObject); ok {
+		if err := validResponse.VisitConfirmResumeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateResumeUpload operation middleware
+func (sh *strictHandler) CreateResumeUpload(w http.ResponseWriter, r *http.Request) {
+	var request CreateResumeUploadRequestObject
+
+	var body CreateResumeUploadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateResumeUpload(ctx, request.(CreateResumeUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateResumeUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateResumeUploadResponseObject); ok {
+		if err := validResponse.VisitCreateResumeUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteResume operation middleware
+func (sh *strictHandler) DeleteResume(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request DeleteResumeRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteResume(ctx, request.(DeleteResumeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteResume")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteResumeResponseObject); ok {
+		if err := validResponse.VisitDeleteResumeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RetryResumeParse operation middleware
+func (sh *strictHandler) RetryResumeParse(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request RetryResumeParseRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RetryResumeParse(ctx, request.(RetryResumeParseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RetryResumeParse")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RetryResumeParseResponseObject); ok {
+		if err := validResponse.VisitRetryResumeParseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetPrimaryResume operation middleware
+func (sh *strictHandler) SetPrimaryResume(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request SetPrimaryResumeRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetPrimaryResume(ctx, request.(SetPrimaryResumeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetPrimaryResume")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetPrimaryResumeResponseObject); ok {
+		if err := validResponse.VisitSetPrimaryResumeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListUserSkills operation middleware
+func (sh *strictHandler) ListUserSkills(w http.ResponseWriter, r *http.Request) {
+	var request ListUserSkillsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListUserSkills(ctx, request.(ListUserSkillsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUserSkills")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUserSkillsResponseObject); ok {
+		if err := validResponse.VisitListUserSkillsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddUserSkill operation middleware
+func (sh *strictHandler) AddUserSkill(w http.ResponseWriter, r *http.Request) {
+	var request AddUserSkillRequestObject
+
+	var body AddUserSkillJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddUserSkill(ctx, request.(AddUserSkillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddUserSkill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddUserSkillResponseObject); ok {
+		if err := validResponse.VisitAddUserSkillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteUserSkill operation middleware
+func (sh *strictHandler) DeleteUserSkill(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request DeleteUserSkillRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteUserSkill(ctx, request.(DeleteUserSkillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteUserSkill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteUserSkillResponseObject); ok {
+		if err := validResponse.VisitDeleteUserSkillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateUserSkill operation middleware
+func (sh *strictHandler) UpdateUserSkill(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request UpdateUserSkillRequestObject
+
+	request.Id = id
+
+	var body UpdateUserSkillJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateUserSkill(ctx, request.(UpdateUserSkillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateUserSkill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateUserSkillResponseObject); ok {
+		if err := validResponse.VisitUpdateUserSkillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVideoCvs operation middleware
+func (sh *strictHandler) ListVideoCvs(w http.ResponseWriter, r *http.Request) {
+	var request ListVideoCvsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListVideoCvs(ctx, request.(ListVideoCvsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVideoCvs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVideoCvsResponseObject); ok {
+		if err := validResponse.VisitListVideoCvsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmVideoCv operation middleware
+func (sh *strictHandler) ConfirmVideoCv(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmVideoCvRequestObject
+
+	var body ConfirmVideoCvJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmVideoCv(ctx, request.(ConfirmVideoCvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmVideoCv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmVideoCvResponseObject); ok {
+		if err := validResponse.VisitConfirmVideoCvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateVideoCvUpload operation middleware
+func (sh *strictHandler) CreateVideoCvUpload(w http.ResponseWriter, r *http.Request) {
+	var request CreateVideoCvUploadRequestObject
+
+	var body CreateVideoCvUploadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateVideoCvUpload(ctx, request.(CreateVideoCvUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateVideoCvUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateVideoCvUploadResponseObject); ok {
+		if err := validResponse.VisitCreateVideoCvUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteVideoCv operation middleware
+func (sh *strictHandler) DeleteVideoCv(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request DeleteVideoCvRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteVideoCv(ctx, request.(DeleteVideoCvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteVideoCv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteVideoCvResponseObject); ok {
+		if err := validResponse.VisitDeleteVideoCvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchSkills operation middleware
+func (sh *strictHandler) SearchSkills(w http.ResponseWriter, r *http.Request, params SearchSkillsParams) {
+	var request SearchSkillsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchSkills(ctx, request.(SearchSkillsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchSkills")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchSkillsResponseObject); ok {
+		if err := validResponse.VisitSearchSkillsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSeekerProfile operation middleware
+func (sh *strictHandler) GetSeekerProfile(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request GetSeekerProfileRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSeekerProfile(ctx, request.(GetSeekerProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSeekerProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSeekerProfileResponseObject); ok {
+		if err := validResponse.VisitGetSeekerProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"XJFBbxMxEIX/ymjOZtsUwcG3IFopCFDUBHGocnC8s+yoG9sazy5aVf7vyJsoBI7z5vnNZ7039PGUYqCg",
-	"Ge0bZvKjsM4739OJFulITkjWo/Z/p6coJ6do8cvPPRpsKXvhpBwDWnzePXz4CM57yhk0vlIAznmkFo4z",
-	"aE9QsyCTTOwJXGhhIuGOqYUhejcMczWS81dTgwbzQoT2QoAGdU517lUTllIMcuhiZfwP53G3h/V2A7Fb",
-	"rj9tvn/+9gg/Msk1Hz65TJCc9nDnEt9NKzhSz6FdXuzFUcev8Msp/XZzpRnYU8hUr3FLQSu+oMWvZ/2Z",
-	"undbiUmY1MmMBoNb4G/FYlBZhyrfMq23GzQ4keQz/6q5b+6rOSYKLjFafN+smgc0WIFrR8Vci0P78m9l",
-	"L4dyqGupict2lAEtXv6J5VD+DAA=",
+	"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",
+	"AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

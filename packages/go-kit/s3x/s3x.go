@@ -15,6 +15,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	smithyhttp "github.com/aws/smithy-go/transport/http"
 	"github.com/google/uuid"
 )
 
@@ -35,32 +37,57 @@ const (
 
 // Config holds the S3 connection settings (FINDME_S3_*).
 type Config struct {
-	Endpoint        string
+	Endpoint string
+	// PublicEndpoint is the endpoint browsers use for presigned URLs
+	// (FINDME_S3_PUBLIC_ENDPOINT); empty means Endpoint.
+	PublicEndpoint  string
 	Region          string
 	AccessKeyID     string
 	SecretAccessKey string
 }
 
-// Client wraps an S3 client and its presigner.
+// Client wraps an S3 client and its presigners: one signs for the
+// browser-facing PublicEndpoint, the other for Endpoint, which other
+// services reach.
 type Client struct {
-	s3      *s3.Client
-	presign *s3.PresignClient
+	s3       *s3.Client
+	presign  *s3.PresignClient
+	internal *s3.PresignClient
 }
 
-// New builds a path-style client for Garage.
+// New builds a path-style client for Garage. Presigned URLs are signed for
+// PublicEndpoint when it is set.
 func New(cfg Config) *Client {
-	c := s3.New(s3.Options{
-		Region:       cfg.Region,
-		BaseEndpoint: aws.String(cfg.Endpoint),
-		UsePathStyle: true,
-		Credentials:  credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
-	})
-	return &Client{s3: c, presign: s3.NewPresignClient(c)}
+	client := func(endpoint string) *s3.Client {
+		return s3.New(s3.Options{
+			Region:       cfg.Region,
+			BaseEndpoint: aws.String(endpoint),
+			UsePathStyle: true,
+			Credentials:  credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
+		})
+	}
+	c := client(cfg.Endpoint)
+	public := c
+	if cfg.PublicEndpoint != "" && cfg.PublicEndpoint != cfg.Endpoint {
+		public = client(cfg.PublicEndpoint)
+	}
+	return &Client{s3: c, presign: s3.NewPresignClient(public), internal: s3.NewPresignClient(c)}
 }
 
 // Key builds an object key "<service>/<entity>/<uuidv7>".
 func Key(service, entity string) string {
 	return service + "/" + entity + "/" + uuid.Must(uuid.NewV7()).String()
+}
+
+// ErrNotFound is returned when an object does not exist.
+var ErrNotFound = errors.New("s3x: object not found")
+
+// isNotFound reports a missing object (HEAD 404 or NoSuchKey).
+func isNotFound(err error) bool {
+	var nf *types.NotFound
+	var nk *types.NoSuchKey
+	var re *smithyhttp.ResponseError
+	return errors.As(err, &nf) || errors.As(err, &nk) || (errors.As(err, &re) && re.HTTPStatusCode() == 404)
 }
 
 // ErrInvalidFile is returned when a declared type or size is not allowed,
@@ -116,12 +143,23 @@ func (c *Client) PresignPut(ctx context.Context, r PutRequest) (Presigned, error
 	}, nil
 }
 
-// PresignGet signs a short-lived download URL (default 5 minutes).
+// PresignGet signs a short-lived download URL (default 5 minutes) for a
+// browser (PublicEndpoint).
 func (c *Client) PresignGet(ctx context.Context, bucket, key string, ttl time.Duration) (Presigned, error) {
+	return presignGet(ctx, c.presign, bucket, key, ttl)
+}
+
+// PresignGetInternal signs a short-lived download URL (default 5 minutes)
+// for another service (Endpoint), for example a file handed over by gRPC.
+func (c *Client) PresignGetInternal(ctx context.Context, bucket, key string, ttl time.Duration) (Presigned, error) {
+	return presignGet(ctx, c.internal, bucket, key, ttl)
+}
+
+func presignGet(ctx context.Context, p *s3.PresignClient, bucket, key string, ttl time.Duration) (Presigned, error) {
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
 	}
-	out, err := c.presign.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)},
+	out, err := p.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)},
 		s3.WithPresignExpires(ttl))
 	if err != nil {
 		return Presigned{}, fmt.Errorf("s3x: presign get: %w", err)
@@ -137,10 +175,14 @@ type Object struct {
 }
 
 // Confirm checks an uploaded object: HEAD for size, then the first bytes
-// for a magic number from allowed. On ErrInvalidFile the caller should
-// delete the object.
+// for a magic number from allowed. A missing object (never uploaded) is
+// ErrInvalidFile too; on ErrInvalidFile the caller should delete the object.
+// Other errors are transient storage failures.
 func (c *Client) Confirm(ctx context.Context, bucket, key string, maxBytes int64, allowed []Kind) (Object, error) {
 	head, err := c.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+	if isNotFound(err) {
+		return Object{}, ErrInvalidFile
+	}
 	if err != nil {
 		return Object{}, fmt.Errorf("s3x: head: %w", err)
 	}
@@ -160,6 +202,41 @@ func (c *Client) Confirm(ctx context.Context, bucket, key string, maxBytes int64
 		return Object{}, err
 	}
 	return Object{Size: size, ContentType: aws.ToString(head.ContentType), Kind: kind}, nil
+}
+
+// Get reads a whole object of at most maxBytes; a larger object is
+// ErrInvalidFile and a missing one ErrNotFound.
+func (c *Client) Get(ctx context.Context, bucket, key string, maxBytes int64) ([]byte, error) {
+	out, err := c.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+	if isNotFound(err) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("s3x: get: %w", err)
+	}
+	defer func() { _ = out.Body.Close() }()
+	b, err := io.ReadAll(io.LimitReader(out.Body, maxBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("s3x: read: %w", err)
+	}
+	if int64(len(b)) > maxBytes {
+		return nil, ErrInvalidFile
+	}
+	return b, nil
+}
+
+// Copy copies an object within a bucket on the server (no download).
+func (c *Client) Copy(ctx context.Context, bucket, src, dst string) error {
+	_, err := c.s3.CopyObject(ctx, &s3.CopyObjectInput{
+		Bucket: aws.String(bucket), Key: aws.String(dst), CopySource: aws.String(bucket + "/" + src),
+	})
+	if isNotFound(err) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("s3x: copy: %w", err)
+	}
+	return nil
 }
 
 // Delete removes an object, for example one that failed confirmation.

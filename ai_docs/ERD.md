@@ -411,6 +411,7 @@ erDiagram
     profiles {
         uuid id PK
         uuid user_id UK "logical ref auth.users.id"
+        varchar role "seeker | employer | campus"
         varchar full_name
         varchar phone
         text bio
@@ -420,6 +421,7 @@ erDiagram
         varchar headline
         varchar language "id | en"
         int profile_completeness "0-100"
+        bigint profile_version
         jsonb social_links
         jsonb preferences
         timestamptz created_at
@@ -445,7 +447,7 @@ erDiagram
     experiences {
         uuid id PK
         uuid profile_id FK
-        varchar organization_name
+        varchar company_name
         varchar position
         varchar employment_type "internship | full_time | part_time | freelance"
         date start_date
@@ -562,6 +564,7 @@ erDiagram
 |--------|------|-------------|-------------|
 | `id` | UUID | PK, DEFAULT uuidv7() | Profile ID |
 | `user_id` | UUID | NOT NULL, UNIQUE, logical ref → `auth.users.id` | Owner (1:1), taken from the verified JWT subject |
+| `role` | VARCHAR(20) | NOT NULL, CHECK IN ('seeker','employer','campus') | Account role from `findme.user.registered.v1` (S2); the authorized read (`GET /users/{id}`) covers seekers only. Admins have no profile |
 | `full_name` | VARCHAR(255) | NOT NULL | Full name |
 | `phone` | VARCHAR(20) | NULL | Phone number |
 | `bio` | TEXT | NULL | Short bio |
@@ -570,7 +573,8 @@ erDiagram
 | `avatar_url` | VARCHAR(500) | NULL | Avatar object key in Garage |
 | `headline` | VARCHAR(255) | NULL | Profile headline (for example "Computer Science Student") |
 | `language` | VARCHAR(2) | NOT NULL DEFAULT 'id', CHECK IN ('id','en') | UI language preference; Indonesian by default |
-| `profile_completeness` | INT | NOT NULL DEFAULT 0, CHECK BETWEEN 0 AND 100 | Completion percentage |
+| `profile_completeness` | INT | NOT NULL DEFAULT 0, CHECK BETWEEN 0 AND 100 | Completion percentage (SRS FR-203 weights), recomputed in every mutation transaction |
+| `profile_version` | BIGINT | NOT NULL DEFAULT 0, CHECK >= 0 | Monotonic version of the skill profile, incremented on every skill change and carried by `findme.user.skill_profile_updated.v1` (S2) |
 | `social_links` | JSONB | NULL | `{github, linkedin, twitter, website}` |
 | `preferences` | JSONB | NULL | `{employment_type, experience_level, salary_min, salary_max, remote, industries}` |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
@@ -604,7 +608,7 @@ erDiagram
 |--------|------|-------------|-------------|
 | `id` | UUID | PK, DEFAULT uuidv7() | ID |
 | `profile_id` | UUID | NOT NULL, FK → `user_profile.profiles.id` | Owning profile |
-| `organization_name` | VARCHAR(255) | NOT NULL | Organization name (free text) |
+| `company_name` | VARCHAR(255) | NOT NULL | Company or organization name (free text); named as in SRS FR-205 and API §5.6 (S2) |
 | `position` | VARCHAR(255) | NOT NULL | Position or title |
 | `employment_type` | VARCHAR(20) | NOT NULL, CHECK IN ('internship','full_time','part_time','freelance') | Type |
 | `start_date` | DATE | NOT NULL | Start |
@@ -629,7 +633,7 @@ The skill catalog is owned by User Service. Other services refer to skill IDs lo
 | `icon_url` | VARCHAR(500) | NULL | Icon object key |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 
-**Indexes**: `idx_skills_name` UNIQUE (`name`); `idx_skills_name_trgm` GIN (`name gin_trgm_ops`) for autocomplete.
+**Indexes**: `idx_skills_name` UNIQUE (`name`); `idx_skills_name_trgm` GIN (`lower(name) gin_trgm_ops`) for case-insensitive autocomplete.
 
 ### 5.5 `user_profile.user_skills` (junction)
 
@@ -647,7 +651,7 @@ The skill catalog is owned by User Service. Other services refer to skill IDs lo
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 
-**Indexes**: `idx_user_skills_profile_skill` UNIQUE (`profile_id`, `skill_id`).
+**Indexes**: `idx_user_skills_profile_skill` UNIQUE (`profile_id`, `skill_id`); `idx_user_skills_verification_key` UNIQUE (`verification_idempotency_key`) WHERE NOT NULL.
 
 ### 5.6 `user_profile.skill_verification_requests`
 
@@ -676,6 +680,7 @@ The ledger insert and the `user_skills` update happen in one transaction. A repl
 | `file_name` | VARCHAR(255) | NOT NULL | Original file name |
 | `file_type` | VARCHAR(10) | NOT NULL, CHECK IN ('pdf','docx') | File type |
 | `file_size_kb` | INT | NOT NULL | Size in KB |
+| `checksum_sha256` | CHAR(64) | NOT NULL | SHA-256 of the stored object, computed at confirm; returned to Job for the apply snapshot (FR-341, S2) |
 | `parse_status` | VARCHAR(20) | NOT NULL DEFAULT 'pending', CHECK IN ('pending','parsed','parse_failed') | Parsing lifecycle |
 | `parsed_data` | JSONB | NULL | Parse result (text, skills, experience) |
 | `parse_error_code` | VARCHAR(80) | NULL | Safe failure code; never resume content or personal data |
@@ -683,9 +688,10 @@ The ledger insert and the `user_skills` update happen in one transaction. A repl
 | `is_primary` | BOOLEAN | NOT NULL DEFAULT false | Primary resume |
 | `uploaded_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Upload time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
+| `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated (primary flag, parse state; S2) |
 | `deleted_at` | TIMESTAMPTZ | NULL | Soft delete |
 
-**Indexes**: `idx_resumes_profile` (`profile_id`) WHERE `deleted_at IS NULL`; `idx_resumes_profile_primary` UNIQUE (`profile_id`) WHERE `is_primary AND deleted_at IS NULL` (at most one primary resume).
+**Indexes**: `idx_resumes_pending` (`last_parse_attempt_at` NULLS FIRST) WHERE `parse_status = 'pending' AND deleted_at IS NULL` (parse worker queue, S2); `idx_resumes_profile` (`profile_id`) WHERE `deleted_at IS NULL`; `idx_resumes_profile_primary` UNIQUE (`profile_id`) WHERE `is_primary AND deleted_at IS NULL` (at most one primary resume).
 
 A file that passes upload validation is stored before parsing. A successful parse sets `parse_status = 'parsed'`, stores `parsed_data`, and applies the result to the profile in one transaction, so there is no partial overwrite. A failed parse keeps the file, leaves `parsed_data` NULL, and sets `parse_status = 'parse_failed'`; the seeker can retry parsing the same file or edit the profile manually.
 
@@ -712,7 +718,7 @@ A file that passes upload validation is stored before parsing. A successful pars
 | `profile_id` | UUID | NOT NULL, FK → `user_profile.profiles.id` | Owning profile |
 | `video_url` | VARCHAR(500) | NOT NULL | Video object key |
 | `thumbnail_url` | VARCHAR(500) | NULL | Thumbnail object key |
-| `duration_seconds` | INT | NULL | Duration |
+| `duration_seconds` | INT | NULL, CHECK BETWEEN 1 AND 60 | Duration reported by the browser (FR-211) |
 | `file_type` | VARCHAR(10) | NOT NULL, CHECK IN ('mp4','webm') | File type |
 | `uploaded_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Upload time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |

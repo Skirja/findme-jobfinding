@@ -1,0 +1,15 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:user:skill_profile_updated.v1",
+	"title": "findme.user.skill_profile_updated.v1",
+	"description": "The skills of a seeker, or their verification, changed (API.md §14). Producer: User. Consumer: Job (applicant_search_projection, applied only when profile_version is greater than the stored one, ERD §6.6). Carries the full current skill set, not a delta.",
+	"type": "object",
+	"required": ["user_id", "profile_version", "skill_ids", "verified_skill_ids"],
+	"properties": {
+		"user_id": { "type": "string", "format": "uuid" },
+		"profile_version": { "type": "integer", "minimum": 1 },
+		"skill_ids": { "type": "array", "items": { "type": "string", "format": "uuid" }, "uniqueItems": true },
+		"verified_skill_ids": { "type": "array", "items": { "type": "string", "format": "uuid" }, "uniqueItems": true }
+	},
+	"additionalProperties": false
+}

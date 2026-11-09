@@ -13,7 +13,49 @@ servers:
   - url: /api/v1
 security:
   - bearerAuth: []
-paths: {}
+paths:
+  /users/profile:
+    $ref: ./user/profile.yaml#/paths/profile
+  /users/profile/avatar/uploads:
+    $ref: ./user/profile.yaml#/paths/avatarUploads
+  /users/profile/avatar:
+    $ref: ./user/profile.yaml#/paths/avatar
+  /users/{user_id}:
+    $ref: ./user/profile.yaml#/paths/publicProfile
+  /users/profile/educations:
+    $ref: ./user/profile-educations.yaml#/paths/educations
+  /users/profile/educations/{id}:
+    $ref: ./user/profile-educations.yaml#/paths/education
+  /users/profile/experiences:
+    $ref: ./user/profile-experiences.yaml#/paths/experiences
+  /users/profile/experiences/{id}:
+    $ref: ./user/profile-experiences.yaml#/paths/experience
+  /users/skills:
+    $ref: ./user/profile-skills.yaml#/paths/skillsMaster
+  /users/profile/skills:
+    $ref: ./user/profile-skills.yaml#/paths/userSkills
+  /users/profile/skills/{id}:
+    $ref: ./user/profile-skills.yaml#/paths/userSkill
+  /users/profile/resumes/uploads:
+    $ref: ./user/profile-resumes.yaml#/paths/resumeUploads
+  /users/profile/resumes:
+    $ref: ./user/profile-resumes.yaml#/paths/resumes
+  /users/profile/resumes/{id}:
+    $ref: ./user/profile-resumes.yaml#/paths/resume
+  /users/profile/resumes/{id}/primary:
+    $ref: ./user/profile-resumes.yaml#/paths/resumePrimary
+  /users/profile/resumes/{id}/parse:
+    $ref: ./user/profile-resumes.yaml#/paths/resumeParse
+  /users/profile/portfolios:
+    $ref: ./user/profile-portfolios.yaml#/paths/portfolios
+  /users/profile/portfolios/{id}:
+    $ref: ./user/profile-portfolios.yaml#/paths/portfolio
+  /users/profile/video-cvs/uploads:
+    $ref: ./user/profile-video-cvs.yaml#/paths/videoCvUploads
+  /users/profile/video-cvs:
+    $ref: ./user/profile-video-cvs.yaml#/paths/videoCvs
+  /users/profile/video-cvs/{id}:
+    $ref: ./user/profile-video-cvs.yaml#/paths/videoCv
 components:
   securitySchemes:
     bearerAuth:

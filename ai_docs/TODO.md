@@ -231,7 +231,7 @@ Delivered note (2026-11-09): the Notification `user_registered.go` contact proje
 - **Events:** consumes `findme.user.registered.v1` (create the empty profile). Produces `findme.user.skill_profile_updated.v1`.
 
 Tasks
-- [ ] Contract:
+- [x] Contract:
   - profile `GET`/`PATCH`;
   - avatar presign + confirm;
   - CRUD for educations, experiences, portfolios and user skills;
@@ -240,17 +240,19 @@ Tasks
   - video CV: presign/confirm, list, delete;
   - the authorized seeker profile read `GET /users/{id}`;
   - preferences, including the language preference.
-- [ ] Contract: proto `GetUserProfile`, `GetApplicationResume`, `GetResumeForAnalysis`, `MarkUserSkillVerified`, `CheckCampusAudienceAccess` (the last one is implemented in S10). Implement the first three here; `MarkUserSkillVerified` is implemented in S14.
-- [ ] Tests:
+- [x] Contract: proto `GetUserProfile`, `GetApplicationResume`, `GetResumeForAnalysis`, `MarkUserSkillVerified`, `CheckCampusAudienceAccess` (the last one is implemented in S10). Implement the first three here; `MarkUserSkillVerified` is implemented in S14.
+- [x] Tests:
   - profile completeness calculation;
   - upload type, size and magic-byte rejection;
   - an atomic resume parse, where a failure writes **nothing** to the profile;
   - the primary resume is unique;
-  - an anonymous `GET /users/{id}` returns `403`, as does a reader without `seeker_profile:read`;
+  - an anonymous `GET /users/{id}` returns `401` (no token; `bearerAuth`), and a reader without `seeker_profile:read` (a seeker) returns `403`;
   - a seeker can only access their own records (IDOR).
-- [ ] Resume parser (PDF/DOCX text extraction + heuristics; LLM-assisted parsing is optional behind an interface).
-- [ ] Skills master seed (IT, design, business, etc.).
-- [ ] Web: the profile editor (sections, completeness meter), the skills picker, the resume manager (parse status, retry), portfolio, video CV recorder/upload, the public profile preview, and the preferences and language preference (FR-1202 syncs to the profile when logged in).
+- [x] Resume parser (PDF/DOCX text extraction + heuristics; LLM-assisted parsing is optional behind an interface).
+- [x] Skills master seed (IT, design, business, etc.).
+- [x] Web: the profile editor (sections, completeness meter), the skills picker, the resume manager (parse status, retry), portfolio, video CV recorder/upload, the public profile preview, and the preferences and language preference (FR-1202 syncs to the profile when logged in).
+
+Delivered note (2026-11-09): owner decisions — `seeker_profile:read` is the employer/campus/admin role (TDD §5.2); uploads are presign + confirm (ADR-0012, API §1.8 corrected); resume parsing is asynchronous in-process (TDD §6.4); completeness weights are in SRS FR-203. ERD §5 gained `profiles.role`, `profiles.profile_version`, `resumes.checksum_sha256` and `resumes.updated_at`, and `experiences.organization_name` became `company_name`. The employer/campus routes that render another seeker's profile (`PublicProfileView`) come with S8/S16.
 
 ---
 

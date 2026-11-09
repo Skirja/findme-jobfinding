@@ -1,0 +1,183 @@
+# Skills master search and user skills (API.md §5.7; FR-206, FR-207).
+# Every change to the caller's skills publishes
+# findme.user.skill_profile_updated.v1. At most 50 skills per profile.
+paths:
+  skillsMaster:
+    get:
+      operationId: searchSkills
+      tags: [profile]
+      summary: Search the skills master list
+      description: >-
+        Searchable master data (FR-206). `q` matches by prefix and similarity
+        (pg_trgm); without `q` the list is alphabetical. Any authenticated role.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: category
+          in: query
+          required: false
+          schema:
+            $ref: './profile-schemas.yaml#/components/schemas/SkillCategory'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Matching skills.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data, meta]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: './profile-schemas.yaml#/components/schemas/Skill'
+                  meta:
+                    $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  userSkills:
+    get:
+      operationId: listUserSkills
+      tags: [profile]
+      summary: List my skills
+      responses:
+        '200':
+          description: Skills on the profile, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: './profile-schemas.yaml#/components/schemas/UserSkill'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+    post:
+      operationId: addUserSkill
+      tags: [profile]
+      summary: Add a skill to my profile
+      description: >-
+        Adds a master skill with a level (FR-207). A skill already on the profile
+        is `409 DUPLICATE_RESOURCE`; an unknown `skill_id` is `422`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [skill_id, level]
+              properties:
+                skill_id:
+                  type: string
+                  format: uuid
+                level:
+                  $ref: './profile-schemas.yaml#/components/schemas/SkillLevel'
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSkillEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  userSkill:
+    parameters:
+      - $ref: './profile-schemas.yaml#/components/parameters/ResourceId'
+    patch:
+      operationId: updateUserSkill
+      tags: [profile]
+      summary: Change the level of one of my skills
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [level]
+              properties:
+                level:
+                  $ref: './profile-schemas.yaml#/components/schemas/SkillLevel'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSkillEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+    delete:
+      operationId: deleteUserSkill
+      tags: [profile]
+      summary: Remove one of my skills
+      responses:
+        '200':
+          $ref: './profile-schemas.yaml#/components/responses/Deleted'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+components:
+  schemas:
+    UserSkillEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: './profile-schemas.yaml#/components/schemas/UserSkill'

@@ -1,7 +1,11 @@
 #!/bin/sh
 # Bootstraps the single-node dev Garage cluster through the admin API v2:
 # assigns the node layout, imports the dev S3 key and creates the private
-# buckets from ADR-0012 with read/write access for that key. Idempotent.
+# buckets from ADR-0012 with read/write access for that key. Browsers upload
+# with presigned PUTs and read with presigned GETs (ADR-0012), so the
+# buckets they touch get a CORS rule for the web origins in
+# FINDME_S3_CORS_ORIGINS and a lifecycle rule that expires unconfirmed
+# uploads (S2). Idempotent.
 set -eu
 
 ADMIN="${GARAGE_ADMIN_URL:-http://garage:3903}"
@@ -54,6 +58,29 @@ for bucket in $BUCKETS; do
   bucket_id=$(echo "$info" | jq -r '.id')
   api POST /v2/AllowBucketKey \
     "{\"bucketId\":\"${bucket_id}\",\"accessKeyId\":\"${FINDME_S3_ACCESS_KEY_ID}\",\"permissions\":{\"read\":true,\"write\":true,\"owner\":true}}" >/dev/null
+done
+
+S3="${GARAGE_S3_URL:-http://garage:3900}"
+ORIGINS="${FINDME_S3_CORS_ORIGINS:-http://localhost:5173 http://localhost:8080}"
+rules=""
+for origin in $ORIGINS; do
+  rules="${rules}<AllowedOrigin>${origin}</AllowedOrigin>"
+done
+cors="<CORSConfiguration><CORSRule>${rules}<AllowedMethod>GET</AllowedMethod><AllowedMethod>PUT</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>"
+md5=$(printf '%s' "$cors" | openssl dgst -md5 -binary | base64)
+for bucket in findme-media findme-resumes findme-video; do
+  echo "setting CORS on ${bucket}"
+  curl -fsS -X PUT --aws-sigv4 "aws:amz:garage:s3"     --user "${FINDME_S3_ACCESS_KEY_ID}:${FINDME_S3_SECRET_ACCESS_KEY}"     -H "Content-MD5: ${md5}" -H 'Content-Type: application/xml'     --data-binary "$cors" "${S3}/${bucket}?cors" >/dev/null
+done
+
+# Uploads land under user/upload/ until the User service confirms and moves
+# them; anything left there (abandoned or rejected uploads) expires after a
+# day, so presigned uploads that are never confirmed do not pile up (S2).
+lifecycle="<LifecycleConfiguration><Rule><ID>expire-unconfirmed-uploads</ID><Status>Enabled</Status><Filter><Prefix>user/upload/</Prefix></Filter><Expiration><Days>1</Days></Expiration></Rule></LifecycleConfiguration>"
+lmd5=$(printf '%s' "$lifecycle" | openssl dgst -md5 -binary | base64)
+for bucket in findme-media findme-resumes findme-video; do
+  echo "setting lifecycle on ${bucket}"
+  curl -fsS -X PUT --aws-sigv4 "aws:amz:garage:s3"     --user "${FINDME_S3_ACCESS_KEY_ID}:${FINDME_S3_SECRET_ACCESS_KEY}"     -H "Content-MD5: ${lmd5}" -H 'Content-Type: application/xml'     --data-binary "$lifecycle" "${S3}/${bucket}?lifecycle" >/dev/null
 done
 
 echo "garage bootstrap complete"

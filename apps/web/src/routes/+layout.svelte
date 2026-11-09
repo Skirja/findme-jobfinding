@@ -11,11 +11,23 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
+	import { applyProfileLanguage } from '#lib/features/profile/language.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	const queryClient = createQueryClient();
+
+	// FR-1202: after sign-in, adopt the profile's language once per user when the browser
+	// has no explicit choice of its own.
+	let languageSyncedFor: string | null = null;
+	$effect(() => {
+		const id = session.status === 'authenticated' ? (session.user?.id ?? null) : null;
+		if (id !== null && id !== languageSyncedFor) {
+			languageSyncedFor = id;
+			void applyProfileLanguage(queryClient);
+		}
+	});
 
 	onMount(() => {
 		// The static app.html says lang="id"; correct it for /en pages once the app runs.

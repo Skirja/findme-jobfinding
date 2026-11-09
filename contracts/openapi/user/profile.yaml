@@ -1,0 +1,205 @@
+# Own profile, avatar and the authorized seeker profile read
+# (API.md §5.1–5.4; FR-201, FR-202, FR-203, FR-212, FR-213, FR-214, FR-1202).
+# Uploads follow ADR-0012: presign, browser PUT to Garage, then confirm.
+paths:
+  profile:
+    get:
+      operationId: getMyProfile
+      tags: [profile]
+      summary: Get my profile
+      description: >-
+        The caller's profile with its completeness (FR-201, FR-203). Roles seeker,
+        employer and campus; every account has a profile so the language
+        preference can be stored (FR-1202).
+      responses:
+        '200':
+          description: Profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+    patch:
+      operationId: updateMyProfile
+      tags: [profile]
+      summary: Update my profile
+      description: >-
+        Partial update (FR-213), including preferences (FR-214) and the language
+        preference (FR-1202). Recomputes `profile_completeness`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './profile-schemas.yaml#/components/schemas/ProfileUpdate'
+      responses:
+        '200':
+          description: Updated profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  avatarUploads:
+    post:
+      operationId: createAvatarUpload
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      tags: [profile]
+      summary: Get a presigned avatar upload
+      description: >-
+        Issues a presigned PUT for a jpg, png or webp image of at most 2 MB
+        (FR-202). A wrong type or size is `422 INVALID_FILE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './profile-schemas.yaml#/components/schemas/UploadRequest'
+      responses:
+        '201':
+          description: Upload ticket.
+          content:
+            application/json:
+              schema:
+                $ref: './profile-schemas.yaml#/components/schemas/UploadTicketEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  avatar:
+    post:
+      operationId: confirmAvatar
+      tags: [profile]
+      summary: Confirm an uploaded avatar
+      description: >-
+        Checks the uploaded object (size, type, magic bytes) and sets it as the
+        avatar. A failed check deletes the object and returns `422 INVALID_FILE`;
+        an unknown or foreign `object_key` is `422 UPLOAD_NOT_FOUND`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [object_key]
+              properties:
+                object_key:
+                  $ref: './profile-schemas.yaml#/components/schemas/ObjectKey'
+      responses:
+        '200':
+          description: Avatar set.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [avatar_url, profile_completeness]
+                    properties:
+                      avatar_url:
+                        type: string
+                      profile_completeness:
+                        type: integer
+                        format: int32
+                        minimum: 0
+                        maximum: 100
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  publicProfile:
+    get:
+      operationId: getSeekerProfile
+      tags: [profile]
+      summary: Get a seeker profile (authorized readers)
+      description: >-
+        Seeker profile for employer, campus and admin readers, which is what the
+        `seeker_profile:read` permission means (FR-212, TDD §5.2). Anonymous
+        callers get `401`; seekers and other roles get `403 ROLE_NOT_ALLOWED`. An
+        unknown user or a user without a seeker profile is `404`. Never returns
+        contact data or resume files.
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Seeker profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    $ref: './profile-schemas.yaml#/components/schemas/PublicProfile'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+components:
+  schemas:
+    ProfileEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: './profile-schemas.yaml#/components/schemas/Profile'

@@ -350,7 +350,7 @@ See [Section 9](#9-assumptions-and-dependencies).
 |---|---|---|---|
 | FR-201 | The system must provide a seeker profile page with fields: full_name, phone, bio, location_city, location_province, avatar, headline, social_links, preferences | Must | TC-USER-201 |
 | FR-202 | The system must provide avatar upload (jpg/png/webp, max 2MB) stored in Garage S3 | Must | TC-USER-202 |
-| FR-203 | The system must compute profile completeness (0–100%) from the filled fields and display a progress bar | Must | TC-USER-203 |
+| FR-203 | The system must compute profile completeness (0–100%) from the filled fields and display a progress bar. Weights (owner decision 2026-11-09): full name 10, headline 10, bio 10, phone 5, location (city and province) 5, avatar 10, at least one education 15, at least one experience 10, at least 3 skills 15, at least one resume 10 | Must | TC-USER-203 |
 | FR-204 | The system must provide CRUD for education (institution, degree, field_of_study, gpa, start_date, end_date, is_current, description) | Must | TC-USER-204 |
 | FR-205 | The system must provide CRUD for experience (company_name, position, employment_type, start_date, end_date, is_current, description, achievements) | Must | TC-USER-205 |
 | FR-206 | The system must provide searchable skills master data (name, category, icon) | Must | TC-USER-206 |
@@ -358,7 +358,7 @@ See [Section 9](#9-assumptions-and-dependencies).
 | FR-208 | The system must provide resume upload (PDF/DOCX, max 5MB) with atomic auto-parse into the profile; if the file is valid but parsing fails, the file is kept with status `parse_failed`, no partial profile overwrite occurs, and the seeker can retry parsing or correct the profile manually | Must | TC-USER-208 |
 | FR-209 | The system must provide set primary resume (the main resume used for applying) | Must | TC-USER-209 |
 | FR-210 | The system must provide CRUD for portfolio links (title, url, type, description) | Must | TC-USER-210 |
-| FR-211 | The system must provide video CV upload (MP4/WebM, max 50MB, max 60 seconds) | Should | TC-USER-211 |
+| FR-211 | The system must provide video CV upload (MP4/WebM, max 50MB, max 60 seconds). Assumption (S2): the duration is read by the browser from the media element and sent on confirm; the server enforces 1–60 s but does not probe the file | Should | TC-USER-211 |
 | FR-212 | The system must provide a public profile page viewable by employers (with permission) | Must | TC-USER-212 |
 | FR-213 | The system must provide profile update (partial update via PATCH) | Must | TC-USER-213 |
 | FR-214 | The system must store job seeker preferences (employment_type, experience_level, salary_range, remote, industries) for recommendations | Must | TC-USER-214 |
