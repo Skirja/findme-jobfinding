@@ -303,12 +303,14 @@ func (q *Queries) OrganizationsByIDs(ctx context.Context, ids []uuid.UUID) ([]Or
 }
 
 const slugsWithPrefix = `-- name: SlugsWithPrefix :many
-SELECT slug FROM organizations WHERE slug = $1::text OR slug LIKE $1::text || '-%'
+SELECT slug FROM organizations
+WHERE slug = $1::text
+   OR (slug LIKE $1::text || '-%' AND slug ~ ('^' || $1::text || '-[0-9]+$'))
 `
 
-// Slugs equal to the base or of the form base-<n>; slugs contain only
-// [a-z0-9-], so LIKE needs no escaping. Deleted organizations keep their
-// slug.
+// The base slug and its numeric variants base-<n> only; slugs contain only
+// [a-z0-9-], so neither LIKE nor the regex needs escaping. The LIKE prefix
+// uses idx_organizations_slug_pattern. Deleted organizations keep their slug.
 func (q *Queries) SlugsWithPrefix(ctx context.Context, base string) ([]string, error) {
 	rows, err := q.db.Query(ctx, slugsWithPrefix, base)
 	if err != nil {
@@ -344,7 +346,8 @@ UPDATE organizations SET
     culture = $12,
     academic_metadata = $13,
     verification_status = $14,
-    updated_at = $15
+    verification_note = $15,
+    updated_at = $16
 WHERE id = $1 AND deleted_at IS NULL
 `
 
@@ -363,6 +366,7 @@ type UpdateOrganizationParams struct {
 	Culture            []byte
 	AcademicMetadata   []byte
 	VerificationStatus string
+	VerificationNote   *string
 	UpdatedAt          time.Time
 }
 
@@ -382,6 +386,7 @@ func (q *Queries) UpdateOrganization(ctx context.Context, arg UpdateOrganization
 		arg.Culture,
 		arg.AcademicMetadata,
 		arg.VerificationStatus,
+		arg.VerificationNote,
 		arg.UpdatedAt,
 	)
 	return err

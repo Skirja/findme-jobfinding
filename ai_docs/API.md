@@ -167,7 +167,9 @@ Unless an endpoint states otherwise, successful reads and actions return `200` a
 | 502 | Upstream provider error (AI provider, payment gateway) |
 | 503 | Service Unavailable |
 
-Validation is two-layered: OpenAPI request-validation middleware (schema) and domain validation in the service layer. A body or query string that cannot be parsed returns `400 INVALID_REQUEST`. A request that parses but violates the schema (missing required field, wrong type, enum violation) or a domain rule returns `422 VALIDATION_FAILED`.
+Validation is two-layered: OpenAPI request-validation middleware (schema) and domain validation in the service layer. A body or query string that cannot be parsed returns `400 INVALID_REQUEST`. A request that parses but violates the schema (missing required field, wrong type, enum violation) or a domain rule returns `422 VALIDATION_FAILED`. Each field error names the offending field as a dotted path, including the name of a missing required property.
+
+Precedence (S3 review): the schema check runs in front of the service and before authentication, because the contract it enforces is public. A request that cannot be parsed or breaks the schema gets `400`/`422` even without a token; a well-formed request without a valid token gets `401`; authorization (`403`) and resource checks (`404`, `409`) follow in the service.
 
 ### 1.6 Pagination
 
@@ -1102,7 +1104,7 @@ Member roles (FR-226, owner decision 2026-11-09): company `owner | hr | recruite
 | POST | `/organizations/me/verification-request` | owner | `unverified`/`rejected` → `pending` (admin queue, FR-708); else `409 INVALID_STATE` |
 | GET | `/organizations/by-slug/{slug}` | Public | Public organization profile |
 | GET | `/organizations/me/members` | member | List members (owner first) |
-| POST | `/organizations/me/members` | manager | Invite a member by email |
+| POST | `/organizations/me/members` | manager | Invite a member by email; at most 50 open invitations per organization (`422 LIMIT_REACHED`) |
 | DELETE | `/organizations/me/members/{member_id}` | manager | Remove a member; the owner cannot be removed (`409 INVALID_STATE`) |
 | GET | `/organizations/me/invitations` | manager | Pending invitations |
 | DELETE | `/organizations/me/invitations/{invitation_id}` | manager | Revoke a pending invitation |
@@ -2969,7 +2971,7 @@ These 15 subjects are the complete catalog; no other events are published.
 | 422 | `VALIDATION_FAILED` | Well-formed request failed semantic validation |
 | 422 | `INVALID_FILE` | Invalid file type, content, or size |
 | 422 | `UPLOAD_NOT_FOUND` | Upload ticket unknown, expired, used or issued to another user |
-| 422 | `LIMIT_REACHED` | A capped list is full (profile lists, organization photos) |
+| 422 | `LIMIT_REACHED` | A capped list is full (profile lists, organization photos, open organization invitations) |
 | 422 | `INVITE_INVALID` | Organization invitation token is unknown, used, revoked or expired |
 | 422 | `PASSWORD_TOO_WEAK` | Password does not meet policy |
 | 422 | `TOKEN_INVALID` | Email verification or password reset token is unknown, expired or already used |

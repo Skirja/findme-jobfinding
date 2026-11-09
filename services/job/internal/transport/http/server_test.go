@@ -135,8 +135,9 @@ const someID = "0192a3b4-0000-7000-8000-000000000001"
 // the public profile needs a bearer token.
 func TestTC_ORG_221_AnonymousIsUnauthorized(t *testing.T) {
 	e := newHTTPEnv(t, organization.New(organization.DefaultConfig(), organization.Deps{}))
-	// Bodies are valid, so the only failure left is the missing token (the
-	// contract validation runs first on a malformed body).
+	// Bodies are valid, so the only failure left is the missing token. The
+	// schema check runs before authentication (API.md §1.5 precedence),
+	// which the last case pins.
 	upload := map[string]any{"content_type": "image/png", "content_length": 10, "file_name": "a.png"}
 	for _, p := range []struct {
 		method, path string
@@ -160,6 +161,9 @@ func TestTC_ORG_221_AnonymousIsUnauthorized(t *testing.T) {
 		if r.Status != http.StatusUnauthorized || r.Body["success"] != false {
 			t.Fatalf("%s %s = %d %v", p.method, p.path, r.Status, r.Body)
 		}
+	}
+	if r := e.do(t, http.MethodPost, "/api/v1/organizations/me", "", map[string]any{}); r.Status != http.StatusUnprocessableEntity {
+		t.Fatalf("anonymous invalid body = %d %v, want 422 (schema before auth)", r.Status, r.Body)
 	}
 	// The public profile needs no token: a malformed slug reaches the
 	// contract validation instead of the auth check.
@@ -194,7 +198,7 @@ func TestTC_ORG_221_ContractValidation(t *testing.T) {
 		{"invite owner", http.MethodPost, "/api/v1/organizations/me/members", map[string]any{"email": "a@b.id", "role": "owner"}, 422, "role"},
 		{"accept empty token", http.MethodPost, "/api/v1/organizations/invitations/accept", map[string]any{"token": ""}, 422, "token"},
 		{"bad member id", http.MethodDelete, "/api/v1/organizations/me/members/xyz", nil, 422, ""},
-		{"upload without size", http.MethodPost, "/api/v1/organizations/me/logo/uploads", map[string]any{"content_type": "image/png", "file_name": "a.png"}, 422, ""},
+		{"upload without size", http.MethodPost, "/api/v1/organizations/me/logo/uploads", map[string]any{"content_type": "image/png", "file_name": "a.png"}, 422, "content_length"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

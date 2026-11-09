@@ -12,6 +12,23 @@ import (
 	"github.com/google/uuid"
 )
 
+const countPendingInvitations = `-- name: CountPendingInvitations :one
+SELECT count(*) FROM organization_invitations
+WHERE organization_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $2::timestamptz
+`
+
+type CountPendingInvitationsParams struct {
+	OrganizationID uuid.UUID
+	Now            time.Time
+}
+
+func (q *Queries) CountPendingInvitations(ctx context.Context, arg CountPendingInvitationsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingInvitations, arg.OrganizationID, arg.Now)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteMember = `-- name: DeleteMember :execrows
 DELETE FROM organization_members WHERE organization_id = $1 AND id = $2
 `
@@ -27,6 +44,19 @@ func (q *Queries) DeleteMember(ctx context.Context, arg DeleteMemberParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteStaleMemberships = `-- name: DeleteStaleMemberships :exec
+DELETE FROM organization_members m
+USING organizations o
+WHERE m.organization_id = o.id AND m.user_id = $1 AND o.deleted_at IS NOT NULL
+`
+
+// Memberships in soft-deleted organizations, so the user can create or join
+// another one (the unique user index would block it otherwise).
+func (q *Queries) DeleteStaleMemberships(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteStaleMemberships, userID)
+	return err
 }
 
 const insertInvitation = `-- name: InsertInvitation :exec
@@ -87,6 +117,29 @@ func (q *Queries) InsertMember(ctx context.Context, arg InsertMemberParams) erro
 		arg.JoinedAt,
 	)
 	return err
+}
+
+const invitationByHash = `-- name: InvitationByHash :one
+SELECT id, organization_id, email, role, token_hash, invited_by, expires_at, accepted_at, accepted_by, revoked_at, created_at FROM organization_invitations WHERE token_hash = $1
+`
+
+func (q *Queries) InvitationByHash(ctx context.Context, tokenHash string) (OrganizationInvitation, error) {
+	row := q.db.QueryRow(ctx, invitationByHash, tokenHash)
+	var i OrganizationInvitation
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.Email,
+		&i.Role,
+		&i.TokenHash,
+		&i.InvitedBy,
+		&i.ExpiresAt,
+		&i.AcceptedAt,
+		&i.AcceptedBy,
+		&i.RevokedAt,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const listMembers = `-- name: ListMembers :many

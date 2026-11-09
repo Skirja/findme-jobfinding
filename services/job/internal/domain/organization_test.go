@@ -125,6 +125,8 @@ func TestTC_ORG_221_Validate(t *testing.T) {
 		{"campus culture", domain.Organization{Type: domain.TypeCampus, Name: "UI", Culture: &domain.Culture{Values: []string{"x"}}}, "culture", domain.CodeInvalidValue},
 		{"campus benefits", domain.Organization{Type: domain.TypeCampus, Name: "UI", Benefits: []string{"x"}}, "benefits", domain.CodeInvalidValue},
 		{"company academic", domain.Organization{Type: domain.TypeCompany, Name: "Tech", Academic: &domain.AcademicMetadata{}}, "academic_metadata", domain.CodeInvalidValue},
+		{"newline in name", domain.Organization{Type: domain.TypeCompany, Name: "Tech\nStartup"}, "name", domain.CodeInvalidValue},
+		{"control in city", domain.Organization{Type: domain.TypeCompany, Name: "Tech", City: ptr("Jakarta\r")}, "location_city", domain.CodeInvalidValue},
 		{"blank benefit", domain.Organization{Type: domain.TypeCompany, Name: "Tech", Benefits: []string{"BPJS", " "}}, "benefits", domain.CodeRequired},
 		{"duplicate culture value", domain.Organization{Type: domain.TypeCompany, Name: "Tech", Culture: &domain.Culture{Values: []string{"Open", "open "}}}, "culture.values", domain.CodeInvalidValue},
 	}
@@ -141,5 +143,19 @@ func TestTC_ORG_221_Validate(t *testing.T) {
 func TestTC_ORG_226_NormalizeEmail(t *testing.T) {
 	if got := domain.NormalizeEmail("  HR@TechStartup.ID "); got != "hr@techstartup.id" {
 		t.Fatalf("NormalizeEmail = %q", got)
+	}
+}
+
+// TC-ORG-221: blank optional texts are stored as unset, texts are trimmed.
+func TestTC_ORG_221_Normalize(t *testing.T) {
+	o := domain.Organization{
+		Name: "  Tech  ", Description: ptr("   "), Industry: ptr(" IT "), Website: ptr(""), City: ptr("Jakarta"),
+		Culture:  &domain.Culture{Description: ptr(" \t ")},
+		Academic: &domain.AcademicMetadata{Accreditation: ptr(" A ")},
+	}
+	domain.Normalize(&o)
+	if o.Name != "Tech" || o.Description != nil || *o.Industry != "IT" || o.Website != nil || *o.City != "Jakarta" ||
+		o.Culture.Description != nil || *o.Academic.Accreditation != "A" || o.Province != nil {
+		t.Fatalf("normalized = %+v", o)
 	}
 }

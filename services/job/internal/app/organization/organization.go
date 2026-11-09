@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 
@@ -82,20 +81,19 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (View, er
 	}
 	now := s.now()
 	o := domain.Organization{
-		ID: newID(), OwnerUserID: a.UserID, Type: t, Name: strings.TrimSpace(in.Name),
+		ID: newID(), OwnerUserID: a.UserID, Type: t, Name: in.Name,
 		Description: in.Description, Industry: in.Industry, Website: in.Website, City: in.City, Province: in.Province,
 		EmployeeCount: in.EmployeeCount, Photos: []domain.Photo{}, Benefits: []string{},
 		VerificationStatus: domain.StatusUnverified, CreatedAt: now, UpdatedAt: now,
 	}
+	domain.Normalize(&o)
 	if err := domain.ValidateOrganization(o); err != nil {
 		return View{}, err
 	}
 	base := domain.Slugify(o.Name)
 	for attempt := 1; ; attempt++ {
 		err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-			if _, err := tx.MemberByUser(ctx, a.UserID); err == nil {
-				return domain.ErrDuplicate
-			} else if !errors.Is(err, domain.ErrNotFound) {
+			if err := ensureFree(ctx, tx, a.UserID); err != nil {
 				return err
 			}
 			taken, err := tx.SlugsWithPrefix(ctx, base)
@@ -118,6 +116,23 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (View, er
 		return View{}, err
 	}
 	return s.view(ctx, o, domain.MemberOwner)
+}
+
+// ensureFree fails with ErrDuplicate when the user belongs to a live
+// organization. Memberships of soft-deleted organizations are dropped
+// first, so their former members can create or join another one.
+func ensureFree(ctx context.Context, tx Tx, userID uuid.UUID) error {
+	if err := tx.DeleteStaleMemberships(ctx, userID); err != nil {
+		return err
+	}
+	_, err := tx.MemberByUser(ctx, userID)
+	if err == nil {
+		return domain.ErrDuplicate
+	}
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil
+	}
+	return err
 }
 
 // freeSlug is base, or base-<n> with the smallest n ≥ 2 not taken.
@@ -184,7 +199,7 @@ func (s *Service) Update(ctx context.Context, a Actor, in UpdateInput) (View, er
 	return s.mutate(ctx, a, managers, func(_ context.Context, sc *scope) error {
 		o := sc.org
 		if in.Name != nil {
-			o.Name = strings.TrimSpace(*in.Name)
+			o.Name = *in.Name
 		}
 		in.Description.apply(&o.Description)
 		in.Industry.apply(&o.Industry)
@@ -235,7 +250,10 @@ func (s *Service) RequestVerification(ctx context.Context, a Actor) (View, error
 	return s.mutate(ctx, a, ownerOnly, func(_ context.Context, sc *scope) error {
 		switch sc.org.VerificationStatus {
 		case domain.StatusUnverified, domain.StatusRejected:
+			// A new request starts clean: the earlier rejection reason no
+			// longer applies.
 			sc.org.VerificationStatus = domain.StatusPending
+			sc.org.VerificationNote = nil
 			return nil
 		}
 		return domain.ErrConflict

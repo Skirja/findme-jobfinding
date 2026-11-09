@@ -6,12 +6,12 @@ package organizationtest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
-
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/uploadticket"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 )
@@ -99,55 +99,24 @@ func (o *Objects) Delete(_ context.Context, _ organization.UploadKind, key strin
 }
 
 // Tickets is an in-memory organization.TicketStore (TTL is ignored).
-type Tickets struct {
-	mu sync.Mutex
-	m  map[string]organization.Ticket
-}
+type Tickets = uploadticket.Memory[organization.Ticket]
 
 // NewTickets creates an empty ticket store.
-func NewTickets() *Tickets { return &Tickets{m: map[string]organization.Ticket{}} }
-
-// Put implements organization.TicketStore.
-func (s *Tickets) Put(_ context.Context, t organization.Ticket, _ time.Duration) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.m[t.UserID.String()+":"+t.Key] = t
-	return nil
-}
-
-// Peek implements organization.TicketStore.
-func (s *Tickets) Peek(_ context.Context, userID uuid.UUID, key string) (organization.Ticket, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	t, ok := s.m[userID.String()+":"+key]
-	if !ok {
-		return organization.Ticket{}, domain.ErrUploadNotFound
-	}
-	return t, nil
-}
-
-// Take implements organization.TicketStore.
-func (s *Tickets) Take(_ context.Context, userID uuid.UUID, key string) (organization.Ticket, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	k := userID.String() + ":" + key
-	t, ok := s.m[k]
-	if !ok {
-		return organization.Ticket{}, domain.ErrUploadNotFound
-	}
-	delete(s.m, k)
-	return t, nil
+func NewTickets() *Tickets {
+	return uploadticket.NewMemory[organization.Ticket](domain.ErrUploadNotFound)
 }
 
 // ErrMailDown is what Mailer returns for a call made to fail.
 var ErrMailDown = errors.New("mail down")
 
-// Mailer records invitation emails; FailNext makes the next calls fail.
+// Mailer records invitation emails; FailNext makes the next calls fail with
+// a transient error, FailPermanently with a permanent one.
 type Mailer struct {
-	mu    sync.Mutex
-	sent  []organization.Invite
-	calls int
-	fail  int
+	mu        sync.Mutex
+	sent      []organization.Invite
+	calls     int
+	fail      int
+	permanent bool
 }
 
 // SendInvite implements organization.Mailer.
@@ -155,6 +124,9 @@ func (m *Mailer) SendInvite(_ context.Context, i organization.Invite) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.calls++
+	if m.permanent {
+		return fmt.Errorf("%w: rejected", organization.ErrPermanent)
+	}
 	if m.fail > 0 {
 		m.fail--
 		return ErrMailDown
@@ -168,6 +140,13 @@ func (m *Mailer) FailNext(n int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.fail = n
+}
+
+// FailPermanently makes every send fail with organization.ErrPermanent.
+func (m *Mailer) FailPermanently() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.permanent = true
 }
 
 // Calls is the number of send attempts.

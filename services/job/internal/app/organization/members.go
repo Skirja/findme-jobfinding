@@ -76,7 +76,13 @@ func (s *Service) Invite(ctx context.Context, a Actor, in InviteInput) (domain.I
 		if err := sc.tx.RevokeOpenInvitations(ctx, sc.org.ID, email, now); err != nil {
 			return err
 		}
-		var err error
+		pending, err := sc.tx.CountPendingInvitations(ctx, sc.org.ID, now)
+		if err != nil {
+			return err
+		}
+		if pending >= s.cfg.MaxPendingInvitations {
+			return domain.ErrLimitReached
+		}
 		token, err = newToken()
 		if err != nil {
 			return err
@@ -141,11 +147,26 @@ func (s *Service) AcceptInvitation(ctx context.Context, a Actor, token string) (
 		org  domain.Organization
 		role domain.MemberRole
 	)
+	hash := HashToken(token)
 	err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-		inv, err := tx.LockInvitation(ctx, HashToken(token))
+		// Lock order is organization, then invitation, as in Invite (which
+		// locks the organization and then updates its invitations); the
+		// reverse order could deadlock with a re-invitation.
+		found, err := tx.Invitation(ctx, hash)
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.ErrInviteInvalid
 		}
+		if err != nil {
+			return err
+		}
+		o, err := tx.LockOrganization(ctx, found.OrganizationID)
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.ErrInviteInvalid
+		}
+		if err != nil {
+			return err
+		}
+		inv, err := tx.LockInvitation(ctx, hash)
 		if err != nil {
 			return err
 		}
@@ -153,19 +174,10 @@ func (s *Service) AcceptInvitation(ctx context.Context, a Actor, token string) (
 		if !inv.Usable(now) {
 			return domain.ErrInviteInvalid
 		}
-		o, err := tx.LockOrganization(ctx, inv.OrganizationID)
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.ErrInviteInvalid
-		}
-		if err != nil {
-			return err
-		}
 		if o.Type != t {
 			return domain.ErrRoleNotAllowed
 		}
-		if _, err := tx.MemberByUser(ctx, a.UserID); err == nil {
-			return domain.ErrDuplicate
-		} else if !errors.Is(err, domain.ErrNotFound) {
+		if err := ensureFree(ctx, tx, a.UserID); err != nil {
 			return err
 		}
 		invited := inv.CreatedAt
@@ -225,7 +237,10 @@ func (s *Service) send(ctx context.Context, i Invite) {
 			if err == nil {
 				return
 			}
+			if errors.Is(err, ErrPermanent) {
+				break
+			}
 		}
-		s.d.Logger.ErrorContext(bg, "send member invitation", "attempts", mailAttempts, "error", err.Error())
+		s.d.Logger.ErrorContext(bg, "send member invitation", "error", err.Error())
 	})
 }

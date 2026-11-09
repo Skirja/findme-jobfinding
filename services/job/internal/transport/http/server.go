@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -189,8 +188,6 @@ func optional[T any](v nullable.Nullable[T]) *T {
 	x := v.MustGet()
 	return &x
 }
-
-func ntime(p *time.Time) nullable.Nullable[time.Time] { return nval(p) }
 
 func deletedOK() gen.DeletedJSONResponse {
 	return gen.DeletedJSONResponse{Success: true, Message: "deleted"}

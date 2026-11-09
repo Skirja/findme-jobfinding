@@ -23,11 +23,17 @@ type Config struct {
 	MailRetryDelay time.Duration
 	// WebOrigin is the origin of the web app, for invitation links.
 	WebOrigin string
+	// MaxPendingInvitations caps the open invitations of an organization,
+	// so invitations cannot be used to mail arbitrary addresses in bulk.
+	MaxPendingInvitations int
 }
 
 // DefaultConfig returns the limits recorded in API.md §6.1.
 func DefaultConfig() Config {
-	return Config{MaxPhotos: 10, UploadTTL: 10 * time.Minute, InviteTTL: 7 * 24 * time.Hour, MailRetryDelay: 2 * time.Second}
+	return Config{
+		MaxPhotos: 10, UploadTTL: 10 * time.Minute, InviteTTL: 7 * 24 * time.Hour, MailRetryDelay: 2 * time.Second,
+		MaxPendingInvitations: 50,
+	}
 }
 
 // Deps are the ports of the service.
@@ -153,6 +159,7 @@ func (s *Service) mutate(ctx context.Context, a Actor, need access, fn func(ctx 
 		if err := fn(ctx, sc); err != nil {
 			return err
 		}
+		domain.Normalize(sc.org)
 		if err := domain.ValidateOrganization(*sc.org); err != nil {
 			return err
 		}

@@ -38,7 +38,7 @@ type env struct {
 	mu      sync.Mutex
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T, tweak ...func(*organization.Config)) *env {
 	t.Helper()
 	pg := testkit.StartPostgres(t)
 	dsn := pg.ServiceURL(config.Name)
@@ -55,6 +55,9 @@ func newEnv(t *testing.T) *env {
 	cfg := organization.DefaultConfig()
 	cfg.WebOrigin = "https://findme.test"
 	cfg.MailRetryDelay = 0
+	for _, f := range tweak {
+		f(&cfg)
+	}
 	e.svc = organization.New(cfg, organization.Deps{
 		Store: postgres.NewStore(pool), Objects: e.objects, Tickets: e.tickets, Mailer: e.mailer,
 		Clock: e.clock, Background: func(f func()) { f() },
@@ -668,5 +671,124 @@ func TestS3SeedIdempotent(t *testing.T) {
 	p, err := e.svc.Public(ctx, "findme-demo-tech")
 	if err != nil || !p.Verified {
 		t.Fatalf("seeded public = %+v %v", p, err)
+	}
+}
+
+// TC-ORG-226: a permanent delivery error (a rejected request) is not
+// retried.
+func TestTC_ORG_226_InviteMailPermanentError(t *testing.T) {
+	e := newEnv(t)
+	owner, _ := e.company(t, "Tech Startup")
+	e.mailer.FailPermanently()
+	if _, err := e.svc.Invite(t.Context(), owner, organization.InviteInput{Email: "hr@tech.id", Role: domain.MemberHR}); err != nil {
+		t.Fatal(err)
+	}
+	if e.mailer.Calls() != 1 {
+		t.Fatalf("calls = %d, want 1", e.mailer.Calls())
+	}
+}
+
+// TC-ORG-226: an organization holds at most MaxPendingInvitations open
+// invitations; re-inviting an address replaces its invitation and does not
+// count twice.
+func TestTC_ORG_226_PendingInvitationCap(t *testing.T) {
+	e := newEnv(t, func(c *organization.Config) { c.MaxPendingInvitations = 2 })
+	ctx := t.Context()
+	owner, _ := e.company(t, "Tech Startup")
+	for _, addr := range []string{"a@tech.id", "b@tech.id", "b@tech.id"} {
+		if _, err := e.svc.Invite(ctx, owner, organization.InviteInput{Email: addr, Role: domain.MemberHR}); err != nil {
+			t.Fatalf("%s: %v", addr, err)
+		}
+	}
+	_, err := e.svc.Invite(ctx, owner, organization.InviteInput{Email: "c@tech.id", Role: domain.MemberHR})
+	mustErr(t, err, domain.ErrLimitReached)
+	inv, _ := e.svc.Invitations(ctx, owner)
+	if err := e.svc.RevokeInvitation(ctx, owner, inv[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Invite(ctx, owner, organization.InviteInput{Email: "c@tech.id", Role: domain.MemberHR}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TC-ORG-226, TC-ORG-221: members of a soft-deleted organization are free
+// again: they can create or join another organization.
+func TestTC_ORG_226_SoftDeletedOrganizationFreesMembers(t *testing.T) {
+	e := newEnv(t)
+	ctx := t.Context()
+	owner, v := e.company(t, "Tech Startup")
+	hr := e.join(t, owner, domain.RoleEmployer, domain.MemberHR)
+	rec := e.join(t, owner, domain.RoleEmployer, domain.MemberRecruiter)
+	if _, err := e.pool.Exec(ctx, `UPDATE job.organizations SET deleted_at = now() WHERE id = $1`, v.Org.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, err := e.svc.Mine(ctx, hr)
+	mustErr(t, err, domain.ErrOrganizationNotFound)
+	if _, err := e.svc.Create(ctx, hr, organization.CreateInput{Type: domain.TypeCompany, Name: "HR Co"}); err != nil {
+		t.Fatalf("create after soft delete: %v", err)
+	}
+	newOwner, _ := e.company(t, "Other Co")
+	tok := e.invite(t, newOwner, "rec@other.id", domain.MemberRecruiter)
+	if _, err := e.svc.AcceptInvitation(ctx, rec, tok); err != nil {
+		t.Fatalf("accept after soft delete: %v", err)
+	}
+}
+
+// TC-ORG-228, TC-ORG-221: a new verification request clears the earlier
+// rejection reason; blank optional texts are stored as null.
+func TestTC_ORG_228_RequestClearsNoteAndBlanksAreNull(t *testing.T) {
+	e := newEnv(t)
+	ctx := t.Context()
+	owner, v := e.company(t, "Tech Startup")
+	if _, err := e.pool.Exec(ctx, `UPDATE job.organizations SET verification_status = 'rejected', verification_note = 'Invalid NPWP' WHERE id = $1`, v.Org.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.svc.RequestVerification(ctx, owner)
+	if err != nil || got.Org.VerificationStatus != domain.StatusPending || got.Org.VerificationNote != nil {
+		t.Fatalf("request = %+v %v", got.Org, err)
+	}
+	got, err = e.svc.Update(ctx, owner, organization.UpdateInput{Description: organization.Set(ptr("   ")), City: organization.Set(ptr(" Bandung "))})
+	if err != nil || got.Org.Description != nil || *got.Org.City != "Bandung" {
+		t.Fatalf("update = %+v %v", got.Org, err)
+	}
+	_, err = e.svc.Update(ctx, owner, organization.UpdateInput{Name: ptr("Tech\nStartup")})
+	validationField(t, err, "name", domain.CodeInvalidValue)
+	stored, _ := e.svc.Mine(ctx, owner)
+	if stored.Org.Description != nil {
+		t.Fatalf("stored description = %q", *stored.Org.Description)
+	}
+}
+
+// TC-ORG-221: the slug suffix ignores unrelated slugs sharing the prefix.
+func TestTC_ORG_221_SlugSuffixIgnoresLongerSlugs(t *testing.T) {
+	e := newEnv(t)
+	_, a := e.company(t, "Tech Startup Labs")
+	_, b := e.company(t, "Tech Startup")
+	_, c := e.company(t, "Tech Startup")
+	if a.Org.Slug != "tech-startup-labs" || b.Org.Slug != "tech-startup" || c.Org.Slug != "tech-startup-2" {
+		t.Fatalf("slugs = %s %s %s", a.Org.Slug, b.Org.Slug, c.Org.Slug)
+	}
+}
+
+// TC-ORG-221: the S3 seed never creates an organization without its owner
+// member, even when the demo account already belongs to an organization.
+func TestS3SeedNeverLeavesOwnerlessOrganization(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	demo := organization.Actor{UserID: uuid.MustParse("01990000-0000-7000-8000-000000000002"), Role: domain.RoleEmployer}
+	if _, err := e.svc.Create(ctx, demo, organization.CreateInput{Type: domain.TypeCompany, Name: "Own Co"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Seed(ctx, e.dsn, seeds.FS, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var ownerless int
+	if err := e.pool.QueryRow(ctx, `
+		SELECT count(*) FROM job.organizations o
+		WHERE NOT EXISTS (SELECT 1 FROM job.organization_members m WHERE m.organization_id = o.id AND m.role = 'owner')`).Scan(&ownerless); err != nil {
+		t.Fatal(err)
+	}
+	if ownerless != 0 {
+		t.Fatalf("ownerless organizations = %d", ownerless)
 	}
 }

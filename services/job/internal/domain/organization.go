@@ -273,6 +273,39 @@ func Slugify(name string) string {
 	return s
 }
 
+func hasControl(s string) bool {
+	return strings.IndexFunc(s, unicode.IsControl) >= 0
+}
+
+// trimOrNil trims an optional text; blank becomes nil.
+func trimOrNil(p *string) *string {
+	if p == nil {
+		return nil
+	}
+	v := strings.TrimSpace(*p)
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
+// Normalize trims the texts of o; blank optional texts become null, so a
+// field holding only spaces is stored as unset.
+func Normalize(o *Organization) {
+	o.Name = strings.TrimSpace(o.Name)
+	o.Description = trimOrNil(o.Description)
+	o.Industry = trimOrNil(o.Industry)
+	o.Website = trimOrNil(o.Website)
+	o.City = trimOrNil(o.City)
+	o.Province = trimOrNil(o.Province)
+	if o.Culture != nil {
+		o.Culture.Description = trimOrNil(o.Culture.Description)
+	}
+	if o.Academic != nil {
+		o.Academic.Accreditation = trimOrNil(o.Academic.Accreditation)
+	}
+}
+
 // ValidHTTPURL reports whether s is an absolute http(s) URL.
 func ValidHTTPURL(s string) bool {
 	u, err := url.Parse(s)
@@ -322,6 +355,13 @@ func ValidateOrganization(o Organization) error {
 		c.add("name", CodeRequired)
 	case n < 2:
 		c.add("name", CodeOutOfRange)
+	}
+	// Single-line fields end up in email subjects and page titles: no
+	// control characters (a newline would break the invitation email).
+	for field, v := range map[string]*string{"name": &o.Name, "industry": o.Industry, "location_city": o.City, "location_province": o.Province} {
+		if v != nil && hasControl(*v) {
+			c.add(field, CodeInvalidValue)
+		}
 	}
 	if o.Website != nil && !ValidHTTPURL(*o.Website) {
 		c.add("website", CodeInvalidURL)

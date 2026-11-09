@@ -132,7 +132,7 @@ func (r *txRepo) UpdateOrganization(ctx context.Context, o domain.Organization, 
 		ID: o.ID, Name: o.Name, LogoUrl: o.LogoKey, Description: o.Description, Industry: o.Industry, Website: o.Website,
 		LocationCity: o.City, LocationProvince: o.Province, EmployeeCount: o.EmployeeCount,
 		Photos: photos, Benefits: benefits, Culture: culture, AcademicMetadata: academic,
-		VerificationStatus: string(o.VerificationStatus), UpdatedAt: at,
+		VerificationStatus: string(o.VerificationStatus), VerificationNote: o.VerificationNote, UpdatedAt: at,
 	})
 }
 
@@ -152,6 +152,11 @@ func (r *txRepo) InsertMember(ctx context.Context, m domain.Member) error {
 		return domain.ErrDuplicate
 	}
 	return err
+}
+
+// DeleteStaleMemberships implements organization.Tx.
+func (r *txRepo) DeleteStaleMemberships(ctx context.Context, userID uuid.UUID) error {
+	return r.q.DeleteStaleMemberships(ctx, userID)
 }
 
 // MemberByUser implements organization.Tx.
@@ -236,6 +241,21 @@ func (r *txRepo) PendingInvitations(ctx context.Context, orgID uuid.UUID, now ti
 func (r *txRepo) RevokePendingInvitation(ctx context.Context, orgID, id uuid.UUID, now time.Time) (bool, error) {
 	n, err := r.q.RevokePendingInvitation(ctx, sqlc.RevokePendingInvitationParams{OrganizationID: orgID, ID: id, Now: now})
 	return n > 0, err
+}
+
+// CountPendingInvitations implements organization.Tx.
+func (r *txRepo) CountPendingInvitations(ctx context.Context, orgID uuid.UUID, now time.Time) (int, error) {
+	n, err := r.q.CountPendingInvitations(ctx, sqlc.CountPendingInvitationsParams{OrganizationID: orgID, Now: now})
+	return int(n), err
+}
+
+// Invitation implements organization.Tx.
+func (r *txRepo) Invitation(ctx context.Context, tokenHash string) (domain.Invitation, error) {
+	i, err := r.q.InvitationByHash(ctx, tokenHash)
+	if err != nil {
+		return domain.Invitation{}, notFound(err)
+	}
+	return toInvitation(i), nil
 }
 
 // LockInvitation implements organization.Tx.

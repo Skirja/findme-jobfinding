@@ -24,13 +24,14 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/s3x"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/uploadticket"
 
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/notification"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/postgres"
-	jobredis "github.com/Skirja/findme-jobfinding/services/job/internal/adapter/redis"
 	s3adapter "github.com/Skirja/findme-jobfinding/services/job/internal/adapter/s3"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/config"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 	grpctransport "github.com/Skirja/findme-jobfinding/services/job/internal/transport/grpc"
 	httptransport "github.com/Skirja/findme-jobfinding/services/job/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/transport/http/gen"
@@ -94,7 +95,7 @@ func serve(ctx context.Context) error {
 	build := func(d *service.Deps) *organization.Service {
 		once.Do(func() {
 			svc = organization.New(orgCfg, organization.Deps{
-				Store: postgres.NewStore(d.Pool), Objects: objects, Tickets: jobredis.Tickets{Client: d.Redis},
+				Store: postgres.NewStore(d.Pool), Objects: objects, Tickets: uploadticket.Redis[organization.Ticket]{Client: d.Redis, Prefix: "job:upload:", NotFound: domain.ErrUploadNotFound},
 				Mailer: mailer, Logger: d.Logger,
 			})
 		})

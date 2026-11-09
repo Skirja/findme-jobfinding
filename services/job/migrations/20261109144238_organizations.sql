@@ -47,6 +47,8 @@ CREATE TABLE organizations (
 );
 
 CREATE UNIQUE INDEX idx_organizations_slug ON organizations (slug);
+-- Prefix search of slug variants (base-<n>) on create.
+CREATE INDEX idx_organizations_slug_pattern ON organizations (slug text_pattern_ops);
 CREATE INDEX idx_organizations_owner ON organizations (owner_user_id);
 CREATE INDEX idx_organizations_type_verification ON organizations (type, verification_status) WHERE deleted_at IS NULL;
 CREATE INDEX idx_organizations_search ON organizations USING gin (search_vector);

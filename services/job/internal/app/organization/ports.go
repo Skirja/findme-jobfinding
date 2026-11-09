@@ -7,6 +7,7 @@ package organization
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -39,6 +40,9 @@ type Tx interface {
 	// InsertMember fails with domain.ErrDuplicate when the user already
 	// belongs to an organization.
 	InsertMember(ctx context.Context, m domain.Member) error
+	// DeleteStaleMemberships removes the user's memberships in soft-deleted
+	// organizations.
+	DeleteStaleMemberships(ctx context.Context, userID uuid.UUID) error
 	// MemberByUser is the membership of a user in a live organization.
 	MemberByUser(ctx context.Context, userID uuid.UUID) (domain.Member, error)
 	Member(ctx context.Context, orgID, id uuid.UUID) (domain.Member, error)
@@ -51,6 +55,9 @@ type Tx interface {
 	RevokeOpenInvitations(ctx context.Context, orgID uuid.UUID, email string, at time.Time) error
 	PendingInvitations(ctx context.Context, orgID uuid.UUID, now time.Time) ([]domain.Invitation, error)
 	RevokePendingInvitation(ctx context.Context, orgID, id uuid.UUID, now time.Time) (bool, error)
+	CountPendingInvitations(ctx context.Context, orgID uuid.UUID, now time.Time) (int, error)
+	// Invitation reads an invitation by token hash without locking it.
+	Invitation(ctx context.Context, tokenHash string) (domain.Invitation, error)
 	// LockInvitation reads an invitation by token hash FOR UPDATE.
 	LockInvitation(ctx context.Context, tokenHash string) (domain.Invitation, error)
 	MarkInvitationAccepted(ctx context.Context, id, userID uuid.UUID, at time.Time) error
@@ -126,8 +133,14 @@ type Ticket struct {
 	Kind   UploadKind `json:"kind"`
 }
 
-// TicketStore keeps upload tickets for a TTL (Redis), keyed by user and
-// object key. Peek reads one; Take removes it atomically. Both fail with
+// TicketOwner and TicketKey let go-kit/uploadticket store a Ticket.
+func (t Ticket) TicketOwner() uuid.UUID { return t.UserID }
+
+// TicketKey is the object key of the ticket.
+func (t Ticket) TicketKey() string { return t.Key }
+
+// TicketStore keeps upload tickets for a TTL (Redis, go-kit/uploadticket),
+// keyed by user and object key. Peek reads one; Take removes it atomically. Both fail with
 // domain.ErrUploadNotFound when it is missing.
 type TicketStore interface {
 	Put(ctx context.Context, t Ticket, ttl time.Duration) error
@@ -144,6 +157,10 @@ type Invite struct {
 	// IdempotencyKey is unique per invitation, so a retry never sends twice.
 	IdempotencyKey string
 }
+
+// ErrPermanent marks a Mailer error that a retry cannot fix (a rejected
+// request or a refused caller), so the email is not tried again.
+var ErrPermanent = errors.New("permanent mail error")
 
 // Mailer sends invitation emails through Notification SendTransactionalEmail
 // (one-time links never travel through NATS).

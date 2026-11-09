@@ -52,7 +52,7 @@ func toOrganization(v organization.View) gen.Organization {
 		LocationCity: nval(o.City), LocationProvince: nval(o.Province), EmployeeCount: nval(o.EmployeeCount),
 		Photos: toPhotos(v.Photos), Benefits: nonNil(o.Benefits),
 		VerificationStatus: gen.VerificationStatus(o.VerificationStatus), VerificationNote: nval(o.VerificationNote),
-		VerifiedAt: ntime(o.VerifiedAt), MyRole: gen.MemberRole(v.MyRole), CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt,
+		VerifiedAt: nval(o.VerifiedAt), MyRole: gen.MemberRole(v.MyRole), CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt,
 		Culture: toCulture(o.Culture), AcademicMetadata: toAcademic(o.Academic),
 	}
 }
@@ -237,7 +237,7 @@ func (s *Server) ListOrganizationMembers(ctx context.Context, _ gen.ListOrganiza
 	}
 	out := make([]gen.Member, len(list))
 	for i, m := range list {
-		out[i] = gen.Member{Id: m.ID, UserId: m.UserID, Role: gen.MemberRole(m.Role), Email: nval(m.Email), JoinedAt: ntime(m.JoinedAt)}
+		out[i] = gen.Member{Id: m.ID, UserId: m.UserID, Role: gen.MemberRole(m.Role), Email: nval(m.Email), JoinedAt: nval(m.JoinedAt)}
 	}
 	return gen.ListOrganizationMembers200JSONResponse{Success: true, Data: out}, nil
 }

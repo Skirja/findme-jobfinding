@@ -11,6 +11,13 @@ SELECT m.* FROM organization_members m
 JOIN organizations o ON o.id = m.organization_id
 WHERE m.user_id = $1 AND o.deleted_at IS NULL;
 
+-- name: DeleteStaleMemberships :exec
+-- Memberships in soft-deleted organizations, so the user can create or join
+-- another one (the unique user index would block it otherwise).
+DELETE FROM organization_members m
+USING organizations o
+WHERE m.organization_id = o.id AND m.user_id = $1 AND o.deleted_at IS NOT NULL;
+
 -- name: MemberByID :one
 SELECT * FROM organization_members WHERE organization_id = $1 AND id = $2;
 
@@ -48,6 +55,13 @@ ORDER BY created_at DESC, id DESC;
 -- name: RevokePendingInvitation :execrows
 UPDATE organization_invitations SET revoked_at = sqlc.arg(now)::timestamptz
 WHERE organization_id = $1 AND id = $2 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > sqlc.arg(now)::timestamptz;
+
+-- name: CountPendingInvitations :one
+SELECT count(*) FROM organization_invitations
+WHERE organization_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > sqlc.arg(now)::timestamptz;
+
+-- name: InvitationByHash :one
+SELECT * FROM organization_invitations WHERE token_hash = $1;
 
 -- name: LockInvitationByHash :one
 SELECT * FROM organization_invitations WHERE token_hash = $1 FOR UPDATE;
