@@ -31,6 +31,8 @@ const (
 	ParseErrNoText = "NO_TEXT"
 	// ParseErrStorage: the stored object could not be read.
 	ParseErrStorage = "STORAGE_UNAVAILABLE"
+	// ParseErrTimeout: parsing took longer than the parse timeout.
+	ParseErrTimeout = "TIMEOUT"
 )
 
 // ParseError is a parse failure with a safe code.

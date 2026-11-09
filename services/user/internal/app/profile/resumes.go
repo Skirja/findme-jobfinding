@@ -59,16 +59,16 @@ func (s *Service) ConfirmResume(ctx context.Context, a Actor, key, fileName stri
 	if err := allow(a, seekerOnly); err != nil {
 		return ResumeView{}, err
 	}
-	t, obj, err := s.takeUpload(ctx, a, UploadResume, key)
+	up, err := s.takeUpload(ctx, a, UploadResume, key)
 	if err != nil {
 		return ResumeView{}, err
 	}
 	if strings.TrimSpace(fileName) == "" {
-		fileName = t.FileName
+		fileName = up.FileName
 	}
 	var r domain.Resume
-	err = s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
-		c, err := tx.Counts(ctx, p.ID)
+	err = s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, k *counter) error {
+		c, err := k.get(ctx)
 		if err != nil {
 			return err
 		}
@@ -77,8 +77,8 @@ func (s *Service) ConfirmResume(ctx context.Context, a Actor, key, fileName stri
 		}
 		now := s.now()
 		r = domain.Resume{
-			ID: newID(), ProfileID: p.ID, ObjectKey: key, FileName: cleanFileName(fileName), FileType: obj.Ext,
-			FileSizeKB: sizeKB(obj.Size), SHA256: obj.SHA256, ParseStatus: domain.ParsePending,
+			ID: newID(), ProfileID: p.ID, ObjectKey: up.Key, FileName: cleanFileName(fileName), FileType: up.Ext,
+			FileSizeKB: sizeKB(up.Size), SHA256: up.SHA256, ParseStatus: domain.ParsePending,
 			IsPrimary: primary || c.Resumes == 0, UploadedAt: now, UpdatedAt: now,
 		}
 		if r.IsPrimary {
@@ -86,10 +86,14 @@ func (s *Service) ConfirmResume(ctx context.Context, a Actor, key, fileName stri
 				return err
 			}
 		}
-		return tx.InsertResume(ctx, r)
+		if err := tx.InsertResume(ctx, r); err != nil {
+			return err
+		}
+		k.add(func(c *domain.Counts) { c.Resumes++ })
+		return nil
 	})
 	if err != nil {
-		s.deleteObject(ctx, UploadResume, key)
+		s.deleteObject(ctx, UploadResume, up.Key)
 		return ResumeView{}, err
 	}
 	s.d.Kick()
@@ -100,7 +104,7 @@ func (s *Service) ConfirmResume(ctx context.Context, a Actor, key, fileName stri
 // (FR-209). The profile row lock serializes concurrent switches.
 func (s *Service) SetPrimaryResume(ctx context.Context, a Actor, id uuid.UUID) (ResumeView, error) {
 	var r domain.Resume
-	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		var err error
 		if r, err = tx.Resume(ctx, p.ID, id); err != nil {
 			return err
@@ -122,7 +126,7 @@ func (s *Service) SetPrimaryResume(ctx context.Context, a Actor, id uuid.UUID) (
 // primary one, the newest remaining resume becomes primary. Applications
 // keep their own snapshot (FR-341).
 func (s *Service) DeleteResume(ctx context.Context, a Actor, id uuid.UUID) error {
-	return s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	return s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		r, err := tx.Resume(ctx, p.ID, id)
 		if err != nil {
 			return err
@@ -148,7 +152,7 @@ func (s *Service) DeleteResume(ctx context.Context, a Actor, id uuid.UUID) error
 // RetryParse queues another parse of a resume whose parse failed (FR-208).
 func (s *Service) RetryParse(ctx context.Context, a Actor, id uuid.UUID) (ResumeView, error) {
 	var r domain.Resume
-	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		var err error
 		if r, err = tx.Resume(ctx, p.ID, id); err != nil {
 			return err
@@ -178,7 +182,9 @@ type ResumeFile struct {
 
 // ResumeForService returns userID's resume (or primary resume) to Job or
 // AI (GetApplicationResume, GetResumeForAnalysis). A resume of another
-// user is ErrNotFound, never revealed.
+// user is ErrNotFound, never revealed; a user without any resume asked for
+// the primary one is ErrNoPrimaryResume. The download URL is signed for
+// the services' storage endpoint, not the browser's.
 func (s *Service) ResumeForService(ctx context.Context, userID, resumeID uuid.UUID, usePrimary bool) (ResumeFile, error) {
 	var r domain.Resume
 	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
@@ -188,6 +194,9 @@ func (s *Service) ResumeForService(ctx context.Context, userID, resumeID uuid.UU
 		}
 		if usePrimary {
 			r, err = tx.PrimaryResume(ctx, p.ID)
+			if isNotFound(err) {
+				return domain.ErrNoPrimaryResume
+			}
 		} else {
 			r, err = tx.Resume(ctx, p.ID, resumeID)
 		}
@@ -196,7 +205,7 @@ func (s *Service) ResumeForService(ctx context.Context, userID, resumeID uuid.UU
 	if err != nil {
 		return ResumeFile{}, err
 	}
-	u, err := s.d.Objects.PresignGet(ctx, UploadResume, r.ObjectKey)
+	u, err := s.d.Objects.PresignGetInternal(ctx, UploadResume, r.ObjectKey)
 	if err != nil {
 		return ResumeFile{}, err
 	}
@@ -210,8 +219,11 @@ func (s *Service) ResumeForService(ctx context.Context, userID, resumeID uuid.UU
 // locks the resume and its profile. A successful parse applies the result
 // to the profile in that one transaction; a failed parse writes only the
 // status and a safe code, never profile data (FR-208). A resume deleted,
-// reset or leased again meanwhile is left alone. A storage error keeps the
-// resume pending; the lease expires and the parse is tried again.
+// reset or leased again meanwhile is left alone. A file that cannot be read
+// from storage fails with STORAGE_UNAVAILABLE and a parse slower than
+// ParseTimeout with TIMEOUT, so no resume stays pending forever; the seeker
+// can retry either. Only a shutdown leaves the resume leased, to be picked
+// up again when the lease expires.
 func (s *Service) ParseNext(ctx context.Context) (bool, error) {
 	var r domain.Resume
 	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
@@ -226,11 +238,23 @@ func (s *Service) ParseNext(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	var (
+		parsed domain.ParsedResume
+		perr   error
+	)
 	data, err := s.d.Objects.Get(ctx, UploadResume, r.ObjectKey)
 	if err != nil {
-		return true, err
+		if ctx.Err() != nil {
+			return true, ctx.Err()
+		}
+		s.d.Logger.WarnContext(ctx, "resume read failed", "resume_id", r.ID, "error", err)
+		perr = &domain.ParseError{Code: domain.ParseErrStorage}
+	} else {
+		parsed, perr = s.parseWithTimeout(ctx, r.FileType, data)
+		if ctx.Err() != nil {
+			return true, ctx.Err()
+		}
 	}
-	parsed, perr := s.d.Parser.Parse(ctx, r.FileType, data)
 	var pe *domain.ParseError
 	if perr != nil && !errors.As(perr, &pe) {
 		pe = &domain.ParseError{Code: domain.ParseErrUnreadable}
@@ -259,6 +283,32 @@ func (s *Service) ParseNext(ctx context.Context) (bool, error) {
 		return tx.FinishResumeParse(ctx, r.ID, domain.ParseParsed, &parsed, nil, now)
 	})
 	return true, err
+}
+
+// parseWithTimeout runs the parser for at most ParseTimeout. The PDF
+// library does not watch the context, so a parse that overruns is left to
+// finish in its goroutine while the worker moves on with TIMEOUT.
+func (s *Service) parseWithTimeout(ctx context.Context, fileType string, data []byte) (domain.ParsedResume, error) {
+	pctx, cancel := context.WithTimeout(ctx, s.cfg.ParseTimeout)
+	defer cancel()
+	type result struct {
+		p   domain.ParsedResume
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		p, err := s.d.Parser.Parse(pctx, fileType, data)
+		done <- result{p, err}
+	}()
+	select {
+	case r := <-done:
+		return r.p, r.err
+	case <-pctx.Done():
+		if ctx.Err() != nil {
+			return domain.ParsedResume{}, ctx.Err()
+		}
+		return domain.ParsedResume{}, &domain.ParseError{Code: domain.ParseErrTimeout}
+	}
 }
 
 // applyParsed adds what a parse found to the profile (FR-208):
@@ -364,7 +414,7 @@ func (s *Service) applyParsed(ctx context.Context, tx Tx, p *domain.Profile, par
 			return err
 		}
 	}
-	return s.refreshCompleteness(ctx, tx, p)
+	return s.setCompleteness(ctx, tx, p, c)
 }
 
 // guessEmploymentType reads an internship from the position title.

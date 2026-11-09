@@ -84,7 +84,7 @@ func (s *Service) AddUserSkill(ctx context.Context, a Actor, skillID uuid.UUID, 
 		return domain.UserSkill{}, err
 	}
 	var out domain.UserSkill
-	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, k *counter) error {
 		sk, err := tx.Skill(ctx, skillID)
 		if isNotFound(err) {
 			return domain.Invalid("skill_id", domain.CodeNotFound)
@@ -92,7 +92,7 @@ func (s *Service) AddUserSkill(ctx context.Context, a Actor, skillID uuid.UUID, 
 		if err != nil {
 			return err
 		}
-		c, err := tx.Counts(ctx, p.ID)
+		c, err := k.get(ctx)
 		if err != nil {
 			return err
 		}
@@ -103,6 +103,7 @@ func (s *Service) AddUserSkill(ctx context.Context, a Actor, skillID uuid.UUID, 
 		if err := tx.InsertUserSkill(ctx, out, s.now()); err != nil {
 			return err
 		}
+		k.add(func(c *domain.Counts) { c.Skills++ })
 		return s.skillProfileUpdated(ctx, tx, p)
 	})
 	return out, err
@@ -114,7 +115,7 @@ func (s *Service) UpdateUserSkill(ctx context.Context, a Actor, id uuid.UUID, le
 		return domain.UserSkill{}, err
 	}
 	var out domain.UserSkill
-	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		us, err := tx.UserSkill(ctx, p.ID, id)
 		if err != nil {
 			return err
@@ -131,7 +132,7 @@ func (s *Service) UpdateUserSkill(ctx context.Context, a Actor, id uuid.UUID, le
 
 // DeleteUserSkill removes one of the caller's skills.
 func (s *Service) DeleteUserSkill(ctx context.Context, a Actor, id uuid.UUID) error {
-	return s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	return s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		if err := deleted(tx.DeleteUserSkill(ctx, p.ID, id)); err != nil {
 			return err
 		}

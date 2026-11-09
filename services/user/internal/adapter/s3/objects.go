@@ -23,9 +23,12 @@ var extOf = map[s3x.Kind]string{
 	s3x.KindMP4: "mp4", s3x.KindWEBM: "webm",
 }
 
-func invalid(err error) error {
-	if errors.Is(err, s3x.ErrInvalidFile) {
+func mapErr(err error) error {
+	switch {
+	case errors.Is(err, s3x.ErrInvalidFile):
 		return domain.ErrInvalidFile
+	case errors.Is(err, s3x.ErrNotFound):
+		return domain.ErrNotFound
 	}
 	return err
 }
@@ -41,28 +44,29 @@ func (o Objects) PresignPut(ctx context.Context, kind profile.UploadKind, key, c
 		Bucket: spec.Bucket, Key: key, ContentType: contentType, ContentLength: length, MaxBytes: spec.MaxBytes, Allowed: spec.Kinds,
 	})
 	if err != nil {
-		return profile.Presigned{}, invalid(err)
+		return profile.Presigned{}, mapErr(err)
 	}
 	return presigned(p), nil
 }
 
 // Confirm implements profile.ObjectStore. A resume is read whole to compute
 // its SHA-256 for the apply snapshot (FR-341); other kinds carry no
-// checksum. A missing object is ErrInvalidFile.
+// checksum. A missing or rejected object is ErrInvalidFile; any other
+// error is a transient storage failure and is returned as is.
 func (o Objects) Confirm(ctx context.Context, kind profile.UploadKind, key string) (profile.Object, error) {
 	spec := profile.UploadSpecs[kind]
 	obj, err := o.Client.Confirm(ctx, spec.Bucket, key, spec.MaxBytes, spec.Kinds)
 	if err != nil {
-		if errors.Is(err, s3x.ErrInvalidFile) {
-			return profile.Object{}, domain.ErrInvalidFile
-		}
-		return profile.Object{}, errors.Join(domain.ErrInvalidFile, err)
+		return profile.Object{}, mapErr(err)
 	}
 	out := profile.Object{Size: obj.Size, Ext: extOf[obj.Kind]}
 	if kind == profile.UploadResume {
 		b, err := o.Client.Get(ctx, spec.Bucket, key, spec.MaxBytes)
+		if errors.Is(err, s3x.ErrNotFound) {
+			return profile.Object{}, domain.ErrInvalidFile
+		}
 		if err != nil {
-			return profile.Object{}, invalid(err)
+			return profile.Object{}, mapErr(err)
 		}
 		sum := sha256.Sum256(b)
 		out.SHA256 = hex.EncodeToString(sum[:])
@@ -74,7 +78,31 @@ func (o Objects) Confirm(ctx context.Context, kind profile.UploadKind, key strin
 func (o Objects) Get(ctx context.Context, kind profile.UploadKind, key string) ([]byte, error) {
 	spec := profile.UploadSpecs[kind]
 	b, err := o.Client.Get(ctx, spec.Bucket, key, spec.MaxBytes)
-	return b, invalid(err)
+	return b, mapErr(err)
+}
+
+// Promote implements profile.ObjectStore: server-side copy to the final
+// key, then delete of the staging object (a leftover staging object is
+// expired by the bucket lifecycle rule).
+func (o Objects) Promote(ctx context.Context, kind profile.UploadKind, staging, final string) error {
+	bucket := profile.UploadSpecs[kind].Bucket
+	if err := o.Client.Copy(ctx, bucket, staging, final); err != nil {
+		return mapErr(err)
+	}
+	// The object is already at its final key; a staging copy left behind by
+	// a failed delete is expired by the lifecycle rule.
+	_ = o.Client.Delete(ctx, bucket, staging)
+	return nil
+}
+
+// PresignGetInternal implements profile.ObjectStore (5 minutes, for other
+// services).
+func (o Objects) PresignGetInternal(ctx context.Context, kind profile.UploadKind, key string) (profile.Presigned, error) {
+	p, err := o.Client.PresignGetInternal(ctx, profile.UploadSpecs[kind].Bucket, key, 0)
+	if err != nil {
+		return profile.Presigned{}, err
+	}
+	return presigned(p), nil
 }
 
 // PresignGet implements profile.ObjectStore (5 minutes, TDD §5.5).

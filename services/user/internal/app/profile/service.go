@@ -29,11 +29,14 @@ type Config struct {
 	// ParseLease is how long a claimed resume parse is owned by a worker
 	// before another worker may retry it.
 	ParseLease time.Duration
+	// ParseTimeout bounds one parse; a slower file fails with TIMEOUT so a
+	// pathological document cannot stall the worker.
+	ParseTimeout time.Duration
 }
 
 // DefaultConfig returns the limits recorded in API.md §5.
 func DefaultConfig() Config {
-	return Config{MaxItems: 50, MaxVideoCvs: 5, UploadTTL: 10 * time.Minute, ParseLease: 2 * time.Minute}
+	return Config{MaxItems: 50, MaxVideoCvs: 5, UploadTTL: 10 * time.Minute, ParseLease: 2 * time.Minute, ParseTimeout: 30 * time.Second}
 }
 
 // Deps are the ports of the service.
@@ -100,9 +103,38 @@ func profileErr(err error) error {
 	return err
 }
 
+// counter loads the list sizes of a profile at most once per transaction.
+// A use case that changes a list it has counted records the change with
+// add, so the completeness refresh needs no second query.
+type counter struct {
+	tx        Tx
+	profileID uuid.UUID
+	c         domain.Counts
+	loaded    bool
+}
+
+func (k *counter) get(ctx context.Context) (domain.Counts, error) {
+	if !k.loaded {
+		c, err := k.tx.Counts(ctx, k.profileID)
+		if err != nil {
+			return domain.Counts{}, err
+		}
+		k.c, k.loaded = c, true
+	}
+	return k.c, nil
+}
+
+// add applies a change to the loaded counts; without a load it does
+// nothing, and the refresh queries the counts.
+func (k *counter) add(f func(*domain.Counts)) {
+	if k.loaded {
+		f(&k.c)
+	}
+}
+
 // mutate runs fn in a transaction on the caller's locked profile, then
 // recomputes the completeness. Roles limit who may call it.
-func (s *Service) mutate(ctx context.Context, a Actor, roles []domain.Role, fn func(ctx context.Context, tx Tx, p *domain.Profile) error) error {
+func (s *Service) mutate(ctx context.Context, a Actor, roles []domain.Role, fn func(ctx context.Context, tx Tx, p *domain.Profile, k *counter) error) error {
 	if err := allow(a, roles); err != nil {
 		return err
 	}
@@ -111,10 +143,18 @@ func (s *Service) mutate(ctx context.Context, a Actor, roles []domain.Role, fn f
 		if err != nil {
 			return profileErr(err)
 		}
-		if err := fn(ctx, tx, &p); err != nil {
+		k := &counter{tx: tx, profileID: p.ID}
+		if err := fn(ctx, tx, &p, k); err != nil {
 			return err
 		}
-		return s.refreshCompleteness(ctx, tx, &p)
+		if !k.loaded {
+			// The use case did not count: a change it made (a delete, an
+			// edit) may still move the score, so count now.
+			if _, err := k.get(ctx); err != nil {
+				return err
+			}
+		}
+		return s.setCompleteness(ctx, tx, &p, k.c)
 	})
 }
 
@@ -137,6 +177,11 @@ func (s *Service) refreshCompleteness(ctx context.Context, tx Tx, p *domain.Prof
 	if err != nil {
 		return err
 	}
+	return s.setCompleteness(ctx, tx, p, c)
+}
+
+// setCompleteness stores the score of p with the list sizes c.
+func (s *Service) setCompleteness(ctx context.Context, tx Tx, p *domain.Profile, c domain.Counts) error {
 	score := domain.Completeness(*p, c)
 	if score == p.Completeness {
 		return nil

@@ -4,7 +4,8 @@
 # buckets from ADR-0012 with read/write access for that key. Browsers upload
 # with presigned PUTs and read with presigned GETs (ADR-0012), so the
 # buckets they touch get a CORS rule for the web origins in
-# FINDME_S3_CORS_ORIGINS (S2). Idempotent.
+# FINDME_S3_CORS_ORIGINS and a lifecycle rule that expires unconfirmed
+# uploads (S2). Idempotent.
 set -eu
 
 ADMIN="${GARAGE_ADMIN_URL:-http://garage:3903}"
@@ -70,6 +71,16 @@ md5=$(printf '%s' "$cors" | openssl dgst -md5 -binary | base64)
 for bucket in findme-media findme-resumes findme-video; do
   echo "setting CORS on ${bucket}"
   curl -fsS -X PUT --aws-sigv4 "aws:amz:garage:s3"     --user "${FINDME_S3_ACCESS_KEY_ID}:${FINDME_S3_SECRET_ACCESS_KEY}"     -H "Content-MD5: ${md5}" -H 'Content-Type: application/xml'     --data-binary "$cors" "${S3}/${bucket}?cors" >/dev/null
+done
+
+# Uploads land under user/upload/ until the User service confirms and moves
+# them; anything left there (abandoned or rejected uploads) expires after a
+# day, so presigned uploads that are never confirmed do not pile up (S2).
+lifecycle="<LifecycleConfiguration><Rule><ID>expire-unconfirmed-uploads</ID><Status>Enabled</Status><Filter><Prefix>user/upload/</Prefix></Filter><Expiration><Days>1</Days></Expiration></Rule></LifecycleConfiguration>"
+lmd5=$(printf '%s' "$lifecycle" | openssl dgst -md5 -binary | base64)
+for bucket in findme-media findme-resumes findme-video; do
+  echo "setting lifecycle on ${bucket}"
+  curl -fsS -X PUT --aws-sigv4 "aws:amz:garage:s3"     --user "${FINDME_S3_ACCESS_KEY_ID}:${FINDME_S3_SECRET_ACCESS_KEY}"     -H "Content-MD5: ${lmd5}" -H 'Content-Type: application/xml'     --data-binary "$lifecycle" "${S3}/${bucket}?lifecycle" >/dev/null
 done
 
 echo "garage bootstrap complete"

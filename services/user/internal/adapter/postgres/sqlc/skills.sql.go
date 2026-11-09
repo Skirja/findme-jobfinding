@@ -145,22 +145,22 @@ SELECT s.id, s.name, s.category, s.icon_url, s.created_at, count(*) OVER () AS t
 FROM skills s
 WHERE ($1::text IS NULL OR s.category = $1)
   AND ($2::text IS NULL
-       OR lower(s.name) LIKE lower($2) || '%'
-       OR public.similarity(lower(s.name), lower($2)) >= 0.3
-       OR lower(s.name) LIKE '%' || lower($2) || '%')
+       OR lower(s.name) LIKE $3::text ESCAPE '\'
+       OR lower(s.name) OPERATOR(public.%) lower($2))
 ORDER BY
     CASE WHEN $2::text IS NOT NULL AND lower(s.name) = lower($2) THEN 0
-         WHEN $2::text IS NOT NULL AND lower(s.name) LIKE lower($2) || '%' THEN 1
+         WHEN $2::text IS NOT NULL AND starts_with(lower(s.name), lower($2)) THEN 1
          ELSE 2 END,
     CASE WHEN $2::text IS NULL THEN 0
          ELSE public.similarity(lower(s.name), lower($2)) END DESC,
     s.name
-LIMIT $4 OFFSET $3
+LIMIT $5 OFFSET $4
 `
 
 type SearchSkillsParams struct {
 	Category *string
 	Q        *string
+	Contains *string
 	Off      int32
 	Lim      int32
 }
@@ -175,11 +175,14 @@ type SearchSkillsRow struct {
 }
 
 // Skills master (ERD §5.4) and user skills (ERD §5.5).
-// Prefix matches first, then by trigram similarity; without q, by name.
+// Exact and prefix matches first, then by trigram similarity; without q, by
+// name. @contains is the escaped "%q%" LIKE pattern (wildcards in q are
+// literal). The % operator and the LIKE both use idx_skills_name_trgm.
 func (q *Queries) SearchSkills(ctx context.Context, arg SearchSkillsParams) ([]SearchSkillsRow, error) {
 	rows, err := q.db.Query(ctx, searchSkills,
 		arg.Category,
 		arg.Q,
+		arg.Contains,
 		arg.Off,
 		arg.Lim,
 	)

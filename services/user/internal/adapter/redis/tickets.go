@@ -34,6 +34,19 @@ func (s Tickets) Put(ctx context.Context, t profile.Ticket, ttl time.Duration) e
 	return s.Client.Set(ctx, ticketKey(t.UserID, t.Key), b, ttl).Err()
 }
 
+// Peek returns a ticket without consuming it.
+func (s Tickets) Peek(ctx context.Context, userID uuid.UUID, key string) (profile.Ticket, error) {
+	b, err := s.Client.Get(ctx, ticketKey(userID, key)).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return profile.Ticket{}, domain.ErrUploadNotFound
+	}
+	if err != nil {
+		return profile.Ticket{}, err
+	}
+	var t profile.Ticket
+	return t, json.Unmarshal(b, &t)
+}
+
 // Take returns and deletes a ticket in one GETDEL, so a ticket is used once.
 func (s Tickets) Take(ctx context.Context, userID uuid.UUID, key string) (profile.Ticket, error) {
 	b, err := s.Client.GetDel(ctx, ticketKey(userID, key)).Bytes()

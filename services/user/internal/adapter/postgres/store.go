@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -329,9 +330,22 @@ func optString(s string) *string {
 	return &s
 }
 
+// likeEscaper makes LIKE wildcards in user input literal (ESCAPE '\').
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// containsPattern is the escaped, lower-cased "%q%" pattern, or nil.
+func containsPattern(q string) *string {
+	if q == "" {
+		return nil
+	}
+	p := "%" + likeEscaper.Replace(strings.ToLower(q)) + "%"
+	return &p
+}
+
 func (r *txRepo) SearchSkills(ctx context.Context, q profile.SkillQuery) ([]domain.Skill, int64, error) {
 	rows, err := r.q.SearchSkills(ctx, sqlc.SearchSkillsParams{
-		Q: optString(q.Q), Category: optString(q.Category), Lim: domain.Int32(q.PerPage), Off: domain.Int32((q.Page - 1) * q.PerPage),
+		Q: optString(q.Q), Contains: containsPattern(q.Q), Category: optString(q.Category),
+		Lim: domain.Int32(q.PerPage), Off: domain.Int32((q.Page - 1) * q.PerPage),
 	})
 	if err != nil {
 		return nil, 0, err
@@ -344,7 +358,9 @@ func (r *txRepo) SearchSkills(ctx context.Context, q profile.SkillQuery) ([]doma
 	}
 	if len(rows) == 0 && q.Page > 1 {
 		// Past the last page the window count is not available; count again.
-		all, err := r.q.SearchSkills(ctx, sqlc.SearchSkillsParams{Q: optString(q.Q), Category: optString(q.Category), Lim: 1, Off: 0})
+		all, err := r.q.SearchSkills(ctx, sqlc.SearchSkillsParams{
+			Q: optString(q.Q), Contains: containsPattern(q.Q), Category: optString(q.Category), Lim: 1, Off: 0,
+		})
 		if err != nil {
 			return nil, 0, err
 		}

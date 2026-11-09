@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	userv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/user/v1"
@@ -137,7 +139,8 @@ func deref(s *string) string {
 
 // resumeFile is the owner-checked resume read shared by Job and AI. A
 // resume that is not the user's, or does not exist, is PermissionDenied so
-// its existence is not revealed (API.md §13.2).
+// its existence is not revealed (API.md §13.2). Asking for the primary
+// resume of a user who has none is FailedPrecondition.
 func (s *Server) resumeFile(ctx context.Context, userID, resumeID string, usePrimary bool) (*userv1.ResumeFile, error) {
 	uid, err := parseID(userID)
 	if err != nil {
@@ -150,6 +153,10 @@ func (s *Server) resumeFile(ctx context.Context, userID, resumeID string, usePri
 		}
 	}
 	f, err := s.svc.ResumeForService(ctx, uid, rid, usePrimary)
+	if errors.Is(err, domain.ErrNoPrimaryResume) {
+		// The caller may tell the user to upload a resume first (FR-332).
+		return nil, status.Error(codes.FailedPrecondition, "user has no resume")
+	}
 	if errors.Is(err, domain.ErrNotFound) {
 		return nil, grpcx.ToStatus(grpcx.ErrPermissionDenied)
 	}

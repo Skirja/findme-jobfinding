@@ -1,17 +1,18 @@
 -- Skills master (ERD §5.4) and user skills (ERD §5.5).
 
 -- name: SearchSkills :many
--- Prefix matches first, then by trigram similarity; without q, by name.
+-- Exact and prefix matches first, then by trigram similarity; without q, by
+-- name. @contains is the escaped "%q%" LIKE pattern (wildcards in q are
+-- literal). The % operator and the LIKE both use idx_skills_name_trgm.
 SELECT s.*, count(*) OVER () AS total
 FROM skills s
 WHERE (sqlc.narg(category)::text IS NULL OR s.category = sqlc.narg(category))
   AND (sqlc.narg(q)::text IS NULL
-       OR lower(s.name) LIKE lower(sqlc.narg(q)) || '%'
-       OR public.similarity(lower(s.name), lower(sqlc.narg(q))) >= 0.3
-       OR lower(s.name) LIKE '%' || lower(sqlc.narg(q)) || '%')
+       OR lower(s.name) LIKE sqlc.narg(contains)::text ESCAPE '\'
+       OR lower(s.name) OPERATOR(public.%) lower(sqlc.narg(q)))
 ORDER BY
     CASE WHEN sqlc.narg(q)::text IS NOT NULL AND lower(s.name) = lower(sqlc.narg(q)) THEN 0
-         WHEN sqlc.narg(q)::text IS NOT NULL AND lower(s.name) LIKE lower(sqlc.narg(q)) || '%' THEN 1
+         WHEN sqlc.narg(q)::text IS NOT NULL AND starts_with(lower(s.name), lower(sqlc.narg(q))) THEN 1
          ELSE 2 END,
     CASE WHEN sqlc.narg(q)::text IS NULL THEN 0
          ELSE public.similarity(lower(s.name), lower(sqlc.narg(q))) END DESC,

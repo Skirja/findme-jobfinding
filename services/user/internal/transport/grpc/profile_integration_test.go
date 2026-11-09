@@ -151,6 +151,12 @@ func TestTC_USER_209_ProfileServiceRPCs(t *testing.T) {
 	if _, err := srv.GetUserProfile(ctx, missing); status.Code(err) != codes.NotFound {
 		t.Fatalf("missing: %v", err)
 	}
+	noResume := &userv1.GetApplicationResumeRequest{}
+	noResume.SetUserId(b.String())
+	noResume.SetUsePrimary(true)
+	if _, err := srv.GetApplicationResume(ctx, noResume); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("no primary resume: %v", err)
+	}
 	if _, err := srv.MarkUserSkillVerified(ctx, &userv1.MarkUserSkillVerifiedRequest{}); status.Code(err) != codes.Unimplemented {
 		t.Fatalf("MarkUserSkillVerified (S14): %v", err)
 	}

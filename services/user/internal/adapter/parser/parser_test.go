@@ -197,3 +197,27 @@ func TestParseIndonesianHeadings(t *testing.T) {
 		t.Fatalf("education = %+v", got.Education)
 	}
 }
+
+// TC-USER-208: a word right before the year is not a month: the entry is
+// parsed as a year-only range instead of being dropped.
+func TestParseYearOnlyAfterName(t *testing.T) {
+	lines := []string{
+		"Budi Santoso",
+		"Experience",
+		"Intern at Google 2023 - 2024",
+		"Education",
+		"SMA Negeri 1 Bandung 2019 - 2022",
+	}
+	got, err := New().Parse(t.Context(), domain.FileDOCX, makeDOCX(t, lines))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Experience) != 1 || got.Experience[0].CompanyName != "Google" || got.Experience[0].Position != "Intern" ||
+		!got.Experience[0].StartDate.Equal(*day("2023-01-01")) || !got.Experience[0].EndDate.Equal(*day("2024-12-31")) {
+		t.Fatalf("experience = %+v", got.Experience)
+	}
+	if len(got.Education) != 1 || got.Education[0].Institution != "SMA Negeri 1 Bandung" ||
+		!got.Education[0].StartDate.Equal(*day("2019-01-01")) {
+		t.Fatalf("education = %+v", got.Education)
+	}
+}

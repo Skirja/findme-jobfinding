@@ -33,8 +33,8 @@ func (s *Service) CreateEducation(ctx context.Context, a Actor, f domain.Educati
 		return domain.Education{}, err
 	}
 	var out domain.Education
-	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
-		c, err := tx.Counts(ctx, p.ID)
+	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, k *counter) error {
+		c, err := k.get(ctx)
 		if err != nil {
 			return err
 		}
@@ -43,7 +43,11 @@ func (s *Service) CreateEducation(ctx context.Context, a Actor, f domain.Educati
 		}
 		now := s.now()
 		out = domain.Education{ID: newID(), ProfileID: p.ID, EducationFields: f, CreatedAt: now, UpdatedAt: now}
-		return tx.InsertEducation(ctx, out)
+		if err := tx.InsertEducation(ctx, out); err != nil {
+			return err
+		}
+		k.add(func(c *domain.Counts) { c.Educations++ })
+		return nil
 	})
 	return out, err
 }
@@ -51,7 +55,7 @@ func (s *Service) CreateEducation(ctx context.Context, a Actor, f domain.Educati
 // UpdateEducation applies edit to one of the caller's educations.
 func (s *Service) UpdateEducation(ctx context.Context, a Actor, id uuid.UUID, edit func(*domain.EducationFields)) (domain.Education, error) {
 	var out domain.Education
-	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		e, err := tx.Education(ctx, p.ID, id)
 		if err != nil {
 			return err
@@ -70,7 +74,7 @@ func (s *Service) UpdateEducation(ctx context.Context, a Actor, id uuid.UUID, ed
 
 // DeleteEducation removes one of the caller's educations.
 func (s *Service) DeleteEducation(ctx context.Context, a Actor, id uuid.UUID) error {
-	return s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	return s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		return deleted(tx.DeleteEducation(ctx, p.ID, id))
 	})
 }
@@ -112,8 +116,8 @@ func (s *Service) CreateExperience(ctx context.Context, a Actor, f domain.Experi
 		return domain.Experience{}, err
 	}
 	var out domain.Experience
-	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
-		c, err := tx.Counts(ctx, p.ID)
+	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, k *counter) error {
+		c, err := k.get(ctx)
 		if err != nil {
 			return err
 		}
@@ -122,7 +126,11 @@ func (s *Service) CreateExperience(ctx context.Context, a Actor, f domain.Experi
 		}
 		now := s.now()
 		out = domain.Experience{ID: newID(), ProfileID: p.ID, ExperienceFields: f, CreatedAt: now, UpdatedAt: now}
-		return tx.InsertExperience(ctx, out)
+		if err := tx.InsertExperience(ctx, out); err != nil {
+			return err
+		}
+		k.add(func(c *domain.Counts) { c.Experiences++ })
+		return nil
 	})
 	return out, err
 }
@@ -130,7 +138,7 @@ func (s *Service) CreateExperience(ctx context.Context, a Actor, f domain.Experi
 // UpdateExperience applies edit to one of the caller's experiences.
 func (s *Service) UpdateExperience(ctx context.Context, a Actor, id uuid.UUID, edit func(*domain.ExperienceFields)) (domain.Experience, error) {
 	var out domain.Experience
-	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		e, err := tx.Experience(ctx, p.ID, id)
 		if err != nil {
 			return err
@@ -149,7 +157,7 @@ func (s *Service) UpdateExperience(ctx context.Context, a Actor, id uuid.UUID, e
 
 // DeleteExperience removes one of the caller's experiences.
 func (s *Service) DeleteExperience(ctx context.Context, a Actor, id uuid.UUID) error {
-	return s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	return s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		return deleted(tx.DeleteExperience(ctx, p.ID, id))
 	})
 }
@@ -177,8 +185,8 @@ func (s *Service) CreatePortfolio(ctx context.Context, a Actor, f domain.Portfol
 		return domain.Portfolio{}, err
 	}
 	var out domain.Portfolio
-	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
-		c, err := tx.Counts(ctx, p.ID)
+	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, k *counter) error {
+		c, err := k.get(ctx)
 		if err != nil {
 			return err
 		}
@@ -187,7 +195,11 @@ func (s *Service) CreatePortfolio(ctx context.Context, a Actor, f domain.Portfol
 		}
 		now := s.now()
 		out = domain.Portfolio{ID: newID(), ProfileID: p.ID, PortfolioFields: f, CreatedAt: now, UpdatedAt: now}
-		return tx.InsertPortfolio(ctx, out)
+		if err := tx.InsertPortfolio(ctx, out); err != nil {
+			return err
+		}
+		k.add(func(c *domain.Counts) { c.Portfolios++ })
+		return nil
 	})
 	return out, err
 }
@@ -195,7 +207,7 @@ func (s *Service) CreatePortfolio(ctx context.Context, a Actor, f domain.Portfol
 // UpdatePortfolio applies edit to one of the caller's portfolio links.
 func (s *Service) UpdatePortfolio(ctx context.Context, a Actor, id uuid.UUID, edit func(*domain.PortfolioFields)) (domain.Portfolio, error) {
 	var out domain.Portfolio
-	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	err := s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		e, err := tx.Portfolio(ctx, p.ID, id)
 		if err != nil {
 			return err
@@ -214,7 +226,7 @@ func (s *Service) UpdatePortfolio(ctx context.Context, a Actor, id uuid.UUID, ed
 
 // DeletePortfolio removes one of the caller's portfolio links.
 func (s *Service) DeletePortfolio(ctx context.Context, a Actor, id uuid.UUID) error {
-	return s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	return s.mutate(ctx, a, seekerOnly, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		return deleted(tx.DeletePortfolio(ctx, p.ID, id))
 	})
 }

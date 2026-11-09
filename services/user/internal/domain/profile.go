@@ -36,6 +36,8 @@ var (
 	ErrInvalidFile       = errors.New("invalid file")
 	ErrUploadNotFound    = errors.New("upload not found")
 	ErrParseNotRetryable = errors.New("parse not retryable")
+	// ErrNoPrimaryResume: the user has no resume to use as primary.
+	ErrNoPrimaryResume = errors.New("no primary resume")
 )
 
 // FieldError is one field-level validation failure.

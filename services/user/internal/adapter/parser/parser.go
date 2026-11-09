@@ -332,12 +332,27 @@ var months = map[string]time.Month{
 	"dec": 12, "december": 12, "des": 12, "desember": 12,
 }
 
-const monthWord = `[A-Za-z]{3,9}\.?`
+// monthWord matches only known month names and abbreviations, longest
+// first, so a word such as a company name right before a year ("Google
+// 2023 - 2024") is not taken for a month.
+var monthWord = func() string {
+	names := make([]string, 0, len(months))
+	for m := range months {
+		names = append(names, regexp.QuoteMeta(m))
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if len(names[i]) != len(names[j]) {
+			return len(names[i]) > len(names[j])
+		}
+		return names[i] < names[j]
+	})
+	return `(?:` + strings.Join(names, "|") + `)\.?`
+}()
 
 // rangePattern matches "<start> - <end>" at the end of a line, optionally
 // in parentheses; start is "[Month] YYYY", end is "[Month] YYYY" or a
-// present word.
-var rangePattern = regexp.MustCompile(`(?i)[\s,(|]*(?:(` + monthWord + `)\s+)?((?:19|20)\d{2})\s*(?:-|–|—|to|sampai|s/d)\s*(?:(?:(` + monthWord + `)\s+)?((?:19|20)\d{2})|(present|current|now|sekarang|saat ini))\)?\s*$`)
+// present word. Month names need a word boundary before them.
+var rangePattern = regexp.MustCompile(`(?i)[\s,(|]*(?:\b(` + monthWord + `)\s+)?((?:19|20)\d{2})\s*(?:-|–|—|to|sampai|s/d)\s*(?:(?:\b(` + monthWord + `)\s+)?((?:19|20)\d{2})|(present|current|now|sekarang|saat ini))\)?\s*$`)
 
 // dateRange cuts a trailing date range off line.
 func dateRange(line string) (rest string, start, end *time.Time, ok bool) {

@@ -149,6 +149,13 @@ func TestPresignUsesPublicEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	internal, err := c.PresignGetInternal(t.Context(), BucketMedia, "user/avatar/x", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := url.Parse(internal.URL); u.Host != "garage:3900" {
+		t.Fatalf("internal presigned host = %q, want garage:3900", u.Host)
+	}
 	for _, raw := range []string{put.URL, get.URL} {
 		u, err := url.Parse(raw)
 		if err != nil {

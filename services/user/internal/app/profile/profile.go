@@ -60,7 +60,7 @@ func (s *Service) GetMine(ctx context.Context, a Actor) (View, error) {
 // FR-1202) and validates the result.
 func (s *Service) UpdateMine(ctx context.Context, a Actor, edit func(*domain.ProfileFields)) (View, error) {
 	var out *domain.Profile
-	err := s.mutate(ctx, a, profileOwners, func(ctx context.Context, tx Tx, p *domain.Profile) error {
+	err := s.mutate(ctx, a, profileOwners, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
 		f := p.Fields()
 		edit(&f)
 		f.FullName = strings.TrimSpace(f.FullName)

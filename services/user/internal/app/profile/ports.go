@@ -153,12 +153,20 @@ type Object struct {
 
 // ObjectStore is the Garage bucket access of the service (ADR-0012).
 // Confirm and PresignPut fail with domain.ErrInvalidFile on a type, size or
-// magic-byte mismatch.
+// magic-byte mismatch (a missing object included); other errors are
+// transient storage failures. Get fails with domain.ErrNotFound for a
+// missing object.
 type ObjectStore interface {
 	PresignPut(ctx context.Context, kind UploadKind, key, contentType string, length int64) (Presigned, error)
 	Confirm(ctx context.Context, kind UploadKind, key string) (Object, error)
+	// Promote moves a confirmed upload from its staging key to its final
+	// key (server-side copy, then delete of the staging object).
+	Promote(ctx context.Context, kind UploadKind, staging, final string) error
 	Get(ctx context.Context, kind UploadKind, key string) ([]byte, error)
+	// PresignGet signs a download URL for a browser.
 	PresignGet(ctx context.Context, kind UploadKind, key string) (Presigned, error)
+	// PresignGetInternal signs a download URL for another service.
+	PresignGetInternal(ctx context.Context, kind UploadKind, key string) (Presigned, error)
 	Delete(ctx context.Context, kind UploadKind, key string) error
 }
 
@@ -173,10 +181,11 @@ type Ticket struct {
 
 // TicketStore keeps upload tickets for a TTL (Redis, ADR-0011), keyed by
 // user and object key, so a user can neither see nor consume another
-// user's ticket. Take removes one atomically; domain.ErrUploadNotFound when
-// missing.
+// user's ticket. Peek reads one; Take removes it atomically, so exactly one
+// confirm wins. Both fail with domain.ErrUploadNotFound when it is missing.
 type TicketStore interface {
 	Put(ctx context.Context, t Ticket, ttl time.Duration) error
+	Peek(ctx context.Context, userID uuid.UUID, key string) (Ticket, error)
 	Take(ctx context.Context, userID uuid.UUID, key string) (Ticket, error)
 }
 

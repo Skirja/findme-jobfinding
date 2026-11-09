@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -40,7 +41,7 @@ type env struct {
 	kicks   int
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T, tweak ...func(*profile.Config)) *env {
 	t.Helper()
 	pg := testkit.StartPostgres(t)
 	pgDSN := pg.ServiceURL(config.Name)
@@ -54,7 +55,11 @@ func newEnv(t *testing.T) *env {
 	t.Cleanup(pool.Close)
 	e := &env{dsn: pgDSN, pool: pool, store: postgres.NewStore(pool), objects: profiletest.NewObjects(),
 		tickets: profiletest.NewTickets(), parser: &profiletest.Parser{}}
-	e.svc = profile.New(profile.DefaultConfig(), profile.Deps{
+	cfg := profile.DefaultConfig()
+	for _, f := range tweak {
+		f(&cfg)
+	}
+	e.svc = profile.New(cfg, profile.Deps{
 		Store: e.store, Objects: e.objects, Tickets: e.tickets, Parser: e.parser,
 		Clock: time.Now, Kick: func() { e.kicks++ },
 	})
@@ -250,13 +255,34 @@ func TestTC_USER_202_AvatarUpload(t *testing.T) {
 	if e.objects.Has(spoof) {
 		t.Fatal("a rejected upload must be deleted")
 	}
+	// The confirmed avatar was moved off its staging key.
+	first, err := e.svc.GetMine(t.Context(), a)
+	if err != nil || first.AvatarKey == nil || strings.HasPrefix(*first.AvatarKey, profile.StagingPrefix) ||
+		!e.objects.Has(*first.AvatarKey) || e.objects.Has(key) {
+		t.Fatalf("avatar key = %v (%v)", first.AvatarKey, err)
+	}
 	// Replacing the avatar deletes the previous object.
 	next := e.presignAndUpload(t, a, profile.UploadAvatar, "image/png", pngBytes)
 	if _, err := e.svc.ConfirmAvatar(t.Context(), a, next); err != nil {
 		t.Fatal(err)
 	}
-	if e.objects.Has(key) {
+	if e.objects.Has(*first.AvatarKey) {
 		t.Fatal("the replaced avatar must be deleted")
+	}
+
+	// A transient storage error keeps the upload and its ticket: the
+	// client can confirm again.
+	again := e.presignAndUpload(t, a, profile.UploadAvatar, "image/png", pngBytes)
+	e.objects.Fail(errors.New("garage: 503"))
+	if _, err := e.svc.ConfirmAvatar(t.Context(), a, again); err == nil || errors.Is(err, domain.ErrInvalidFile) {
+		t.Fatalf("transient error = %v, want a non-INVALID_FILE error", err)
+	}
+	e.objects.Fail(nil)
+	if !e.objects.Has(again) {
+		t.Fatal("a transient error must not delete the upload")
+	}
+	if _, err := e.svc.ConfirmAvatar(t.Context(), a, again); err != nil {
+		t.Fatalf("confirm after a transient error: %v", err)
 	}
 }
 
@@ -380,6 +406,18 @@ func TestTC_USER_206_SearchSkills(t *testing.T) {
 	got, _, err = e.svc.SearchSkills(ctx, profile.SkillQuery{Category: "soft", Page: 1, PerPage: 20})
 	if err != nil || slices.Contains(names(got), "Java") || !slices.Contains(names(got), "Public Speaking") {
 		t.Fatalf("category = %v %v", names(got), err)
+	}
+	// LIKE wildcards in the query are literal.
+	e.skill(t, "C#", "technical")
+	for _, q := range []string{"%", "_"} {
+		got, _, err = e.svc.SearchSkills(ctx, profile.SkillQuery{Q: q, Page: 1, PerPage: 20})
+		if err != nil || len(got) != 0 {
+			t.Fatalf("wildcard %q matched %v %v", q, names(got), err)
+		}
+	}
+	got, _, err = e.svc.SearchSkills(ctx, profile.SkillQuery{Q: "c#", Page: 1, PerPage: 20})
+	if err != nil || len(got) == 0 || got[0].Name != "C#" {
+		t.Fatalf("c# = %v %v", names(got), err)
 	}
 	got, total, err = e.svc.SearchSkills(ctx, profile.SkillQuery{Page: 2, PerPage: 1})
 	if err != nil || len(got) != 1 || total < 3 {
@@ -544,6 +582,24 @@ func TestTC_USER_208_ResumeParse(t *testing.T) {
 	if exps, _ := e.svc.ListExperiences(ctx, a); len(exps) != 1 {
 		t.Fatalf("duplicate experience from a second parse: %d", len(exps))
 	}
+	// A file that cannot be read from storage fails the parse instead of
+	// staying pending forever; it can be retried.
+	r4 := e.uploadResume(t, a, false)
+	e.objects.Remove(r4.ObjectKey)
+	if _, err := e.svc.ParseNext(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := resumeByID(t, e, a, r4.ID); got.ParseStatus != domain.ParseFailed || got.ParseErrorCode == nil ||
+		*got.ParseErrorCode != domain.ParseErrStorage {
+		t.Fatalf("missing object parse = %+v", got)
+	}
+	if _, err := e.svc.RetryParse(ctx, a, r4.ID); err != nil {
+		t.Fatalf("retry after storage failure: %v", err)
+	}
+	if err := e.svc.DeleteResume(ctx, a, r4.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	// A resume deleted before its parse is skipped.
 	r3 := e.uploadResume(t, a, false)
 	if err := e.svc.DeleteResume(ctx, a, r3.ID); err != nil {
@@ -559,6 +615,47 @@ func TestTC_USER_208_ResumeParse(t *testing.T) {
 		}
 	}
 	_ = r2
+}
+
+func resumeByID(t *testing.T, e *env, a profile.Actor, id uuid.UUID) profile.ResumeView {
+	t.Helper()
+	list, err := e.svc.ListResumes(t.Context(), a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range list {
+		if r.ID == id {
+			return r
+		}
+	}
+	t.Fatalf("resume %s not listed", id)
+	return profile.ResumeView{}
+}
+
+// TC-USER-208: a parse that hangs fails with TIMEOUT and the worker moves
+// on; nothing is written to the profile.
+func TestTC_USER_208_ParseTimeout(t *testing.T) {
+	e := newEnv(t, func(c *profile.Config) { c.ParseTimeout = 200 * time.Millisecond })
+	a := e.register(t, domain.RoleSeeker, "Budi")
+	release := e.parser.Hang()
+	defer release()
+	r := e.uploadResume(t, a, false)
+	before, _ := e.svc.GetMine(t.Context(), a)
+	start := time.Now()
+	if worked, err := e.svc.ParseNext(t.Context()); err != nil || !worked {
+		t.Fatalf("ParseNext = %v %v", worked, err)
+	}
+	if time.Since(start) > 5*time.Second {
+		t.Fatal("ParseNext waited for the hung parser")
+	}
+	got := resumeByID(t, e, a, r.ID)
+	if got.ParseStatus != domain.ParseFailed || got.ParseErrorCode == nil || *got.ParseErrorCode != domain.ParseErrTimeout {
+		t.Fatalf("timed-out parse = %+v", got)
+	}
+	after, _ := e.svc.GetMine(t.Context(), a)
+	if after.UpdatedAt != before.UpdatedAt {
+		t.Fatal("a timed-out parse must not touch the profile")
+	}
 }
 
 // TC-USER-209: the first resume is primary; exactly one primary exists;
@@ -618,9 +715,12 @@ func TestTC_USER_209_PrimaryResume(t *testing.T) {
 
 	// gRPC read for Job: owner-checked, primary or explicit.
 	f, err := e.svc.ResumeForService(ctx, a.UserID, uuid.Nil, true)
-	if err != nil || f.ID != r3.ID || f.DownloadURL == "" || f.ContentType != "application/pdf" || f.SHA256 == "" {
-		t.Fatalf("primary for service = %+v %v", f, err)
+	if err != nil || f.ID != r3.ID || f.ContentType != "application/pdf" || f.SHA256 == "" ||
+		!strings.HasPrefix(f.DownloadURL, "http://garage.internal/") {
+		t.Fatalf("primary for service = %+v %v (the URL must be signed for the services' endpoint)", f, err)
 	}
+	_, err = e.svc.ResumeForService(ctx, b.UserID, uuid.Nil, true)
+	mustErr(t, err, domain.ErrNoPrimaryResume)
 	_, err = e.svc.ResumeForService(ctx, b.UserID, r2.ID, false)
 	mustErr(t, err, domain.ErrNotFound)
 	_, err = e.svc.ResumeForService(ctx, a.UserID, r1.ID, false)

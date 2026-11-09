@@ -21,8 +21,9 @@ import (
 // would upload; Confirm accepts an object whose bytes start with the magic
 // number of an allowed kind.
 type Objects struct {
-	mu      sync.Mutex
-	objects map[string][]byte
+	mu         sync.Mutex
+	confirmErr error
+	objects    map[string][]byte
 	// Deleted lists the keys removed through Delete.
 	Deleted []string
 }
@@ -61,6 +62,9 @@ func (o *Objects) PresignPut(_ context.Context, kind profile.UploadKind, key, co
 func (o *Objects) Confirm(_ context.Context, kind profile.UploadKind, key string) (profile.Object, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if o.confirmErr != nil {
+		return profile.Object{}, o.confirmErr
+	}
 	b, ok := o.objects[key]
 	if !ok {
 		return profile.Object{}, domain.ErrInvalidFile
@@ -98,6 +102,34 @@ func sniff(b []byte) string {
 	return ""
 }
 
+// Promote implements profile.ObjectStore.
+func (o *Objects) Promote(_ context.Context, _ profile.UploadKind, staging, final string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	b, ok := o.objects[staging]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	o.objects[final] = b
+	delete(o.objects, staging)
+	return nil
+}
+
+// Fail makes Confirm return err for the next calls (a transient storage
+// failure); nil restores normal behaviour.
+func (o *Objects) Fail(err error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.confirmErr = err
+}
+
+// Remove deletes an object behind the service's back.
+func (o *Objects) Remove(key string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.objects, key)
+}
+
 // Get implements profile.ObjectStore.
 func (o *Objects) Get(_ context.Context, _ profile.UploadKind, key string) ([]byte, error) {
 	o.mu.Lock()
@@ -113,6 +145,15 @@ func (o *Objects) Get(_ context.Context, _ profile.UploadKind, key string) ([]by
 func (o *Objects) PresignGet(_ context.Context, kind profile.UploadKind, key string) (profile.Presigned, error) {
 	return profile.Presigned{
 		URL: "https://s3.test/" + profile.UploadSpecs[kind].Bucket + "/" + key + "?sig", Method: "GET",
+		Expires: time.Now().Add(5 * time.Minute),
+	}, nil
+}
+
+// PresignGetInternal implements profile.ObjectStore; internal URLs use the
+// host garage.internal so tests can tell them apart.
+func (o *Objects) PresignGetInternal(_ context.Context, kind profile.UploadKind, key string) (profile.Presigned, error) {
+	return profile.Presigned{
+		URL: "http://garage.internal/" + profile.UploadSpecs[kind].Bucket + "/" + key + "?sig", Method: "GET",
 		Expires: time.Now().Add(5 * time.Minute),
 	}, nil
 }
@@ -143,6 +184,17 @@ func (s *Tickets) Put(_ context.Context, t profile.Ticket, _ time.Duration) erro
 	return nil
 }
 
+// Peek implements profile.TicketStore.
+func (s *Tickets) Peek(_ context.Context, userID uuid.UUID, key string) (profile.Ticket, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, ok := s.m[userID.String()+":"+key]
+	if !ok {
+		return profile.Ticket{}, domain.ErrUploadNotFound
+	}
+	return t, nil
+}
+
 // Take implements profile.TicketStore.
 func (s *Tickets) Take(_ context.Context, userID uuid.UUID, key string) (profile.Ticket, error) {
 	s.mu.Lock()
@@ -162,10 +214,18 @@ type Parser struct {
 	Result domain.ParsedResume
 	Err    error
 	Calls  int
+	// Block, when set, is waited on before answering (a parse that hangs).
+	Block chan struct{}
 }
 
 // Parse implements profile.ResumeParser.
 func (p *Parser) Parse(_ context.Context, _ string, _ []byte) (domain.ParsedResume, error) {
+	p.mu.Lock()
+	block := p.Block
+	p.mu.Unlock()
+	if block != nil {
+		<-block
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.Calls++
@@ -173,6 +233,20 @@ func (p *Parser) Parse(_ context.Context, _ string, _ []byte) (domain.ParsedResu
 		return domain.ParsedResume{}, p.Err
 	}
 	return p.Result, nil
+}
+
+// Hang makes the next parses block until the returned function is called.
+func (p *Parser) Hang() (release func()) {
+	ch := make(chan struct{})
+	p.mu.Lock()
+	p.Block = ch
+	p.mu.Unlock()
+	return func() {
+		p.mu.Lock()
+		p.Block = nil
+		p.mu.Unlock()
+		close(ch)
+	}
 }
 
 // Set replaces the result and error.
