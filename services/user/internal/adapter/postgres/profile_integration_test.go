@@ -26,9 +26,11 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/user/internal/config"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/domain"
 	"github.com/Skirja/findme-jobfinding/services/user/migrations"
+	"github.com/Skirja/findme-jobfinding/services/user/seeds"
 )
 
 type env struct {
+	dsn     string
 	pool    *pgxpool.Pool
 	store   *postgres.Store
 	svc     *profile.Service
@@ -50,7 +52,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	e := &env{pool: pool, store: postgres.NewStore(pool), objects: profiletest.NewObjects(),
+	e := &env{dsn: pgDSN, pool: pool, store: postgres.NewStore(pool), objects: profiletest.NewObjects(),
 		tickets: profiletest.NewTickets(), parser: &profiletest.Parser{}}
 	e.svc = profile.New(profile.DefaultConfig(), profile.Deps{
 		Store: e.store, Objects: e.objects, Tickets: e.tickets, Parser: e.parser,
@@ -724,5 +726,34 @@ func TestUserProfileMigrationDownUp(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'user_profile' AND table_name IN
 		('profiles','educations','experiences','skills','user_skills','resumes','portfolios','video_cvs')`).Scan(&n); err != nil || n != 8 {
 		t.Fatalf("tables after down/up = %d %v", n, err)
+	}
+}
+
+// The S2 seed runs twice without errors, loads the skills master and a
+// demo seeker whose stored completeness matches the domain formula.
+func TestS2SeedIdempotent(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	for range 2 {
+		if err := service.Seed(ctx, e.dsn, seeds.FS, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var skills int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM user_profile.skills`).Scan(&skills); err != nil || skills < 100 {
+		t.Fatalf("skills = %d %v", skills, err)
+	}
+	demo := profile.Actor{UserID: uuid.MustParse("01990000-0000-7000-8000-000000000001"), Role: domain.RoleSeeker}
+	p, err := e.svc.GetMine(ctx, demo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.svc.ListUserSkills(ctx, demo)
+	if err != nil || len(c) != 4 {
+		t.Fatalf("demo skills = %d %v", len(c), err)
+	}
+	want := domain.Completeness(p.Profile, domain.Counts{Educations: 1, Experiences: 1, Skills: len(c)})
+	if p.Completeness != want {
+		t.Fatalf("seeded completeness = %d, formula gives %d", p.Completeness, want)
 	}
 }
