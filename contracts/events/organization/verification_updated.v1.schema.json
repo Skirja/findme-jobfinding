@@ -1,0 +1,17 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:organization:verification_updated.v1",
+	"title": "findme.organization.verification_updated.v1",
+	"description": "An admin verified or rejected an organization (API.md §14, FR-709, FR-710). Producer: Job (ReviewOrganization, S17). Consumer: Notification (organization_verified notification to the owner, FR-901).",
+	"type": "object",
+	"required": ["organization_id", "type", "owner_user_id", "status", "reason", "reviewed_at"],
+	"properties": {
+		"organization_id": { "type": "string", "format": "uuid" },
+		"type": { "type": "string", "enum": ["company", "campus"] },
+		"owner_user_id": { "type": "string", "format": "uuid" },
+		"status": { "type": "string", "enum": ["verified", "rejected"] },
+		"reason": { "type": ["string", "null"], "maxLength": 2000 },
+		"reviewed_at": { "type": "string", "format": "date-time" }
+	},
+	"additionalProperties": false
+}

@@ -1,0 +1,108 @@
+// Job gRPC API: organizations (API.md §13.3, TDD §4.2). Defined in S3.
+// GetOrganizationSummaries (caller: Chat) and GetOrganizationBillingInfo
+// (caller: Payment) are implemented in S3; ListOrganizationsForAdmin and
+// ReviewOrganization (caller: Admin) are implemented in S17.
+edition = "2024";
+
+package findme.job.v1;
+
+import "findme/common/v1/context.proto";
+import "google/protobuf/timestamp.proto";
+
+// OrganizationService exposes organization data to other services.
+service OrganizationService {
+  // GetOrganizationSummaries returns display data for a batch of
+  // organizations (FR-402; caller: Chat). Unknown or deleted ids are omitted.
+  rpc GetOrganizationSummaries(GetOrganizationSummariesRequest) returns (GetOrganizationSummariesResponse);
+  // GetOrganizationBillingInfo returns the billing identity of one
+  // organization (FR-503, FR-517; caller: Payment). The billing contact is
+  // the owner.
+  rpc GetOrganizationBillingInfo(GetOrganizationBillingInfoRequest) returns (GetOrganizationBillingInfoResponse);
+  // ListOrganizationsForAdmin lists organizations by verification status and
+  // type (FR-708; caller: Admin; implemented in S17).
+  rpc ListOrganizationsForAdmin(ListOrganizationsForAdminRequest) returns (ListOrganizationsForAdminResponse);
+  // ReviewOrganization verifies or rejects an organization and publishes
+  // findme.organization.verification_updated.v1 (FR-709, FR-710; caller:
+  // Admin; implemented in S17).
+  rpc ReviewOrganization(ReviewOrganizationRequest) returns (ReviewOrganizationResponse);
+}
+
+// OrganizationSummary is the display data of one organization.
+message OrganizationSummary {
+  string organization_id = 1;
+  string name = 2;
+  // company or campus.
+  string type = 3;
+  // Object key of the logo in findme-media; empty when there is none.
+  string logo_object_key = 4;
+  bool verified = 5;
+}
+
+message GetOrganizationSummariesRequest {
+  // At most 100 ids.
+  repeated string organization_ids = 1;
+}
+
+message GetOrganizationSummariesResponse {
+  repeated OrganizationSummary organizations = 1;
+}
+
+message GetOrganizationBillingInfoRequest {
+  string organization_id = 1;
+}
+
+message GetOrganizationBillingInfoResponse {
+  string organization_id = 1;
+  string organization_name = 2;
+  // company or campus.
+  string type = 3;
+  string billing_contact_user_id = 4;
+  // unverified, pending, verified or rejected.
+  string verification_status = 5;
+}
+
+// AdminOrganization is one row of the admin verification queue.
+message AdminOrganization {
+  string organization_id = 1;
+  string name = 2;
+  string slug = 3;
+  string type = 4;
+  string owner_user_id = 5;
+  string verification_status = 6;
+  string verification_note = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp verified_at = 9;
+}
+
+message ListOrganizationsForAdminRequest {
+  findme.common.v1.ActorContext actor = 1;
+  // Empty means every status.
+  string verification_status = 2;
+  // Empty means both types.
+  string type = 3;
+  findme.common.v1.PageRequest page = 4;
+}
+
+message ListOrganizationsForAdminResponse {
+  repeated AdminOrganization organizations = 1;
+  findme.common.v1.PageResponse page = 2;
+}
+
+// ReviewDecision is the admin decision on a pending organization.
+enum ReviewDecision {
+  REVIEW_DECISION_UNSPECIFIED = 0;
+  REVIEW_DECISION_VERIFY = 1;
+  REVIEW_DECISION_REJECT = 2;
+}
+
+message ReviewOrganizationRequest {
+  findme.common.v1.ActorContext actor = 1;
+  string organization_id = 2;
+  ReviewDecision decision = 3;
+  // Note on verify, required reason on reject.
+  string note = 4;
+}
+
+message ReviewOrganizationResponse {
+  AdminOrganization organization = 1;
+}

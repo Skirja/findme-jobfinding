@@ -13,7 +13,37 @@ servers:
   - url: /api/v1
 security:
   - bearerAuth: []
-paths: {}
+paths:
+  /organizations/me:
+    $ref: ./job/organizations.yaml#/paths/myOrganization
+  /organizations/me/logo/uploads:
+    $ref: ./job/organizations.yaml#/paths/logoUploads
+  /organizations/me/logo:
+    $ref: ./job/organizations.yaml#/paths/logo
+  /organizations/me/photos/uploads:
+    $ref: ./job/organizations.yaml#/paths/photoUploads
+  /organizations/me/photos:
+    $ref: ./job/organizations.yaml#/paths/photos
+  /organizations/me/photos/{photo_id}:
+    $ref: ./job/organizations.yaml#/paths/photo
+  /organizations/me/culture:
+    $ref: ./job/organizations.yaml#/paths/culture
+  /organizations/me/academic:
+    $ref: ./job/organizations.yaml#/paths/academic
+  /organizations/me/verification-request:
+    $ref: ./job/organizations.yaml#/paths/verificationRequest
+  /organizations/me/members:
+    $ref: ./job/organizations.yaml#/paths/members
+  /organizations/me/members/{member_id}:
+    $ref: ./job/organizations.yaml#/paths/member
+  /organizations/me/invitations:
+    $ref: ./job/organizations.yaml#/paths/invitations
+  /organizations/me/invitations/{invitation_id}:
+    $ref: ./job/organizations.yaml#/paths/invitation
+  /organizations/invitations/accept:
+    $ref: ./job/organizations.yaml#/paths/acceptInvitation
+  /organizations/by-slug/{slug}:
+    $ref: ./job/organizations.yaml#/paths/publicOrganization
 components:
   securitySchemes:
     bearerAuth:

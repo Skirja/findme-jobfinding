@@ -750,6 +750,306 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organizations/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my organization */
+        get: operations["getMyOrganization"];
+        put?: never;
+        /**
+         * Create my organization
+         * @description FR-221. The caller becomes the `owner`. The slug is generated from the name and made unique. A caller who already belongs to an organization gets `409 DUPLICATE_RESOURCE`; a type that does not match the role is `403 ROLE_NOT_ALLOWED`.
+         */
+        post: operations["createOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update my organization */
+        patch: operations["updateMyOrganization"];
+        trace?: never;
+    };
+    "/organizations/me/logo/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a presigned logo upload
+         * @description Presigned PUT for a jpg, png or webp image of at most 2 MB (FR-222). A wrong type or size is `422 INVALID_FILE`.
+         */
+        post: operations["createOrganizationLogoUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/me/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an uploaded logo
+         * @description Checks the object (size, type, magic bytes) and sets it as the logo, replacing the previous one. A failed check deletes the object and returns `422 INVALID_FILE`; an unknown or foreign key is `422 UPLOAD_NOT_FOUND`.
+         */
+        post: operations["confirmOrganizationLogo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/me/photos/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a presigned photo upload
+         * @description Presigned PUT for a jpg, png or webp image of at most 5 MB (FR-223). An organization holds at most 10 photos (`422 LIMIT_REACHED`).
+         */
+        post: operations["createOrganizationPhotoUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/me/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an uploaded photo
+         * @description Checks the object and appends it to the gallery (FR-223). The 10-photo cap is checked again here (`422 LIMIT_REACHED`).
+         */
+        post: operations["confirmOrganizationPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/me/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a photo */
+        delete: operations["deleteOrganizationPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/me/culture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update culture and benefits
+         * @description FR-224, company organizations only (`422 invalid_value` on campus).
+         */
+        patch: operations["updateOrganizationCulture"];
+        trace?: never;
+    };
+    "/organizations/me/academic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update campus academic metadata
+         * @description FR-224, campus organizations only (`422 invalid_value` on company). Replaces the stored object.
+         */
+        patch: operations["updateOrganizationAcademic"];
+        trace?: never;
+    };
+    "/organizations/me/verification-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request admin verification
+         * @description Owner only. Moves `unverified` or `rejected` to `pending`, which puts the organization in the admin queue (FR-708, S17). Any other status is `409 CONFLICT`.
+         */
+        post: operations["requestOrganizationVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/me/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List members
+         * @description Any member can list; owner first, then by join time.
+         */
+        get: operations["listOrganizationMembers"];
+        put?: never;
+        /**
+         * Invite a member by email
+         * @description FR-226. Managers only. The role must belong to the organization type (`422 invalid_value`). Sends a single-use link valid for 7 days through Notification `SendTransactionalEmail`; inviting the same address again replaces the previous pending invitation.
+         */
+        post: operations["inviteOrganizationMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/me/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a member
+         * @description FR-227. Managers only. The owner cannot be removed (`409 CONFLICT`); a member of another organization is `404`.
+         */
+        delete: operations["removeOrganizationMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/me/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pending invitations
+         * @description Managers only. Pending means not accepted, not revoked and not expired.
+         */
+        get: operations["listOrganizationInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/me/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a pending invitation */
+        delete: operations["revokeOrganizationInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation
+         * @description FR-226. Holding the emailed token is the proof of the address. The account role must match the organization type (employer → company, campus → campus; otherwise `403 ROLE_NOT_ALLOWED`) and the caller must not belong to an organization (`409 DUPLICATE_RESOURCE`). An unknown, used, revoked or expired token is `422 INVITE_INVALID`.
+         */
+        post: operations["acceptOrganizationInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/by-slug/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public organization profile
+         * @description FR-225 and FR-228. Public; `verified` is true only for an admin-verified organization. `active_jobs` lists the active jobs visible to the caller (from S6). A deleted or unknown slug is `404`.
+         */
+        get: operations["getPublicOrganization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1175,6 +1475,191 @@ export interface components {
             /** Format: date-time */
             uploaded_at: string;
         };
+        /** @enum {string} */
+        OrganizationType: "company" | "campus";
+        Photo: {
+            /** Format: uuid */
+            id: string;
+            /** @description Presigned GET URL, valid for 5 minutes. */
+            url: string;
+        };
+        /** @description Company culture; null for campus organizations or when unset. */
+        NullableCulture: {
+            values: string[];
+            description: string | null;
+        } | null;
+        /** @description Company benefits (FR-224; company only). */
+        Benefits: string[];
+        /** @description Campus academic metadata; null for company organizations or when unset. */
+        NullableAcademicMetadata: {
+            /** @description National accreditation grade, for example "Unggul" or "A". */
+            accreditation: string | null;
+            faculties: string[];
+            study_programs: string[];
+            /** Format: int32 */
+            student_count: number | null;
+        } | null;
+        /**
+         * @description `unverified` on creation, `pending` after the owner requests verification, then `verified` or `rejected` by an admin (S17). The badge shows only for `verified` (FR-228).
+         * @enum {string}
+         */
+        VerificationStatus: "unverified" | "pending" | "verified" | "rejected";
+        /**
+         * @description Company organizations use owner, hr and recruiter; campus organizations use owner, campus_admin and staff (FR-226).
+         * @enum {string}
+         */
+        MemberRole: "owner" | "hr" | "recruiter" | "campus_admin" | "staff";
+        /** @description The caller's own organization. */
+        Organization: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["OrganizationType"];
+            name: string;
+            slug: string;
+            /** @description Presigned GET URL of the logo, valid for 5 minutes. */
+            logo_url: string | null;
+            description: string | null;
+            industry: string | null;
+            website: string | null;
+            location_city: string | null;
+            location_province: string | null;
+            /** Format: int32 */
+            employee_count: number | null;
+            photos: components["schemas"]["Photo"][];
+            culture: components["schemas"]["NullableCulture"];
+            benefits: components["schemas"]["Benefits"];
+            academic_metadata: components["schemas"]["NullableAcademicMetadata"];
+            verification_status: components["schemas"]["VerificationStatus"];
+            /** @description Admin note or rejection reason. */
+            verification_note: string | null;
+            /** Format: date-time */
+            verified_at: string | null;
+            my_role: components["schemas"]["MemberRole"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        OrganizationEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Organization"];
+        };
+        /** @description FR-221. The slug is generated from the name. `type` must match the caller's role (employer → company, campus → campus). `industry` and `employee_count` are company only (`422 invalid_value` on campus). */
+        OrganizationCreate: {
+            type: components["schemas"]["OrganizationType"];
+            name: string;
+            description?: string | null;
+            industry?: string | null;
+            /**
+             * Format: uri
+             * @description Absolute http(s) URL.
+             */
+            website?: string | null;
+            location_city?: string | null;
+            location_province?: string | null;
+            /** Format: int32 */
+            employee_count?: number | null;
+        };
+        /** @description Partial update. Absent fields are unchanged; `null` clears a nullable field. The type and slug never change. */
+        OrganizationUpdate: {
+            name?: string;
+            description?: string | null;
+            industry?: string | null;
+            /** Format: uri */
+            website?: string | null;
+            location_city?: string | null;
+            location_province?: string | null;
+            /** Format: int32 */
+            employee_count?: number | null;
+        };
+        ObjectKeyRequest: {
+            /** @description The `object_key` of an upload ticket issued to the caller in the last 10 minutes. */
+            object_key: string;
+        };
+        /** @description Company culture (FR-224; company only). */
+        Culture: {
+            values: string[];
+            description: string | null;
+        };
+        /** @description Replaces culture and/or benefits (FR-224; company only). */
+        CultureUpdate: {
+            culture?: components["schemas"]["Culture"];
+            benefits?: components["schemas"]["Benefits"];
+        };
+        /** @description Campus academic metadata (FR-224; campus only). */
+        AcademicMetadata: {
+            /** @description National accreditation grade, for example "Unggul" or "A". */
+            accreditation: string | null;
+            faculties: string[];
+            study_programs: string[];
+            /** Format: int32 */
+            student_count: number | null;
+        };
+        Member: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            role: components["schemas"]["MemberRole"];
+            /** @description The address the member was invited at; null for the owner. */
+            email: string | null;
+            /** Format: date-time */
+            joined_at: string | null;
+        };
+        /**
+         * @description Roles that can be invited; must belong to the organization type.
+         * @enum {string}
+         */
+        InviteRole: "hr" | "recruiter" | "campus_admin" | "staff";
+        InviteRequest: {
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["InviteRole"];
+        };
+        /** @description A pending invitation (not accepted, not revoked). */
+        Invitation: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            role: components["schemas"]["InviteRole"];
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AcceptInviteRequest: {
+            token: string;
+        };
+        /** @description An active job of the organization visible to the caller (filled from S6). */
+        PublicJobSummary: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+        };
+        PublicOrganization: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["OrganizationType"];
+            name: string;
+            slug: string;
+            logo_url: string | null;
+            description: string | null;
+            industry: string | null;
+            website: string | null;
+            location_city: string | null;
+            location_province: string | null;
+            /** Format: int32 */
+            employee_count: number | null;
+            photos: components["schemas"]["Photo"][];
+            culture: components["schemas"]["NullableCulture"];
+            benefits: components["schemas"]["Benefits"];
+            academic_metadata: components["schemas"]["NullableAcademicMetadata"];
+            /** @description True only when verification_status is verified (FR-228). */
+            verified: boolean;
+            active_jobs: components["schemas"]["PublicJobSummary"][];
+        };
     };
     responses: {
         /** @description Malformed request (`INVALID_REQUEST`). */
@@ -1259,6 +1744,15 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description `ORGANIZATION_NOT_FOUND`: the caller does not belong to an organization yet (the web app starts the onboarding wizard). */
+        OrganizationNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
     };
     parameters: {
         /** @description Opaque refresh token. A missing cookie is `401 UNAUTHORIZED`. */
@@ -1268,6 +1762,10 @@ export interface components {
         ResourceId: string;
         Page: number;
         PerPage: number;
+        PhotoId: string;
+        MemberId: string;
+        InvitationId: string;
+        Slug: string;
     };
     requestBodies: never;
     headers: {
@@ -2725,6 +3223,489 @@ export interface operations {
             200: components["responses"]["Deleted"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getMyOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's organization. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+        };
+    };
+    createOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateMyOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    createOrganizationLogoUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Upload ticket. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    confirmOrganizationLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObjectKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Logo set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    createOrganizationPhotoUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Upload ticket. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    confirmOrganizationPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObjectKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Photo added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    deleteOrganizationPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: components["parameters"]["PhotoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    updateOrganizationCulture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CultureUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    updateOrganizationAcademic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcademicMetadata"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    requestOrganizationVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listOrganizationMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Members. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Member"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+        };
+    };
+    inviteOrganizationMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Invitation created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Invitation"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    removeOrganizationMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listOrganizationInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitations, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Invitation"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+        };
+    };
+    revokeOrganizationInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    acceptOrganizationInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Joined; the caller's organization. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPublicOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["PublicOrganization"];
+                    };
+                };
+            };
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableEntity"];
         };

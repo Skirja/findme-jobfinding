@@ -1,0 +1,559 @@
+# Organizations: company and campus profiles, uploads, members, invitations
+# and the public profile (API.md §6.1, FR-221..FR-228). Uploads follow
+# ADR-0012: presign, browser PUT to Garage, then confirm. Only an employer
+# (type company) or a campus user (type campus) can own or join an
+# organization, and a user belongs to at most one organization.
+# Management rights: profile and verification request by owner; members and
+# invitations by owner and hr (company) or owner and campus_admin (campus);
+# profile edits by the same managers.
+paths:
+  myOrganization:
+    get:
+      operationId: getMyOrganization
+      tags: [organizations]
+      summary: Get my organization
+      responses:
+        '200':
+          description: The caller's organization.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/OrganizationEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+    post:
+      operationId: createOrganization
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+      tags: [organizations]
+      summary: Create my organization
+      description: >-
+        FR-221. The caller becomes the `owner`. The slug is generated from the
+        name and made unique. A caller who already belongs to an organization
+        gets `409 DUPLICATE_RESOURCE`; a type that does not match the role is
+        `403 ROLE_NOT_ALLOWED`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './organizations-schemas.yaml#/components/schemas/OrganizationCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/OrganizationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateMyOrganization
+      tags: [organizations]
+      summary: Update my organization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './organizations-schemas.yaml#/components/schemas/OrganizationUpdate'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/OrganizationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  logoUploads:
+    post:
+      operationId: createOrganizationLogoUpload
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      tags: [organizations]
+      summary: Get a presigned logo upload
+      description: >-
+        Presigned PUT for a jpg, png or webp image of at most 2 MB (FR-222). A
+        wrong type or size is `422 INVALID_FILE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './organizations-schemas.yaml#/components/schemas/UploadRequest'
+      responses:
+        '201':
+          description: Upload ticket.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/UploadTicketEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  logo:
+    post:
+      operationId: confirmOrganizationLogo
+      tags: [organizations]
+      summary: Confirm an uploaded logo
+      description: >-
+        Checks the object (size, type, magic bytes) and sets it as the logo,
+        replacing the previous one. A failed check deletes the object and returns
+        `422 INVALID_FILE`; an unknown or foreign key is `422 UPLOAD_NOT_FOUND`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './organizations-schemas.yaml#/components/schemas/ObjectKeyRequest'
+      responses:
+        '200':
+          description: Logo set.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/OrganizationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  photoUploads:
+    post:
+      operationId: createOrganizationPhotoUpload
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      tags: [organizations]
+      summary: Get a presigned photo upload
+      description: >-
+        Presigned PUT for a jpg, png or webp image of at most 5 MB (FR-223). An
+        organization holds at most 10 photos (`422 LIMIT_REACHED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './organizations-schemas.yaml#/components/schemas/UploadRequest'
+      responses:
+        '201':
+          description: Upload ticket.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/UploadTicketEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  photos:
+    post:
+      operationId: confirmOrganizationPhoto
+      tags: [organizations]
+      summary: Confirm an uploaded photo
+      description: >-
+        Checks the object and appends it to the gallery (FR-223). The 10-photo
+        cap is checked again here (`422 LIMIT_REACHED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './organizations-schemas.yaml#/components/schemas/ObjectKeyRequest'
+      responses:
+        '201':
+          description: Photo added.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/OrganizationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  photo:
+    delete:
+      operationId: deleteOrganizationPhoto
+      tags: [organizations]
+      summary: Delete a photo
+      parameters:
+        - $ref: './organizations-schemas.yaml#/components/parameters/PhotoId'
+      responses:
+        '200':
+          $ref: './organizations-schemas.yaml#/components/responses/Deleted'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  culture:
+    patch:
+      operationId: updateOrganizationCulture
+      tags: [organizations]
+      summary: Update culture and benefits
+      description: FR-224, company organizations only (`422 invalid_value` on campus).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './organizations-schemas.yaml#/components/schemas/CultureUpdate'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/OrganizationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  academic:
+    patch:
+      operationId: updateOrganizationAcademic
+      tags: [organizations]
+      summary: Update campus academic metadata
+      description: FR-224, campus organizations only (`422 invalid_value` on company). Replaces the stored object.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './organizations-schemas.yaml#/components/schemas/AcademicMetadata'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/OrganizationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  verificationRequest:
+    post:
+      operationId: requestOrganizationVerification
+      tags: [organizations]
+      summary: Request admin verification
+      description: >-
+        Owner only. Moves `unverified` or `rejected` to `pending`, which puts the
+        organization in the admin queue (FR-708, S17). Any other status is
+        `409 CONFLICT`.
+      responses:
+        '200':
+          description: Pending.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/OrganizationEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+
+  members:
+    get:
+      operationId: listOrganizationMembers
+      tags: [organizations]
+      summary: List members
+      description: Any member can list; owner first, then by join time.
+      responses:
+        '200':
+          description: Members.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: './organizations-schemas.yaml#/components/schemas/Member'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+    post:
+      operationId: inviteOrganizationMember
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+      tags: [organizations]
+      summary: Invite a member by email
+      description: >-
+        FR-226. Managers only. The role must belong to the organization type
+        (`422 invalid_value`). Sends a single-use link valid for 7 days through
+        Notification `SendTransactionalEmail`; inviting the same address again
+        replaces the previous pending invitation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './organizations-schemas.yaml#/components/schemas/InviteRequest'
+      responses:
+        '201':
+          description: Invitation created.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    $ref: './organizations-schemas.yaml#/components/schemas/Invitation'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  member:
+    delete:
+      operationId: removeOrganizationMember
+      tags: [organizations]
+      summary: Remove a member
+      description: >-
+        FR-227. Managers only. The owner cannot be removed (`409 CONFLICT`); a
+        member of another organization is `404`.
+      parameters:
+        - $ref: './organizations-schemas.yaml#/components/parameters/MemberId'
+      responses:
+        '200':
+          $ref: './organizations-schemas.yaml#/components/responses/Deleted'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  invitations:
+    get:
+      operationId: listOrganizationInvitations
+      tags: [organizations]
+      summary: List pending invitations
+      description: Managers only. Pending means not accepted, not revoked and not expired.
+      responses:
+        '200':
+          description: Invitations, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: './organizations-schemas.yaml#/components/schemas/Invitation'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+
+  invitation:
+    delete:
+      operationId: revokeOrganizationInvitation
+      tags: [organizations]
+      summary: Revoke a pending invitation
+      parameters:
+        - $ref: './organizations-schemas.yaml#/components/parameters/InvitationId'
+      responses:
+        '200':
+          $ref: './organizations-schemas.yaml#/components/responses/Deleted'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  acceptInvitation:
+    post:
+      operationId: acceptOrganizationInvitation
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+      tags: [organizations]
+      summary: Accept an invitation
+      description: >-
+        FR-226. Holding the emailed token is the proof of the address. The
+        account role must match the organization type (employer → company,
+        campus → campus; otherwise `403 ROLE_NOT_ALLOWED`) and the caller must
+        not belong to an organization (`409 DUPLICATE_RESOURCE`). An unknown,
+        used, revoked or expired token is `422 INVITE_INVALID`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './organizations-schemas.yaml#/components/schemas/AcceptInviteRequest'
+      responses:
+        '200':
+          description: Joined; the caller's organization.
+          content:
+            application/json:
+              schema:
+                $ref: './organizations-schemas.yaml#/components/schemas/OrganizationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  publicOrganization:
+    get:
+      operationId: getPublicOrganization
+      security: []
+      tags: [organizations]
+      summary: Public organization profile
+      description: >-
+        FR-225 and FR-228. Public; `verified` is true only for an admin-verified
+        organization. `active_jobs` lists the active jobs visible to the caller
+        (from S6). A deleted or unknown slug is `404`.
+      parameters:
+        - $ref: './organizations-schemas.yaml#/components/parameters/Slug'
+      responses:
+        '200':
+          description: Public profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    $ref: './organizations-schemas.yaml#/components/schemas/PublicOrganization'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
