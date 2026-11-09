@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/transport/http/gen"
@@ -17,7 +19,7 @@ import (
 
 func handler(t *testing.T, checks ...httpx.Check) http.Handler {
 	t.Helper()
-	h, err := service.NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), gen.GetSpec, checks, mountAPI)
+	h, err := service.NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), gen.GetSpec, checks, func(api chi.Router) { _ = mountAPI(api, nil) })
 	if err != nil {
 		t.Fatal(err)
 	}

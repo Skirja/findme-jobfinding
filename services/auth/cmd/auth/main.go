@@ -82,7 +82,7 @@ func serve(ctx context.Context) error {
 }
 
 // mountAPI registers the generated strict server under /api/v1.
-func mountAPI(api chi.Router) {
+func mountAPI(api chi.Router, _ *service.Deps) error {
 	strict := gen.NewStrictHandlerWithOptions(&httptransport.Server{}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
@@ -92,4 +92,5 @@ func mountAPI(api chi.Router) {
 		BaseRouter:       api,
 		ErrorHandlerFunc: httpx.RequestErrorHandler,
 	})
+	return nil
 }
