@@ -41,27 +41,27 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 
 | FR | Priority | Requirement (short) | Slice | Test ID | Status |
 |---|---|---|---|---|---|
-| FR-101 | Must | self-service account registration with email + password for the seeker, employer, a… | S1 | `TC-AUTH-101` | ⬜ |
-| FR-102 | Must | validate email format and password strength (min 8 characters, 1 uppercase, 1 number, 1 sym… | S1 | `TC-AUTH-102` | ⬜ |
-| FR-103 | Must | send a verification email after successful registration | S1 | `TC-AUTH-103` | ⬜ |
-| FR-104 | Must | login with email + password | S1 | `TC-AUTH-104` | ⬜ |
-| FR-105 | Must | issue an RS256-signed JWT access token (expires in 15 minutes) and an opaque refresh token … | S1 | `TC-AUTH-105` | ⬜ |
-| FR-106 | Must | deliver the refresh token only via an HttpOnly + Secure cookie and store only a hash of the… | S1 | `TC-AUTH-106` | ⬜ |
-| FR-107 | Must | a refresh endpoint that issues a new access token while performing refresh-token ro… | S1 | `TC-AUTH-107` | ⬜ |
-| FR-108 | Must | logout that revokes the session and deletes the refresh token | S1 | `TC-AUTH-108` | ⬜ |
-| FR-109 | Should | login via Google OAuth2 | S1 | `TC-AUTH-109` | ⬜ |
-| FR-110 | Should | login via LinkedIn OAuth2 | S1 | `TC-AUTH-110` | ⬜ |
-| FR-111 | Must | forgot password (send a reset link via email) | S1 | `TC-AUTH-111` | ⬜ |
-| FR-112 | Must | password reset using the token from the email | S1 | `TC-AUTH-112` | ⬜ |
-| FR-113 | Must | change password (with verification of the old password) | S1 | `TC-AUTH-113` | ⬜ |
-| FR-114 | Must | enforce Role-Based Access Control (RBAC) for 4 roles: seeker, employer, admin, campus | S1 | `TC-AUTH-114` | ⬜ |
-| FR-115 | Must | validate the JWT on every request that requires authentication | S1 | `TC-AUTH-115` | ⬜ |
-| FR-116 | Must | a get-current-user endpoint (`/auth/me`) | S1 | `TC-AUTH-116` | ⬜ |
-| FR-117 | Must | rate-limit the login and register endpoints (max 10 requests/minute per source IP) to preve… | S1 | `TC-AUTH-117` | ⬜ |
-| FR-118 | Must | hash passwords using bcrypt (cost factor 12) | S1 | `TC-AUTH-118` | ⬜ |
-| FR-119 | Should | support multi-device sessions (one user can be logged in on multiple devices) | S1 | `TC-AUTH-119` | ⬜ |
-| FR-120 | Could | revoke all sessions (logout from all devices) | S1 | `TC-AUTH-120` | ⬜ |
-| FR-121 | Must | The Auth Service must publish a JWKS so that every service can verify RS256 JWT signatures and claims locally | S1 | `TC-AUTH-121` | ⬜ |
+| FR-101 | Must | self-service account registration with email + password for the seeker, employer, a… | S1 | `TC-AUTH-101` | ✅ |
+| FR-102 | Must | validate email format and password strength (min 8 characters, 1 uppercase, 1 number, 1 sym… | S1 | `TC-AUTH-102` | ✅ |
+| FR-103 | Must | send a verification email after successful registration | S1 | `TC-AUTH-103` | ✅ |
+| FR-104 | Must | login with email + password | S1 | `TC-AUTH-104` | ✅ |
+| FR-105 | Must | issue an RS256-signed JWT access token (expires in 15 minutes) and an opaque refresh token … | S1 | `TC-AUTH-105` | ✅ |
+| FR-106 | Must | deliver the refresh token only via an HttpOnly + Secure cookie and store only a hash of the… | S1 | `TC-AUTH-106` | ✅ |
+| FR-107 | Must | a refresh endpoint that issues a new access token while performing refresh-token ro… | S1 | `TC-AUTH-107` | ✅ |
+| FR-108 | Must | logout that revokes the session and deletes the refresh token | S1 | `TC-AUTH-108` | ✅ |
+| FR-109 | Should | login via Google OAuth2 | S1 | `TC-AUTH-109` | ✅ |
+| FR-110 | Should | login via LinkedIn OAuth2 | S1 | `TC-AUTH-110` | ✅ |
+| FR-111 | Must | forgot password (send a reset link via email) | S1 | `TC-AUTH-111` | ✅ |
+| FR-112 | Must | password reset using the token from the email | S1 | `TC-AUTH-112` | ✅ |
+| FR-113 | Must | change password (with verification of the old password) | S1 | `TC-AUTH-113` | ✅ |
+| FR-114 | Must | enforce Role-Based Access Control (RBAC) for 4 roles: seeker, employer, admin, campus | S1 | `TC-AUTH-114` | ✅ |
+| FR-115 | Must | validate the JWT on every request that requires authentication | S1 | `TC-AUTH-115` | ✅ |
+| FR-116 | Must | a get-current-user endpoint (`/auth/me`) | S1 | `TC-AUTH-116` | ✅ |
+| FR-117 | Must | rate-limit the login and register endpoints (max 10 requests/minute per source IP) to preve… | S1 | `TC-AUTH-117` | ✅ |
+| FR-118 | Must | hash passwords using bcrypt (cost factor 12) | S1 | `TC-AUTH-118` | ✅ |
+| FR-119 | Should | support multi-device sessions (one user can be logged in on multiple devices) | S1 | `TC-AUTH-119` | ✅ |
+| FR-120 | Could | revoke all sessions (logout from all devices) | S1 | `TC-AUTH-120` | ✅ |
+| FR-121 | Must | The Auth Service must publish a JWKS so that every service can verify RS256 JWT signatures and claims locally | S1 | `TC-AUTH-121` | ✅ |
 | FR-201 | Must | a seeker profile page with fields: full_name, phone, bio, location_city, location_p… | S2 | `TC-USER-201` | ⬜ |
 | FR-202 | Must | avatar upload (jpg/png/webp, max 2MB) stored in Garage S3 | S2 | `TC-USER-202` | ⬜ |
 | FR-203 | Must | compute profile completeness (0–100%) from the filled fields and display a progress bar | S2 | `TC-USER-203` | ⬜ |

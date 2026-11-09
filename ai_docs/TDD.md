@@ -235,18 +235,19 @@ The full payload catalog is in [API §Events](API.md).
 ### 5.1 Authentication ([ADR-0009](adr/0009-auth-tokens.md))
 
 - **Access token:** RS256 JWT with a 15-minute lifetime. Claims are `iss=findme-auth`, `aud=findme-api`, plus `sub`, `sid`, `role`, `iat`, `nbf`, `exp`, `jti`. The access token is held in memory in the SPA only, never in `localStorage`.
-- **JWKS:** `GET /.well-known/jwks.json`, served by Auth through Traefik. Each service verifies tokens **locally** with `packages/go-kit/authjwt` (cached JWKS refreshed on unknown `kid`), so there is no per-request call to Auth. Keys rotate with overlapping `kid`s.
-- **Refresh token:** opaque, 256-bit random, lifetime 7 days. Sent only as the cookie `__Host-findme_rt` (`HttpOnly; Secure; SameSite=Strict; Path=/`). The database stores only its SHA-256 hash. Each refresh **consumes** the token and issues a successor in the same family within one transaction (`SELECT … FOR UPDATE`). Reusing a consumed token revokes the whole family (RFC 9700).
+- **JWKS:** `GET /.well-known/jwks.json`, served by Auth through Traefik. Each service verifies tokens **locally** with `packages/go-kit/authjwt` (cached JWKS refreshed on unknown `kid`), so there is no per-request call to Auth. Keys rotate with overlapping `kid`s: the `kid` is the RFC 7638 thumbprint, `FINDME_AUTH_JWT_PRIVATE_KEY_PATH` signs and the optional `FINDME_AUTH_JWT_PREVIOUS_KEY_PATH` stays in the JWKS until its tokens expired (procedure in `services/auth/README.md`).
+- **Refresh token:** opaque, 256-bit random, lifetime 7 days. Sent only as the cookie `__Host-findme_rt` (`HttpOnly; Secure; SameSite=Strict; Path=/`). The database stores only its SHA-256 hash. Each refresh **consumes** the token and issues a successor in the same family within one transaction (`SELECT … FOR UPDATE`). Reusing a consumed token revokes the whole family (RFC 9700). One `auth.sessions` row per refresh token; the family ID is the session ID carried in `sid`, so it stays stable across rotations (owner decision 2026-11-09). Every revocation also sets `auth:revoked_sid:<sid>` in Redis for the access-token lifetime; Auth's own protected endpoints check it, other services may (`authjwt.WithRevocation`).
 - **SPA bootstrap:** on load the app calls `POST /api/v1/auth/refresh`. A `200` restores the session; a `401` means anonymous.
 - **Logout:** revokes the session identified by the JWT `sid` and clears the cookie.
+- **Sessions:** `GET /auth/sessions`, `DELETE /auth/sessions/{id}` and `POST /auth/sessions/revoke-all` (all other sessions) deliver FR-119/FR-120. Reset password revokes every session; change password revokes every other session.
 - **OAuth (Google, LinkedIn):** authorization code flow, redirect-based so it fits the SPA.
-  1. `GET /api/v1/auth/oauth/{provider}?role=…&next=…` stores a random `state` in Redis (300 s, single use, together with the role and next path). It sets the binding cookie `__Host-findme_oauth` (`HttpOnly; Secure; SameSite=Lax`, 300 s) and redirects with `302` to the provider.
+  1. `GET /api/v1/auth/oauth/{provider}?role=…&next=…&age_confirmed=…` stores a random `state` in Redis (300 s, single use, keyed by its hash, together with the role, next path, age confirmation, the hash of the binding value and the PKCE verifier). It sets the binding cookie `__Host-findme_oauth` (`HttpOnly; Secure; SameSite=Lax`, 300 s) and redirects with `302` to the provider.
   2. The callback validates the state and the cookie **before** the code exchange. It then finds or creates the user, using the stored role for a first login (default `seeker`), sets the refresh cookie, and redirects with `302` to the web route `/oauth/callback?next=…`.
   3. The SPA then calls `/auth/refresh`.
   4. On any error the callback redirects to `/login?error=<code>`.
 - **Transactional emails** (verification, reset, invites) are sent through the Notification `SendTransactionalEmail` RPC, so one-time tokens never enter the event stream.
-- **Age:** registration requires confirming the user is at least 17 (`auth.users.age_confirmed_at`).
-- **Passwords:** bcrypt (cost ≥ 12). Reset tokens are single use, hashed, and expire after 30 minutes.
+- **Age and consent:** registration (email or first OAuth sign-up) requires confirming the user is at least 17 and accepting the terms; Auth records `age_confirmed_at`, `terms_accepted_at`, `terms_version` and `consent_ip` (SRS C18, LEG-04).
+- **Passwords:** bcrypt, cost 12 (FR-118). Reset tokens are single use, hashed (SHA-256), and expire after 30 minutes; email verification tokens likewise, expiring after 24 hours. Login answers `401 INVALID_CREDENTIALS` for a wrong email or password alike; unverified users may log in.
 
 ```mermaid
 sequenceDiagram
@@ -292,7 +293,7 @@ sequenceDiagram
 
 Two layers:
 1. **Traefik** `ratelimit` middleware, coarse and per source IP, protects all of `/api` from floods.
-2. **Service level** (`go-kit/ratelimit`, Redis sliding window). The limit is 100 req/min per authenticated user and per IP when anonymous. Login, register, apply and quick-apply are limited to 10 req/min. Rejections return `429` with `Retry-After` (seconds).
+2. **Service level** (`go-kit/ratelimit`, Redis sliding window). The limit is 100 req/min per authenticated user and per IP when anonymous. Login, register and forgot-password (per IP, in Auth), resend-verification and change-password (per user), and apply and quick-apply are limited to 10 req/min. Rejections return `429` with `Retry-After` (seconds).
 
 ### 5.4 WebSocket
 
@@ -739,7 +740,7 @@ Deployment is the **last** work slice. CI and release exist from F0 onward.
 
 ## 17. Configuration
 
-All configuration comes from env vars, parsed and validated at startup (the service fails fast on invalid config). The naming pattern is `FINDME_<SERVICE>_<KEY>` for service-specific values and `FINDME_<KEY>` for shared ones. The full list is in `.env.example`. Each service connects to Postgres as its own role through `FINDME_<SVC>_DATABASE_URL`; the superuser `FINDME_DATABASE_URL` is used only by dev tooling (`pnpm db:reset`). In a repository checkout the services also read the root `.env` without overriding variables already set; with no `.env` nothing is loaded and missing settings fail fast. Containers get their environment from compose. Examples: `FINDME_<SVC>_DATABASE_URL`, `FINDME_NATS_URL`, `FINDME_NATS_<SVC>_PASSWORD`, `FINDME_REDIS_URL`, `FINDME_S3_ENDPOINT`, `FINDME_AUTH_JWT_PRIVATE_KEY_PATH`, `FINDME_JWKS_URL`, `FINDME_<SVC>_SERVICE_TOKEN`, `FINDME_<SVC>_GRPC_PORT`, `FINDME_<SVC>_GRPC_CALLER_TOKENS`, `FINDME_LOG_LEVEL`, `FINDME_WEB_ORIGIN` (web build only: origin for absolute URLs in prerendered pages; required build arg of the web image), `FINDME_PAYMENT_XENDIT_SECRET_KEY`, `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN`, `FINDME_NOTIFICATION_BREVO_API_KEY`, `FINDME_AI_BASE_URL`, `FINDME_AI_API_KEY`, `FINDME_AI_MODEL`.
+All configuration comes from env vars, parsed and validated at startup (the service fails fast on invalid config). The naming pattern is `FINDME_<SERVICE>_<KEY>` for service-specific values and `FINDME_<KEY>` for shared ones. The full list is in `.env.example`. Each service connects to Postgres as its own role through `FINDME_<SVC>_DATABASE_URL`; the superuser `FINDME_DATABASE_URL` is used only by dev tooling (`pnpm db:reset`). In a repository checkout the services also read the root `.env` without overriding variables already set; with no `.env` nothing is loaded and missing settings fail fast. Containers get their environment from compose. Examples: `FINDME_<SVC>_DATABASE_URL`, `FINDME_NATS_URL`, `FINDME_NATS_<SVC>_PASSWORD`, `FINDME_REDIS_URL`, `FINDME_S3_ENDPOINT`, `FINDME_AUTH_JWT_PRIVATE_KEY_PATH`, `FINDME_AUTH_JWT_PREVIOUS_KEY_PATH`, `FINDME_AUTH_TERMS_VERSION`, `FINDME_AUTH_{GOOGLE,LINKEDIN}_CLIENT_ID/_SECRET`, `VITE_FINDME_OAUTH_PROVIDERS` (web build: which OAuth buttons to show), `FINDME_NOTIFICATION_SMTP_HOST/_PORT`, `FINDME_NOTIFICATION_EMAIL_FROM`, `FINDME_JWKS_URL`, `FINDME_<SVC>_SERVICE_TOKEN`, `FINDME_<SVC>_GRPC_PORT`, `FINDME_<SVC>_GRPC_CALLER_TOKENS`, `FINDME_LOG_LEVEL`, `FINDME_WEB_ORIGIN` (web build only: origin for absolute URLs in prerendered pages; required build arg of the web image), `FINDME_PAYMENT_XENDIT_SECRET_KEY`, `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN`, `FINDME_NOTIFICATION_BREVO_API_KEY`, `FINDME_AI_BASE_URL`, `FINDME_AI_API_KEY`, `FINDME_AI_MODEL`.
 
 ---
 

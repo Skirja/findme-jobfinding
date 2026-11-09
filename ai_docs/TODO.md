@@ -194,9 +194,9 @@ These rules let two slices work in the same service without merge conflicts:
 - **Events produced:** `findme.user.registered.v1`, `findme.auth.session_revoked.v1`, `findme.user.deleted.v1`
 
 Tasks
-- [ ] Contract: register, login, refresh, logout, verify email, resend verification, forgot password, reset password, change password, `/auth/me`, OAuth start and callback (Google, LinkedIn), JWKS, and revoke-all sessions.
-- [ ] Contract: proto `AdminUserService` (for S17: `GetAllUsers`, `GetUser`, `SuspendUser`, `BanUser`, `RestoreUser`, `DeleteUser`). Define it now, implement it in S17.
-- [ ] Tests. These must include:
+- [x] Contract: register, login, refresh, logout, verify email, resend verification, forgot password, reset password, change password, `/auth/me`, OAuth start and callback (Google, LinkedIn), JWKS, and revoke-all sessions.
+- [x] Contract: proto `AdminUserService` (for S17: `GetAllUsers`, `GetUser`, `SuspendUser`, `BanUser`, `RestoreUser`, `DeleteUser`, plus `GetDailyStats` for S18 as listed in API §13.2). Define it now, implement it in S17/S18.
+- [x] Tests. These must include:
   - refresh rotation and reuse revokes the token family;
   - concurrent refreshes, where only one succeeds;
   - cookie flags;
@@ -204,17 +204,19 @@ Tasks
   - the login rate limit (10/min);
   - registering as `admin` is rejected;
   - OAuth `state` replay, expiry and mismatch.
-- [ ] RSA key loading, a JWKS endpoint with `kid`, and a documented key rotation procedure.
-- [ ] Email verification and password reset tokens (`auth.email_verification_tokens`, `auth.password_reset_tokens`): hashed, single use and with a TTL. Mail is sent through the Notification `SendTransactionalEmail` gRPC call. Implement the RPC in `services/notification/internal/transport/grpc/` in this slice; tokens never go through NATS.
-- [ ] Age confirmation at registration (`age_confirmed_at`, users must be 17 or older). Registration via email or first OAuth sign-up without the confirmation is rejected with `422` (test under `TC-AUTH-101`).
-- [ ] OAuth redirect flow exactly as in [TDD §5.1](TDD.md#51-authentication-adr-0009): `role` and `next` parameters, the Lax binding cookie, a 302 to `/oauth/callback`, and a 302 to `/login?error=` on failure.
-- [ ] Emit `findme.auth.session_revoked.v1` on logout, revoke-all, ban and suspend. Also emit `findme.user.deleted.v1` on deletion (consumers are added by the owning slices, or in Q1 for erasure).
-- [ ] `auth admin create` bootstrap command (FR-101 admin provisioning).
-- [ ] Multi-device sessions (FR-119) and revoke-all (FR-120), which sets the `auth:revoked_sid:*` markers.
-- [ ] Web: login, register (role choice seeker/employer/campus), forgot/reset password, verify email, the OAuth callback page, change password (in the account settings shell) and a session list with revoke-all. Real session bootstrap and guards.
-- [ ] Playwright: register → verify (via Mailpit API) → login → refresh after reload → logout.
+- [x] RSA key loading, a JWKS endpoint with `kid`, and a documented key rotation procedure.
+- [x] Email verification and password reset tokens (`auth.email_verification_tokens`, `auth.password_reset_tokens`): hashed, single use and with a TTL. Mail is sent through the Notification `SendTransactionalEmail` gRPC call. Implement the RPC in `services/notification/internal/transport/grpc/` in this slice; tokens never go through NATS.
+- [x] Age confirmation at registration (`age_confirmed_at`, users must be 17 or older). Registration via email or first OAuth sign-up without the confirmation is rejected with `422` (test under `TC-AUTH-101`).
+- [x] OAuth redirect flow exactly as in [TDD §5.1](TDD.md#51-authentication-adr-0009): `role` and `next` parameters, the Lax binding cookie, a 302 to `/oauth/callback`, and a 302 to `/login?error=` on failure.
+- [x] Emit `findme.auth.session_revoked.v1` on logout, revoke-all, ban and suspend. Also emit `findme.user.deleted.v1` on deletion (consumers are added by the owning slices, or in Q1 for erasure).
+- [x] `auth admin create` bootstrap command (FR-101 admin provisioning).
+- [x] Multi-device sessions (FR-119) and revoke-all (FR-120), which sets the `auth:revoked_sid:*` markers.
+- [x] Web: login, register (role choice seeker/employer/campus), forgot/reset password, verify email, the OAuth callback page, change password (in the account settings shell) and a session list with revoke-all. Real session bootstrap and guards.
+- [x] Playwright: register → verify (via Mailpit API) → login → refresh after reload → logout.
 
 **Done when:** template DoD, plus every protected endpoint of every later service can rely on `go-kit/authjwt` with zero calls to Auth.
+
+Delivered note (2026-11-09): the Notification `user_registered.go` contact projection listed in *Owns* moves to S4, because `notification.recipient_contacts` is an S4 table; token emails carry the address in the RPC and do not need it (ERD §11.2).
 
 ---
 
