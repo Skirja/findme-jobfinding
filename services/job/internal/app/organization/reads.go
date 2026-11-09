@@ -1,0 +1,95 @@
+package organization
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+
+	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
+)
+
+// JobSummary is an active job shown on the public profile; jobs arrive
+// with S6, so the list is empty until then.
+type JobSummary struct {
+	ID    uuid.UUID
+	Slug  string
+	Title string
+}
+
+// PublicView is the public organization profile (FR-225, FR-228).
+type PublicView struct {
+	Org        domain.Organization
+	LogoURL    *string
+	Photos     []PhotoView
+	Verified   bool
+	ActiveJobs []JobSummary
+}
+
+// Public returns the public profile by slug; anyone may read it.
+func (s *Service) Public(ctx context.Context, slug string) (PublicView, error) {
+	var o domain.Organization
+	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		var err error
+		o, err = tx.OrganizationBySlug(ctx, slug)
+		return err
+	})
+	if err != nil {
+		return PublicView{}, err
+	}
+	logo, photos, err := s.urls(ctx, o)
+	if err != nil {
+		return PublicView{}, err
+	}
+	return PublicView{Org: o, LogoURL: logo, Photos: photos, Verified: o.Verified(), ActiveJobs: []JobSummary{}}, nil
+}
+
+// MaxSummaries caps one GetOrganizationSummaries batch.
+const MaxSummaries = 100
+
+// ErrTooMany is returned when a batch read asks for more than MaxSummaries
+// organizations.
+var ErrTooMany = errors.New("too many ids")
+
+// Summary is the display data of an organization for Chat (FR-402).
+type Summary struct {
+	ID       uuid.UUID
+	Name     string
+	Type     domain.OrgType
+	LogoKey  *string
+	Verified bool
+}
+
+// Summaries returns the live organizations among ids; unknown ids are
+// skipped.
+func (s *Service) Summaries(ctx context.Context, ids []uuid.UUID) ([]Summary, error) {
+	if len(ids) > MaxSummaries {
+		return nil, ErrTooMany
+	}
+	var list []domain.Organization
+	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		var err error
+		list, err = tx.Organizations(ctx, ids)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Summary, len(list))
+	for i, o := range list {
+		out[i] = Summary{ID: o.ID, Name: o.Name, Type: o.Type, LogoKey: o.LogoKey, Verified: o.Verified()}
+	}
+	return out, nil
+}
+
+// BillingInfo returns an organization for Payment (FR-503, FR-517); the
+// billing contact is the owner.
+func (s *Service) BillingInfo(ctx context.Context, id uuid.UUID) (domain.Organization, error) {
+	var o domain.Organization
+	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		var err error
+		o, err = tx.Organization(ctx, id)
+		return err
+	})
+	return o, err
+}

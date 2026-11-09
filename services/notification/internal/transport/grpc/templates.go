@@ -2,7 +2,9 @@ package grpctransport
 
 import (
 	"bytes"
+	"errors"
 	htmltemplate "html/template"
+	"strings"
 	texttemplate "text/template"
 
 	notificationv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/notification/v1"
@@ -13,9 +15,37 @@ type copyText struct {
 	Subject, Intro, Action, Expiry, Ignore string
 }
 
-// template renders one transactional email in id or en.
+// template renders one transactional email in id or en. Subject and Intro
+// may hold {placeholders} filled from the required variables; the HTML body
+// escapes them.
 type template struct {
 	copy map[string]copyText
+	// required lists the variables besides link that must be present.
+	required []string
+}
+
+// maxVariable bounds the length of one template variable.
+const maxVariable = 255
+
+// variables checks the required variables and returns them.
+func (t template) variables(v map[string]string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, name := range t.required {
+		val := strings.TrimSpace(v[name])
+		if val == "" || len(val) > maxVariable || strings.ContainsAny(val, "\r\n") {
+			return nil, errors.New("variables." + name + " is required")
+		}
+		out[name] = val
+	}
+	return out, nil
+}
+
+// fill replaces each {name} in s with its variable.
+func fill(s string, vars map[string]string) string {
+	for k, v := range vars {
+		s = strings.ReplaceAll(s, "{"+k+"}", v)
+	}
+	return s
 }
 
 var (
@@ -65,10 +95,27 @@ var templates = map[notificationv1.Template]template{
 			Ignore:  "If you did not ask for this, ignore this email; your password stays the same.",
 		},
 	}},
+	notificationv1.Template_TEMPLATE_MEMBER_INVITE: {required: []string{"organization_name"}, copy: map[string]copyText{
+		"id": {
+			Subject: "Undangan bergabung dengan {organization_name} di FINDME",
+			Intro:   "Kamu diundang untuk bergabung dengan {organization_name} di FINDME. Masuk atau daftar dengan akun yang sesuai, lalu buka tautan di bawah untuk menerima undangan.",
+			Action:  "Terima undangan",
+			Expiry:  "Tautan ini berlaku 7 hari dan hanya bisa dipakai sekali.",
+			Ignore:  "Kalau kamu tidak mengenal organisasi ini, abaikan email ini.",
+		},
+		"en": {
+			Subject: "Join {organization_name} on FINDME",
+			Intro:   "You are invited to join {organization_name} on FINDME. Sign in or sign up with a matching account, then open the link below to accept.",
+			Action:  "Accept invitation",
+			Expiry:  "This link is valid for 7 days and works once.",
+			Ignore:  "If you do not know this organization, ignore this email.",
+		},
+	}},
 }
 
-func (t template) render(locale, link string) (Message, error) {
+func (t template) render(locale, link string, vars map[string]string) (Message, error) {
 	c := t.copy[locale]
+	c.Subject, c.Intro = fill(c.Subject, vars), fill(c.Intro, vars)
 	data := struct {
 		copyText
 		Link string

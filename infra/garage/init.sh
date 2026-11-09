@@ -73,10 +73,10 @@ for bucket in findme-media findme-resumes findme-video; do
   curl -fsS -X PUT --aws-sigv4 "aws:amz:garage:s3"     --user "${FINDME_S3_ACCESS_KEY_ID}:${FINDME_S3_SECRET_ACCESS_KEY}"     -H "Content-MD5: ${md5}" -H 'Content-Type: application/xml'     --data-binary "$cors" "${S3}/${bucket}?cors" >/dev/null
 done
 
-# Uploads land under user/upload/ until the User service confirms and moves
-# them; anything left there (abandoned or rejected uploads) expires after a
-# day, so presigned uploads that are never confirmed do not pile up (S2).
-lifecycle="<LifecycleConfiguration><Rule><ID>expire-unconfirmed-uploads</ID><Status>Enabled</Status><Filter><Prefix>user/upload/</Prefix></Filter><Expiration><Days>1</Days></Expiration></Rule></LifecycleConfiguration>"
+# Uploads land under user/upload/ (User, S2) or job/upload/ (Job, S3) until
+# the service confirms and moves them; anything left there (abandoned or rejected uploads) expires after a
+# day, so presigned uploads that are never confirmed do not pile up.
+lifecycle="<LifecycleConfiguration><Rule><ID>expire-unconfirmed-uploads</ID><Status>Enabled</Status><Filter><Prefix>user/upload/</Prefix></Filter><Expiration><Days>1</Days></Expiration></Rule><Rule><ID>expire-unconfirmed-job-uploads</ID><Status>Enabled</Status><Filter><Prefix>job/upload/</Prefix></Filter><Expiration><Days>1</Days></Expiration></Rule></LifecycleConfiguration>"
 lmd5=$(printf '%s' "$lifecycle" | openssl dgst -md5 -binary | base64)
 for bucket in findme-media findme-resumes findme-video; do
   echo "setting lifecycle on ${bucket}"

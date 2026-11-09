@@ -99,7 +99,7 @@ Organizations (`type = company | campus`) are owned by the Job Service. There is
 
 ### 1.3 Request format
 
-- `Content-Type: application/json` (uploads use `multipart/form-data`)
+- `Content-Type: application/json` (file bytes go straight to object storage, see §1.8)
 - `Accept: application/json`
 - Charset UTF-8
 - URL segments use `kebab-case` (`/saved-jobs`); JSON fields use `snake_case` (`created_at`).
@@ -167,7 +167,9 @@ Unless an endpoint states otherwise, successful reads and actions return `200` a
 | 502 | Upstream provider error (AI provider, payment gateway) |
 | 503 | Service Unavailable |
 
-Validation is two-layered: OpenAPI request-validation middleware (schema) and domain validation in the service layer. A body or query string that cannot be parsed returns `400 INVALID_REQUEST`. A request that parses but violates the schema (missing required field, wrong type, enum violation) or a domain rule returns `422 VALIDATION_FAILED`.
+Validation is two-layered: OpenAPI request-validation middleware (schema) and domain validation in the service layer. A body or query string that cannot be parsed returns `400 INVALID_REQUEST`. A request that parses but violates the schema (missing required field, wrong type, enum violation) or a domain rule returns `422 VALIDATION_FAILED`. Each field error names the offending field as a dotted path, including the name of a missing required property.
+
+Precedence (S3 review): the schema check runs in front of the service and before authentication, because the contract it enforces is public. A request that cannot be parsed or breaks the schema gets `400`/`422` even without a token; a well-formed request without a valid token gets `401`; authorization (`403`) and resource checks (`404`, `409`) follow in the service.
 
 ### 1.6 Pagination
 
@@ -204,7 +206,8 @@ Uploads use presigned URLs (ADR-0012, owner decision 2026-11-09, S2): the client
 | Upload | Max size | Types |
 |---|---|---|
 | Avatar | 2 MB | jpg, png, webp |
-| Organization logo/photos | 5 MB each | jpg, png, webp |
+| Organization logo | 2 MB | jpg, png, webp |
+| Organization photos | 5 MB each, at most 10 | jpg, png, webp |
 | Resume | 5 MB | pdf, docx |
 | Video CV | 50 MB | mp4, webm |
 
@@ -329,16 +332,24 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | GET | `/campus/students` | User | Bearer (campus) | |
 | POST | `/campus/student-affiliations/{affiliation_id}/verify` | User | Bearer (campus) | |
 | POST | `/campus/student-affiliations/{affiliation_id}/reject` | User | Bearer (campus) | |
-| GET | `/organizations/me` | Job | Bearer (employer, campus) | |
-| POST | `/organizations/me` | Job | Bearer (employer, campus) | |
-| PATCH | `/organizations/me` | Job | Bearer (employer, campus) | |
-| POST | `/organizations/me/logo` | Job | Bearer (employer, campus) | |
-| POST | `/organizations/me/photos` | Job | Bearer (employer, campus) | |
-| PATCH | `/organizations/me/culture` | Job | Bearer (employer, campus) | |
-| GET | `/organizations/{organization_id}` | Job | Optional | |
-| GET | `/organizations/me/members` | Job | Bearer (employer, campus) | |
-| POST | `/organizations/me/members` | Job | Bearer (employer, campus) | |
-| DELETE | `/organizations/me/members/{member_id}` | Job | Bearer (employer, campus) | |
+| GET | `/organizations/me` | Job | Bearer (employer, campus) | FR-221 |
+| POST | `/organizations/me` | Job | Bearer (employer, campus) | FR-221 |
+| PATCH | `/organizations/me` | Job | Bearer (employer, campus) | FR-221 |
+| POST | `/organizations/me/logo/uploads` | Job | Bearer (employer, campus) | FR-222 |
+| POST | `/organizations/me/logo` | Job | Bearer (employer, campus) | FR-222 |
+| POST | `/organizations/me/photos/uploads` | Job | Bearer (employer, campus) | FR-223 |
+| POST | `/organizations/me/photos` | Job | Bearer (employer, campus) | FR-223 |
+| DELETE | `/organizations/me/photos/{photo_id}` | Job | Bearer (employer, campus) | FR-223 |
+| PATCH | `/organizations/me/culture` | Job | Bearer (employer) | FR-224 |
+| PATCH | `/organizations/me/academic` | Job | Bearer (campus) | FR-224 |
+| POST | `/organizations/me/verification-request` | Job | Bearer (employer, campus) | FR-228 |
+| GET | `/organizations/by-slug/{slug}` | Job | Public | FR-225, FR-228 |
+| GET | `/organizations/me/members` | Job | Bearer (employer, campus) | FR-226 |
+| POST | `/organizations/me/members` | Job | Bearer (employer, campus) | FR-226 |
+| DELETE | `/organizations/me/members/{member_id}` | Job | Bearer (employer, campus) | FR-227 |
+| GET | `/organizations/me/invitations` | Job | Bearer (employer, campus) | FR-226 |
+| DELETE | `/organizations/me/invitations/{invitation_id}` | Job | Bearer (employer, campus) | FR-226 |
+| POST | `/organizations/invitations/accept` | Job | Bearer (employer, campus) | FR-226 |
 | GET | `/organizations/me/campus-stats` | Job | Bearer (campus) | FR-801, FR-805 |
 | GET | `/organizations/{organization_id}/reviews` | Job | Public | |
 | POST | `/organizations/{organization_id}/reviews` | Job | Bearer (seeker) | |
@@ -1074,21 +1085,35 @@ Only an affiliation with `status=verified` grants access to `campus_only` jobs o
 
 ### 6.1 Organization profile (company or campus)
 
+The machine contract is `contracts/openapi/job/organizations.yaml` (S3). A user belongs to at most one organization: an employer owns or joins a `company`, a campus user a `campus` (`403 ROLE_NOT_ALLOWED` otherwise). Seekers and admins get `403 ROLE_NOT_ALLOWED`; a caller without an organization gets `404 ORGANIZATION_NOT_FOUND` (the web app starts the onboarding wizard).
+
+Member roles (FR-226, owner decision 2026-11-09): company `owner | hr | recruiter`, campus `owner | campus_admin | staff`. The creator is the `owner`. **Managers** (owner and hr in a company, owner and campus_admin in a campus) edit the profile, upload images and manage members and invitations; other members read only (`403 FORBIDDEN`). Only the owner requests verification.
+
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/organizations/me` | employer, campus | Own organization |
-| POST | `/organizations/me` | employer, campus | Create organization |
-| PATCH | `/organizations/me` | employer, campus | Update organization |
-| POST | `/organizations/me/logo` | employer, campus | Upload logo (`multipart/form-data`) |
-| POST | `/organizations/me/photos` | employer, campus | Upload photos (`multipart/form-data`, multiple files) |
-| PATCH | `/organizations/me/culture` | employer, campus | Update culture and benefits |
-| GET | `/organizations/{organization_id}` | Optional | Public organization profile |
-| GET | `/organizations/me/members` | employer, campus | List members |
-| POST | `/organizations/me/members` | employer, campus | Invite member |
-| DELETE | `/organizations/me/members/{member_id}` | employer, campus | Remove member |
-| GET | `/organizations/me/campus-stats` | campus | Application and internship statistics of the campus's verified students |
+| GET | `/organizations/me` | member | Own organization, with `my_role` |
+| POST | `/organizations/me` | employer, campus | Create organization; the slug is generated from the name (`-2`, `-3`… on collision) and never changes; `409 DUPLICATE_RESOURCE` when the caller already belongs to one |
+| PATCH | `/organizations/me` | manager | Partial update (`null` clears a field) |
+| POST | `/organizations/me/logo/uploads` | manager | Presigned logo upload (§1.8, 2 MB) |
+| POST | `/organizations/me/logo` | manager | Confirm the logo `object_key`; replaces the previous logo |
+| POST | `/organizations/me/photos/uploads` | manager | Presigned photo upload (§1.8, 5 MB); `422 LIMIT_REACHED` at 10 photos |
+| POST | `/organizations/me/photos` | manager | Confirm a photo `object_key` (cap checked again) |
+| DELETE | `/organizations/me/photos/{photo_id}` | manager | Delete a photo |
+| PATCH | `/organizations/me/culture` | manager | Culture and benefits (company only, `422 invalid_value` on campus) |
+| PATCH | `/organizations/me/academic` | manager | Academic metadata (campus only, `422 invalid_value` on company) |
+| POST | `/organizations/me/verification-request` | owner | `unverified`/`rejected` → `pending` (admin queue, FR-708); else `409 INVALID_STATE` |
+| GET | `/organizations/by-slug/{slug}` | Public | Public organization profile |
+| GET | `/organizations/me/members` | member | List members (owner first) |
+| POST | `/organizations/me/members` | manager | Invite a member by email; at most 50 open invitations per organization (`422 LIMIT_REACHED`) |
+| DELETE | `/organizations/me/members/{member_id}` | manager | Remove a member; the owner cannot be removed (`409 INVALID_STATE`) |
+| GET | `/organizations/me/invitations` | manager | Pending invitations |
+| DELETE | `/organizations/me/invitations/{invitation_id}` | manager | Revoke a pending invitation |
+| POST | `/organizations/invitations/accept` | employer, campus | Accept an invitation with the emailed token |
+| GET | `/organizations/me/campus-stats` | campus | Application and internship statistics of the campus's verified students (S10) |
 
-Inviting a member sends the invitation email through Notification `SendTransactionalEmail` (gRPC). A campus organization automatically receives the campus partnership plan subscription when it is created and verified (FR-517): unlimited `campus_only` postings, no payment (see 6.7).
+Company-only fields (`industry`, `employee_count`, `culture`, `benefits`) are rejected on a campus with `422 invalid_value`; `academic_metadata` `{accreditation, faculties[], study_programs[], student_count}` is campus only. A campus organization receives the campus partnership plan (FR-517); Payment reads the organization through `GetOrganizationBillingInfo` (S5).
+
+**Invitations (FR-226, owner decision 2026-11-09).** Inviting stores `job.organization_invitations` (ERD §6.2.1) with a SHA-256 hash of a random token valid for **7 days**, and emails `{WEB_ORIGIN}[/en]/invitations/accept?token=…` through Notification `SendTransactionalEmail` (`TEMPLATE_MEMBER_INVITE`, variables `link`, `organization_name`; the email language follows `Accept-Language`). Re-inviting an address revokes its open invitation. The invited role must belong to the organization type (`422 invalid_value`); `owner` cannot be invited. Holding the token is the proof of the address (the access token carries no email): accepting needs a signed-in employer (company) or campus (campus) account that belongs to no organization; an unknown, used, revoked or expired token is `422 INVITE_INVALID`.
 
 Create request:
 
@@ -1117,19 +1142,28 @@ Culture request:
 }
 ```
 
-Public profile response `200` (`active_jobs` contains only active jobs visible to the caller):
+Public profile response `200` (FR-225, FR-228). `verified` is true only when an admin verified the organization; the verification status, note and members are never public. `active_jobs` lists the active jobs visible to the caller (filled from S6):
 
 ```json
 {
   "success": true,
   "data": {
-    "organization": {
-      "id": "0192a3b4-...",
-      "type": "company",
-      "name": "Tech Startup Indonesia",
-      "slug": "tech-startup-indonesia",
-      "verification_status": "verified"
-    },
+    "id": "0192a3b4-...",
+    "type": "company",
+    "name": "Tech Startup Indonesia",
+    "slug": "tech-startup-indonesia",
+    "logo_url": "https://…presigned…",
+    "description": "We build awesome products",
+    "industry": "Technology",
+    "website": "https://techstartup.id",
+    "location_city": "Jakarta",
+    "location_province": "DKI Jakarta",
+    "employee_count": 50,
+    "photos": [{ "id": "0192a3b4-...", "url": "https://…presigned…" }],
+    "culture": { "values": ["Innovation"], "description": null },
+    "benefits": ["Health insurance"],
+    "academic_metadata": null,
+    "verified": true,
     "active_jobs": []
   }
 }
@@ -2832,8 +2866,8 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | User | `MarkUserSkillVerified` | AI | `user_id`, `skill_id`, `assessment_id`, `score`, `idempotency_key`; idempotent skill verification | FR-635 |
 | Job (`findme.job.v1`) | `ListActiveJobs` | AI | `filter`; active jobs for matching at recommendation (re)generation time | FR-601 |
 | Job | `GetApplications` | AI | `user_id`; the seeker's applications, used to exclude already-applied jobs from recommendations | FR-601 |
-| Job | `GetOrganizationSummaries` | Chat | Request: `organization_ids` (batch). Response: per organization `organization_id`, name, logo object key, for employer participants | FR-402 |
-| Job | `GetOrganizationBillingInfo` | Payment | `organization_id`; returns `organization_name`, `billing_contact_user_id`, `type` | |
+| Job | `GetOrganizationSummaries` | Chat | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |
+| Job | `GetOrganizationBillingInfo` | Payment | `organization_id`; returns `organization_name`, `billing_contact_user_id` (the owner), `type`, `verification_status` | FR-517 |
 | Job | `GetAllJobs` | Admin | `admin_user_id`, filters; moderation queue | FR-711 |
 | Job | `ListOrganizationsForAdmin` | Admin | `admin_user_id`, filters; verification queue | FR-708 |
 | Job | `ModerateJob` | Admin | `admin_user_id`, `job_id`, action, `reason`, `notify_employer` | FR-712, FR-713 |
@@ -2851,7 +2885,7 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | Payment | `UpdatePlan` | Admin | `admin_user_id`, `plan_id`, fields | FR-719 |
 | Payment | `DeletePlan` | Admin | `admin_user_id`, `plan_id` | FR-719 |
 | Payment | `GetDailyStats` | Admin | Request: `admin_user_id`, `date`. Response: revenue (IDR), completed payments, new and active subscriptions, post credits sold for that day | FR-722 |
-| Notification (`findme.notification.v1`) | `SendTransactionalEmail` | Auth, Job | Request: `template`, recipient `user_id` or email, template variables (including the one-time link), `idempotency_key`. Response: accepted message ID. Auth may send verification, password reset, and member invite links; Job may send organization member invitations. One-time tokens never travel through NATS | FR-103, FR-111, FR-226 |
+| Notification (`findme.notification.v1`) | `SendTransactionalEmail` | Auth, Job | Request: `template`, recipient `user_id` or email, template variables (including the one-time link), `idempotency_key`. Response: accepted message ID. Auth sends verification and password reset links; Job sends organization member invitations (`TEMPLATE_MEMBER_INVITE`, variables `link`, `organization_name`). One-time tokens never travel through NATS | FR-103, FR-111, FR-226 |
 
 Allowlist summary: Auth accepts only Admin; User accepts only Job, AI, and Chat (per method); Job accepts only AI, Chat, Payment, and Admin (per method); Payment accepts only Job and Admin (per method); Notification accepts only Auth and Job.
 
@@ -2925,17 +2959,20 @@ These 15 subjects are the complete catalog; no other events are published.
 | 403 | `ACCOUNT_UNAVAILABLE` | Account is suspended, banned or deleted |
 | 404 | `NOT_FOUND` | Resource not found or not visible to the caller |
 | 404 | `PROFILE_NOT_FOUND` | The caller's profile does not exist yet (created from `findme.user.registered.v1`) |
+| 404 | `ORGANIZATION_NOT_FOUND` | The caller does not belong to an organization yet |
 | 409 | `EMAIL_ALREADY_EXISTS` | Email already registered |
 | 409 | `REFRESH_IN_PROGRESS` | Refresh token rotated by a concurrent refresh less than 10 s ago; retry |
 | 409 | `ALREADY_APPLIED` | Already applied to this job |
 | 409 | `DUPLICATE_RESOURCE` | Resource already exists |
+| 409 | `INVALID_STATE` | The resource is not in a state that allows the action (for example the owner cannot be removed, verification already requested) |
 | 409 | `PARSE_NOT_RETRYABLE` | Only a resume whose parse failed can be parsed again |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | Same `Idempotency-Key` sent with a different request body (same key and same body replays the original response) |
 | 409 | `WEBHOOK_REPLAY_CONFLICT` | Same `webhook-id` delivered with a different payload hash |
 | 422 | `VALIDATION_FAILED` | Well-formed request failed semantic validation |
 | 422 | `INVALID_FILE` | Invalid file type, content, or size |
 | 422 | `UPLOAD_NOT_FOUND` | Upload ticket unknown, expired, used or issued to another user |
-| 422 | `LIMIT_REACHED` | A capped list on the profile is full |
+| 422 | `LIMIT_REACHED` | A capped list is full (profile lists, organization photos, open organization invitations) |
+| 422 | `INVITE_INVALID` | Organization invitation token is unknown, used, revoked or expired |
 | 422 | `PASSWORD_TOO_WEAK` | Password does not meet policy |
 | 422 | `TOKEN_INVALID` | Email verification or password reset token is unknown, expired or already used |
 | 429 | `RATE_LIMITED` | Too many requests (service-level limiter, always with `Retry-After`; a Traefik per-IP 429 may carry neither the envelope nor `Retry-After`) |

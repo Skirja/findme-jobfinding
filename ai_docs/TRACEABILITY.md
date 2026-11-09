@@ -76,14 +76,14 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-212 | Must | a public profile page viewable by employers (with permission) | S2 | `TC-USER-212` | ✅ |
 | FR-213 | Must | profile update (partial update via PATCH) | S2 | `TC-USER-213` | ✅ |
 | FR-214 | Must | store job seeker preferences (employment_type, experience_level, salary_range, remote, indu… | S2 | `TC-USER-214` | ✅ |
-| FR-221 | Must | create organization profile (type company or campus, name, slug, logo, description, website, location) | S3 | `TC-ORG-221` | ⬜ |
-| FR-222 | Must | organization logo upload (jpg/png/webp, max 2MB) | S3 | `TC-ORG-222` | ⬜ |
-| FR-223 | Should | upload of multiple organization photos (max 10 photos, each max 5MB) | S3 | `TC-ORG-223` | ⬜ |
-| FR-224 | Should | update of the organization profile extension by type (company: culture/benefits; ca… | S3 | `TC-ORG-224` | ⬜ |
-| FR-225 | Must | a public organization profile page (logo, description, photos, culture, benefits, a… | S3 | `TC-ORG-225` | ⬜ |
-| FR-226 | Should | organization member management (invite member via email; company roles owner/hr/rec… | S3 | `TC-ORG-226` | ⬜ |
-| FR-227 | Should | remove organization member | S3 | `TC-ORG-227` | ⬜ |
-| FR-228 | Must | display a verified organization badge by type once the organization is verified by an admin | S3 | `TC-ORG-228` | ⬜ |
+| FR-221 | Must | create organization profile (type company or campus, name, slug, logo, description, website, location) | S3 | `TC-ORG-221` | ✅ |
+| FR-222 | Must | organization logo upload (jpg/png/webp, max 2MB) | S3 | `TC-ORG-222` | ✅ |
+| FR-223 | Should | upload of multiple organization photos (max 10 photos, each max 5MB) | S3 | `TC-ORG-223` | ✅ |
+| FR-224 | Should | update of the organization profile extension by type (company: culture/benefits; ca… | S3 | `TC-ORG-224` | ✅ |
+| FR-225 | Must | a public organization profile page (logo, description, photos, culture, benefits, a… | S3 | `TC-ORG-225` | ✅ |
+| FR-226 | Should | organization member management (invite member via email; company roles owner/hr/rec… | S3 | `TC-ORG-226` | ✅ |
+| FR-227 | Should | remove organization member | S3 | `TC-ORG-227` | ✅ |
+| FR-228 | Must | display a verified organization badge by type once the organization is verified by an admin | S3 | `TC-ORG-228` | ✅ |
 | FR-301 | Must | create job listing with fields: title, description, requirements, employment_type, … | S6 | `TC-JOB-301` | ⬜ |
 | FR-302 | Must | update job listing (PATCH, partial update) | S6 | `TC-JOB-302` | ⬜ |
 | FR-303 | Must | delete job listing (soft delete) | S6 | `TC-JOB-303` | ⬜ |

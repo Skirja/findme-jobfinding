@@ -69,9 +69,6 @@ func NewEmailServer(sender Sender, idem Idempotency, from string, logger *slog.L
 // idempotency key.
 func (s *EmailServer) SendTransactionalEmail(ctx context.Context, req *notificationv1.SendTransactionalEmailRequest) (*notificationv1.SendTransactionalEmailResponse, error) {
 	tpl, ok := templates[req.GetTemplate()]
-	if req.GetTemplate() == notificationv1.Template_TEMPLATE_MEMBER_INVITE {
-		return nil, status.Error(codes.Unimplemented, "member invite email arrives with S3")
-	}
 	if !ok {
 		return nil, status.Error(codes.InvalidArgument, "unknown template")
 	}
@@ -82,6 +79,10 @@ func (s *EmailServer) SendTransactionalEmail(ctx context.Context, req *notificat
 	link := req.GetVariables()["link"]
 	if !validLink(link) {
 		return nil, status.Error(codes.InvalidArgument, "variables.link must be an absolute http(s) URL")
+	}
+	vars, err := tpl.variables(req.GetVariables())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	key := req.GetIdempotencyKey()
 	if key == "" || len(key) > 255 {
@@ -99,7 +100,7 @@ func (s *EmailServer) SendTransactionalEmail(ctx context.Context, req *notificat
 	if !reserved {
 		return res, nil
 	}
-	m, err := tpl.render(locale(req.GetLocale()), link)
+	m, err := tpl.render(locale(req.GetLocale()), link, vars)
 	if err != nil {
 		_ = s.idem.Release(ctx, key)
 		return nil, status.Error(codes.Internal, "render failed")

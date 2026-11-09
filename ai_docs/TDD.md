@@ -275,7 +275,7 @@ sequenceDiagram
 
 ### 5.2 Authorization
 
-- Roles: `seeker`, `employer`, `campus`, `admin`. Organization membership roles (`owner`, `admin`, `recruiter`/`staff`) are owned by Job.
+- Roles: `seeker`, `employer`, `campus`, `admin`. Organization membership roles are owned by Job (SRS FR-226): company `owner`/`hr`/`recruiter`, campus `owner`/`campus_admin`/`staff`. Owner and hr (company) or owner and campus_admin (campus) manage the profile, members and invitations; only the owner requests verification. A user belongs to at most one organization, of the type matching the account role (employer → company, campus → campus).
 - **Every service enforces authorization itself** in its application layer. Traefik never makes authorization decisions.
 - Public registration accepts only `seeker`, `employer` and `campus`. Admin accounts are created by the protected bootstrap command `auth admin create`.
 - Reading a seeker profile (`GET /users/{id}`) requires the `seeker_profile:read` permission. Owner decision 2026-11-09 (S2): the permission **is the role** — employer, campus and admin readers have it; there is no permissions claim in the JWT and User owns no employer–seeker relationship data. Anonymous reads are `401`, seekers `403`. The response carries no contact data or files. Narrower rules (applicants only, talent pool) can be added by S8/S16.
@@ -306,11 +306,11 @@ Two layers:
 ### 5.5 Files
 
 - Uploads go to Garage through **presigned PUT URLs** issued by the owning service after validating type and size. The service confirms the upload with a `HEAD` request and checks the magic bytes before persisting metadata.
-  - The service records each issued upload as a single-use ticket in Redis keyed by user and object key (10 minutes, ADR-0011), so confirm accepts only keys issued to the caller (S2). Confirm reads the ticket, checks the object, moves it from the staging prefix `user/upload/<kind>/` to its final key `user/<kind>/` (server-side copy), and only then consumes the ticket; a transient storage error keeps both, so the client can retry.
-  - A bucket lifecycle rule (set by `garage-init`) expires objects under `user/upload/` after one day, so presigned uploads that are never confirmed, or are rejected, do not accumulate.
+  - The service records each issued upload as a single-use ticket in Redis keyed by user and object key (10 minutes, ADR-0011), so confirm accepts only keys issued to the caller (S2). Confirm reads the ticket, checks the object, moves it from the staging prefix `<svc>/upload/<kind>/` (`user/upload/`, S2; `job/upload/` for organization logos and photos, S3) to its final key `<svc>/<kind>/` (server-side copy), and only then consumes the ticket; a transient storage error keeps both, so the client can retry.
+  - A bucket lifecycle rule (set by `garage-init`) expires objects under `user/upload/` and `job/upload/` after one day, so presigned uploads that are never confirmed, or are rejected, do not accumulate.
   - Presigned GET URLs handed to other services over gRPC (`GetApplicationResume`, `GetResumeForAnalysis`) are signed for `FINDME_S3_ENDPOINT`, the host services reach (`s3x.PresignGetInternal`); only browser URLs use the public endpoint.
   - Presigned URLs are signed for `FINDME_S3_PUBLIC_ENDPOINT`, the host browsers reach (dev: `http://localhost:3900`); services talk to `FINDME_S3_ENDPOINT`. The buckets browsers touch (`findme-media`, `findme-resumes`, `findme-video`) get a CORS rule for `FINDME_S3_CORS_ORIGINS`, set by `garage-init`.
-- Limits: resume PDF/DOCX ≤ 5 MB; images ≤ 2 MB; video CV ≤ 50 MB (per SRS).
+- Limits: resume PDF/DOCX ≤ 5 MB; avatar and organization logo ≤ 2 MB; organization photos ≤ 5 MB each, at most 10; video CV ≤ 50 MB (per SRS).
 - Downloads use short-lived presigned GET URLs issued after an ownership check.
 - Buckets: `findme-resumes`, `findme-media`, `findme-chat`, `findme-video`. All are private. Public images are served through presigned or cached URLs.
 

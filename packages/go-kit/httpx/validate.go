@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -62,6 +63,10 @@ func OpenAPIValidator(spec *openapi3.T) (func(http.Handler) http.Handler, error)
 }
 
 var defineFormats sync.Once
+
+// missingProperty matches the kin-openapi reasons of a missing required
+// property (both wordings it uses).
+var missingProperty = regexp.MustCompile(`missing property '([^']+)'|property "([^"]+)" is missing`)
 
 func serverPrefix(spec *openapi3.T) string {
 	if len(spec.Servers) > 0 && strings.HasPrefix(spec.Servers[0].URL, "/") {
@@ -134,7 +139,17 @@ func fieldError(re *openapi3filter.RequestError, err error) FieldError {
 	msg := "value is invalid"
 	var se *openapi3.SchemaError
 	if errors.As(err, &se) {
-		if p := se.JSONPointer(); len(p) > 0 {
+		p := se.JSONPointer()
+		// A missing required property may point at its parent object; name
+		// the property itself so clients can attach the error to its input.
+		if se.SchemaField == "required" {
+			if m := missingProperty.FindStringSubmatch(se.Reason); m != nil {
+				if name := m[1] + m[2]; len(p) == 0 || p[len(p)-1] != name {
+					p = append(append([]string{}, p...), name)
+				}
+			}
+		}
+		if len(p) > 0 {
 			field = strings.Join(p, ".")
 		}
 		code = se.SchemaField

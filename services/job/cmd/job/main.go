@@ -7,20 +7,32 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"sync"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go/jetstream"
 
+	jobv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/job/v1"
+	notificationv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/notification/v1"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	kitconfig "github.com/Skirja/findme-jobfinding/packages/go-kit/config"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/grpcx"
-	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/natsx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/s3x"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/uploadticket"
 
+	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/notification"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/postgres"
+	s3adapter "github.com/Skirja/findme-jobfinding/services/job/internal/adapter/s3"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/config"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
+	grpctransport "github.com/Skirja/findme-jobfinding/services/job/internal/transport/grpc"
 	httptransport "github.com/Skirja/findme-jobfinding/services/job/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/transport/http/gen"
 	"github.com/Skirja/findme-jobfinding/services/job/migrations"
@@ -52,7 +64,7 @@ func streamConfig() *jetstream.StreamConfig {
 
 // grpcAllowlist maps each provided RPC to the services allowed to call it
 // (TDD §4.2). Slices add entries when they implement an RPC.
-var grpcAllowlist = grpcx.Allowlist{}
+var grpcAllowlist = grpctransport.Allowlist
 
 func serve(ctx context.Context) error {
 	cfg, err := config.Load()
@@ -63,6 +75,32 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	objects := s3adapter.Objects{Client: s3x.New(s3x.Config{
+		Endpoint: cfg.S3Endpoint, PublicEndpoint: cfg.S3PublicEndpoint, Region: cfg.S3Region,
+		AccessKeyID: cfg.S3AccessKeyID, SecretAccessKey: cfg.S3SecretAccessKey,
+	})}
+	conn, err := grpcx.Dial(cfg.NotificationGRPCAddr, cfg.ServiceToken)
+	if err != nil {
+		return fmt.Errorf("notification grpc: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+	mailer := notification.Mailer{Client: notificationv1.NewEmailServiceClient(conn)}
+	orgCfg := organization.DefaultConfig()
+	orgCfg.WebOrigin = cfg.WebOrigin
+	var (
+		once sync.Once
+		svc  *organization.Service
+	)
+	// build creates the use cases once, so HTTP and gRPC share them.
+	build := func(d *service.Deps) *organization.Service {
+		once.Do(func() {
+			svc = organization.New(orgCfg, organization.Deps{
+				Store: postgres.NewStore(d.Pool), Objects: objects, Tickets: uploadticket.Redis[organization.Ticket]{Client: d.Redis, Prefix: "job:upload:", NotFound: domain.ErrUploadNotFound},
+				Mailer: mailer, Logger: d.Logger,
+			})
+		})
+		return svc
+	}
 	return service.Run(ctx, service.Spec{
 		Name:        config.Name,
 		LogLevel:    cfg.LogLevel,
@@ -70,8 +108,16 @@ func serve(ctx context.Context) error {
 		DatabaseURL: cfg.DatabaseURL,
 		RedisURL:    cfg.RedisURL,
 		OpenAPI:     gen.GetSpec,
-		MountAPI:    mountAPI,
-		Events:      func(p *pgxpool.Pool) service.EventStore { return postgres.NewEventStore(p) },
+		MountAPI: func(api chi.Router, d *service.Deps) error {
+			marks := authjwt.RedisRevocations{Client: d.Redis}
+			return httptransport.Mount(api, httptransport.Options{
+				Service:  build(d),
+				Verifier: authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
+				Limiter:  ratelimit.NewRedis(d.Redis, "job"),
+				Logger:   d.Logger,
+			})
+		},
+		Events: func(p *pgxpool.Pool) service.EventStore { return postgres.NewEventStore(p) },
 		NATS: &service.NATSSpec{
 			URL:      cfg.NATSURL,
 			Password: cfg.NATSPassword,
@@ -79,19 +125,9 @@ func serve(ctx context.Context) error {
 			Consumes: true,
 		},
 		GRPC: &service.GRPCSpec{Port: cfg.GRPCPort, CallerTokens: callers, Allowlist: grpcAllowlist},
+		Setup: func(_ context.Context, d *service.Deps) error {
+			jobv1.RegisterOrganizationServiceServer(d.GRPC, grpctransport.NewOrganizationServer(build(d)))
+			return nil
+		},
 	})
-}
-
-// mountAPI registers the generated strict server under /api/v1.
-func mountAPI(api chi.Router, _ *service.Deps) error {
-	strict := gen.NewStrictHandlerWithOptions(&httptransport.Server{}, nil, gen.StrictHTTPServerOptions{
-		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
-		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
-	})
-	gen.HandlerWithOptions(strict, gen.ChiServerOptions{
-		BaseURL:          "/api/v1",
-		BaseRouter:       api,
-		ErrorHandlerFunc: httpx.RequestErrorHandler,
-	})
-	return nil
 }

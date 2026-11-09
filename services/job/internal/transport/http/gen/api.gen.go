@@ -8,23 +8,781 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
+	"github.com/oapi-codegen/nullable"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for ErrorEnvelopeSuccess.
+const (
+	False ErrorEnvelopeSuccess = false
+)
+
+// Valid indicates whether the value is a known member of the ErrorEnvelopeSuccess enum.
+func (e ErrorEnvelopeSuccess) Valid() bool {
+	switch e {
+	case False:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InviteRole.
+const (
+	InviteRoleCampusAdmin InviteRole = "campus_admin"
+	InviteRoleHr          InviteRole = "hr"
+	InviteRoleRecruiter   InviteRole = "recruiter"
+	InviteRoleStaff       InviteRole = "staff"
+)
+
+// Valid indicates whether the value is a known member of the InviteRole enum.
+func (e InviteRole) Valid() bool {
+	switch e {
+	case InviteRoleCampusAdmin:
+		return true
+	case InviteRoleHr:
+		return true
+	case InviteRoleRecruiter:
+		return true
+	case InviteRoleStaff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MemberRole.
+const (
+	MemberRoleCampusAdmin MemberRole = "campus_admin"
+	MemberRoleHr          MemberRole = "hr"
+	MemberRoleOwner       MemberRole = "owner"
+	MemberRoleRecruiter   MemberRole = "recruiter"
+	MemberRoleStaff       MemberRole = "staff"
+)
+
+// Valid indicates whether the value is a known member of the MemberRole enum.
+func (e MemberRole) Valid() bool {
+	switch e {
+	case MemberRoleCampusAdmin:
+		return true
+	case MemberRoleHr:
+		return true
+	case MemberRoleOwner:
+		return true
+	case MemberRoleRecruiter:
+		return true
+	case MemberRoleStaff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageEnvelopeSuccess.
+const (
+	MessageEnvelopeSuccessTrue MessageEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the MessageEnvelopeSuccess enum.
+func (e MessageEnvelopeSuccess) Valid() bool {
+	switch e {
+	case MessageEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganizationEnvelopeSuccess.
+const (
+	OrganizationEnvelopeSuccessTrue OrganizationEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the OrganizationEnvelopeSuccess enum.
+func (e OrganizationEnvelopeSuccess) Valid() bool {
+	switch e {
+	case OrganizationEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganizationType.
+const (
+	Campus  OrganizationType = "campus"
+	Company OrganizationType = "company"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationType enum.
+func (e OrganizationType) Valid() bool {
+	switch e {
+	case Campus:
+		return true
+	case Company:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UploadTicketMethod.
+const (
+	PUT UploadTicketMethod = "PUT"
+)
+
+// Valid indicates whether the value is a known member of the UploadTicketMethod enum.
+func (e UploadTicketMethod) Valid() bool {
+	switch e {
+	case PUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UploadTicketEnvelopeSuccess.
+const (
+	UploadTicketEnvelopeSuccessTrue UploadTicketEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the UploadTicketEnvelopeSuccess enum.
+func (e UploadTicketEnvelopeSuccess) Valid() bool {
+	switch e {
+	case UploadTicketEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VerificationStatus.
+const (
+	Pending    VerificationStatus = "pending"
+	Rejected   VerificationStatus = "rejected"
+	Unverified VerificationStatus = "unverified"
+	Verified   VerificationStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the VerificationStatus enum.
+func (e VerificationStatus) Valid() bool {
+	switch e {
+	case Pending:
+		return true
+	case Rejected:
+		return true
+	case Unverified:
+		return true
+	case Verified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetPublicOrganization200JSONResponseBodySuccess.
+const (
+	GetPublicOrganization200JSONResponseBodySuccessTrue GetPublicOrganization200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the GetPublicOrganization200JSONResponseBodySuccess enum.
+func (e GetPublicOrganization200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case GetPublicOrganization200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListOrganizationInvitations200JSONResponseBodySuccess.
+const (
+	ListOrganizationInvitations200JSONResponseBodySuccessTrue ListOrganizationInvitations200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListOrganizationInvitations200JSONResponseBodySuccess enum.
+func (e ListOrganizationInvitations200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListOrganizationInvitations200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListOrganizationMembers200JSONResponseBodySuccess.
+const (
+	ListOrganizationMembers200JSONResponseBodySuccessTrue ListOrganizationMembers200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListOrganizationMembers200JSONResponseBodySuccess enum.
+func (e ListOrganizationMembers200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListOrganizationMembers200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InviteOrganizationMember201JSONResponseBodySuccess.
+const (
+	InviteOrganizationMember201JSONResponseBodySuccessTrue InviteOrganizationMember201JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the InviteOrganizationMember201JSONResponseBodySuccess enum.
+func (e InviteOrganizationMember201JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case InviteOrganizationMember201JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// AcademicMetadata Campus academic metadata (FR-224; campus only).
+type AcademicMetadata struct {
+	// Accreditation National accreditation grade, for example "Unggul" or "A".
+	Accreditation nullable.Nullable[string] `json:"accreditation"`
+	Faculties     []string                  `json:"faculties"`
+	StudentCount  nullable.Nullable[int32]  `json:"student_count"`
+	StudyPrograms []string                  `json:"study_programs"`
+}
+
+// AcceptInviteRequest defines model for AcceptInviteRequest.
+type AcceptInviteRequest struct {
+	Token string `json:"token"`
+}
+
+// Benefits Company benefits (FR-224; company only).
+type Benefits = []string
+
+// Culture Company culture (FR-224; company only).
+type Culture struct {
+	Description nullable.Nullable[string] `json:"description"`
+	Values      []string                  `json:"values"`
+}
+
+// CultureUpdate Replaces culture and/or benefits (FR-224; company only).
+type CultureUpdate struct {
+	// Benefits Company benefits (FR-224; company only).
+	Benefits *Benefits `json:"benefits,omitempty"`
+
+	// Culture Company culture (FR-224; company only).
+	Culture *Culture `json:"culture,omitempty"`
+}
+
+// ErrorDetail defines model for ErrorDetail.
+type ErrorDetail struct {
+	// Code Error code from API.md §15, for example `VALIDATION_FAILED`.
+	Code string `json:"code"`
+}
+
+// ErrorEnvelope Body of every non-2xx response.
+type ErrorEnvelope struct {
+	Error   ErrorDetail          `json:"error"`
+	Errors  *[]ValidationError   `json:"errors,omitempty"`
+	Message string               `json:"message"`
+	Success ErrorEnvelopeSuccess `json:"success"`
+}
+
+// ErrorEnvelopeSuccess defines model for ErrorEnvelope.Success.
+type ErrorEnvelopeSuccess bool
+
+// Invitation A pending invitation (not accepted, not revoked).
+type Invitation struct {
+	CreatedAt time.Time          `json:"created_at"`
+	Email     string             `json:"email"`
+	ExpiresAt time.Time          `json:"expires_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Role Roles that can be invited; must belong to the organization type.
+	Role InviteRole `json:"role"`
+}
+
+// InviteRequest defines model for InviteRequest.
+type InviteRequest struct {
+	Email openapi_types.Email `json:"email"`
+
+	// Role Roles that can be invited; must belong to the organization type.
+	Role InviteRole `json:"role"`
+}
+
+// InviteRole Roles that can be invited; must belong to the organization type.
+type InviteRole string
+
+// Member defines model for Member.
+type Member struct {
+	// Email The address the member was invited at; null for the owner.
+	Email    nullable.Nullable[string]    `json:"email"`
+	Id       openapi_types.UUID           `json:"id"`
+	JoinedAt nullable.Nullable[time.Time] `json:"joined_at"`
+
+	// Role Company organizations use owner, hr and recruiter; campus organizations use owner, campus_admin and staff (FR-226).
+	Role   MemberRole         `json:"role"`
+	UserId openapi_types.UUID `json:"user_id"`
+}
+
+// MemberRole Company organizations use owner, hr and recruiter; campus organizations use owner, campus_admin and staff (FR-226).
+type MemberRole string
+
+// MessageEnvelope defines model for MessageEnvelope.
+type MessageEnvelope struct {
+	Message string                 `json:"message"`
+	Success MessageEnvelopeSuccess `json:"success"`
+}
+
+// MessageEnvelopeSuccess defines model for MessageEnvelope.Success.
+type MessageEnvelopeSuccess bool
+
+// NullableAcademicMetadata Campus academic metadata; null for company organizations or when unset.
+type NullableAcademicMetadata struct {
+	// Accreditation National accreditation grade, for example "Unggul" or "A".
+	Accreditation nullable.Nullable[string] `json:"accreditation"`
+	Faculties     []string                  `json:"faculties"`
+	StudentCount  nullable.Nullable[int32]  `json:"student_count"`
+	StudyPrograms []string                  `json:"study_programs"`
+}
+
+// NullableCulture Company culture; null for campus organizations or when unset.
+type NullableCulture struct {
+	Description nullable.Nullable[string] `json:"description"`
+	Values      []string                  `json:"values"`
+}
+
+// ObjectKeyRequest defines model for ObjectKeyRequest.
+type ObjectKeyRequest struct {
+	// ObjectKey The `object_key` of an upload ticket issued to the caller in the last 10 minutes.
+	ObjectKey string `json:"object_key"`
+}
+
+// Organization The caller's own organization.
+type Organization struct {
+	// AcademicMetadata Campus academic metadata; null for company organizations or when unset.
+	AcademicMetadata nullable.Nullable[NullableAcademicMetadata] `json:"academic_metadata"`
+
+	// Benefits Company benefits (FR-224; company only).
+	Benefits  Benefits  `json:"benefits"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Culture Company culture; null for campus organizations or when unset.
+	Culture          nullable.Nullable[NullableCulture] `json:"culture"`
+	Description      nullable.Nullable[string]          `json:"description"`
+	EmployeeCount    nullable.Nullable[int32]           `json:"employee_count"`
+	Id               openapi_types.UUID                 `json:"id"`
+	Industry         nullable.Nullable[string]          `json:"industry"`
+	LocationCity     nullable.Nullable[string]          `json:"location_city"`
+	LocationProvince nullable.Nullable[string]          `json:"location_province"`
+
+	// LogoUrl Presigned GET URL of the logo, valid for 5 minutes.
+	LogoUrl nullable.Nullable[string] `json:"logo_url"`
+
+	// MyRole Company organizations use owner, hr and recruiter; campus organizations use owner, campus_admin and staff (FR-226).
+	MyRole    MemberRole       `json:"my_role"`
+	Name      string           `json:"name"`
+	Photos    []Photo          `json:"photos"`
+	Slug      string           `json:"slug"`
+	Type      OrganizationType `json:"type"`
+	UpdatedAt time.Time        `json:"updated_at"`
+
+	// VerificationNote Admin note or rejection reason.
+	VerificationNote nullable.Nullable[string] `json:"verification_note"`
+
+	// VerificationStatus `unverified` on creation, `pending` after the owner requests verification, then `verified` or `rejected` by an admin (S17). The badge shows only for `verified` (FR-228).
+	VerificationStatus VerificationStatus           `json:"verification_status"`
+	VerifiedAt         nullable.Nullable[time.Time] `json:"verified_at"`
+	Website            nullable.Nullable[string]    `json:"website"`
+}
+
+// OrganizationCreate FR-221. The slug is generated from the name. `type` must match the caller's role (employer → company, campus → campus). `industry` and `employee_count` are company only (`422 invalid_value` on campus).
+type OrganizationCreate struct {
+	Description      nullable.Nullable[string] `json:"description,omitempty"`
+	EmployeeCount    nullable.Nullable[int32]  `json:"employee_count,omitempty"`
+	Industry         nullable.Nullable[string] `json:"industry,omitempty"`
+	LocationCity     nullable.Nullable[string] `json:"location_city,omitempty"`
+	LocationProvince nullable.Nullable[string] `json:"location_province,omitempty"`
+	Name             string                    `json:"name"`
+	Type             OrganizationType          `json:"type"`
+
+	// Website Absolute http(s) URL.
+	Website nullable.Nullable[string] `json:"website,omitempty"`
+}
+
+// OrganizationEnvelope defines model for OrganizationEnvelope.
+type OrganizationEnvelope struct {
+	// Data The caller's own organization.
+	Data    Organization                `json:"data"`
+	Success OrganizationEnvelopeSuccess `json:"success"`
+}
+
+// OrganizationEnvelopeSuccess defines model for OrganizationEnvelope.Success.
+type OrganizationEnvelopeSuccess bool
+
+// OrganizationType defines model for OrganizationType.
+type OrganizationType string
+
+// OrganizationUpdate Partial update. Absent fields are unchanged; `null` clears a nullable field. The type and slug never change.
+type OrganizationUpdate struct {
+	Description      nullable.Nullable[string] `json:"description,omitempty"`
+	EmployeeCount    nullable.Nullable[int32]  `json:"employee_count,omitempty"`
+	Industry         nullable.Nullable[string] `json:"industry,omitempty"`
+	LocationCity     nullable.Nullable[string] `json:"location_city,omitempty"`
+	LocationProvince nullable.Nullable[string] `json:"location_province,omitempty"`
+	Name             *string                   `json:"name,omitempty"`
+	Website          nullable.Nullable[string] `json:"website,omitempty"`
+}
+
+// Photo defines model for Photo.
+type Photo struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// Url Presigned GET URL, valid for 5 minutes.
+	Url string `json:"url"`
+}
+
+// PublicJobSummary An active job of the organization visible to the caller (filled from S6).
+type PublicJobSummary struct {
+	Id    openapi_types.UUID `json:"id"`
+	Slug  string             `json:"slug"`
+	Title string             `json:"title"`
+}
+
+// PublicOrganization defines model for PublicOrganization.
+type PublicOrganization struct {
+	// AcademicMetadata Campus academic metadata; null for company organizations or when unset.
+	AcademicMetadata nullable.Nullable[NullableAcademicMetadata] `json:"academic_metadata"`
+	ActiveJobs       []PublicJobSummary                          `json:"active_jobs"`
+
+	// Benefits Company benefits (FR-224; company only).
+	Benefits Benefits `json:"benefits"`
+
+	// Culture Company culture; null for campus organizations or when unset.
+	Culture          nullable.Nullable[NullableCulture] `json:"culture"`
+	Description      nullable.Nullable[string]          `json:"description"`
+	EmployeeCount    nullable.Nullable[int32]           `json:"employee_count"`
+	Id               openapi_types.UUID                 `json:"id"`
+	Industry         nullable.Nullable[string]          `json:"industry"`
+	LocationCity     nullable.Nullable[string]          `json:"location_city"`
+	LocationProvince nullable.Nullable[string]          `json:"location_province"`
+	LogoUrl          nullable.Nullable[string]          `json:"logo_url"`
+	Name             string                             `json:"name"`
+	Photos           []Photo                            `json:"photos"`
+	Slug             string                             `json:"slug"`
+	Type             OrganizationType                   `json:"type"`
+
+	// Verified True only when verification_status is verified (FR-228).
+	Verified bool                      `json:"verified"`
+	Website  nullable.Nullable[string] `json:"website"`
+}
+
+// UploadRequest defines model for UploadRequest.
+type UploadRequest struct {
+	// ContentLength Exact size in bytes; bound into the presigned signature.
+	ContentLength int64 `json:"content_length"`
+
+	// ContentType MIME type the browser will send; must match the file kind.
+	ContentType string `json:"content_type"`
+	FileName    string `json:"file_name"`
+}
+
+// UploadTicket Presigned PUT (ADR-0012). The browser sends the file to `url` with `method` and every header in `headers`, then confirms with `object_key`.
+type UploadTicket struct {
+	ExpiresAt time.Time          `json:"expires_at"`
+	Headers   map[string]string  `json:"headers"`
+	Method    UploadTicketMethod `json:"method"`
+	ObjectKey string             `json:"object_key"`
+	Url       string             `json:"url"`
+}
+
+// UploadTicketMethod defines model for UploadTicket.Method.
+type UploadTicketMethod string
+
+// UploadTicketEnvelope defines model for UploadTicketEnvelope.
+type UploadTicketEnvelope struct {
+	// Data Presigned PUT (ADR-0012). The browser sends the file to `url` with `method` and every header in `headers`, then confirms with `object_key`.
+	Data    UploadTicket                `json:"data"`
+	Success UploadTicketEnvelopeSuccess `json:"success"`
+}
+
+// UploadTicketEnvelopeSuccess defines model for UploadTicketEnvelope.Success.
+type UploadTicketEnvelopeSuccess bool
+
+// ValidationError One field-level validation failure.
+type ValidationError struct {
+	// Code Machine-readable reason, for example `required` or `too_long`.
+	Code string `json:"code"`
+
+	// Field Field path in the request, for example `email` or `educations[0].start_date`.
+	Field string `json:"field"`
+
+	// Message Human-readable message.
+	Message string `json:"message"`
+}
+
+// VerificationStatus `unverified` on creation, `pending` after the owner requests verification, then `verified` or `rejected` by an admin (S17). The badge shows only for `verified` (FR-228).
+type VerificationStatus string
+
+// InvitationId defines model for InvitationId.
+type InvitationId = openapi_types.UUID
+
+// MemberId defines model for MemberId.
+type MemberId = openapi_types.UUID
+
+// PhotoId defines model for PhotoId.
+type PhotoId = openapi_types.UUID
+
+// Slug defines model for Slug.
+type Slug = string
+
+// BadRequest Body of every non-2xx response.
+type BadRequest = ErrorEnvelope
+
+// Conflict Body of every non-2xx response.
+type Conflict = ErrorEnvelope
+
+// Deleted defines model for Deleted.
+type Deleted = MessageEnvelope
+
+// Forbidden Body of every non-2xx response.
+type Forbidden = ErrorEnvelope
+
+// NotFound Body of every non-2xx response.
+type NotFound = ErrorEnvelope
+
+// OrganizationNotFound Body of every non-2xx response.
+type OrganizationNotFound = ErrorEnvelope
+
+// TooManyRequests Body of every non-2xx response.
+type TooManyRequests = ErrorEnvelope
+
+// Unauthorized Body of every non-2xx response.
+type Unauthorized = ErrorEnvelope
+
+// UnprocessableEntity Body of every non-2xx response.
+type UnprocessableEntity = ErrorEnvelope
+
+// GetPublicOrganization200JSONResponseBodySuccess defines parameters for GetPublicOrganization.
+type GetPublicOrganization200JSONResponseBodySuccess bool
+
+// ListOrganizationInvitations200JSONResponseBodySuccess defines parameters for ListOrganizationInvitations.
+type ListOrganizationInvitations200JSONResponseBodySuccess bool
+
+// ListOrganizationMembers200JSONResponseBodySuccess defines parameters for ListOrganizationMembers.
+type ListOrganizationMembers200JSONResponseBodySuccess bool
+
+// InviteOrganizationMember201JSONResponseBodySuccess defines parameters for InviteOrganizationMember.
+type InviteOrganizationMember201JSONResponseBodySuccess bool
+
+// AcceptOrganizationInvitationJSONRequestBody defines body for AcceptOrganizationInvitation for application/json ContentType.
+type AcceptOrganizationInvitationJSONRequestBody = AcceptInviteRequest
+
+// UpdateMyOrganizationJSONRequestBody defines body for UpdateMyOrganization for application/json ContentType.
+type UpdateMyOrganizationJSONRequestBody = OrganizationUpdate
+
+// CreateOrganizationJSONRequestBody defines body for CreateOrganization for application/json ContentType.
+type CreateOrganizationJSONRequestBody = OrganizationCreate
+
+// UpdateOrganizationAcademicJSONRequestBody defines body for UpdateOrganizationAcademic for application/json ContentType.
+type UpdateOrganizationAcademicJSONRequestBody = AcademicMetadata
+
+// UpdateOrganizationCultureJSONRequestBody defines body for UpdateOrganizationCulture for application/json ContentType.
+type UpdateOrganizationCultureJSONRequestBody = CultureUpdate
+
+// ConfirmOrganizationLogoJSONRequestBody defines body for ConfirmOrganizationLogo for application/json ContentType.
+type ConfirmOrganizationLogoJSONRequestBody = ObjectKeyRequest
+
+// CreateOrganizationLogoUploadJSONRequestBody defines body for CreateOrganizationLogoUpload for application/json ContentType.
+type CreateOrganizationLogoUploadJSONRequestBody = UploadRequest
+
+// InviteOrganizationMemberJSONRequestBody defines body for InviteOrganizationMember for application/json ContentType.
+type InviteOrganizationMemberJSONRequestBody = InviteRequest
+
+// ConfirmOrganizationPhotoJSONRequestBody defines body for ConfirmOrganizationPhoto for application/json ContentType.
+type ConfirmOrganizationPhotoJSONRequestBody = ObjectKeyRequest
+
+// CreateOrganizationPhotoUploadJSONRequestBody defines body for CreateOrganizationPhotoUpload for application/json ContentType.
+type CreateOrganizationPhotoUploadJSONRequestBody = UploadRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetPublicOrganization Public organization profile
+	// (GET /organizations/by-slug/{slug})
+	GetPublicOrganization(w http.ResponseWriter, r *http.Request, slug Slug)
+	// AcceptOrganizationInvitation Accept an invitation
+	// (POST /organizations/invitations/accept)
+	AcceptOrganizationInvitation(w http.ResponseWriter, r *http.Request)
+	// GetMyOrganization Get my organization
+	// (GET /organizations/me)
+	GetMyOrganization(w http.ResponseWriter, r *http.Request)
+	// UpdateMyOrganization Update my organization
+	// (PATCH /organizations/me)
+	UpdateMyOrganization(w http.ResponseWriter, r *http.Request)
+	// CreateOrganization Create my organization
+	// (POST /organizations/me)
+	CreateOrganization(w http.ResponseWriter, r *http.Request)
+	// UpdateOrganizationAcademic Update campus academic metadata
+	// (PATCH /organizations/me/academic)
+	UpdateOrganizationAcademic(w http.ResponseWriter, r *http.Request)
+	// UpdateOrganizationCulture Update culture and benefits
+	// (PATCH /organizations/me/culture)
+	UpdateOrganizationCulture(w http.ResponseWriter, r *http.Request)
+	// ListOrganizationInvitations List pending invitations
+	// (GET /organizations/me/invitations)
+	ListOrganizationInvitations(w http.ResponseWriter, r *http.Request)
+	// RevokeOrganizationInvitation Revoke a pending invitation
+	// (DELETE /organizations/me/invitations/{invitation_id})
+	RevokeOrganizationInvitation(w http.ResponseWriter, r *http.Request, invitationId InvitationId)
+	// ConfirmOrganizationLogo Confirm an uploaded logo
+	// (POST /organizations/me/logo)
+	ConfirmOrganizationLogo(w http.ResponseWriter, r *http.Request)
+	// CreateOrganizationLogoUpload Get a presigned logo upload
+	// (POST /organizations/me/logo/uploads)
+	CreateOrganizationLogoUpload(w http.ResponseWriter, r *http.Request)
+	// ListOrganizationMembers List members
+	// (GET /organizations/me/members)
+	ListOrganizationMembers(w http.ResponseWriter, r *http.Request)
+	// InviteOrganizationMember Invite a member by email
+	// (POST /organizations/me/members)
+	InviteOrganizationMember(w http.ResponseWriter, r *http.Request)
+	// RemoveOrganizationMember Remove a member
+	// (DELETE /organizations/me/members/{member_id})
+	RemoveOrganizationMember(w http.ResponseWriter, r *http.Request, memberId MemberId)
+	// ConfirmOrganizationPhoto Confirm an uploaded photo
+	// (POST /organizations/me/photos)
+	ConfirmOrganizationPhoto(w http.ResponseWriter, r *http.Request)
+	// CreateOrganizationPhotoUpload Get a presigned photo upload
+	// (POST /organizations/me/photos/uploads)
+	CreateOrganizationPhotoUpload(w http.ResponseWriter, r *http.Request)
+	// DeleteOrganizationPhoto Delete a photo
+	// (DELETE /organizations/me/photos/{photo_id})
+	DeleteOrganizationPhoto(w http.ResponseWriter, r *http.Request, photoId PhotoId)
+	// RequestOrganizationVerification Request admin verification
+	// (POST /organizations/me/verification-request)
+	RequestOrganizationVerification(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// GetPublicOrganization Public organization profile
+// (GET /organizations/by-slug/{slug})
+func (_ Unimplemented) GetPublicOrganization(w http.ResponseWriter, r *http.Request, slug Slug) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AcceptOrganizationInvitation Accept an invitation
+// (POST /organizations/invitations/accept)
+func (_ Unimplemented) AcceptOrganizationInvitation(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyOrganization Get my organization
+// (GET /organizations/me)
+func (_ Unimplemented) GetMyOrganization(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMyOrganization Update my organization
+// (PATCH /organizations/me)
+func (_ Unimplemented) UpdateMyOrganization(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateOrganization Create my organization
+// (POST /organizations/me)
+func (_ Unimplemented) CreateOrganization(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateOrganizationAcademic Update campus academic metadata
+// (PATCH /organizations/me/academic)
+func (_ Unimplemented) UpdateOrganizationAcademic(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateOrganizationCulture Update culture and benefits
+// (PATCH /organizations/me/culture)
+func (_ Unimplemented) UpdateOrganizationCulture(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOrganizationInvitations List pending invitations
+// (GET /organizations/me/invitations)
+func (_ Unimplemented) ListOrganizationInvitations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeOrganizationInvitation Revoke a pending invitation
+// (DELETE /organizations/me/invitations/{invitation_id})
+func (_ Unimplemented) RevokeOrganizationInvitation(w http.ResponseWriter, r *http.Request, invitationId InvitationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConfirmOrganizationLogo Confirm an uploaded logo
+// (POST /organizations/me/logo)
+func (_ Unimplemented) ConfirmOrganizationLogo(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateOrganizationLogoUpload Get a presigned logo upload
+// (POST /organizations/me/logo/uploads)
+func (_ Unimplemented) CreateOrganizationLogoUpload(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOrganizationMembers List members
+// (GET /organizations/me/members)
+func (_ Unimplemented) ListOrganizationMembers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// InviteOrganizationMember Invite a member by email
+// (POST /organizations/me/members)
+func (_ Unimplemented) InviteOrganizationMember(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveOrganizationMember Remove a member
+// (DELETE /organizations/me/members/{member_id})
+func (_ Unimplemented) RemoveOrganizationMember(w http.ResponseWriter, r *http.Request, memberId MemberId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConfirmOrganizationPhoto Confirm an uploaded photo
+// (POST /organizations/me/photos)
+func (_ Unimplemented) ConfirmOrganizationPhoto(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateOrganizationPhotoUpload Get a presigned photo upload
+// (POST /organizations/me/photos/uploads)
+func (_ Unimplemented) CreateOrganizationPhotoUpload(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteOrganizationPhoto Delete a photo
+// (DELETE /organizations/me/photos/{photo_id})
+func (_ Unimplemented) DeleteOrganizationPhoto(w http.ResponseWriter, r *http.Request, photoId PhotoId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestOrganizationVerification Request admin verification
+// (POST /organizations/me/verification-request)
+func (_ Unimplemented) RequestOrganizationVerification(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
@@ -34,6 +792,306 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetPublicOrganization operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicOrganization(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug Slug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", chi.URLParam(r, "slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicOrganization(w, r, slug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptOrganizationInvitation operation middleware
+func (siw *ServerInterfaceWrapper) AcceptOrganizationInvitation(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptOrganizationInvitation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyOrganization operation middleware
+func (siw *ServerInterfaceWrapper) GetMyOrganization(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyOrganization(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMyOrganization operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMyOrganization(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMyOrganization(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOrganization operation middleware
+func (siw *ServerInterfaceWrapper) CreateOrganization(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOrganization(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateOrganizationAcademic operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOrganizationAcademic(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateOrganizationAcademic(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateOrganizationCulture operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOrganizationCulture(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateOrganizationCulture(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOrganizationInvitations operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganizationInvitations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrganizationInvitations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeOrganizationInvitation operation middleware
+func (siw *ServerInterfaceWrapper) RevokeOrganizationInvitation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "invitation_id" -------------
+	var invitationId InvitationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invitation_id", chi.URLParam(r, "invitation_id"), &invitationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invitation_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeOrganizationInvitation(w, r, invitationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmOrganizationLogo operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmOrganizationLogo(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmOrganizationLogo(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOrganizationLogoUpload operation middleware
+func (siw *ServerInterfaceWrapper) CreateOrganizationLogoUpload(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOrganizationLogoUpload(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOrganizationMembers operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganizationMembers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrganizationMembers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InviteOrganizationMember operation middleware
+func (siw *ServerInterfaceWrapper) InviteOrganizationMember(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InviteOrganizationMember(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveOrganizationMember operation middleware
+func (siw *ServerInterfaceWrapper) RemoveOrganizationMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "member_id" -------------
+	var memberId MemberId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member_id", chi.URLParam(r, "member_id"), &memberId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "member_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveOrganizationMember(w, r, memberId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmOrganizationPhoto operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmOrganizationPhoto(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmOrganizationPhoto(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOrganizationPhotoUpload operation middleware
+func (siw *ServerInterfaceWrapper) CreateOrganizationPhotoUpload(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOrganizationPhotoUpload(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteOrganizationPhoto operation middleware
+func (siw *ServerInterfaceWrapper) DeleteOrganizationPhoto(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "photo_id" -------------
+	var photoId PhotoId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "photo_id", chi.URLParam(r, "photo_id"), &photoId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "photo_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteOrganizationPhoto(w, r, photoId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestOrganizationVerification operation middleware
+func (siw *ServerInterfaceWrapper) RequestOrganizationVerification(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestOrganizationVerification(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 type UnescapedCookieParamError struct {
 	ParamName string
@@ -142,12 +1200,1775 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		}
 	}
+	wrapper := ServerInterfaceWrapper{
+		Handler:            si,
+		HandlerMiddlewares: options.Middlewares,
+		ErrorHandlerFunc:   options.ErrorHandlerFunc,
+	}
+
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/organizations/me", wrapper.GetMyOrganization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/organizations/me", wrapper.UpdateMyOrganization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/organizations/me", wrapper.CreateOrganization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/organizations/me/logo/uploads", wrapper.CreateOrganizationLogoUpload)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/organizations/me/logo", wrapper.ConfirmOrganizationLogo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/organizations/me/photos/uploads", wrapper.CreateOrganizationPhotoUpload)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/organizations/me/photos", wrapper.ConfirmOrganizationPhoto)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/organizations/me/photos/{photo_id}", wrapper.DeleteOrganizationPhoto)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/organizations/me/culture", wrapper.UpdateOrganizationCulture)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/organizations/me/academic", wrapper.UpdateOrganizationAcademic)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/organizations/me/verification-request", wrapper.RequestOrganizationVerification)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/organizations/me/members", wrapper.ListOrganizationMembers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/organizations/me/members", wrapper.InviteOrganizationMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/organizations/me/members/{member_id}", wrapper.RemoveOrganizationMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/organizations/me/invitations", wrapper.ListOrganizationInvitations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/organizations/me/invitations/{invitation_id}", wrapper.RevokeOrganizationInvitation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/organizations/invitations/accept", wrapper.AcceptOrganizationInvitation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/organizations/by-slug/{slug}", wrapper.GetPublicOrganization)
+	})
 
 	return r
 }
 
+type BadRequestJSONResponse ErrorEnvelope
+
+type ConflictJSONResponse ErrorEnvelope
+
+type DeletedJSONResponse MessageEnvelope
+
+type ForbiddenJSONResponse ErrorEnvelope
+
+type NotFoundJSONResponse ErrorEnvelope
+
+type OrganizationNotFoundJSONResponse ErrorEnvelope
+
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter int32
+}
+type TooManyRequestsJSONResponse struct {
+	Body ErrorEnvelope
+
+	Headers TooManyRequestsResponseHeaders
+}
+
+type UnauthorizedJSONResponse ErrorEnvelope
+
+type UnprocessableEntityJSONResponse ErrorEnvelope
+
+type GetPublicOrganizationRequestObject struct {
+	Slug Slug `json:"slug"`
+}
+
+type GetPublicOrganizationResponseObject interface {
+	VisitGetPublicOrganizationResponse(w http.ResponseWriter) error
+}
+
+type GetPublicOrganization200JSONResponse struct {
+	Data    PublicOrganization                              `json:"data"`
+	Success GetPublicOrganization200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response GetPublicOrganization200JSONResponse) VisitGetPublicOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicOrganization404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPublicOrganization404JSONResponse) VisitGetPublicOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicOrganization422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response GetPublicOrganization422JSONResponse) VisitGetPublicOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptOrganizationInvitationRequestObject struct {
+	Body *AcceptOrganizationInvitationJSONRequestBody
+}
+
+type AcceptOrganizationInvitationResponseObject interface {
+	VisitAcceptOrganizationInvitationResponse(w http.ResponseWriter) error
+}
+
+type AcceptOrganizationInvitation200JSONResponse OrganizationEnvelope
+
+func (response AcceptOrganizationInvitation200JSONResponse) VisitAcceptOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptOrganizationInvitation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AcceptOrganizationInvitation400JSONResponse) VisitAcceptOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptOrganizationInvitation401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AcceptOrganizationInvitation401JSONResponse) VisitAcceptOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptOrganizationInvitation403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AcceptOrganizationInvitation403JSONResponse) VisitAcceptOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptOrganizationInvitation409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AcceptOrganizationInvitation409JSONResponse) VisitAcceptOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptOrganizationInvitation422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AcceptOrganizationInvitation422JSONResponse) VisitAcceptOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptOrganizationInvitation429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AcceptOrganizationInvitation429JSONResponse) VisitAcceptOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyOrganizationRequestObject struct {
+}
+
+type GetMyOrganizationResponseObject interface {
+	VisitGetMyOrganizationResponse(w http.ResponseWriter) error
+}
+
+type GetMyOrganization200JSONResponse OrganizationEnvelope
+
+func (response GetMyOrganization200JSONResponse) VisitGetMyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyOrganization401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMyOrganization401JSONResponse) VisitGetMyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyOrganization403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetMyOrganization403JSONResponse) VisitGetMyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyOrganization404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response GetMyOrganization404JSONResponse) VisitGetMyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyOrganizationRequestObject struct {
+	Body *UpdateMyOrganizationJSONRequestBody
+}
+
+type UpdateMyOrganizationResponseObject interface {
+	VisitUpdateMyOrganizationResponse(w http.ResponseWriter) error
+}
+
+type UpdateMyOrganization200JSONResponse OrganizationEnvelope
+
+func (response UpdateMyOrganization200JSONResponse) VisitUpdateMyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyOrganization400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateMyOrganization400JSONResponse) VisitUpdateMyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyOrganization401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateMyOrganization401JSONResponse) VisitUpdateMyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyOrganization403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateMyOrganization403JSONResponse) VisitUpdateMyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyOrganization404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response UpdateMyOrganization404JSONResponse) VisitUpdateMyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyOrganization422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdateMyOrganization422JSONResponse) VisitUpdateMyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationRequestObject struct {
+	Body *CreateOrganizationJSONRequestBody
+}
+
+type CreateOrganizationResponseObject interface {
+	VisitCreateOrganizationResponse(w http.ResponseWriter) error
+}
+
+type CreateOrganization201JSONResponse OrganizationEnvelope
+
+func (response CreateOrganization201JSONResponse) VisitCreateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganization400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateOrganization400JSONResponse) VisitCreateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganization401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateOrganization401JSONResponse) VisitCreateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganization403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateOrganization403JSONResponse) VisitCreateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganization409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateOrganization409JSONResponse) VisitCreateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganization422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateOrganization422JSONResponse) VisitCreateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganization429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateOrganization429JSONResponse) VisitCreateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationAcademicRequestObject struct {
+	Body *UpdateOrganizationAcademicJSONRequestBody
+}
+
+type UpdateOrganizationAcademicResponseObject interface {
+	VisitUpdateOrganizationAcademicResponse(w http.ResponseWriter) error
+}
+
+type UpdateOrganizationAcademic200JSONResponse OrganizationEnvelope
+
+func (response UpdateOrganizationAcademic200JSONResponse) VisitUpdateOrganizationAcademicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationAcademic400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateOrganizationAcademic400JSONResponse) VisitUpdateOrganizationAcademicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationAcademic401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateOrganizationAcademic401JSONResponse) VisitUpdateOrganizationAcademicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationAcademic403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateOrganizationAcademic403JSONResponse) VisitUpdateOrganizationAcademicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationAcademic404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response UpdateOrganizationAcademic404JSONResponse) VisitUpdateOrganizationAcademicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationAcademic422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdateOrganizationAcademic422JSONResponse) VisitUpdateOrganizationAcademicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationCultureRequestObject struct {
+	Body *UpdateOrganizationCultureJSONRequestBody
+}
+
+type UpdateOrganizationCultureResponseObject interface {
+	VisitUpdateOrganizationCultureResponse(w http.ResponseWriter) error
+}
+
+type UpdateOrganizationCulture200JSONResponse OrganizationEnvelope
+
+func (response UpdateOrganizationCulture200JSONResponse) VisitUpdateOrganizationCultureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationCulture400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateOrganizationCulture400JSONResponse) VisitUpdateOrganizationCultureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationCulture401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateOrganizationCulture401JSONResponse) VisitUpdateOrganizationCultureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationCulture403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateOrganizationCulture403JSONResponse) VisitUpdateOrganizationCultureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationCulture404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response UpdateOrganizationCulture404JSONResponse) VisitUpdateOrganizationCultureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOrganizationCulture422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdateOrganizationCulture422JSONResponse) VisitUpdateOrganizationCultureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOrganizationInvitationsRequestObject struct {
+}
+
+type ListOrganizationInvitationsResponseObject interface {
+	VisitListOrganizationInvitationsResponse(w http.ResponseWriter) error
+}
+
+type ListOrganizationInvitations200JSONResponse struct {
+	Data    []Invitation                                          `json:"data"`
+	Success ListOrganizationInvitations200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListOrganizationInvitations200JSONResponse) VisitListOrganizationInvitationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOrganizationInvitations401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListOrganizationInvitations401JSONResponse) VisitListOrganizationInvitationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOrganizationInvitations403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListOrganizationInvitations403JSONResponse) VisitListOrganizationInvitationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOrganizationInvitations404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response ListOrganizationInvitations404JSONResponse) VisitListOrganizationInvitationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeOrganizationInvitationRequestObject struct {
+	InvitationId InvitationId `json:"invitation_id"`
+}
+
+type RevokeOrganizationInvitationResponseObject interface {
+	VisitRevokeOrganizationInvitationResponse(w http.ResponseWriter) error
+}
+
+type RevokeOrganizationInvitation200JSONResponse struct{ DeletedJSONResponse }
+
+func (response RevokeOrganizationInvitation200JSONResponse) VisitRevokeOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeOrganizationInvitation401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RevokeOrganizationInvitation401JSONResponse) VisitRevokeOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeOrganizationInvitation403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RevokeOrganizationInvitation403JSONResponse) VisitRevokeOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeOrganizationInvitation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RevokeOrganizationInvitation404JSONResponse) VisitRevokeOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeOrganizationInvitation422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response RevokeOrganizationInvitation422JSONResponse) VisitRevokeOrganizationInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationLogoRequestObject struct {
+	Body *ConfirmOrganizationLogoJSONRequestBody
+}
+
+type ConfirmOrganizationLogoResponseObject interface {
+	VisitConfirmOrganizationLogoResponse(w http.ResponseWriter) error
+}
+
+type ConfirmOrganizationLogo200JSONResponse OrganizationEnvelope
+
+func (response ConfirmOrganizationLogo200JSONResponse) VisitConfirmOrganizationLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationLogo400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ConfirmOrganizationLogo400JSONResponse) VisitConfirmOrganizationLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationLogo401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ConfirmOrganizationLogo401JSONResponse) VisitConfirmOrganizationLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationLogo403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ConfirmOrganizationLogo403JSONResponse) VisitConfirmOrganizationLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationLogo404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response ConfirmOrganizationLogo404JSONResponse) VisitConfirmOrganizationLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationLogo422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ConfirmOrganizationLogo422JSONResponse) VisitConfirmOrganizationLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationLogoUploadRequestObject struct {
+	Body *CreateOrganizationLogoUploadJSONRequestBody
+}
+
+type CreateOrganizationLogoUploadResponseObject interface {
+	VisitCreateOrganizationLogoUploadResponse(w http.ResponseWriter) error
+}
+
+type CreateOrganizationLogoUpload201JSONResponse UploadTicketEnvelope
+
+func (response CreateOrganizationLogoUpload201JSONResponse) VisitCreateOrganizationLogoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationLogoUpload400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateOrganizationLogoUpload400JSONResponse) VisitCreateOrganizationLogoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationLogoUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateOrganizationLogoUpload401JSONResponse) VisitCreateOrganizationLogoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationLogoUpload403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateOrganizationLogoUpload403JSONResponse) VisitCreateOrganizationLogoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationLogoUpload404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response CreateOrganizationLogoUpload404JSONResponse) VisitCreateOrganizationLogoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationLogoUpload422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateOrganizationLogoUpload422JSONResponse) VisitCreateOrganizationLogoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationLogoUpload429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateOrganizationLogoUpload429JSONResponse) VisitCreateOrganizationLogoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOrganizationMembersRequestObject struct {
+}
+
+type ListOrganizationMembersResponseObject interface {
+	VisitListOrganizationMembersResponse(w http.ResponseWriter) error
+}
+
+type ListOrganizationMembers200JSONResponse struct {
+	Data    []Member                                          `json:"data"`
+	Success ListOrganizationMembers200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListOrganizationMembers200JSONResponse) VisitListOrganizationMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOrganizationMembers401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListOrganizationMembers401JSONResponse) VisitListOrganizationMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOrganizationMembers403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListOrganizationMembers403JSONResponse) VisitListOrganizationMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOrganizationMembers404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response ListOrganizationMembers404JSONResponse) VisitListOrganizationMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteOrganizationMemberRequestObject struct {
+	Body *InviteOrganizationMemberJSONRequestBody
+}
+
+type InviteOrganizationMemberResponseObject interface {
+	VisitInviteOrganizationMemberResponse(w http.ResponseWriter) error
+}
+
+type InviteOrganizationMember201JSONResponse struct {
+	// Data A pending invitation (not accepted, not revoked).
+	Data    Invitation                                         `json:"data"`
+	Success InviteOrganizationMember201JSONResponseBodySuccess `json:"success"`
+}
+
+func (response InviteOrganizationMember201JSONResponse) VisitInviteOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteOrganizationMember400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response InviteOrganizationMember400JSONResponse) VisitInviteOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteOrganizationMember401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response InviteOrganizationMember401JSONResponse) VisitInviteOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteOrganizationMember403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response InviteOrganizationMember403JSONResponse) VisitInviteOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteOrganizationMember404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response InviteOrganizationMember404JSONResponse) VisitInviteOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteOrganizationMember422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response InviteOrganizationMember422JSONResponse) VisitInviteOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteOrganizationMember429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response InviteOrganizationMember429JSONResponse) VisitInviteOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganizationMemberRequestObject struct {
+	MemberId MemberId `json:"member_id"`
+}
+
+type RemoveOrganizationMemberResponseObject interface {
+	VisitRemoveOrganizationMemberResponse(w http.ResponseWriter) error
+}
+
+type RemoveOrganizationMember200JSONResponse struct{ DeletedJSONResponse }
+
+func (response RemoveOrganizationMember200JSONResponse) VisitRemoveOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganizationMember401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RemoveOrganizationMember401JSONResponse) VisitRemoveOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganizationMember403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RemoveOrganizationMember403JSONResponse) VisitRemoveOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganizationMember404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RemoveOrganizationMember404JSONResponse) VisitRemoveOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganizationMember409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RemoveOrganizationMember409JSONResponse) VisitRemoveOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveOrganizationMember422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response RemoveOrganizationMember422JSONResponse) VisitRemoveOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationPhotoRequestObject struct {
+	Body *ConfirmOrganizationPhotoJSONRequestBody
+}
+
+type ConfirmOrganizationPhotoResponseObject interface {
+	VisitConfirmOrganizationPhotoResponse(w http.ResponseWriter) error
+}
+
+type ConfirmOrganizationPhoto201JSONResponse OrganizationEnvelope
+
+func (response ConfirmOrganizationPhoto201JSONResponse) VisitConfirmOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationPhoto400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ConfirmOrganizationPhoto400JSONResponse) VisitConfirmOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationPhoto401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ConfirmOrganizationPhoto401JSONResponse) VisitConfirmOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationPhoto403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ConfirmOrganizationPhoto403JSONResponse) VisitConfirmOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationPhoto404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response ConfirmOrganizationPhoto404JSONResponse) VisitConfirmOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmOrganizationPhoto422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ConfirmOrganizationPhoto422JSONResponse) VisitConfirmOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationPhotoUploadRequestObject struct {
+	Body *CreateOrganizationPhotoUploadJSONRequestBody
+}
+
+type CreateOrganizationPhotoUploadResponseObject interface {
+	VisitCreateOrganizationPhotoUploadResponse(w http.ResponseWriter) error
+}
+
+type CreateOrganizationPhotoUpload201JSONResponse UploadTicketEnvelope
+
+func (response CreateOrganizationPhotoUpload201JSONResponse) VisitCreateOrganizationPhotoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationPhotoUpload400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateOrganizationPhotoUpload400JSONResponse) VisitCreateOrganizationPhotoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationPhotoUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateOrganizationPhotoUpload401JSONResponse) VisitCreateOrganizationPhotoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationPhotoUpload403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateOrganizationPhotoUpload403JSONResponse) VisitCreateOrganizationPhotoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationPhotoUpload404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response CreateOrganizationPhotoUpload404JSONResponse) VisitCreateOrganizationPhotoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationPhotoUpload422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateOrganizationPhotoUpload422JSONResponse) VisitCreateOrganizationPhotoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOrganizationPhotoUpload429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateOrganizationPhotoUpload429JSONResponse) VisitCreateOrganizationPhotoUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOrganizationPhotoRequestObject struct {
+	PhotoId PhotoId `json:"photo_id"`
+}
+
+type DeleteOrganizationPhotoResponseObject interface {
+	VisitDeleteOrganizationPhotoResponse(w http.ResponseWriter) error
+}
+
+type DeleteOrganizationPhoto200JSONResponse struct{ DeletedJSONResponse }
+
+func (response DeleteOrganizationPhoto200JSONResponse) VisitDeleteOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOrganizationPhoto401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteOrganizationPhoto401JSONResponse) VisitDeleteOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOrganizationPhoto403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteOrganizationPhoto403JSONResponse) VisitDeleteOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOrganizationPhoto404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteOrganizationPhoto404JSONResponse) VisitDeleteOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOrganizationPhoto422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response DeleteOrganizationPhoto422JSONResponse) VisitDeleteOrganizationPhotoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOrganizationVerificationRequestObject struct {
+}
+
+type RequestOrganizationVerificationResponseObject interface {
+	VisitRequestOrganizationVerificationResponse(w http.ResponseWriter) error
+}
+
+type RequestOrganizationVerification200JSONResponse OrganizationEnvelope
+
+func (response RequestOrganizationVerification200JSONResponse) VisitRequestOrganizationVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOrganizationVerification401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RequestOrganizationVerification401JSONResponse) VisitRequestOrganizationVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOrganizationVerification403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RequestOrganizationVerification403JSONResponse) VisitRequestOrganizationVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOrganizationVerification404JSONResponse struct {
+	OrganizationNotFoundJSONResponse
+}
+
+func (response RequestOrganizationVerification404JSONResponse) VisitRequestOrganizationVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOrganizationVerification409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RequestOrganizationVerification409JSONResponse) VisitRequestOrganizationVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetPublicOrganization Public organization profile
+	// (GET /organizations/by-slug/{slug})
+	GetPublicOrganization(ctx context.Context, request GetPublicOrganizationRequestObject) (GetPublicOrganizationResponseObject, error)
+	// AcceptOrganizationInvitation Accept an invitation
+	// (POST /organizations/invitations/accept)
+	AcceptOrganizationInvitation(ctx context.Context, request AcceptOrganizationInvitationRequestObject) (AcceptOrganizationInvitationResponseObject, error)
+	// GetMyOrganization Get my organization
+	// (GET /organizations/me)
+	GetMyOrganization(ctx context.Context, request GetMyOrganizationRequestObject) (GetMyOrganizationResponseObject, error)
+	// UpdateMyOrganization Update my organization
+	// (PATCH /organizations/me)
+	UpdateMyOrganization(ctx context.Context, request UpdateMyOrganizationRequestObject) (UpdateMyOrganizationResponseObject, error)
+	// CreateOrganization Create my organization
+	// (POST /organizations/me)
+	CreateOrganization(ctx context.Context, request CreateOrganizationRequestObject) (CreateOrganizationResponseObject, error)
+	// UpdateOrganizationAcademic Update campus academic metadata
+	// (PATCH /organizations/me/academic)
+	UpdateOrganizationAcademic(ctx context.Context, request UpdateOrganizationAcademicRequestObject) (UpdateOrganizationAcademicResponseObject, error)
+	// UpdateOrganizationCulture Update culture and benefits
+	// (PATCH /organizations/me/culture)
+	UpdateOrganizationCulture(ctx context.Context, request UpdateOrganizationCultureRequestObject) (UpdateOrganizationCultureResponseObject, error)
+	// ListOrganizationInvitations List pending invitations
+	// (GET /organizations/me/invitations)
+	ListOrganizationInvitations(ctx context.Context, request ListOrganizationInvitationsRequestObject) (ListOrganizationInvitationsResponseObject, error)
+	// RevokeOrganizationInvitation Revoke a pending invitation
+	// (DELETE /organizations/me/invitations/{invitation_id})
+	RevokeOrganizationInvitation(ctx context.Context, request RevokeOrganizationInvitationRequestObject) (RevokeOrganizationInvitationResponseObject, error)
+	// ConfirmOrganizationLogo Confirm an uploaded logo
+	// (POST /organizations/me/logo)
+	ConfirmOrganizationLogo(ctx context.Context, request ConfirmOrganizationLogoRequestObject) (ConfirmOrganizationLogoResponseObject, error)
+	// CreateOrganizationLogoUpload Get a presigned logo upload
+	// (POST /organizations/me/logo/uploads)
+	CreateOrganizationLogoUpload(ctx context.Context, request CreateOrganizationLogoUploadRequestObject) (CreateOrganizationLogoUploadResponseObject, error)
+	// ListOrganizationMembers List members
+	// (GET /organizations/me/members)
+	ListOrganizationMembers(ctx context.Context, request ListOrganizationMembersRequestObject) (ListOrganizationMembersResponseObject, error)
+	// InviteOrganizationMember Invite a member by email
+	// (POST /organizations/me/members)
+	InviteOrganizationMember(ctx context.Context, request InviteOrganizationMemberRequestObject) (InviteOrganizationMemberResponseObject, error)
+	// RemoveOrganizationMember Remove a member
+	// (DELETE /organizations/me/members/{member_id})
+	RemoveOrganizationMember(ctx context.Context, request RemoveOrganizationMemberRequestObject) (RemoveOrganizationMemberResponseObject, error)
+	// ConfirmOrganizationPhoto Confirm an uploaded photo
+	// (POST /organizations/me/photos)
+	ConfirmOrganizationPhoto(ctx context.Context, request ConfirmOrganizationPhotoRequestObject) (ConfirmOrganizationPhotoResponseObject, error)
+	// CreateOrganizationPhotoUpload Get a presigned photo upload
+	// (POST /organizations/me/photos/uploads)
+	CreateOrganizationPhotoUpload(ctx context.Context, request CreateOrganizationPhotoUploadRequestObject) (CreateOrganizationPhotoUploadResponseObject, error)
+	// DeleteOrganizationPhoto Delete a photo
+	// (DELETE /organizations/me/photos/{photo_id})
+	DeleteOrganizationPhoto(ctx context.Context, request DeleteOrganizationPhotoRequestObject) (DeleteOrganizationPhotoResponseObject, error)
+	// RequestOrganizationVerification Request admin verification
+	// (POST /organizations/me/verification-request)
+	RequestOrganizationVerification(ctx context.Context, request RequestOrganizationVerificationRequestObject) (RequestOrganizationVerificationResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -189,17 +3010,603 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// GetPublicOrganization operation middleware
+func (sh *strictHandler) GetPublicOrganization(w http.ResponseWriter, r *http.Request, slug Slug) {
+	var request GetPublicOrganizationRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPublicOrganization(ctx, request.(GetPublicOrganizationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicOrganization")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicOrganizationResponseObject); ok {
+		if err := validResponse.VisitGetPublicOrganizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AcceptOrganizationInvitation operation middleware
+func (sh *strictHandler) AcceptOrganizationInvitation(w http.ResponseWriter, r *http.Request) {
+	var request AcceptOrganizationInvitationRequestObject
+
+	var body AcceptOrganizationInvitationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AcceptOrganizationInvitation(ctx, request.(AcceptOrganizationInvitationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptOrganizationInvitation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptOrganizationInvitationResponseObject); ok {
+		if err := validResponse.VisitAcceptOrganizationInvitationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyOrganization operation middleware
+func (sh *strictHandler) GetMyOrganization(w http.ResponseWriter, r *http.Request) {
+	var request GetMyOrganizationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMyOrganization(ctx, request.(GetMyOrganizationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyOrganization")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyOrganizationResponseObject); ok {
+		if err := validResponse.VisitGetMyOrganizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMyOrganization operation middleware
+func (sh *strictHandler) UpdateMyOrganization(w http.ResponseWriter, r *http.Request) {
+	var request UpdateMyOrganizationRequestObject
+
+	var body UpdateMyOrganizationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateMyOrganization(ctx, request.(UpdateMyOrganizationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMyOrganization")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMyOrganizationResponseObject); ok {
+		if err := validResponse.VisitUpdateMyOrganizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateOrganization operation middleware
+func (sh *strictHandler) CreateOrganization(w http.ResponseWriter, r *http.Request) {
+	var request CreateOrganizationRequestObject
+
+	var body CreateOrganizationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateOrganization(ctx, request.(CreateOrganizationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateOrganization")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateOrganizationResponseObject); ok {
+		if err := validResponse.VisitCreateOrganizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateOrganizationAcademic operation middleware
+func (sh *strictHandler) UpdateOrganizationAcademic(w http.ResponseWriter, r *http.Request) {
+	var request UpdateOrganizationAcademicRequestObject
+
+	var body UpdateOrganizationAcademicJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateOrganizationAcademic(ctx, request.(UpdateOrganizationAcademicRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateOrganizationAcademic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateOrganizationAcademicResponseObject); ok {
+		if err := validResponse.VisitUpdateOrganizationAcademicResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateOrganizationCulture operation middleware
+func (sh *strictHandler) UpdateOrganizationCulture(w http.ResponseWriter, r *http.Request) {
+	var request UpdateOrganizationCultureRequestObject
+
+	var body UpdateOrganizationCultureJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateOrganizationCulture(ctx, request.(UpdateOrganizationCultureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateOrganizationCulture")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateOrganizationCultureResponseObject); ok {
+		if err := validResponse.VisitUpdateOrganizationCultureResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOrganizationInvitations operation middleware
+func (sh *strictHandler) ListOrganizationInvitations(w http.ResponseWriter, r *http.Request) {
+	var request ListOrganizationInvitationsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListOrganizationInvitations(ctx, request.(ListOrganizationInvitationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOrganizationInvitations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOrganizationInvitationsResponseObject); ok {
+		if err := validResponse.VisitListOrganizationInvitationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeOrganizationInvitation operation middleware
+func (sh *strictHandler) RevokeOrganizationInvitation(w http.ResponseWriter, r *http.Request, invitationId InvitationId) {
+	var request RevokeOrganizationInvitationRequestObject
+
+	request.InvitationId = invitationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeOrganizationInvitation(ctx, request.(RevokeOrganizationInvitationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeOrganizationInvitation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeOrganizationInvitationResponseObject); ok {
+		if err := validResponse.VisitRevokeOrganizationInvitationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmOrganizationLogo operation middleware
+func (sh *strictHandler) ConfirmOrganizationLogo(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmOrganizationLogoRequestObject
+
+	var body ConfirmOrganizationLogoJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmOrganizationLogo(ctx, request.(ConfirmOrganizationLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmOrganizationLogo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmOrganizationLogoResponseObject); ok {
+		if err := validResponse.VisitConfirmOrganizationLogoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateOrganizationLogoUpload operation middleware
+func (sh *strictHandler) CreateOrganizationLogoUpload(w http.ResponseWriter, r *http.Request) {
+	var request CreateOrganizationLogoUploadRequestObject
+
+	var body CreateOrganizationLogoUploadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateOrganizationLogoUpload(ctx, request.(CreateOrganizationLogoUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateOrganizationLogoUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateOrganizationLogoUploadResponseObject); ok {
+		if err := validResponse.VisitCreateOrganizationLogoUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOrganizationMembers operation middleware
+func (sh *strictHandler) ListOrganizationMembers(w http.ResponseWriter, r *http.Request) {
+	var request ListOrganizationMembersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListOrganizationMembers(ctx, request.(ListOrganizationMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOrganizationMembers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOrganizationMembersResponseObject); ok {
+		if err := validResponse.VisitListOrganizationMembersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InviteOrganizationMember operation middleware
+func (sh *strictHandler) InviteOrganizationMember(w http.ResponseWriter, r *http.Request) {
+	var request InviteOrganizationMemberRequestObject
+
+	var body InviteOrganizationMemberJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.InviteOrganizationMember(ctx, request.(InviteOrganizationMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InviteOrganizationMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InviteOrganizationMemberResponseObject); ok {
+		if err := validResponse.VisitInviteOrganizationMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveOrganizationMember operation middleware
+func (sh *strictHandler) RemoveOrganizationMember(w http.ResponseWriter, r *http.Request, memberId MemberId) {
+	var request RemoveOrganizationMemberRequestObject
+
+	request.MemberId = memberId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RemoveOrganizationMember(ctx, request.(RemoveOrganizationMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveOrganizationMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveOrganizationMemberResponseObject); ok {
+		if err := validResponse.VisitRemoveOrganizationMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmOrganizationPhoto operation middleware
+func (sh *strictHandler) ConfirmOrganizationPhoto(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmOrganizationPhotoRequestObject
+
+	var body ConfirmOrganizationPhotoJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmOrganizationPhoto(ctx, request.(ConfirmOrganizationPhotoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmOrganizationPhoto")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmOrganizationPhotoResponseObject); ok {
+		if err := validResponse.VisitConfirmOrganizationPhotoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateOrganizationPhotoUpload operation middleware
+func (sh *strictHandler) CreateOrganizationPhotoUpload(w http.ResponseWriter, r *http.Request) {
+	var request CreateOrganizationPhotoUploadRequestObject
+
+	var body CreateOrganizationPhotoUploadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateOrganizationPhotoUpload(ctx, request.(CreateOrganizationPhotoUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateOrganizationPhotoUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateOrganizationPhotoUploadResponseObject); ok {
+		if err := validResponse.VisitCreateOrganizationPhotoUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteOrganizationPhoto operation middleware
+func (sh *strictHandler) DeleteOrganizationPhoto(w http.ResponseWriter, r *http.Request, photoId PhotoId) {
+	var request DeleteOrganizationPhotoRequestObject
+
+	request.PhotoId = photoId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteOrganizationPhoto(ctx, request.(DeleteOrganizationPhotoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteOrganizationPhoto")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteOrganizationPhotoResponseObject); ok {
+		if err := validResponse.VisitDeleteOrganizationPhotoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestOrganizationVerification operation middleware
+func (sh *strictHandler) RequestOrganizationVerification(w http.ResponseWriter, r *http.Request) {
+	var request RequestOrganizationVerificationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestOrganizationVerification(ctx, request.(RequestOrganizationVerificationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestOrganizationVerification")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestOrganizationVerificationResponseObject); ok {
+		if err := validResponse.VisitRequestOrganizationVerificationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"XJFBi9swEIX/yjBn1bvZ0h50S+kGEtoSkkAPIQdZHtdDHElIYxcT9N+LnJCmPc6bpzefeFe0/hK8IycJ",
-	"9RUT2SGyTHvb0YVmqSYTKS4H6f5OKx8vRlDj5ucBFTaUbOQg7B1q3O3fPn0GYy2lBOLP5IBTGqiBegLp",
-	"CEoWJIojWwLjGhgpcsvUQO+t6fupGMnYh6lChWkmQn0nQIUyhTJ3IgFzzgrZtb4w/ofzvj/AcrsG387X",
-	"V+sfX7+/w8bXj3j4YhJBMNLBiwn8Mi6gpo5dMz84REMtn+GXEfptpgLTsyWXqBzjhpwU+ogav930HbUf",
-	"ttGHyCQmTqjQmZn9WcwKhaUv8hPScrtGhSPFdKNfVK/Va/H6QM4ERo0fq0X1hgoLb2koq0dtqI//FnY8",
-	"5VNZx5I4b4fYo8b7NzGf8p8BAA==",
+	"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",
+	"RtXex3fv0UBgy2BhV0w3deA6BoPp++n/DwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

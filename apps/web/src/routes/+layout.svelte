@@ -4,6 +4,7 @@
 	import { QueryClientProvider } from '@tanstack/svelte-query';
 	import { ModeWatcher } from 'mode-watcher';
 	import favicon from '#lib/assets/favicon.svg';
+	import { accountCacheGuard } from '#lib/api/account-cache.js';
 	import { createQueryClient } from '#lib/api/query.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import SiteFooter from '#lib/components/shell/SiteFooter.svelte';
@@ -17,6 +18,13 @@
 	let { children }: LayoutProps = $props();
 
 	const queryClient = createQueryClient();
+
+	// Cached data belongs to one account: drop it when the account changes or signs out.
+	const accountSeen = accountCacheGuard(queryClient);
+	$effect(() => {
+		if (session.status === 'loading') return;
+		accountSeen(session.status === 'authenticated' ? (session.user?.id ?? null) : null);
+	});
 
 	// FR-1202: after sign-in, adopt the profile's language once per user when the browser
 	// has no explicit choice of its own.

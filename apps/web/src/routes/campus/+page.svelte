@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Empty } from '#lib/components/state/index.js';
+	import OrganizationPrompt from '#lib/features/organization/OrganizationPrompt.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 </script>
 
@@ -9,5 +10,6 @@
 
 <div class="flex flex-col gap-6">
 	<h1 class="text-3xl font-extrabold tracking-tight">{m.area_campus_title()}</h1>
+	<OrganizationPrompt area="campus" />
 	<Empty description={m.area_empty_body()} />
 </div>

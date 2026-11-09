@@ -45,6 +45,13 @@
 					{m.profile_nav_profile()}
 				</DropdownMenu.Item>
 			{/if}
+			{#if session.role === 'employer' || session.role === 'campus'}
+				<DropdownMenu.Item
+					onSelect={() => goto(resolve(localized(`/${session.role}/organization`)))}
+				>
+					{m.org_nav_organization()}
+				</DropdownMenu.Item>
+			{/if}
 			<DropdownMenu.Item onSelect={() => goto(resolve(localized('/account')))}>
 				{m.shell_nav_account()}
 			</DropdownMenu.Item>

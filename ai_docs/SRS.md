@@ -372,11 +372,11 @@ See [Section 9](#9-assumptions-and-dependencies).
 | FR-221 | The system must provide create organization profile (type: company\|campus, name, slug, logo, description, website, location; company fields such as industry/employee_count are nullable) | Must | TC-ORG-221 |
 | FR-222 | The system must provide organization logo upload (jpg/png/webp, max 2MB) | Must | TC-ORG-222 |
 | FR-223 | The system must provide upload of multiple organization photos (max 10 photos, each max 5MB) | Should | TC-ORG-223 |
-| FR-224 | The system must provide update of the organization profile extension by type (company: culture/benefits; campus: academic metadata) | Should | TC-ORG-224 |
+| FR-224 | The system must provide update of the organization profile extension by type (company: culture/benefits; campus: academic metadata — accreditation, faculties, study programs, student count) | Should | TC-ORG-224 |
 | FR-225 | The system must provide a public organization profile page (logo, description, photos, culture, benefits, active jobs) | Must | TC-ORG-225 |
-| FR-226 | The system must provide organization member management (invite member via email; company roles owner/hr/recruiter, campus roles campus_admin/staff) | Should | TC-ORG-226 |
+| FR-226 | The system must provide organization member management (invite member via email; company roles owner/hr/recruiter, campus roles campus_admin/staff; the creator is the owner; owner and hr (company) or owner and campus_admin (campus) manage members; the emailed link is single use and valid for 7 days, and is accepted by a signed-in account of the matching type that belongs to no organization) | Should | TC-ORG-226 |
 | FR-227 | The system must provide remove organization member | Should | TC-ORG-227 |
-| FR-228 | The system must display a verified organization badge by type once the organization is verified by an admin | Must | TC-ORG-228 |
+| FR-228 | The system must display a verified organization badge by type once the organization is verified by an admin (the owner requests verification, which puts the organization in the admin queue) | Must | TC-ORG-228 |
 
 #### 3.3.1 Posting & Management
 

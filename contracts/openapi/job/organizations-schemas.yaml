@@ -1,0 +1,586 @@
+# Schemas, parameters and responses of the organization files (API.md §6.1,
+# ERD §6.1–6.3, FR-221..FR-228). Referenced as
+# ./organizations-schemas.yaml#/components/...
+# Every *_url field in a response is a short-lived presigned GET URL generated
+# at read time; the database stores only object keys (ERD §1.10).
+components:
+  parameters:
+    MemberId:
+      name: member_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InvitationId:
+      name: invitation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PhotoId:
+      name: photo_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+
+  schemas:
+    OrganizationType:
+      type: string
+      enum: [company, campus]
+
+    VerificationStatus:
+      type: string
+      description: >-
+        `unverified` on creation, `pending` after the owner requests verification,
+        then `verified` or `rejected` by an admin (S17). The badge shows only for
+        `verified` (FR-228).
+      enum: [unverified, pending, verified, rejected]
+
+    MemberRole:
+      type: string
+      description: >-
+        Company organizations use owner, hr and recruiter; campus organizations
+        use owner, campus_admin and staff (FR-226).
+      enum: [owner, hr, recruiter, campus_admin, staff]
+
+    InviteRole:
+      type: string
+      description: Roles that can be invited; must belong to the organization type.
+      enum: [hr, recruiter, campus_admin, staff]
+
+    Culture:
+      type: object
+      additionalProperties: false
+      required: [values, description]
+      description: Company culture (FR-224; company only).
+      properties:
+        values:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+        description:
+          type: [string, 'null']
+          maxLength: 2000
+
+    Benefits:
+      type: array
+      description: Company benefits (FR-224; company only).
+      maxItems: 30
+      uniqueItems: true
+      items:
+        type: string
+        minLength: 1
+        maxLength: 150
+
+    AcademicMetadata:
+      type: object
+      additionalProperties: false
+      required: [accreditation, faculties, study_programs, student_count]
+      description: Campus academic metadata (FR-224; campus only).
+      properties:
+        accreditation:
+          type: [string, 'null']
+          maxLength: 50
+          description: National accreditation grade, for example "Unggul" or "A".
+        faculties:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 150
+        study_programs:
+          type: array
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 150
+        student_count:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+
+    NullableCulture:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [values, description]
+      description: Company culture; null for campus organizations or when unset.
+      properties:
+        values:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+        description:
+          type: [string, 'null']
+          maxLength: 2000
+
+
+    NullableAcademicMetadata:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [accreditation, faculties, study_programs, student_count]
+      description: Campus academic metadata; null for company organizations or when unset.
+      properties:
+        accreditation:
+          type: [string, 'null']
+          maxLength: 50
+          description: National accreditation grade, for example "Unggul" or "A".
+        faculties:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 150
+        study_programs:
+          type: array
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 150
+        student_count:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+
+
+    Photo:
+      type: object
+      additionalProperties: false
+      required: [id, url]
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: Presigned GET URL, valid for 5 minutes.
+
+    Organization:
+      type: object
+      additionalProperties: false
+      description: The caller's own organization.
+      required:
+        - id
+        - type
+        - name
+        - slug
+        - logo_url
+        - description
+        - industry
+        - website
+        - location_city
+        - location_province
+        - employee_count
+        - photos
+        - culture
+        - benefits
+        - academic_metadata
+        - verification_status
+        - verification_note
+        - verified_at
+        - my_role
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/OrganizationType'
+        name:
+          type: string
+        slug:
+          type: string
+        logo_url:
+          type: [string, 'null']
+          description: Presigned GET URL of the logo, valid for 5 minutes.
+        description:
+          type: [string, 'null']
+        industry:
+          type: [string, 'null']
+        website:
+          type: [string, 'null']
+        location_city:
+          type: [string, 'null']
+        location_province:
+          type: [string, 'null']
+        employee_count:
+          type: [integer, 'null']
+          format: int32
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Photo'
+        culture:
+          $ref: '#/components/schemas/NullableCulture'
+        benefits:
+          $ref: '#/components/schemas/Benefits'
+        academic_metadata:
+          $ref: '#/components/schemas/NullableAcademicMetadata'
+        verification_status:
+          $ref: '#/components/schemas/VerificationStatus'
+        verification_note:
+          type: [string, 'null']
+          description: Admin note or rejection reason.
+        verified_at:
+          type: [string, 'null']
+          format: date-time
+        my_role:
+          $ref: '#/components/schemas/MemberRole'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    OrganizationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/Organization'
+
+    OrganizationCreate:
+      type: object
+      additionalProperties: false
+      required: [type, name]
+      description: >-
+        FR-221. The slug is generated from the name. `type` must match the
+        caller's role (employer → company, campus → campus). `industry` and
+        `employee_count` are company only (`422 invalid_value` on campus).
+      properties:
+        type:
+          $ref: '#/components/schemas/OrganizationType'
+        name:
+          type: string
+          minLength: 2
+          maxLength: 255
+        description:
+          type: [string, 'null']
+          maxLength: 5000
+        industry:
+          type: [string, 'null']
+          maxLength: 100
+        website:
+          type: [string, 'null']
+          format: uri
+          maxLength: 500
+          description: Absolute http(s) URL.
+        location_city:
+          type: [string, 'null']
+          maxLength: 100
+        location_province:
+          type: [string, 'null']
+          maxLength: 100
+        employee_count:
+          type: [integer, 'null']
+          format: int32
+          minimum: 1
+
+    OrganizationUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Partial update. Absent fields are unchanged; `null` clears a nullable
+        field. The type and slug never change.
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 255
+        description:
+          type: [string, 'null']
+          maxLength: 5000
+        industry:
+          type: [string, 'null']
+          maxLength: 100
+        website:
+          type: [string, 'null']
+          format: uri
+          maxLength: 500
+        location_city:
+          type: [string, 'null']
+          maxLength: 100
+        location_province:
+          type: [string, 'null']
+          maxLength: 100
+        employee_count:
+          type: [integer, 'null']
+          format: int32
+          minimum: 1
+
+    CultureUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Replaces culture and/or benefits (FR-224; company only).
+      properties:
+        culture:
+          $ref: '#/components/schemas/Culture'
+        benefits:
+          $ref: '#/components/schemas/Benefits'
+
+    PublicJobSummary:
+      type: object
+      additionalProperties: false
+      required: [id, slug, title]
+      description: An active job of the organization visible to the caller (filled from S6).
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+
+    PublicOrganization:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - name
+        - slug
+        - logo_url
+        - description
+        - industry
+        - website
+        - location_city
+        - location_province
+        - employee_count
+        - photos
+        - culture
+        - benefits
+        - academic_metadata
+        - verified
+        - active_jobs
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/OrganizationType'
+        name:
+          type: string
+        slug:
+          type: string
+        logo_url:
+          type: [string, 'null']
+        description:
+          type: [string, 'null']
+        industry:
+          type: [string, 'null']
+        website:
+          type: [string, 'null']
+        location_city:
+          type: [string, 'null']
+        location_province:
+          type: [string, 'null']
+        employee_count:
+          type: [integer, 'null']
+          format: int32
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Photo'
+        culture:
+          $ref: '#/components/schemas/NullableCulture'
+        benefits:
+          $ref: '#/components/schemas/Benefits'
+        academic_metadata:
+          $ref: '#/components/schemas/NullableAcademicMetadata'
+        verified:
+          type: boolean
+          description: True only when verification_status is verified (FR-228).
+        active_jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicJobSummary'
+
+    Member:
+      type: object
+      additionalProperties: false
+      required: [id, user_id, role, email, joined_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/MemberRole'
+        email:
+          type: [string, 'null']
+          description: The address the member was invited at; null for the owner.
+        joined_at:
+          type: [string, 'null']
+          format: date-time
+
+    Invitation:
+      type: object
+      additionalProperties: false
+      required: [id, email, role, expires_at, created_at]
+      description: A pending invitation (not accepted, not revoked).
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/InviteRole'
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    InviteRequest:
+      type: object
+      additionalProperties: false
+      required: [email, role]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        role:
+          $ref: '#/components/schemas/InviteRole'
+
+    AcceptInviteRequest:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    UploadRequest:
+      type: object
+      additionalProperties: false
+      required: [content_type, content_length, file_name]
+      properties:
+        content_type:
+          type: string
+          description: MIME type the browser will send; must match the file kind.
+          maxLength: 100
+        content_length:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Exact size in bytes; bound into the presigned signature.
+        file_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+
+    UploadTicket:
+      type: object
+      additionalProperties: false
+      required: [object_key, url, method, headers, expires_at]
+      description: >-
+        Presigned PUT (ADR-0012). The browser sends the file to `url` with
+        `method` and every header in `headers`, then confirms with `object_key`.
+      properties:
+        object_key:
+          type: string
+        url:
+          type: string
+        method:
+          type: string
+          enum: [PUT]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+
+    UploadTicketEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/UploadTicket'
+
+    ObjectKeyRequest:
+      type: object
+      additionalProperties: false
+      required: [object_key]
+      properties:
+        object_key:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: The `object_key` of an upload ticket issued to the caller in the last 10 minutes.
+
+    MessageEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+
+  responses:
+    OrganizationNotFound:
+      description: >-
+        `ORGANIZATION_NOT_FOUND`: the caller does not belong to an organization
+        yet (the web app starts the onboarding wizard).
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+    Deleted:
+      description: Deleted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageEnvelope'
