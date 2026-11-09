@@ -1,6 +1,9 @@
 # Shared OpenAPI 3.1 components for every FINDME service (API.md §1, TDD §4.5).
 # Root specs reference these with `$ref: ./shared/components.yaml#/components/...`.
 # Rules (ADR-0005): no multi-type unions; nullable fields use `type: [T, "null"]`.
+# Operation extension `x-rate-limit: {per: ip|user, limit: <n>, window: <seconds>}`
+# declares a service-level limit enforced by go-kit/ratelimit.SpecMiddleware
+# (TDD §5.3); each operation has its own bucket.
 openapi: 3.1.2
 info:
   title: FINDME shared components

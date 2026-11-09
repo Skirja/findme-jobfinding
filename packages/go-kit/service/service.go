@@ -42,11 +42,15 @@ type App struct {
 	HTTPPort func() (int, error)
 	// Serve runs the service until ctx is canceled.
 	Serve func(ctx context.Context) error
+	// Commands are extra service-specific subcommands, keyed by name; each
+	// gets the arguments after its name (for example Auth's
+	// `admin create`). Optional.
+	Commands map[string]func(ctx context.Context, args []string) error
 	// Out receives command output (default os.Stdout).
 	Out io.Writer
 }
 
-const usage = "usage: %s serve | migrate up|down|status | seed | healthcheck\n"
+const usage = "usage: %s serve | migrate up|down|status | seed | healthcheck | <service command>\n"
 
 // Main runs the subcommand in args and returns the process exit code.
 func (a App) Main(args []string) int {
@@ -76,8 +80,12 @@ func (a App) Main(args []string) int {
 	case "healthcheck":
 		err = a.healthcheck(ctx)
 	default:
-		_, _ = fmt.Fprintf(os.Stderr, usage, a.Name)
-		return 2
+		run, ok := a.Commands[cmd]
+		if !ok {
+			_, _ = fmt.Fprintf(os.Stderr, usage, a.Name)
+			return 2
+		}
+		err = run(ctx, args[1:])
 	}
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "%s %s: %v\n", a.Name, cmd, err)

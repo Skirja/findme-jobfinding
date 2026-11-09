@@ -1,0 +1,15 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:auth:session_revoked.v1",
+	"title": "findme.auth.session_revoked.v1",
+	"description": "One session was revoked (API.md §14). Producer: Auth. Consumer: Chat closes the WebSocket connections of that sid. One event per revoked session. Reasons refresh_reuse (a rotated refresh token was replayed, TDD §5.1) and password_changed (reset or change password signs out the other sessions) were added in S1.",
+	"type": "object",
+	"required": ["user_id", "sid", "reason", "revoked_at"],
+	"properties": {
+		"user_id": { "type": "string", "format": "uuid" },
+		"sid": { "type": "string", "format": "uuid" },
+		"reason": { "type": "string", "enum": ["logout", "revoke_all", "refresh_reuse", "password_changed", "suspended", "banned"] },
+		"revoked_at": { "type": "string", "format": "date-time" }
+	},
+	"additionalProperties": false
+}

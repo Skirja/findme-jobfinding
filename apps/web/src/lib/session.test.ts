@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Session, anonymousGateway, type AuthGateway, type SessionUser } from './session.svelte';
+import { Session, type AuthGateway, type SessionUser } from './session.svelte';
+
+/** A gateway with no session: refresh always answers 401. */
+const anonymous: AuthGateway = {
+	refresh: async () => null,
+	me: async () => {
+		throw new Error('no session');
+	},
+	logout: async () => undefined
+};
 
 const seeker: SessionUser = {
 	id: '0192f0a0-0000-7000-8000-000000000001',
@@ -63,8 +72,8 @@ describe('session store', () => {
 		expect(s.status).toBe('anonymous');
 	});
 
-	it('the F3 anonymous gateway always yields an anonymous session', async () => {
-		const s = new Session(anonymousGateway);
+	it('a gateway without a session yields an anonymous session', async () => {
+		const s = new Session(anonymous);
 		await s.bootstrap();
 		expect(s.status).toBe('anonymous');
 		expect(await s.refresh()).toBe(false);
@@ -167,5 +176,48 @@ describe('session store', () => {
 		expect(s.hasRole('seeker')).toBe(true);
 		expect(s.hasRole('employer', 'admin')).toBe(false);
 		expect(s.hasRole('employer', 'seeker')).toBe(true);
+	});
+
+	// TC-AUTH-108 (web): an access token that expired while the tab was idle must not leave
+	// the refresh cookie valid; logout refreshes once and revokes with the new token.
+	it('logout() retries with a fresh token when the stored one is rejected', async () => {
+		let n = 0;
+		const logout = vi.fn(async (token: string) => {
+			if (token === 'at-1') throw new Error('401 TOKEN_EXPIRED');
+		});
+		const s = new Session(
+			gateway({ refresh: vi.fn(async () => ({ accessToken: `at-${++n}` })), logout })
+		);
+		await s.bootstrap();
+		await s.logout();
+		expect(logout.mock.calls.map((c) => c[0])).toEqual(['at-1', 'at-2']);
+		expect(s.status).toBe('anonymous');
+	});
+
+	// TC-AUTH-104 (web): a login or registration starts the session in memory.
+	it('signIn() authenticates without a bootstrap refresh', async () => {
+		const g = gateway();
+		const s = new Session(g);
+		s.signIn('at-login', seeker);
+		await s.ready();
+		expect(s.status).toBe('authenticated');
+		expect(s.accessToken).toBe('at-login');
+		expect(s.hasRole('seeker')).toBe(true);
+		expect(g.refresh).not.toHaveBeenCalled();
+	});
+
+	it('signIn() wins over a bootstrap that resolves later', async () => {
+		let resolve!: (v: { accessToken: string } | null) => void;
+		const s = new Session(
+			gateway({
+				refresh: vi.fn(() => new Promise<{ accessToken: string } | null>((r) => (resolve = r)))
+			})
+		);
+		const boot = s.bootstrap();
+		s.signIn('at-login', seeker);
+		resolve(null);
+		await boot;
+		expect(s.status).toBe('authenticated');
+		expect(s.accessToken).toBe('at-login');
 	});
 });

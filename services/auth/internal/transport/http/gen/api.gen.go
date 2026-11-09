@@ -8,23 +8,648 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AuthResultEnvelopeSuccess.
+const (
+	AuthResultEnvelopeSuccessTrue AuthResultEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AuthResultEnvelopeSuccess enum.
+func (e AuthResultEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AuthResultEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ErrorEnvelopeSuccess.
+const (
+	False ErrorEnvelopeSuccess = false
+)
+
+// Valid indicates whether the value is a known member of the ErrorEnvelopeSuccess enum.
+func (e ErrorEnvelopeSuccess) Valid() bool {
+	switch e {
+	case False:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageEnvelopeSuccess.
+const (
+	MessageEnvelopeSuccessTrue MessageEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the MessageEnvelopeSuccess enum.
+func (e MessageEnvelopeSuccess) Valid() bool {
+	switch e {
+	case MessageEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Role.
+const (
+	RoleAdmin    Role = "admin"
+	RoleCampus   Role = "campus"
+	RoleEmployer Role = "employer"
+	RoleSeeker   Role = "seeker"
+)
+
+// Valid indicates whether the value is a known member of the Role enum.
+func (e Role) Valid() bool {
+	switch e {
+	case RoleAdmin:
+		return true
+	case RoleCampus:
+		return true
+	case RoleEmployer:
+		return true
+	case RoleSeeker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SelfServiceRole.
+const (
+	SelfServiceRoleCampus   SelfServiceRole = "campus"
+	SelfServiceRoleEmployer SelfServiceRole = "employer"
+	SelfServiceRoleSeeker   SelfServiceRole = "seeker"
+)
+
+// Valid indicates whether the value is a known member of the SelfServiceRole enum.
+func (e SelfServiceRole) Valid() bool {
+	switch e {
+	case SelfServiceRoleCampus:
+		return true
+	case SelfServiceRoleEmployer:
+		return true
+	case SelfServiceRoleSeeker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetJwks200JSONResponseBodyKeysAlg.
+const (
+	RS256 GetJwks200JSONResponseBodyKeysAlg = "RS256"
+)
+
+// Valid indicates whether the value is a known member of the GetJwks200JSONResponseBodyKeysAlg enum.
+func (e GetJwks200JSONResponseBodyKeysAlg) Valid() bool {
+	switch e {
+	case RS256:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetJwks200JSONResponseBodyKeysKty.
+const (
+	RSA GetJwks200JSONResponseBodyKeysKty = "RSA"
+)
+
+// Valid indicates whether the value is a known member of the GetJwks200JSONResponseBodyKeysKty enum.
+func (e GetJwks200JSONResponseBodyKeysKty) Valid() bool {
+	switch e {
+	case RSA:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetJwks200JSONResponseBodyKeysUse.
+const (
+	Sig GetJwks200JSONResponseBodyKeysUse = "sig"
+)
+
+// Valid indicates whether the value is a known member of the GetJwks200JSONResponseBodyKeysUse enum.
+func (e GetJwks200JSONResponseBodyKeysUse) Valid() bool {
+	switch e {
+	case Sig:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetMe200JSONResponseBodySuccess.
+const (
+	GetMe200JSONResponseBodySuccessTrue GetMe200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the GetMe200JSONResponseBodySuccess enum.
+func (e GetMe200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case GetMe200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Refresh200JSONResponseBodySuccess.
+const (
+	Refresh200JSONResponseBodySuccessTrue Refresh200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the Refresh200JSONResponseBodySuccess enum.
+func (e Refresh200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case Refresh200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RegisterJSONBodyAgeConfirmed.
+const (
+	RegisterJSONBodyAgeConfirmedTrue RegisterJSONBodyAgeConfirmed = true
+)
+
+// Valid indicates whether the value is a known member of the RegisterJSONBodyAgeConfirmed enum.
+func (e RegisterJSONBodyAgeConfirmed) Valid() bool {
+	switch e {
+	case RegisterJSONBodyAgeConfirmedTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RegisterJSONBodyTermsAccepted.
+const (
+	RegisterJSONBodyTermsAcceptedTrue RegisterJSONBodyTermsAccepted = true
+)
+
+// Valid indicates whether the value is a known member of the RegisterJSONBodyTermsAccepted enum.
+func (e RegisterJSONBodyTermsAccepted) Valid() bool {
+	switch e {
+	case RegisterJSONBodyTermsAcceptedTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListSessions200JSONResponseBodySuccess.
+const (
+	ListSessions200JSONResponseBodySuccessTrue ListSessions200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListSessions200JSONResponseBodySuccess enum.
+func (e ListSessions200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListSessions200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RevokeAllSessions200JSONResponseBodySuccess.
+const (
+	RevokeAllSessions200JSONResponseBodySuccessTrue RevokeAllSessions200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the RevokeAllSessions200JSONResponseBodySuccess enum.
+func (e RevokeAllSessions200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case RevokeAllSessions200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// AuthResult defines model for AuthResult.
+type AuthResult struct {
+	// AccessToken RS256 access JWT, valid for 15 minutes (FR-105).
+	AccessToken string   `json:"access_token"`
+	User        AuthUser `json:"user"`
+}
+
+// AuthResultEnvelope defines model for AuthResultEnvelope.
+type AuthResultEnvelope struct {
+	Data    AuthResult                `json:"data"`
+	Message *string                   `json:"message,omitempty"`
+	Success AuthResultEnvelopeSuccess `json:"success"`
+}
+
+// AuthResultEnvelopeSuccess defines model for AuthResultEnvelope.Success.
+type AuthResultEnvelopeSuccess bool
+
+// AuthUser defines model for AuthUser.
+type AuthUser struct {
+	Email         string             `json:"email"`
+	EmailVerified bool               `json:"email_verified"`
+	Id            openapi_types.UUID `json:"id"`
+	LastLoginAt   *time.Time         `json:"last_login_at"`
+
+	// Role User role (API.md §2.3).
+	Role Role `json:"role"`
+}
+
+// CurrentUser defines model for CurrentUser.
+type CurrentUser struct {
+	CreatedAt     time.Time          `json:"created_at"`
+	Email         string             `json:"email"`
+	EmailVerified bool               `json:"email_verified"`
+	Id            openapi_types.UUID `json:"id"`
+	LastLoginAt   *time.Time         `json:"last_login_at"`
+
+	// Role User role (API.md §2.3).
+	Role Role `json:"role"`
+}
+
+// Email defines model for Email.
+type Email = openapi_types.Email
+
+// ErrorDetail defines model for ErrorDetail.
+type ErrorDetail struct {
+	// Code Error code from API.md §15, for example `VALIDATION_FAILED`.
+	Code string `json:"code"`
+}
+
+// ErrorEnvelope Body of every non-2xx response.
+type ErrorEnvelope struct {
+	Error   ErrorDetail          `json:"error"`
+	Errors  *[]ValidationError   `json:"errors,omitempty"`
+	Message string               `json:"message"`
+	Success ErrorEnvelopeSuccess `json:"success"`
+}
+
+// ErrorEnvelopeSuccess defines model for ErrorEnvelope.Success.
+type ErrorEnvelopeSuccess bool
+
+// MessageEnvelope defines model for MessageEnvelope.
+type MessageEnvelope struct {
+	Message string                 `json:"message"`
+	Success MessageEnvelopeSuccess `json:"success"`
+}
+
+// MessageEnvelopeSuccess defines model for MessageEnvelope.Success.
+type MessageEnvelopeSuccess bool
+
+// Password Plain password. The policy (FR-102: at least 8 characters with an uppercase letter, a digit and a symbol) is checked by the service and fails with `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so a value over 72 bytes in UTF-8 (possible below 72 characters) is `422 VALIDATION_FAILED` with the field error `password` / `too_long`.
+type Password = string
+
+// Role User role (API.md §2.3).
+type Role string
+
+// SelfServiceRole Role a user may pick when registering; `admin` is never accepted (FR-101).
+type SelfServiceRole string
+
+// Session One signed-in device (FR-119). `id` is the session ID carried in the `sid` claim; it stays the same across refresh-token rotations.
+type Session struct {
+	// CreatedAt Sign-in time.
+	CreatedAt time.Time `json:"created_at"`
+
+	// Current True for the session of the calling access token.
+	Current   bool               `json:"current"`
+	ExpiresAt time.Time          `json:"expires_at"`
+	Id        openapi_types.UUID `json:"id"`
+	IpAddress *string            `json:"ip_address"`
+
+	// LastUsedAt Time of the latest refresh.
+	LastUsedAt time.Time `json:"last_used_at"`
+	UserAgent  *string   `json:"user_agent"`
+}
+
+// ValidationError One field-level validation failure.
+type ValidationError struct {
+	// Code Machine-readable reason, for example `required` or `too_long`.
+	Code string `json:"code"`
+
+	// Field Field path in the request, for example `email` or `educations[0].start_date`.
+	Field string `json:"field"`
+
+	// Message Human-readable message.
+	Message string `json:"message"`
+}
+
+// Provider defines model for Provider.
+type Provider = string
+
+// RefreshCookie defines model for RefreshCookie.
+type RefreshCookie = string
+
+// BadRequest Body of every non-2xx response.
+type BadRequest = ErrorEnvelope
+
+// NotFound Body of every non-2xx response.
+type NotFound = ErrorEnvelope
+
+// TooManyRequests Body of every non-2xx response.
+type TooManyRequests = ErrorEnvelope
+
+// Unauthorized Body of every non-2xx response.
+type Unauthorized = ErrorEnvelope
+
+// UnprocessableEntity Body of every non-2xx response.
+type UnprocessableEntity = ErrorEnvelope
+
+// GetJwks200JSONResponseBodyKeysAlg defines parameters for GetJwks.
+type GetJwks200JSONResponseBodyKeysAlg string
+
+// GetJwks200JSONResponseBodyKeysKty defines parameters for GetJwks.
+type GetJwks200JSONResponseBodyKeysKty string
+
+// GetJwks200JSONResponseBodyKeysUse defines parameters for GetJwks.
+type GetJwks200JSONResponseBodyKeysUse string
+
+// ChangePasswordJSONBody defines parameters for ChangePassword.
+type ChangePasswordJSONBody struct {
+	// CurrentPassword Plain password. The policy (FR-102: at least 8 characters with an uppercase letter, a digit and a symbol) is checked by the service and fails with `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so a value over 72 bytes in UTF-8 (possible below 72 characters) is `422 VALIDATION_FAILED` with the field error `password` / `too_long`.
+	CurrentPassword Password `json:"current_password"`
+
+	// NewPassword Plain password. The policy (FR-102: at least 8 characters with an uppercase letter, a digit and a symbol) is checked by the service and fails with `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so a value over 72 bytes in UTF-8 (possible below 72 characters) is `422 VALIDATION_FAILED` with the field error `password` / `too_long`.
+	NewPassword Password `json:"new_password"`
+}
+
+// ForgotPasswordJSONBody defines parameters for ForgotPassword.
+type ForgotPasswordJSONBody struct {
+	Email Email `json:"email"`
+}
+
+// LoginJSONBody defines parameters for Login.
+type LoginJSONBody struct {
+	Email Email `json:"email"`
+
+	// Password Plain password. The policy (FR-102: at least 8 characters with an uppercase letter, a digit and a symbol) is checked by the service and fails with `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so a value over 72 bytes in UTF-8 (possible below 72 characters) is `422 VALIDATION_FAILED` with the field error `password` / `too_long`.
+	Password Password `json:"password"`
+}
+
+// GetMe200JSONResponseBodySuccess defines parameters for GetMe.
+type GetMe200JSONResponseBodySuccess bool
+
+// OauthStartParams defines parameters for OauthStart.
+type OauthStartParams struct {
+	// Role Role for a first-time account: `seeker` (default), `employer` or `campus`. Ignored for an existing account; `admin` is never accepted.
+	Role *string `form:"role,omitempty" json:"role,omitempty"`
+
+	// Next Same-origin path to return to. It must start with a single `/`; anything else is replaced by `/`.
+	Next *string `form:"next,omitempty" json:"next,omitempty"`
+
+	// AgeConfirmed `true` when the user confirmed being 17 or older (SRS C18). Required only when the sign-in creates a new account; without it that callback redirects to `/login?error=age_confirmation_required`.
+	AgeConfirmed *string `form:"age_confirmed,omitempty" json:"age_confirmed,omitempty"`
+}
+
+// OauthCallbackParams defines parameters for OauthCallback.
+type OauthCallbackParams struct {
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+
+	// Error Error returned by the provider, for example `access_denied`.
+	Error                               *string `form:"error,omitempty" json:"error,omitempty"`
+	UnderscoreUnderscoreHostFindmeOauth *string `form:"__Host-findme_oauth,omitempty" json:"__Host-findme_oauth,omitempty"`
+}
+
+// RefreshParams defines parameters for Refresh.
+type RefreshParams struct {
+	// UnderscoreUnderscoreHostFindmeRt Opaque refresh token. A missing cookie is `401 UNAUTHORIZED`.
+	UnderscoreUnderscoreHostFindmeRt *RefreshCookie `form:"__Host-findme_rt,omitempty" json:"__Host-findme_rt,omitempty"`
+}
+
+// Refresh200JSONResponseBodySuccess defines parameters for Refresh.
+type Refresh200JSONResponseBodySuccess bool
+
+// RegisterJSONBody defines parameters for Register.
+type RegisterJSONBody struct {
+	// AgeConfirmed The user confirms being 17 or older (SRS C18).
+	AgeConfirmed RegisterJSONBodyAgeConfirmed `json:"age_confirmed"`
+	Email        Email                        `json:"email"`
+	FullName     string                       `json:"full_name"`
+
+	// Password Plain password. The policy (FR-102: at least 8 characters with an uppercase letter, a digit and a symbol) is checked by the service and fails with `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so a value over 72 bytes in UTF-8 (possible below 72 characters) is `422 VALIDATION_FAILED` with the field error `password` / `too_long`.
+	Password Password `json:"password"`
+
+	// Role Role a user may pick when registering; `admin` is never accepted (FR-101).
+	Role SelfServiceRole `json:"role"`
+
+	// TermsAccepted The user accepts the terms and privacy policy (LEG-01).
+	TermsAccepted RegisterJSONBodyTermsAccepted `json:"terms_accepted"`
+}
+
+// RegisterJSONBodyAgeConfirmed defines parameters for Register.
+type RegisterJSONBodyAgeConfirmed bool
+
+// RegisterJSONBodyTermsAccepted defines parameters for Register.
+type RegisterJSONBodyTermsAccepted bool
+
+// ResetPasswordJSONBody defines parameters for ResetPassword.
+type ResetPasswordJSONBody struct {
+	// Password Plain password. The policy (FR-102: at least 8 characters with an uppercase letter, a digit and a symbol) is checked by the service and fails with `422 PASSWORD_TOO_WEAK`. bcrypt reads at most 72 bytes, so a value over 72 bytes in UTF-8 (possible below 72 characters) is `422 VALIDATION_FAILED` with the field error `password` / `too_long`.
+	Password Password `json:"password"`
+	Token    string   `json:"token"`
+}
+
+// ListSessions200JSONResponseBodySuccess defines parameters for ListSessions.
+type ListSessions200JSONResponseBodySuccess bool
+
+// RevokeAllSessions200JSONResponseBodySuccess defines parameters for RevokeAllSessions.
+type RevokeAllSessions200JSONResponseBodySuccess bool
+
+// VerifyEmailJSONBody defines parameters for VerifyEmail.
+type VerifyEmailJSONBody struct {
+	Token string `json:"token"`
+}
+
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody ChangePasswordJSONBody
+
+// ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
+type ForgotPasswordJSONRequestBody ForgotPasswordJSONBody
+
+// LoginJSONRequestBody defines body for Login for application/json ContentType.
+type LoginJSONRequestBody LoginJSONBody
+
+// RegisterJSONRequestBody defines body for Register for application/json ContentType.
+type RegisterJSONRequestBody RegisterJSONBody
+
+// ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
+type ResetPasswordJSONRequestBody ResetPasswordJSONBody
+
+// VerifyEmailJSONRequestBody defines body for VerifyEmail for application/json ContentType.
+type VerifyEmailJSONRequestBody VerifyEmailJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetJwks Public signing keys
+	// (GET /.well-known/jwks.json)
+	GetJwks(w http.ResponseWriter, r *http.Request)
+	// ChangePassword Change the password
+	// (POST /auth/change-password)
+	ChangePassword(w http.ResponseWriter, r *http.Request)
+	// ForgotPassword Request a password reset link
+	// (POST /auth/forgot-password)
+	ForgotPassword(w http.ResponseWriter, r *http.Request)
+	// Login Log in with email and password
+	// (POST /auth/login)
+	Login(w http.ResponseWriter, r *http.Request)
+	// Logout Log out of the current session
+	// (POST /auth/logout)
+	Logout(w http.ResponseWriter, r *http.Request)
+	// GetMe Get the current user
+	// (GET /auth/me)
+	GetMe(w http.ResponseWriter, r *http.Request)
+	// OauthStart Start the OAuth sign-in
+	// (GET /auth/oauth/{provider})
+	OauthStart(w http.ResponseWriter, r *http.Request, provider Provider, params OauthStartParams)
+	// OauthCallback Finish the OAuth sign-in
+	// (GET /auth/oauth/{provider}/callback)
+	OauthCallback(w http.ResponseWriter, r *http.Request, provider Provider, params OauthCallbackParams)
+	// Refresh Rotate the refresh token and issue a new access token
+	// (POST /auth/refresh)
+	Refresh(w http.ResponseWriter, r *http.Request, params RefreshParams)
+	// Register Register with email and password
+	// (POST /auth/register)
+	Register(w http.ResponseWriter, r *http.Request)
+	// ResendVerification Send a new verification email
+	// (POST /auth/resend-verification)
+	ResendVerification(w http.ResponseWriter, r *http.Request)
+	// ResetPassword Set a new password with the emailed reset token
+	// (POST /auth/reset-password)
+	ResetPassword(w http.ResponseWriter, r *http.Request)
+	// ListSessions List my active sessions
+	// (GET /auth/sessions)
+	ListSessions(w http.ResponseWriter, r *http.Request)
+	// RevokeAllSessions Sign out every other device
+	// (POST /auth/sessions/revoke-all)
+	RevokeAllSessions(w http.ResponseWriter, r *http.Request)
+	// RevokeSession Revoke one of my sessions
+	// (DELETE /auth/sessions/{session_id})
+	RevokeSession(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
+	// VerifyEmail Verify the email address with the emailed token
+	// (POST /auth/verify-email)
+	VerifyEmail(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// GetJwks Public signing keys
+// (GET /.well-known/jwks.json)
+func (_ Unimplemented) GetJwks(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ChangePassword Change the password
+// (POST /auth/change-password)
+func (_ Unimplemented) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ForgotPassword Request a password reset link
+// (POST /auth/forgot-password)
+func (_ Unimplemented) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Login Log in with email and password
+// (POST /auth/login)
+func (_ Unimplemented) Login(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Logout Log out of the current session
+// (POST /auth/logout)
+func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMe Get the current user
+// (GET /auth/me)
+func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// OauthStart Start the OAuth sign-in
+// (GET /auth/oauth/{provider})
+func (_ Unimplemented) OauthStart(w http.ResponseWriter, r *http.Request, provider Provider, params OauthStartParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// OauthCallback Finish the OAuth sign-in
+// (GET /auth/oauth/{provider}/callback)
+func (_ Unimplemented) OauthCallback(w http.ResponseWriter, r *http.Request, provider Provider, params OauthCallbackParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Refresh Rotate the refresh token and issue a new access token
+// (POST /auth/refresh)
+func (_ Unimplemented) Refresh(w http.ResponseWriter, r *http.Request, params RefreshParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Register Register with email and password
+// (POST /auth/register)
+func (_ Unimplemented) Register(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResendVerification Send a new verification email
+// (POST /auth/resend-verification)
+func (_ Unimplemented) ResendVerification(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetPassword Set a new password with the emailed reset token
+// (POST /auth/reset-password)
+func (_ Unimplemented) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSessions List my active sessions
+// (GET /auth/sessions)
+func (_ Unimplemented) ListSessions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeAllSessions Sign out every other device
+// (POST /auth/sessions/revoke-all)
+func (_ Unimplemented) RevokeAllSessions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeSession Revoke one of my sessions
+// (DELETE /auth/sessions/{session_id})
+func (_ Unimplemented) RevokeSession(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyEmail Verify the email address with the emailed token
+// (POST /auth/verify-email)
+func (_ Unimplemented) VerifyEmail(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
@@ -34,6 +659,386 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetJwks operation middleware
+func (siw *ServerInterfaceWrapper) GetJwks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetJwks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangePassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangePassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgotPassword operation middleware
+func (siw *ServerInterfaceWrapper) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgotPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Login operation middleware
+func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Login(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Logout operation middleware
+func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Logout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMe operation middleware
+func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OauthStart operation middleware
+func (siw *ServerInterfaceWrapper) OauthStart(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider Provider
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params OauthStartParams
+
+	// ------------- Optional query parameter "role" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "role", r.URL.Query(), &params.Role, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "role"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "next" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "next", r.URL.Query(), &params.Next, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "next"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "next", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "age_confirmed" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "age_confirmed", r.URL.Query(), &params.AgeConfirmed, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "age_confirmed"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "age_confirmed", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OauthStart(w, r, provider, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OauthCallback operation middleware
+func (siw *ServerInterfaceWrapper) OauthCallback(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider Provider
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params OauthCallbackParams
+
+	// ------------- Optional query parameter "code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code", r.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "error" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "error", r.URL.Query(), &params.Error, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "error"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "error", Err: err})
+		}
+		return
+	}
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("__Host-findme_oauth"); err == nil {
+			var value string
+			err = runtime.BindStyledParameterWithOptions("simple", "__Host-findme_oauth", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "__Host-findme_oauth", Err: err})
+				return
+			}
+			params.UnderscoreUnderscoreHostFindmeOauth = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OauthCallback(w, r, provider, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Refresh operation middleware
+func (siw *ServerInterfaceWrapper) Refresh(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RefreshParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("__Host-findme_rt"); err == nil {
+			var value RefreshCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "__Host-findme_rt", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "__Host-findme_rt", Err: err})
+				return
+			}
+			params.UnderscoreUnderscoreHostFindmeRt = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Refresh(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Register operation middleware
+func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Register(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResendVerification operation middleware
+func (siw *ServerInterfaceWrapper) ResendVerification(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResendVerification(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetPassword operation middleware
+func (siw *ServerInterfaceWrapper) ResetPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSessions operation middleware
+func (siw *ServerInterfaceWrapper) ListSessions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSessions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeAllSessions operation middleware
+func (siw *ServerInterfaceWrapper) RevokeAllSessions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeAllSessions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeSession operation middleware
+func (siw *ServerInterfaceWrapper) RevokeSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "session_id" -------------
+	var sessionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "session_id", chi.URLParam(r, "session_id"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "session_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeSession(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyEmail operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 type UnescapedCookieParamError struct {
 	ParamName string
@@ -142,12 +1147,1044 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		}
 	}
+	wrapper := ServerInterfaceWrapper{
+		Handler:            si,
+		HandlerMiddlewares: options.Middlewares,
+		ErrorHandlerFunc:   options.ErrorHandlerFunc,
+	}
+
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/register", wrapper.Register)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/login", wrapper.Login)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/refresh", wrapper.Refresh)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/logout", wrapper.Logout)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/me", wrapper.GetMe)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/verify-email", wrapper.VerifyEmail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/resend-verification", wrapper.ResendVerification)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/forgot-password", wrapper.ForgotPassword)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/reset-password", wrapper.ResetPassword)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/change-password", wrapper.ChangePassword)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/oauth/{provider}", wrapper.OauthStart)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/oauth/{provider}/callback", wrapper.OauthCallback)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/sessions", wrapper.ListSessions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/sessions/revoke-all", wrapper.RevokeAllSessions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/auth/sessions/{session_id}", wrapper.RevokeSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/.well-known/jwks.json", wrapper.GetJwks)
+	})
 
 	return r
 }
 
+type BadRequestJSONResponse ErrorEnvelope
+
+type NotFoundJSONResponse ErrorEnvelope
+
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter int32
+}
+type TooManyRequestsJSONResponse struct {
+	Body ErrorEnvelope
+
+	Headers TooManyRequestsResponseHeaders
+}
+
+type UnauthorizedJSONResponse ErrorEnvelope
+
+type UnprocessableEntityJSONResponse ErrorEnvelope
+
+type GetJwksRequestObject struct {
+}
+
+type GetJwksResponseObject interface {
+	VisitGetJwksResponse(w http.ResponseWriter) error
+}
+
+type GetJwks200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetJwks200JSONResponse struct {
+	Body struct {
+		Keys []struct {
+			Alg GetJwks200JSONResponseBodyKeysAlg `json:"alg"`
+			E   string                            `json:"e"`
+			Kid string                            `json:"kid"`
+			Kty GetJwks200JSONResponseBodyKeysKty `json:"kty"`
+			N   string                            `json:"n"`
+			Use GetJwks200JSONResponseBodyKeysUse `json:"use"`
+		} `json:"keys"`
+	}
+	Headers GetJwks200ResponseHeaders
+}
+
+func (response GetJwks200JSONResponse) VisitGetJwksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePasswordRequestObject struct {
+	Body *ChangePasswordJSONRequestBody
+}
+
+type ChangePasswordResponseObject interface {
+	VisitChangePasswordResponse(w http.ResponseWriter) error
+}
+
+type ChangePassword200JSONResponse MessageEnvelope
+
+func (response ChangePassword200JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ChangePassword400JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ChangePassword401JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword422JSONResponse ErrorEnvelope
+
+func (response ChangePassword422JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ChangePassword429JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPasswordRequestObject struct {
+	Body *ForgotPasswordJSONRequestBody
+}
+
+type ForgotPasswordResponseObject interface {
+	VisitForgotPasswordResponse(w http.ResponseWriter) error
+}
+
+type ForgotPassword200JSONResponse MessageEnvelope
+
+func (response ForgotPassword200JSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPassword400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ForgotPassword400JSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPassword422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ForgotPassword422JSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPassword429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ForgotPassword429JSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginRequestObject struct {
+	Body *LoginJSONRequestBody
+}
+
+type LoginResponseObject interface {
+	VisitLoginResponse(w http.ResponseWriter) error
+}
+
+type Login200ResponseHeaders struct {
+	SetCookie string
+}
+
+type Login200JSONResponse struct {
+	Body    AuthResultEnvelope
+	Headers Login200ResponseHeaders
+}
+
+func (response Login200JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Set-Cookie", fmt.Sprint(response.Headers.SetCookie))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Login400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response Login400JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Login401JSONResponse ErrorEnvelope
+
+func (response Login401JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Login403JSONResponse ErrorEnvelope
+
+func (response Login403JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Login422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response Login422JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Login429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response Login429JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LogoutRequestObject struct {
+}
+
+type LogoutResponseObject interface {
+	VisitLogoutResponse(w http.ResponseWriter) error
+}
+
+type Logout200ResponseHeaders struct {
+	SetCookie string
+}
+
+type Logout200JSONResponse struct {
+	Body    MessageEnvelope
+	Headers Logout200ResponseHeaders
+}
+
+func (response Logout200JSONResponse) VisitLogoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Set-Cookie", fmt.Sprint(response.Headers.SetCookie))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Logout401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response Logout401JSONResponse) VisitLogoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeRequestObject struct {
+}
+
+type GetMeResponseObject interface {
+	VisitGetMeResponse(w http.ResponseWriter) error
+}
+
+type GetMe200JSONResponse struct {
+	Data    CurrentUser                     `json:"data"`
+	Success GetMe200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response GetMe200JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMe401JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe403JSONResponse ErrorEnvelope
+
+func (response GetMe403JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OauthStartRequestObject struct {
+	Provider Provider `json:"provider"`
+	Params   OauthStartParams
+}
+
+type OauthStartResponseObject interface {
+	VisitOauthStartResponse(w http.ResponseWriter) error
+}
+
+type OauthStart302ResponseHeaders struct {
+	Location  string
+	SetCookie *string
+}
+
+type OauthStart302Response struct {
+	Headers OauthStart302ResponseHeaders
+}
+
+func (response OauthStart302Response) VisitOauthStartResponse(w http.ResponseWriter) error {
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type OauthCallbackRequestObject struct {
+	Provider Provider `json:"provider"`
+	Params   OauthCallbackParams
+}
+
+type OauthCallbackResponseObject interface {
+	VisitOauthCallbackResponse(w http.ResponseWriter) error
+}
+
+type OauthCallback302ResponseHeaders struct {
+	Location  string
+	SetCookie *string
+}
+
+type OauthCallback302Response struct {
+	Headers OauthCallback302ResponseHeaders
+}
+
+func (response OauthCallback302Response) VisitOauthCallbackResponse(w http.ResponseWriter) error {
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type RefreshRequestObject struct {
+	Params RefreshParams
+}
+
+type RefreshResponseObject interface {
+	VisitRefreshResponse(w http.ResponseWriter) error
+}
+
+type Refresh200ResponseHeaders struct {
+	SetCookie string
+}
+
+type Refresh200JSONResponse struct {
+	Body struct {
+		Data struct {
+			AccessToken string `json:"access_token"`
+		} `json:"data"`
+		Success Refresh200JSONResponseBodySuccess `json:"success"`
+	}
+	Headers Refresh200ResponseHeaders
+}
+
+func (response Refresh200JSONResponse) VisitRefreshResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Set-Cookie", fmt.Sprint(response.Headers.SetCookie))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Refresh401ResponseHeaders struct {
+	SetCookie string
+}
+
+type Refresh401JSONResponse struct {
+	Body    ErrorEnvelope
+	Headers Refresh401ResponseHeaders
+}
+
+func (response Refresh401JSONResponse) VisitRefreshResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Set-Cookie", fmt.Sprint(response.Headers.SetCookie))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Refresh403ResponseHeaders struct {
+	SetCookie string
+}
+
+type Refresh403JSONResponse struct {
+	Body    ErrorEnvelope
+	Headers Refresh403ResponseHeaders
+}
+
+func (response Refresh403JSONResponse) VisitRefreshResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Set-Cookie", fmt.Sprint(response.Headers.SetCookie))
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Refresh409JSONResponse ErrorEnvelope
+
+func (response Refresh409JSONResponse) VisitRefreshResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterRequestObject struct {
+	Body *RegisterJSONRequestBody
+}
+
+type RegisterResponseObject interface {
+	VisitRegisterResponse(w http.ResponseWriter) error
+}
+
+type Register201ResponseHeaders struct {
+	SetCookie string
+}
+
+type Register201JSONResponse struct {
+	Body    AuthResultEnvelope
+	Headers Register201ResponseHeaders
+}
+
+func (response Register201JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Set-Cookie", fmt.Sprint(response.Headers.SetCookie))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response Register400JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register409JSONResponse ErrorEnvelope
+
+func (response Register409JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register422JSONResponse ErrorEnvelope
+
+func (response Register422JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response Register429JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendVerificationRequestObject struct {
+}
+
+type ResendVerificationResponseObject interface {
+	VisitResendVerificationResponse(w http.ResponseWriter) error
+}
+
+type ResendVerification200JSONResponse MessageEnvelope
+
+func (response ResendVerification200JSONResponse) VisitResendVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendVerification401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ResendVerification401JSONResponse) VisitResendVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendVerification429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ResendVerification429JSONResponse) VisitResendVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordRequestObject struct {
+	Body *ResetPasswordJSONRequestBody
+}
+
+type ResetPasswordResponseObject interface {
+	VisitResetPasswordResponse(w http.ResponseWriter) error
+}
+
+type ResetPassword200JSONResponse MessageEnvelope
+
+func (response ResetPassword200JSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPassword400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ResetPassword400JSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPassword422JSONResponse ErrorEnvelope
+
+func (response ResetPassword422JSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSessionsRequestObject struct {
+}
+
+type ListSessionsResponseObject interface {
+	VisitListSessionsResponse(w http.ResponseWriter) error
+}
+
+type ListSessions200JSONResponse struct {
+	Data    []Session                              `json:"data"`
+	Success ListSessions200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListSessions200JSONResponse) VisitListSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSessions401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListSessions401JSONResponse) VisitListSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAllSessionsRequestObject struct {
+}
+
+type RevokeAllSessionsResponseObject interface {
+	VisitRevokeAllSessionsResponse(w http.ResponseWriter) error
+}
+
+type RevokeAllSessions200JSONResponse struct {
+	Data struct {
+		Revoked int32 `json:"revoked"`
+	} `json:"data"`
+	Message string                                      `json:"message"`
+	Success RevokeAllSessions200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response RevokeAllSessions200JSONResponse) VisitRevokeAllSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAllSessions401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RevokeAllSessions401JSONResponse) VisitRevokeAllSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeSessionRequestObject struct {
+	SessionId openapi_types.UUID `json:"session_id"`
+}
+
+type RevokeSessionResponseObject interface {
+	VisitRevokeSessionResponse(w http.ResponseWriter) error
+}
+
+type RevokeSession200JSONResponse MessageEnvelope
+
+func (response RevokeSession200JSONResponse) VisitRevokeSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeSession401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RevokeSession401JSONResponse) VisitRevokeSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeSession404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RevokeSession404JSONResponse) VisitRevokeSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeSession422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response RevokeSession422JSONResponse) VisitRevokeSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailRequestObject struct {
+	Body *VerifyEmailJSONRequestBody
+}
+
+type VerifyEmailResponseObject interface {
+	VisitVerifyEmailResponse(w http.ResponseWriter) error
+}
+
+type VerifyEmail200JSONResponse MessageEnvelope
+
+func (response VerifyEmail200JSONResponse) VisitVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmail400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response VerifyEmail400JSONResponse) VisitVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmail422JSONResponse ErrorEnvelope
+
+func (response VerifyEmail422JSONResponse) VisitVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetJwks Public signing keys
+	// (GET /.well-known/jwks.json)
+	GetJwks(ctx context.Context, request GetJwksRequestObject) (GetJwksResponseObject, error)
+	// ChangePassword Change the password
+	// (POST /auth/change-password)
+	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
+	// ForgotPassword Request a password reset link
+	// (POST /auth/forgot-password)
+	ForgotPassword(ctx context.Context, request ForgotPasswordRequestObject) (ForgotPasswordResponseObject, error)
+	// Login Log in with email and password
+	// (POST /auth/login)
+	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
+	// Logout Log out of the current session
+	// (POST /auth/logout)
+	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// GetMe Get the current user
+	// (GET /auth/me)
+	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// OauthStart Start the OAuth sign-in
+	// (GET /auth/oauth/{provider})
+	OauthStart(ctx context.Context, request OauthStartRequestObject) (OauthStartResponseObject, error)
+	// OauthCallback Finish the OAuth sign-in
+	// (GET /auth/oauth/{provider}/callback)
+	OauthCallback(ctx context.Context, request OauthCallbackRequestObject) (OauthCallbackResponseObject, error)
+	// Refresh Rotate the refresh token and issue a new access token
+	// (POST /auth/refresh)
+	Refresh(ctx context.Context, request RefreshRequestObject) (RefreshResponseObject, error)
+	// Register Register with email and password
+	// (POST /auth/register)
+	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
+	// ResendVerification Send a new verification email
+	// (POST /auth/resend-verification)
+	ResendVerification(ctx context.Context, request ResendVerificationRequestObject) (ResendVerificationResponseObject, error)
+	// ResetPassword Set a new password with the emailed reset token
+	// (POST /auth/reset-password)
+	ResetPassword(ctx context.Context, request ResetPasswordRequestObject) (ResetPasswordResponseObject, error)
+	// ListSessions List my active sessions
+	// (GET /auth/sessions)
+	ListSessions(ctx context.Context, request ListSessionsRequestObject) (ListSessionsResponseObject, error)
+	// RevokeAllSessions Sign out every other device
+	// (POST /auth/sessions/revoke-all)
+	RevokeAllSessions(ctx context.Context, request RevokeAllSessionsRequestObject) (RevokeAllSessionsResponseObject, error)
+	// RevokeSession Revoke one of my sessions
+	// (DELETE /auth/sessions/{session_id})
+	RevokeSession(ctx context.Context, request RevokeSessionRequestObject) (RevokeSessionResponseObject, error)
+	// VerifyEmail Verify the email address with the emailed token
+	// (POST /auth/verify-email)
+	VerifyEmail(ctx context.Context, request VerifyEmailRequestObject) (VerifyEmailResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -189,17 +2226,535 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// GetJwks operation middleware
+func (sh *strictHandler) GetJwks(w http.ResponseWriter, r *http.Request) {
+	var request GetJwksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetJwks(ctx, request.(GetJwksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetJwks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetJwksResponseObject); ok {
+		if err := validResponse.VisitGetJwksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangePassword operation middleware
+func (sh *strictHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	var request ChangePasswordRequestObject
+
+	var body ChangePasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangePassword(ctx, request.(ChangePasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangePassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangePasswordResponseObject); ok {
+		if err := validResponse.VisitChangePasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgotPassword operation middleware
+func (sh *strictHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var request ForgotPasswordRequestObject
+
+	var body ForgotPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ForgotPassword(ctx, request.(ForgotPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgotPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgotPasswordResponseObject); ok {
+		if err := validResponse.VisitForgotPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Login operation middleware
+func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request) {
+	var request LoginRequestObject
+
+	var body LoginJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Login(ctx, request.(LoginRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Login")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoginResponseObject); ok {
+		if err := validResponse.VisitLoginResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Logout operation middleware
+func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	var request LogoutRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Logout(ctx, request.(LogoutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Logout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LogoutResponseObject); ok {
+		if err := validResponse.VisitLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMe operation middleware
+func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
+	var request GetMeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMe(ctx, request.(GetMeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMeResponseObject); ok {
+		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OauthStart operation middleware
+func (sh *strictHandler) OauthStart(w http.ResponseWriter, r *http.Request, provider Provider, params OauthStartParams) {
+	var request OauthStartRequestObject
+
+	request.Provider = provider
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.OauthStart(ctx, request.(OauthStartRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OauthStart")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OauthStartResponseObject); ok {
+		if err := validResponse.VisitOauthStartResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OauthCallback operation middleware
+func (sh *strictHandler) OauthCallback(w http.ResponseWriter, r *http.Request, provider Provider, params OauthCallbackParams) {
+	var request OauthCallbackRequestObject
+
+	request.Provider = provider
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.OauthCallback(ctx, request.(OauthCallbackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OauthCallback")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OauthCallbackResponseObject); ok {
+		if err := validResponse.VisitOauthCallbackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Refresh operation middleware
+func (sh *strictHandler) Refresh(w http.ResponseWriter, r *http.Request, params RefreshParams) {
+	var request RefreshRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Refresh(ctx, request.(RefreshRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Refresh")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RefreshResponseObject); ok {
+		if err := validResponse.VisitRefreshResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Register operation middleware
+func (sh *strictHandler) Register(w http.ResponseWriter, r *http.Request) {
+	var request RegisterRequestObject
+
+	var body RegisterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Register(ctx, request.(RegisterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Register")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterResponseObject); ok {
+		if err := validResponse.VisitRegisterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResendVerification operation middleware
+func (sh *strictHandler) ResendVerification(w http.ResponseWriter, r *http.Request) {
+	var request ResendVerificationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResendVerification(ctx, request.(ResendVerificationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResendVerification")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResendVerificationResponseObject); ok {
+		if err := validResponse.VisitResendVerificationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetPassword operation middleware
+func (sh *strictHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	var request ResetPasswordRequestObject
+
+	var body ResetPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResetPassword(ctx, request.(ResetPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetPasswordResponseObject); ok {
+		if err := validResponse.VisitResetPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSessions operation middleware
+func (sh *strictHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
+	var request ListSessionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSessions(ctx, request.(ListSessionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSessions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSessionsResponseObject); ok {
+		if err := validResponse.VisitListSessionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeAllSessions operation middleware
+func (sh *strictHandler) RevokeAllSessions(w http.ResponseWriter, r *http.Request) {
+	var request RevokeAllSessionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeAllSessions(ctx, request.(RevokeAllSessionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeAllSessions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeAllSessionsResponseObject); ok {
+		if err := validResponse.VisitRevokeAllSessionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeSession operation middleware
+func (sh *strictHandler) RevokeSession(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
+	var request RevokeSessionRequestObject
+
+	request.SessionId = sessionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeSession(ctx, request.(RevokeSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeSessionResponseObject); ok {
+		if err := validResponse.VisitRevokeSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyEmail operation middleware
+func (sh *strictHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
+	var request VerifyEmailRequestObject
+
+	var body VerifyEmailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyEmail(ctx, request.(VerifyEmailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyEmail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyEmailResponseObject); ok {
+		if err := validResponse.VisitVerifyEmailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"XJFB6xoxEMW/yjDndP9/Le0hN0sVLG0RFXoQDzE72x1ck5DMblkk371kFas9zpuXeb/wrmj9JXhHThLq",
-	"KyayfWQZd7alC03SiUykuOil/TetfLwYQY3ffu1RYU3JRg7C3qHG7W7+6TMYayklEH8mB5xSTzWcRpCW",
-	"oNyCRHFgS2BcDQNFbphq6Lw1XTcWIxn7MFWoME1EqO8EqFDGUOZWJGDOWSG7xhfG/3CWuz0sNmvwzZS+",
-	"Wv/8+mP5AlHBF5MIgpEW3kzgt2EGJ2rZ1dOLfTTU8Bl+G6E/Ziw0HVtyiUoa1+Sk4EfU+P2mb6n5sIk+",
-	"RCYxcUSFzkzwz2JWKCxdkZ+ZFps1Khwophv/rHqv3ovZB3ImMGr8WM2qOSoswKWjrB7FoT68VnY45mNZ",
-	"x3Jx2vaxQ433f2I+5r8DAA==",
+	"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",
+	"VyevvtPk85dV8xV++yIQvH//vwMA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

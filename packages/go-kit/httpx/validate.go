@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -19,6 +20,13 @@ import (
 // field-level errors. Requests that match no operation pass through, so the
 // router answers 404/405. Authentication is checked by authjwt, not here.
 func OpenAPIValidator(spec *openapi3.T) (func(http.Handler) http.Handler, error) {
+	defineFormats.Do(func() {
+		// kin-openapi checks only date and date-time by default; a wrong
+		// email or UUID must be a 422 field error too, not a 400 from the
+		// generated decoder (API.md §1.5).
+		openapi3.DefineStringFormatValidator("email", openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForEmail))
+		openapi3.DefineStringFormatValidator("uuid", openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForUUIDOfRFC9562))
+	})
 	// Servers carry only the path prefix; host matching is not wanted.
 	spec.Servers = openapi3.Servers{{URL: serverPrefix(spec)}}
 	router, err := gorillamux.NewRouter(spec)
@@ -52,6 +60,8 @@ func OpenAPIValidator(spec *openapi3.T) (func(http.Handler) http.Handler, error)
 		})
 	}, nil
 }
+
+var defineFormats sync.Once
 
 func serverPrefix(spec *openapi3.T) string {
 	if len(spec.Servers) > 0 && strings.HasPrefix(spec.Servers[0].URL, "/") {

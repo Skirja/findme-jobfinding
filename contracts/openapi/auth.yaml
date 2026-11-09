@@ -13,7 +13,39 @@ servers:
   - url: /api/v1
 security:
   - bearerAuth: []
-paths: {}
+paths:
+  /auth/register:
+    $ref: ./auth/account.yaml#/paths/register
+  /auth/login:
+    $ref: ./auth/account.yaml#/paths/login
+  /auth/refresh:
+    $ref: ./auth/account.yaml#/paths/refresh
+  /auth/logout:
+    $ref: ./auth/account.yaml#/paths/logout
+  /auth/me:
+    $ref: ./auth/account.yaml#/paths/me
+  /auth/verify-email:
+    $ref: ./auth/email.yaml#/paths/verify
+  /auth/resend-verification:
+    $ref: ./auth/email.yaml#/paths/resend
+  /auth/forgot-password:
+    $ref: ./auth/password.yaml#/paths/forgot
+  /auth/reset-password:
+    $ref: ./auth/password.yaml#/paths/reset
+  /auth/change-password:
+    $ref: ./auth/password.yaml#/paths/change
+  /auth/oauth/{provider}:
+    $ref: ./auth/oauth.yaml#/paths/start
+  /auth/oauth/{provider}/callback:
+    $ref: ./auth/oauth.yaml#/paths/callback
+  /auth/sessions:
+    $ref: ./auth/sessions.yaml#/paths/sessions
+  /auth/sessions/revoke-all:
+    $ref: ./auth/sessions.yaml#/paths/revokeAll
+  /auth/sessions/{session_id}:
+    $ref: ./auth/sessions.yaml#/paths/session
+  /.well-known/jwks.json:
+    $ref: ./auth/jwks.yaml#/paths/jwks
 components:
   securitySchemes:
     bearerAuth:

@@ -21,6 +21,28 @@ type Config struct {
 	// GRPCCallerTokens is a list of caller:token pairs (TDD §4.2).
 	GRPCCallerTokens []string `env:"FINDME_AUTH_GRPC_CALLER_TOKENS"`
 	LogLevel         string   `env:"FINDME_LOG_LEVEL" default:"info"`
+
+	// JWTPrivateKeyPath is the PEM of the current RS256 signing key.
+	JWTPrivateKeyPath string `env:"FINDME_AUTH_JWT_PRIVATE_KEY_PATH" required:"true"`
+	// JWTPreviousKeyPath is the PEM of the previous key during a rotation;
+	// empty otherwise (services/auth/README.md).
+	JWTPreviousKeyPath string `env:"FINDME_AUTH_JWT_PREVIOUS_KEY_PATH"`
+	// WebOrigin is the public origin, used for email links and the OAuth
+	// redirect URIs.
+	WebOrigin string `env:"FINDME_WEB_ORIGIN" required:"true"`
+	// TermsVersion is the version of the terms accepted at registration.
+	TermsVersion string `env:"FINDME_AUTH_TERMS_VERSION" default:"2026-11-07"`
+
+	// ServiceToken authenticates Auth to Notification (ADR-0006).
+	ServiceToken string `env:"FINDME_AUTH_SERVICE_TOKEN" required:"true"`
+	// NotificationGRPCAddr is the Notification gRPC address.
+	NotificationGRPCAddr string `env:"FINDME_NOTIFICATION_GRPC_ADDR" required:"true"`
+
+	// OAuth clients; a provider without a client ID is disabled.
+	GoogleClientID       string `env:"FINDME_AUTH_GOOGLE_CLIENT_ID"`
+	GoogleClientSecret   string `env:"FINDME_AUTH_GOOGLE_CLIENT_SECRET"`
+	LinkedInClientID     string `env:"FINDME_AUTH_LINKEDIN_CLIENT_ID"`
+	LinkedInClientSecret string `env:"FINDME_AUTH_LINKEDIN_CLIENT_SECRET"`
 }
 
 // Load reads and validates the configuration.

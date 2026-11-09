@@ -3,7 +3,7 @@
 	"extends": ["//"],
 	"tasks": {
 		"build": {
-			"env": ["FINDME_WEB_ORIGIN"]
+			"env": ["FINDME_WEB_ORIGIN", "VITE_FINDME_OAUTH_PROVIDERS"]
 		}
 	}
 }

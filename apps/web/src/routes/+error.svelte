@@ -8,7 +8,13 @@
 </script>
 
 <svelte:head>
-	<title>{page.status} | FINDME</title>
+	<title>
+		{page.status === 403
+			? m.state_forbidden_title()
+			: page.status === 404
+				? m.state_not_found_title()
+				: m.state_error_title()} | FINDME
+	</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 

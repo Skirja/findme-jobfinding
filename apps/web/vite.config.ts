@@ -24,6 +24,8 @@ function webOrigin(mode: string, command: string): string {
 }
 
 export default defineConfig(({ mode, command }) => ({
+	// VITE_* variables (for example VITE_FINDME_OAUTH_PROVIDERS) come from the repository-root .env.
+	envDir: '../..',
 	plugins: [
 		tailwindcss(),
 		sveltekit({
@@ -47,6 +49,9 @@ export default defineConfig(({ mode, command }) => ({
 		})
 	],
 	server: {
+		// IPv4 loopback: Node resolves `localhost` to ::1 on some hosts, which Traefik in Docker
+		// (host.docker.internal) cannot reach.
+		host: '127.0.0.1',
 		// Same-origin in dev: forward everything the gateway owns to Traefik (TDD §7.4).
 		proxy: {
 			'/api': GATEWAY,

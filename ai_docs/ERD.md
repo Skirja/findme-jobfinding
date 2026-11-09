@@ -259,6 +259,9 @@ erDiagram
         boolean email_verified
         timestamptz email_verified_at
         timestamptz age_confirmed_at
+        varchar terms_version
+        timestamptz terms_accepted_at
+        varchar consent_ip
         timestamptz last_login_at
         timestamptz created_at
         timestamptz updated_at
@@ -323,13 +326,16 @@ erDiagram
 | `status` | VARCHAR(20) | NOT NULL DEFAULT 'active', CHECK IN ('active','suspended','banned') | Account status |
 | `email_verified` | BOOLEAN | NOT NULL DEFAULT false | Email verified |
 | `email_verified_at` | TIMESTAMPTZ | NULL | Verification time |
-| `age_confirmed_at` | TIMESTAMPTZ | NOT NULL | Time the user confirmed being at least 17 years old (date of birth or age confirmation at registration, including first OAuth sign-up) |
+| `age_confirmed_at` | TIMESTAMPTZ | NOT NULL | Time the user confirmed being at least 17 years old (age confirmation at registration, including first OAuth sign-up) |
+| `terms_version` | VARCHAR(20) | NOT NULL | Version of the terms accepted at registration (LEG-04); `bootstrap` for admin accounts |
+| `terms_accepted_at` | TIMESTAMPTZ | NOT NULL | Time the terms were accepted (LEG-04) |
+| `consent_ip` | VARCHAR(45) | NULL | Client IP of the registration (LEG-04) |
 | `last_login_at` | TIMESTAMPTZ | NULL | Last successful login |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 | `deleted_at` | TIMESTAMPTZ | NULL | Soft delete (start of the erasure grace period) |
 
-**Indexes**: `idx_users_email` UNIQUE (`email`).
+**Indexes**: `idx_users_email` UNIQUE (`email`). Auth lower-cases emails before storing them (Go `strings.ToLower`); there is no SQL `lower()` check, because its Unicode mapping depends on the database collation.
 
 ### 4.2 `auth.sessions`
 
@@ -338,7 +344,7 @@ erDiagram
 | `id` | UUID | PK, DEFAULT uuidv7() | Session ID |
 | `user_id` | UUID | NOT NULL, FK → `auth.users.id` | Session owner |
 | `refresh_token_hash` | VARCHAR(255) | NOT NULL, UNIQUE | Hash of the refresh token; the plaintext is never stored |
-| `token_family_id` | UUID | NOT NULL | Rotation family; reuse of a rotated token revokes the whole family |
+| `token_family_id` | UUID | NOT NULL | Rotation family and session ID (the JWT `sid`); reuse of a rotated token revokes the whole family |
 | `rotated_at` | TIMESTAMPTZ | NULL | Time this token was rotated (superseded) |
 | `ip_address` | VARCHAR(45) | NULL | Client IP at issue time (IPv4 or IPv6) |
 | `user_agent` | TEXT | NULL | Client user agent |

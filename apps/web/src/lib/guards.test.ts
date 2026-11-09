@@ -1,7 +1,16 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { describe, expect, it } from 'vitest';
 import { loginHref, requireRoleFor } from './guards';
-import { Session, anonymousGateway, type AuthGateway, type SessionUser } from './session.svelte';
+import { Session, type AuthGateway, type SessionUser } from './session.svelte';
+
+/** A gateway with no session: refresh always answers 401. */
+const anonymous: AuthGateway = {
+	refresh: async () => null,
+	me: async () => {
+		throw new Error('no session');
+	},
+	logout: async () => undefined
+};
 
 function sessionAs(role: SessionUser['role']): Session {
 	const gateway: AuthGateway = {
@@ -38,7 +47,7 @@ describe('area guards', () => {
 
 	it('redirects anonymous visitors to login with next, keeping the locale', async () => {
 		const url = new URL('http://x.test/en/campus?tab=students');
-		const result = await outcome(requireRoleFor(new Session(anonymousGateway), url, ['campus']));
+		const result = await outcome(requireRoleFor(new Session(anonymous), url, ['campus']));
 		expect(isRedirect(result)).toBe(true);
 		expect(isRedirect(result) && result.status).toBe(307);
 		expect(isRedirect(result) && result.location).toBe(loginHref(url));

@@ -225,7 +225,7 @@ The REST API is served under `/api/v1`. A breaking change requires a new version
 | Public REST | None; the OpenAPI operation declares `security: []` | Anonymous rate limit per source IP |
 | Optional-auth REST | Bearer access JWT if present, otherwise anonymous | Response is filtered by the caller's audience (for example campus-only jobs) |
 | Protected REST | `Authorization: Bearer <access JWT>` (RS256) | Owning service verifies signature and claims locally using Auth's JWKS |
-| Token refresh | Opaque `refresh_token` in an HttpOnly, Secure, SameSite=Strict cookie | Auth verifies the stored hash, session, and reuse; the token is never accepted from a JSON body or local storage |
+| Token refresh | Opaque refresh token in the `__Host-findme_rt` cookie (`HttpOnly; Secure; SameSite=Strict; Path=/`, ADR-0009) | Auth verifies the stored hash, session, and reuse; the token is never accepted from a JSON body or local storage |
 | Xendit webhook | Provider-native `x-callback-token` and `webhook-id` headers; no Bearer | Payment compares the token in constant time before parsing or mutating anything; replay policy by ID + payload hash |
 | WebSocket | One-time ticket (30 s TTL) bound to user, session, and origin | Atomic consume at handshake; every frame is authorized against the live session and target resource |
 | gRPC | Allowed calling service + actor/resource context carried in the request | Provider rejects callers and contexts outside its allowlist (see section 13) |
@@ -239,8 +239,8 @@ Content-Type: application/json
 
 ### 2.2 Tokens
 
-- Access token: RS256 JWT, 15-minute lifetime, `iss=findme-auth`, `aud=findme-api`, required claims `sub`, `sid`, `role`, `iat`, `nbf`, `exp`. Sent as `Authorization: Bearer <token>`.
-- Refresh token: opaque random value, 7-day lifetime, delivered only as an `HttpOnly; Secure; SameSite=Strict` cookie. The server stores only its hash and rotates it on every refresh. Reuse of a consumed token revokes the whole token family.
+- Access token: RS256 JWT, 15-minute lifetime, `iss=findme-auth`, `aud=findme-api`, required claims `sub`, `sid`, `role`, `jti`, `iat`, `nbf`, `exp` (ADR-0009). `sid` is the session ID; it stays the same across refresh-token rotations. Sent as `Authorization: Bearer <token>`.
+- Refresh token: opaque 256-bit random value, 7-day lifetime, delivered only as the `__Host-findme_rt` cookie (`HttpOnly; Secure; SameSite=Strict; Path=/`). The server stores only its hash and rotates it on every refresh. Reuse of a consumed token revokes the whole token family.
 - Verification: every service verifies access tokens locally (shared `packages/go-kit` JWT verifier) with keys from `GET /.well-known/jwks.json` (absolute), selected by `kid`. Only RS256 is accepted; issuer, audience, expiry, and not-before are checked. There is no per-request call to the Auth Service.
 
 ### 2.3 Roles
@@ -258,10 +258,11 @@ Content-Type: application/json
 |---|---|---|
 | Authenticated default | 100 requests/minute | User (`sub`) |
 | Anonymous default | per source IP | Source IP |
-| `POST /auth/login`, `POST /auth/register` | 10 requests/minute | Source IP |
+| `POST /auth/login`, `POST /auth/register`, `POST /auth/forgot-password` | 10 requests/minute each | Source IP (enforced by Auth, Redis) |
+| `POST /auth/resend-verification`, `POST /auth/change-password` | 10 requests/minute each | User (`sub`) |
 | `POST /jobs/{job_id}/apply`, `POST /jobs/{job_id}/quick-apply` | 10 requests/minute | User (`sub`) |
 
-Anonymous and per-IP limits are enforced by Traefik rate-limit middleware. Per-user limits are enforced in the owning service with Redis-backed counters keyed by the verified `sub`, because the gateway does not verify JWTs. Every rejection is HTTP `429`. A service-level rejection always carries `Retry-After` in seconds and the JSON envelope with `RATE_LIMITED`; a Traefik per-IP (coarse) rejection is not guaranteed to carry either `Retry-After` or the envelope. Clients must rely on the status code and back off when `Retry-After` is absent.
+Anonymous and per-IP limits are enforced by Traefik rate-limit middleware, except the Auth credential endpoints above, which Auth limits itself (TDD §5.3). Service-level limits are declared in the OpenAPI contract with the operation extension `x-rate-limit: {per: ip|user, limit, window}`; every operation has its own counter. Per-user limits are enforced in the owning service with Redis-backed counters keyed by the verified `sub`, because the gateway does not verify JWTs. Every rejection is HTTP `429`. A service-level rejection always carries `Retry-After` in seconds and the JSON envelope with `RATE_LIMITED`; a Traefik per-IP (coarse) rejection is not guaranteed to carry either `Retry-After` or the envelope. Clients must rely on the status code and back off when `Retry-After` is absent.
 
 ---
 
@@ -287,6 +288,9 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | GET | `/auth/oauth/linkedin/callback` | Auth | Public (state + binding cookie) | |
 | POST | `/auth/change-password` | Auth | Bearer | |
 | GET | `/auth/me` | Auth | Bearer | |
+| GET | `/auth/sessions` | Auth | Bearer | FR-119 |
+| DELETE | `/auth/sessions/{session_id}` | Auth | Bearer | FR-119 |
+| POST | `/auth/sessions/revoke-all` | Auth | Bearer | FR-120 |
 | GET | `/.well-known/jwks.json` (absolute) | Auth | Public | |
 | GET | `/users/profile` | User | Bearer (seeker, employer, campus) | |
 | PATCH | `/users/profile` | User | Bearer (seeker, employer, campus) | |
@@ -442,7 +446,7 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | GET | `/notifications/preferences` | Notification | Bearer | |
 | PATCH | `/notifications/preferences` | Notification | Bearer | |
 
-Totals: Auth 15, User 34, Job 47, Chat 10, Payment 11, AI 12, Admin 33, Notification 6; 168 operations.
+Totals: Auth 18, User 34, Job 47, Chat 10, Payment 11, AI 12, Admin 33, Notification 6; 171 operations.
 
 ---
 
@@ -461,7 +465,9 @@ Request:
   "email": "user@example.com",
   "password": "SecurePass123!",
   "role": "seeker",
-  "full_name": "Budi Santoso"
+  "full_name": "Budi Santoso",
+  "age_confirmed": true,
+  "terms_accepted": true
 }
 ```
 
@@ -483,9 +489,11 @@ Response `201`:
 }
 ```
 
-`Set-Cookie: refresh_token=random-string-here; HttpOnly; Secure; SameSite=Strict; Max-Age=604800`
+`Set-Cookie: __Host-findme_rt=<opaque>; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict`
 
-Errors: `409 EMAIL_ALREADY_EXISTS`, `422 PASSWORD_TOO_WEAK`, `422 VALIDATION_FAILED`.
+`age_confirmed` (17 or older, SRS C18) and `terms_accepted` (LEG-01) must be `true`. Auth records the confirmation time, the client IP and the terms version (LEG-04). The verification link is valid for 24 hours and works once.
+
+Errors: `409 EMAIL_ALREADY_EXISTS`, `422 PASSWORD_TOO_WEAK`, `422 VALIDATION_FAILED` (including `role: admin`, a missing age confirmation or refused terms), `429 RATE_LIMITED`.
 
 ### 4.2 Login
 
@@ -519,11 +527,15 @@ Response `200` (plus a new refresh cookie):
 }
 ```
 
+Users whose email is not verified yet may log in (owner decision 2026-11-09).
+
+Errors: `401 INVALID_CREDENTIALS` (wrong email or password, same answer for both), `403 ACCOUNT_UNAVAILABLE` (suspended, banned or deleted), `429 RATE_LIMITED`.
+
 ### 4.3 Refresh token
 
-`POST /auth/refresh` (Cookie: `refresh_token=...`)
+`POST /auth/refresh` (Cookie: `__Host-findme_rt=...`)
 
-In one transaction Auth locks the active token row, marks it consumed, and creates the successor hash in the same family. A `200` response always carries the replacement cookie. Presenting an already-consumed ancestor returns `401`, clears the cookie, and atomically revokes the whole session family.
+In one transaction Auth locks the active token row, marks it consumed (`rotated_at`), and inserts the successor in the same family; the family ID is the session ID (`sid`). A `200` response always carries the replacement cookie. Presenting an already-consumed ancestor returns `401`, clears the cookie, and atomically revokes the whole session family.
 
 Response `200`:
 
@@ -535,6 +547,10 @@ Response `200`:
   }
 }
 ```
+
+Errors (the cookie is cleared): `401 UNAUTHORIZED` (missing, unknown, expired, revoked or replayed token), `403 ACCOUNT_UNAVAILABLE`.
+
+Concurrent refresh (owner-approved fix, 2026-11-09): a token presented again less than 10 s after its rotation is a race between tabs of the same browser, not a replay. Auth answers `409 REFRESH_IN_PROGRESS`, revokes nothing and leaves the cookie as it is; the SPA retries shortly with the successor cookie the winning tab received. After 10 s a replay revokes the family as above.
 
 ### 4.4 Logout
 
@@ -551,7 +567,7 @@ Response `200`:
 }
 ```
 
-`Set-Cookie: refresh_token=; HttpOnly; Max-Age=0`
+`Set-Cookie: __Host-findme_rt=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`
 
 ### 4.5 Verify email
 
@@ -562,6 +578,10 @@ Response `200`:
   "token": "verification-token-from-email"
 }
 ```
+
+An unknown, expired (24 hours) or used token is `422 TOKEN_INVALID`.
+
+Transactional emails are sent after the response and retried up to 3 times (the idempotency key makes a retry safe). Their language and their links follow the request's `Accept-Language` (`id` or `en`); English links point to `/en/verify-email` and `/en/reset-password`.
 
 Response `200`:
 
@@ -574,7 +594,9 @@ Response `200`:
 
 ### 4.6 Resend verification email
 
-`POST /auth/resend-verification` (Bearer)
+`POST /auth/resend-verification` (Bearer, 10/min per user)
+
+Invalidates the earlier links. For an already verified account it sends nothing and still answers `200`.
 
 Response `200`:
 
@@ -615,6 +637,8 @@ When the account exists, Auth sends the reset link through Notification `SendTra
 }
 ```
 
+The reset link is valid for 30 minutes and works once. The email is sent after the response, so the answer time does not reveal whether the account exists. A password over 72 bytes in UTF-8 is `422 VALIDATION_FAILED` (`password` / `too_long`). A successful reset invalidates the user's other reset links and revokes every session of the user (`findme.auth.session_revoked.v1`, reason `password_changed`). Errors: `422 TOKEN_INVALID`, `422 PASSWORD_TOO_WEAK`. A weak password leaves the token unused.
+
 Response `200`:
 
 ```json
@@ -626,7 +650,7 @@ Response `200`:
 
 ### 4.9 OAuth start (Google, LinkedIn)
 
-`GET /auth/oauth/{provider}?role=seeker|employer|campus&next=/path` (Public), `{provider}` = `google` or `linkedin`
+`GET /auth/oauth/{provider}?role=seeker|employer|campus&next=/path&age_confirmed=true` (Public), `{provider}` = `google` or `linkedin`
 
 The browser navigates to this URL (top-level navigation, not `fetch`).
 
@@ -634,6 +658,7 @@ The browser navigates to this URL (top-level navigation, not `fetch`).
 |---|---|---|
 | `role` | no | Role for a first-time account: `seeker`, `employer`, or `campus` (default `seeker`). Ignored for an existing account. `admin` is never accepted |
 | `next` | no | Same-origin relative path to return to after sign-in (must start with a single `/`); anything else is replaced by `/` |
+| `age_confirmed` | no | `true` when the user confirmed being 17 or older and accepted the terms (SRS C18, LEG-01). Required only when the sign-in creates a new account |
 
 Auth creates a cryptographically random, single-use `state` stored in Redis for 300 s together with `role`, `next`, and the hash of a browser-binding value, and sets the binding cookie:
 
@@ -641,7 +666,7 @@ Auth creates a cryptographically random, single-use `state` stored in Redis for 
 
 `SameSite=Lax` is required because the provider returns to the callback through a cross-site top-level `GET` navigation.
 
-Response `302`: `Location: https://accounts.google.com/o/oauth2/auth?...&state=<state>` (LinkedIn equivalent). An invalid `role` returns `302` to `/login?error=oauth_invalid_request`.
+Response `302`: `Location: https://accounts.google.com/o/oauth2/auth?...&state=<state>` (LinkedIn equivalent). An invalid `role`, an unknown provider or a provider that is not configured returns `302` to `/login?error=oauth_invalid_request` (`{provider}` is a plain string in the contract, so the service, not schema validation, answers). Redirects to the web keep the locale: when `next` is under `/en`, or no `next` is known and the browser prefers English, they go to `/en/login` and `/en/oauth/callback`. The state also stores the PKCE (S256) verifier.
 
 ### 4.10 OAuth callback (Google, LinkedIn)
 
@@ -650,7 +675,7 @@ Response `302`: `Location: https://accounts.google.com/o/oauth2/auth?...&state=<
 1. Auth validates that `state` exists in Redis, is unexpired and unused, and matches the `__Host-findme_oauth` cookie; the state is consumed and the binding cookie is cleared in every outcome.
 2. Auth exchanges the authorization code with the provider.
 3. Auth finds the user by provider identity or verified email, or creates one. A first-time user gets the role stored with the state (default `seeker`) and `findme.user.registered.v1` is published.
-4. Auth creates a session and sets the refresh cookie (`refresh_token`, `HttpOnly; Secure; SameSite=Strict`, as in 4.1).
+4. Auth creates a session and sets the refresh cookie (`__Host-findme_rt`, as in 4.1). A provider email that is not verified never links to an existing account; a new account with such an email gets the verification email (4.5).
 5. Response `302`: `Location: /oauth/callback?next=<next>` (web route).
 
 The callback never returns a JSON body or an access token. The SPA route `/oauth/callback` calls `POST /auth/refresh` (4.3) to obtain the access token and then navigates to `next`.
@@ -664,6 +689,7 @@ Errors return `302` to `Location: /login?error=<code>`:
 | `oauth_denied` | The user cancelled consent at the provider |
 | `oauth_provider_error` | Code exchange or profile fetch failed |
 | `account_unavailable` | Account is suspended, banned, or deleted |
+| `age_confirmation_required` | The sign-in would create an account but `age_confirmed=true` was not sent on start |
 
 ### 4.11 Change password
 
@@ -675,6 +701,8 @@ Errors return `302` to `Location: /login?error=<code>`:
   "new_password": "NewPass123!"
 }
 ```
+
+Response `200` `{ "success": true, "message": "Password changed successfully" }`. Every other session of the user is revoked (reason `password_changed`) and pending reset links are invalidated; the calling session stays signed in. A weak or too long new password is reported on the field `new_password`. A wrong current password (or an OAuth-only account) is `422 VALIDATION_FAILED` with the field error `current_password` / `incorrect`. Also `422 PASSWORD_TOO_WEAK`, `429 RATE_LIMITED` (10/min per user).
 
 ### 4.12 Get current user
 
@@ -700,7 +728,15 @@ Response `200`:
 
 `GET /.well-known/jwks.json` (Public; absolute path on the origin, routed to Auth)
 
-RSA public key set used by every service to verify access tokens locally. Verifiers select the key by `kid`, accept only RS256, and validate issuer, audience, expiry, not-before, and any locally available session/account state. This endpoint does not validate tokens itself. Response is a standard JWK Set (`{ "keys": [ ... ] }`), not the envelope.
+RSA public key set used by every service to verify access tokens locally. Verifiers select the key by `kid`, accept only RS256, and validate issuer, audience, expiry, not-before, and any locally available session/account state. This endpoint does not validate tokens itself. Response is a standard JWK Set (`{ "keys": [ ... ] }`), not the envelope, with `Cache-Control: public, max-age=300`. The `kid` is the RFC 7638 thumbprint of the key. During a key rotation the previous key stays listed (services/auth/README.md).
+
+### 4.14 Sessions (multi-device)
+
+Owner decision 2026-11-09 (FR-119, FR-120). A session is one sign-in; its ID is the `sid` claim.
+
+- `GET /auth/sessions` (Bearer): the caller's active sessions, newest sign-in first. Each item: `id`, `current` (the session of the calling token), `ip_address`, `user_agent`, `created_at` (sign-in), `last_used_at` (latest refresh), `expires_at`.
+- `DELETE /auth/sessions/{session_id}` (Bearer): revokes one of the caller's sessions, sets its `auth:revoked_sid:<sid>` marker and publishes `findme.auth.session_revoked.v1` (reason `logout`). Another user's session, or one already revoked or expired, is `404`.
+- `POST /auth/sessions/revoke-all` (Bearer): revokes every other session of the caller (the current one stays), sets the markers and publishes one event per session (reason `revoke_all`). Response `200` with `data.revoked` (count).
 
 ---
 
@@ -2851,7 +2887,7 @@ Payload columns summarize the `data` fields; the JSON Schema is authoritative.
 |---|---|---|---|---|---|
 | `findme.user.registered.v1` | Auth | User (create profile), Notification (delivery-contact projection, welcome email) | New account (email or OAuth) | `user_id`, `email`, `full_name`, `role` | |
 | `findme.user.deleted.v1` | Auth | User, Job, Chat, AI, Notification, Payment (anonymize or erase per retention policy) | Account deleted (`DeleteUser`) | `user_id`, `role`, `deleted_by` (`admin` or `self`), `deleted_at` | FR-707 |
-| `findme.auth.session_revoked.v1` | Auth | Chat (close WebSocket connections of that `sid`) | Logout, revoke-all, suspension, or ban | `user_id`, `sid` (one event per revoked session), `reason` (`logout`, `revoke_all`, `suspended`, `banned`), `revoked_at` | |
+| `findme.auth.session_revoked.v1` | Auth | Chat (close WebSocket connections of that `sid`) | Logout, revoke-all, suspension, or ban | `user_id`, `sid` (one event per revoked session), `reason` (`logout`, `revoke_all`, `refresh_reuse`, `password_changed`, `suspended`, `banned`), `revoked_at` | |
 | `findme.user.skill_profile_updated.v1` | User | Job (applicant projection) | User skills or verification changed | `user_id`, `profile_version`, skill IDs, verified skill IDs | |
 | `findme.job.posted.v1` | Job | AI (recommendation refresh), Job alert matcher (internal) | Job published | `job_id`, `organization_id`, `visibility`, `posted_at` | |
 | `findme.job.alert_triggered.v1` | Job | Notification | Saved search matched per its frequency | `saved_search_id`, `user_id`, matching `job_ids`, `alert_frequency` | |
@@ -2876,10 +2912,13 @@ These 15 subjects are the complete catalog; no other events are published.
 | 400 | `INVALID_REQUEST` | Malformed JSON, query encoding, or request syntax |
 | 401 | `UNAUTHORIZED` | Missing or invalid credentials |
 | 401 | `TOKEN_EXPIRED` | Access token expired |
+| 401 | `INVALID_CREDENTIALS` | Wrong email or password at login |
 | 403 | `FORBIDDEN` | No access to the resource |
 | 403 | `ROLE_NOT_ALLOWED` | Role not allowed for this operation |
+| 403 | `ACCOUNT_UNAVAILABLE` | Account is suspended, banned or deleted |
 | 404 | `NOT_FOUND` | Resource not found or not visible to the caller |
 | 409 | `EMAIL_ALREADY_EXISTS` | Email already registered |
+| 409 | `REFRESH_IN_PROGRESS` | Refresh token rotated by a concurrent refresh less than 10 s ago; retry |
 | 409 | `ALREADY_APPLIED` | Already applied to this job |
 | 409 | `DUPLICATE_RESOURCE` | Resource already exists |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | Same `Idempotency-Key` sent with a different request body (same key and same body replays the original response) |
@@ -2887,6 +2926,7 @@ These 15 subjects are the complete catalog; no other events are published.
 | 422 | `VALIDATION_FAILED` | Well-formed request failed semantic validation |
 | 422 | `INVALID_FILE` | Invalid file type, content, or size |
 | 422 | `PASSWORD_TOO_WEAK` | Password does not meet policy |
+| 422 | `TOKEN_INVALID` | Email verification or password reset token is unknown, expired or already used |
 | 429 | `RATE_LIMITED` | Too many requests (service-level limiter, always with `Retry-After`; a Traefik per-IP 429 may carry neither the envelope nor `Retry-After`) |
 | 429 | `APPLICATION_LIMIT_REACHED` | Apply limit reached |
 | 500 | `INTERNAL_ERROR` | Internal server error |

@@ -40,3 +40,6 @@ coverage.*
 !.env.example
 *.pem
 *.key
+
+# Dev signing keys (scripts/gen-jwt-key.mjs)
+secrets/

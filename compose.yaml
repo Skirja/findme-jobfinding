@@ -193,6 +193,18 @@ services:
       FINDME_NATS_URL: nats://nats:4222
       FINDME_NATS_AUTH_PASSWORD: ${FINDME_NATS_AUTH_PASSWORD:-nats_auth_dev}
       FINDME_AUTH_GRPC_CALLER_TOKENS: ${FINDME_AUTH_GRPC_CALLER_TOKENS:-admin:dev-admin-service-token}
+      FINDME_AUTH_JWT_PRIVATE_KEY_PATH: /run/secrets/findme/jwt-private.pem
+      FINDME_AUTH_JWT_PREVIOUS_KEY_PATH: ${FINDME_AUTH_JWT_PREVIOUS_KEY_PATH:+/run/secrets/findme/jwt-previous.pem}
+      FINDME_AUTH_TERMS_VERSION: ${FINDME_AUTH_TERMS_VERSION:-2026-11-07}
+      FINDME_AUTH_GOOGLE_CLIENT_ID: ${FINDME_AUTH_GOOGLE_CLIENT_ID:-}
+      FINDME_AUTH_GOOGLE_CLIENT_SECRET: ${FINDME_AUTH_GOOGLE_CLIENT_SECRET:-}
+      FINDME_AUTH_LINKEDIN_CLIENT_ID: ${FINDME_AUTH_LINKEDIN_CLIENT_ID:-}
+      FINDME_AUTH_LINKEDIN_CLIENT_SECRET: ${FINDME_AUTH_LINKEDIN_CLIENT_SECRET:-}
+      FINDME_WEB_ORIGIN: ${FINDME_WEB_ORIGIN:-http://localhost:8080}
+      FINDME_NOTIFICATION_GRPC_ADDR: notification:9008
+    volumes:
+      # Dev signing keys from `pnpm keys:dev` (gitignored).
+      - ./secrets:/run/secrets/findme:ro
     ports: ["8001:8001"]
     expose: ["9001"]
     depends_on:
@@ -555,6 +567,9 @@ services:
       FINDME_NATS_URL: nats://nats:4222
       FINDME_NATS_NOTIFICATION_PASSWORD: ${FINDME_NATS_NOTIFICATION_PASSWORD:-nats_notification_dev}
       FINDME_NOTIFICATION_GRPC_CALLER_TOKENS: ${FINDME_NOTIFICATION_GRPC_CALLER_TOKENS:-auth:dev-auth-service-token,job:dev-job-service-token}
+      FINDME_NOTIFICATION_SMTP_HOST: mailpit
+      FINDME_NOTIFICATION_SMTP_PORT: "1025"
+      FINDME_NOTIFICATION_EMAIL_FROM: ${FINDME_NOTIFICATION_EMAIL_FROM:-FINDME <no-reply@findme.local>}
     ports: ["8008:8008"]
     expose: ["9008"]
     depends_on:
@@ -585,6 +600,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         FINDME_WEB_ORIGIN: ${FINDME_WEB_ORIGIN:-http://localhost:8080}
+        VITE_FINDME_OAUTH_PROVIDERS: ${VITE_FINDME_OAUTH_PROVIDERS:-}
     profiles: [web, all]
     # Reached through Traefik (:8080) like in production; no host port of its own.
     expose: ["8080"]

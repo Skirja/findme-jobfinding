@@ -67,7 +67,7 @@ func TestRun(t *testing.T) {
 			NATS:     &NATSSpec{URL: natsURL, Stream: &stream, Consumes: true},
 			GRPC:     &GRPCSpec{Port: grpcPort},
 			OpenAPI:  func() (*openapi3.T, error) { return &openapi3.T{OpenAPI: "3.1.0", Paths: openapi3.NewPaths()}, nil },
-			MountAPI: func(chi.Router) {},
+			MountAPI: func(chi.Router, *Deps) error { return nil },
 			Events:   func(*pgxpool.Pool) EventStore { return emptyStore{} },
 			Setup: func(_ context.Context, d *Deps) error {
 				setupCalled = d.Pool != nil && d.JS != nil && d.GRPC != nil && d.Group != nil

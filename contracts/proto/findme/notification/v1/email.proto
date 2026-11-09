@@ -1,0 +1,44 @@
+// Notification gRPC API (API.md §13.2, TDD §4.2). Callers: Auth and Job.
+// One-time links (email verification, password reset, member invites) are sent
+// only through this RPC and never travel through NATS.
+edition = "2024";
+
+package findme.notification.v1;
+
+// EmailService sends transactional emails (FR-103, FR-111, FR-226).
+service EmailService {
+  // SendTransactionalEmail renders a template and sends it. A repeated
+  // idempotency_key returns the first message_id without sending again.
+  rpc SendTransactionalEmail(SendTransactionalEmailRequest) returns (SendTransactionalEmailResponse);
+}
+
+// Template names a transactional email template.
+enum Template {
+  TEMPLATE_UNSPECIFIED = 0;
+  // Email verification link; variables: link, name.
+  TEMPLATE_VERIFY_EMAIL = 1;
+  // Password reset link; variables: link, name.
+  TEMPLATE_RESET_PASSWORD = 2;
+  // Organization member invitation (S3); variables: link, organization_name, inviter_name.
+  TEMPLATE_MEMBER_INVITE = 3;
+}
+
+message SendTransactionalEmailRequest {
+  Template template = 1;
+  // Delivery address. Token emails always carry it, so they never depend on
+  // the recipient_contacts projection (ERD §11.2).
+  string email = 2;
+  // Recipient account, when one exists; used only for the delivery log.
+  string user_id = 3;
+  // Template variables, including the one-time link.
+  map<string, string> variables = 4;
+  // Locale of the email: id (default) or en.
+  string locale = 5;
+  // Unique per logical email; required.
+  string idempotency_key = 6;
+}
+
+message SendTransactionalEmailResponse {
+  // Accepted message ID.
+  string message_id = 1;
+}

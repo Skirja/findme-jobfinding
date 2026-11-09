@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { browser } from '$app/env';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { Path } from '$app/types';
@@ -18,9 +19,9 @@
 	];
 
 	const current = getLocale();
-	// Pathname only: prerendered pages cannot read the query string. A click goes through
-	// setLocale(), which keeps the full current URL.
-	const basePath = $derived(deLocalizeHref(page.url.pathname));
+	// Prerendered pages cannot read the query string, so it is added only in the browser.
+	// It matters on SPA pages such as /reset-password?token=…, where the link must keep it.
+	const basePath = $derived(deLocalizeHref(page.url.pathname) + (browser ? page.url.search : ''));
 
 	function choose(event: MouseEvent, locale: Locale) {
 		if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;

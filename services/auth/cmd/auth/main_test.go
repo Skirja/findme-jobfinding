@@ -8,16 +8,20 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/go-chi/chi/v5"
 
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
+	"github.com/Skirja/findme-jobfinding/services/auth/internal/config"
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/transport/http/gen"
 )
 
 func handler(t *testing.T, checks ...httpx.Check) http.Handler {
 	t.Helper()
-	h, err := service.NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), gen.GetSpec, checks, mountAPI)
+	h, err := service.NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), gen.GetSpec, checks, func(chi.Router) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +65,24 @@ func TestUnknownAPIPathUsesEnvelope(t *testing.T) {
 	var e httpx.ErrorEnvelope
 	if err := json.Unmarshal(rec.Body.Bytes(), &e); err != nil || rec.Code != http.StatusNotFound || e.Success || e.Error.Code != httpx.CodeNotFound {
 		t.Fatalf("got %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAdminCommandUsage(t *testing.T) {
+	for _, args := range [][]string{nil, {"delete"}, {"create"}, {"create", "--email"}} {
+		if err := runAdmin(t.Context(), args, strings.NewReader("pw"), io.Discard); !errors.Is(err, errAdminUsage) {
+			t.Fatalf("%v: err = %v", args, err)
+		}
+	}
+}
+
+func TestProvidersNeedAClientID(t *testing.T) {
+	if p := providers(config.Config{WebOrigin: "https://findme.test"}); len(p) != 0 {
+		t.Fatalf("providers without client IDs must be disabled: %v", p)
+	}
+	p := providers(config.Config{WebOrigin: "https://findme.test/", GoogleClientID: "g", LinkedInClientID: "l"})
+	if len(p) != 2 {
+		t.Fatalf("providers = %v", p)
 	}
 }
 

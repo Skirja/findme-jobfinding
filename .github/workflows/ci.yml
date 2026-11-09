@@ -146,6 +146,8 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium
         run: pnpm --filter @findme/e2e exec playwright install --with-deps chromium
+      - name: Dev JWT signing key
+        run: node scripts/gen-jwt-key.mjs --if-missing
       - name: Start stack
         run: docker compose --profile all up -d --build --wait
         env:

@@ -75,8 +75,10 @@ type Spec struct {
 	// OpenAPI returns the service's embedded spec (gen.GetSpec).
 	OpenAPI func() (*openapi3.T, error)
 	// MountAPI registers the generated strict handler on the validated
-	// /api router (gen.HandlerWithOptions with BaseURL "/api/v1").
-	MountAPI func(api chi.Router)
+	// /api router (gen.HandlerWithOptions with BaseURL "/api/v1"). It gets
+	// the shared adapters, so handlers can be built over the pool, Redis and
+	// NATS; Deps.GRPC is already created and Deps.Group may run components.
+	MountAPI func(api chi.Router, d *Deps) error
 	// Events builds the service's EventStore over the pool.
 	Events func(pool *pgxpool.Pool) EventStore
 	// Setup is the hook for slices: register gRPC services, start
@@ -84,7 +86,7 @@ type Spec struct {
 	Setup func(ctx context.Context, d *Deps) error
 }
 
-// Deps are the shared adapters handed to Spec.Setup.
+// Deps are the shared adapters handed to Spec.MountAPI and Spec.Setup.
 type Deps struct {
 	Logger *slog.Logger
 	Pool   *pgxpool.Pool
@@ -147,15 +149,8 @@ func Run(ctx context.Context, spec Spec) error {
 		}
 	}
 
-	handler, err := NewHTTPHandler(logger, spec.OpenAPI, checks, spec.MountAPI)
-	if err != nil {
-		return err
-	}
-
 	g := NewGroup(ctx)
 	d.Group = g
-	g.Go(HTTP(spec.HTTPPort, handler, logger))
-
 	if spec.GRPC != nil {
 		d.GRPC = grpcx.NewServer(grpcx.ServerConfig{
 			CallerTokens: spec.GRPC.CallerTokens,
@@ -165,6 +160,19 @@ func Run(ctx context.Context, spec Spec) error {
 		})
 		healthpb.RegisterHealthServer(d.GRPC, health.NewServer())
 	}
+
+	var mountErr error
+	handler, err := NewHTTPHandler(logger, spec.OpenAPI, checks, func(api chi.Router) {
+		mountErr = spec.MountAPI(api, d)
+	})
+	if err == nil {
+		err = mountErr
+	}
+	if err != nil {
+		g.cancel()
+		return err
+	}
+	g.Go(HTTP(spec.HTTPPort, handler, logger))
 
 	if spec.NATS != nil && spec.NATS.Stream != nil && d.Events != nil {
 		dispatcher := outbox.NewDispatcher(pgtx.Pool{DB: pool}, d.Events, natsx.Publisher{JS: d.JS}, logger, outbox.DispatcherConfig{})
