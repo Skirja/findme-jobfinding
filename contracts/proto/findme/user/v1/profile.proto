@@ -106,7 +106,7 @@ message ResumeFile {
   string file_name = 2;
   // application/pdf or the DOCX MIME type.
   string content_type = 3;
-  int64 size_bytes = 4;
+  int32 file_size_kb = 4;
   // Hex SHA-256 of the stored object, computed at confirm time.
   string checksum_sha256 = 5;
   // Presigned GET URL, valid for 5 minutes.

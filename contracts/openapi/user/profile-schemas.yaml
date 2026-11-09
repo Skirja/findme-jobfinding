@@ -13,7 +13,7 @@ components:
         format: uuid
 
   schemas:
-    Language:
+    UiLanguage:
       type: string
       description: UI language preference (FR-1202).
       enum: [id, en]
@@ -118,7 +118,7 @@ components:
         headline:
           type: [string, 'null']
         language:
-          $ref: '#/components/schemas/Language'
+          $ref: '#/components/schemas/UiLanguage'
         profile_completeness:
           type: integer
           format: int32
@@ -165,7 +165,7 @@ components:
           type: [string, 'null']
           maxLength: 255
         language:
-          $ref: '#/components/schemas/Language'
+          $ref: '#/components/schemas/UiLanguage'
         social_links:
           $ref: '#/components/schemas/SocialLinks'
         preferences:

@@ -35,7 +35,10 @@ const (
 
 // Config holds the S3 connection settings (FINDME_S3_*).
 type Config struct {
-	Endpoint        string
+	Endpoint string
+	// PublicEndpoint is the endpoint browsers use for presigned URLs
+	// (FINDME_S3_PUBLIC_ENDPOINT); empty means Endpoint.
+	PublicEndpoint  string
 	Region          string
 	AccessKeyID     string
 	SecretAccessKey string
@@ -47,15 +50,23 @@ type Client struct {
 	presign *s3.PresignClient
 }
 
-// New builds a path-style client for Garage.
+// New builds a path-style client for Garage. Presigned URLs are signed for
+// PublicEndpoint when it is set.
 func New(cfg Config) *Client {
-	c := s3.New(s3.Options{
-		Region:       cfg.Region,
-		BaseEndpoint: aws.String(cfg.Endpoint),
-		UsePathStyle: true,
-		Credentials:  credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
-	})
-	return &Client{s3: c, presign: s3.NewPresignClient(c)}
+	client := func(endpoint string) *s3.Client {
+		return s3.New(s3.Options{
+			Region:       cfg.Region,
+			BaseEndpoint: aws.String(endpoint),
+			UsePathStyle: true,
+			Credentials:  credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
+		})
+	}
+	c := client(cfg.Endpoint)
+	public := c
+	if cfg.PublicEndpoint != "" && cfg.PublicEndpoint != cfg.Endpoint {
+		public = client(cfg.PublicEndpoint)
+	}
+	return &Client{s3: c, presign: s3.NewPresignClient(public)}
 }
 
 // Key builds an object key "<service>/<entity>/<uuidv7>".
@@ -160,6 +171,24 @@ func (c *Client) Confirm(ctx context.Context, bucket, key string, maxBytes int64
 		return Object{}, err
 	}
 	return Object{Size: size, ContentType: aws.ToString(head.ContentType), Kind: kind}, nil
+}
+
+// Get reads a whole object of at most maxBytes; a larger object is
+// ErrInvalidFile.
+func (c *Client) Get(ctx context.Context, bucket, key string, maxBytes int64) ([]byte, error) {
+	out, err := c.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+	if err != nil {
+		return nil, fmt.Errorf("s3x: get: %w", err)
+	}
+	defer func() { _ = out.Body.Close() }()
+	b, err := io.ReadAll(io.LimitReader(out.Body, maxBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("s3x: read: %w", err)
+	}
+	if int64(len(b)) > maxBytes {
+		return nil, ErrInvalidFile
+	}
+	return b, nil
 }
 
 // Delete removes an object, for example one that failed confirmation.

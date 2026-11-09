@@ -1496,7 +1496,7 @@ type ResumeFile struct {
 	xxx_hidden_ResumeId             *string                `protobuf:"bytes,1,opt,name=resume_id,json=resumeId"`
 	xxx_hidden_FileName             *string                `protobuf:"bytes,2,opt,name=file_name,json=fileName"`
 	xxx_hidden_ContentType          *string                `protobuf:"bytes,3,opt,name=content_type,json=contentType"`
-	xxx_hidden_SizeBytes            int64                  `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes"`
+	xxx_hidden_FileSizeKb           int32                  `protobuf:"varint,4,opt,name=file_size_kb,json=fileSizeKb"`
 	xxx_hidden_ChecksumSha256       *string                `protobuf:"bytes,5,opt,name=checksum_sha256,json=checksumSha256"`
 	xxx_hidden_DownloadUrl          *string                `protobuf:"bytes,6,opt,name=download_url,json=downloadUrl"`
 	xxx_hidden_DownloadUrlExpiresAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=download_url_expires_at,json=downloadUrlExpiresAt"`
@@ -1562,9 +1562,9 @@ func (x *ResumeFile) GetContentType() string {
 	return ""
 }
 
-func (x *ResumeFile) GetSizeBytes() int64 {
+func (x *ResumeFile) GetFileSizeKb() int32 {
 	if x != nil {
-		return x.xxx_hidden_SizeBytes
+		return x.xxx_hidden_FileSizeKb
 	}
 	return 0
 }
@@ -1621,8 +1621,8 @@ func (x *ResumeFile) SetContentType(v string) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 8)
 }
 
-func (x *ResumeFile) SetSizeBytes(v int64) {
-	x.xxx_hidden_SizeBytes = v
+func (x *ResumeFile) SetFileSizeKb(v int32) {
+	x.xxx_hidden_FileSizeKb = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
 }
 
@@ -1666,7 +1666,7 @@ func (x *ResumeFile) HasContentType() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
-func (x *ResumeFile) HasSizeBytes() bool {
+func (x *ResumeFile) HasFileSizeKb() bool {
 	if x == nil {
 		return false
 	}
@@ -1716,9 +1716,9 @@ func (x *ResumeFile) ClearContentType() {
 	x.xxx_hidden_ContentType = nil
 }
 
-func (x *ResumeFile) ClearSizeBytes() {
+func (x *ResumeFile) ClearFileSizeKb() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
-	x.xxx_hidden_SizeBytes = 0
+	x.xxx_hidden_FileSizeKb = 0
 }
 
 func (x *ResumeFile) ClearChecksumSha256() {
@@ -1747,7 +1747,7 @@ type ResumeFile_builder struct {
 	FileName *string
 	// application/pdf or the DOCX MIME type.
 	ContentType *string
-	SizeBytes   *int64
+	FileSizeKb  *int32
 	// Hex SHA-256 of the stored object, computed at confirm time.
 	ChecksumSha256 *string
 	// Presigned GET URL, valid for 5 minutes.
@@ -1773,9 +1773,9 @@ func (b0 ResumeFile_builder) Build() *ResumeFile {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 8)
 		x.xxx_hidden_ContentType = b.ContentType
 	}
-	if b.SizeBytes != nil {
+	if b.FileSizeKb != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
-		x.xxx_hidden_SizeBytes = *b.SizeBytes
+		x.xxx_hidden_FileSizeKb = *b.FileSizeKb
 	}
 	if b.ChecksumSha256 != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
@@ -2739,14 +2739,14 @@ const file_findme_user_v1_profile_proto_rawDesc = "" +
 	"educations\x12<\n" +
 	"\vexperiences\x18\v \x03(\v2\x1a.findme.user.v1.ExperienceR\vexperiences\x12=\n" +
 	"\vpreferences\x18\f \x01(\v2\x1b.findme.user.v1.PreferencesR\vpreferences\x12'\n" +
-	"\x0fprofile_version\x18\r \x01(\x03R\x0eprofileVersion\"\xca\x02\n" +
+	"\x0fprofile_version\x18\r \x01(\x03R\x0eprofileVersion\"\xcd\x02\n" +
 	"\n" +
 	"ResumeFile\x12\x1b\n" +
 	"\tresume_id\x18\x01 \x01(\tR\bresumeId\x12\x1b\n" +
 	"\tfile_name\x18\x02 \x01(\tR\bfileName\x12!\n" +
-	"\fcontent_type\x18\x03 \x01(\tR\vcontentType\x12\x1d\n" +
-	"\n" +
-	"size_bytes\x18\x04 \x01(\x03R\tsizeBytes\x12'\n" +
+	"\fcontent_type\x18\x03 \x01(\tR\vcontentType\x12 \n" +
+	"\ffile_size_kb\x18\x04 \x01(\x05R\n" +
+	"fileSizeKb\x12'\n" +
 	"\x0fchecksum_sha256\x18\x05 \x01(\tR\x0echecksumSha256\x12!\n" +
 	"\fdownload_url\x18\x06 \x01(\tR\vdownloadUrl\x12Q\n" +
 	"\x17download_url_expires_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x14downloadUrlExpiresAt\x12!\n" +

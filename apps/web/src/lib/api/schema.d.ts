@@ -875,7 +875,7 @@ export interface components {
          * @description UI language preference (FR-1202).
          * @enum {string}
          */
-        Language: "id" | "en";
+        UiLanguage: "id" | "en";
         /** @description Social profile handles or URLs; every key is optional. */
         SocialLinks: {
             github?: string | null;
@@ -913,7 +913,7 @@ export interface components {
             /** @description Presigned GET URL of the avatar, valid for 5 minutes. */
             avatar_url: string | null;
             headline: string | null;
-            language: components["schemas"]["Language"];
+            language: components["schemas"]["UiLanguage"];
             /**
              * Format: int32
              * @description Weighted completeness (FR-203, SRS §3.2 formula).
@@ -940,7 +940,7 @@ export interface components {
             location_city?: string | null;
             location_province?: string | null;
             headline?: string | null;
-            language?: components["schemas"]["Language"];
+            language?: components["schemas"]["UiLanguage"];
             social_links?: components["schemas"]["SocialLinks"];
             preferences?: components["schemas"]["Preferences"];
         };
