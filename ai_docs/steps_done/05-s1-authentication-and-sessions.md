@@ -157,6 +157,24 @@ Setelah review: ke-15 temuan diperbaiki di `54a5f9c`:
 
 Kode final belum direview ulang. Verifikasi setelah perbaikan: gen bersih, lint/typecheck/test 21/21 hijau, integrasi auth/notification/go-kit lulus, Playwright 56/56 (UI dan stack), dan race refresh di stack nyata menghasilkan 200 + 409.
 
+## Demo browser (Opus low)
+- 12/12 alur lulus.
+- 12 temuan UX diperbaiki:
+  - pilihan bahasa mempertahankan query (`?token=`);
+  - email mengikuti locale UI (`Accept-Language` dikirim oleh halaman auth);
+  - form ganti password dikosongkan setelah sukses;
+  - `/forgot-password` me-redirect user yang sudah login;
+  - radio role punya nama aksesibel;
+  - layout checkbox register tidak lompat;
+  - link "Lupa kata sandi?" dipindah ke bawah error field;
+  - "Perangkat ini" tampil paling atas;
+  - revoke-all memakai dialog konfirmasi;
+  - copy Forbidden memakai "kamu" dan judul tab dilokalkan;
+  - istilah EN diseragamkan menjadi "Log in/out";
+  - `goto` memakai `{ replace: true }`.
+- Dugaan retry loop 401 tidak terbukti: log Auth hanya mencatat 7 refresh dengan status 401.
+- Verifikasi: lint, typecheck, unit 90/90, Playwright 62/62 (termasuk `ui/auth-pages.e2e.ts` yang baru), email verifikasi dan reset berbahasa Indonesia di Mailpit, form ganti password terkosongkan (dicek di browser).
+
 ## Batasan saat ini
 
 **Kunci dan konfigurasi**

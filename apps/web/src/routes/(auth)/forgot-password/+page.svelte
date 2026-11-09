@@ -8,6 +8,7 @@
 	import AuthCard from '#lib/features/auth/AuthCard.svelte';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { authErrorMessage } from '#lib/features/auth/errors.js';
+	import { mailLocaleHeaders } from '#lib/features/auth/locale.js';
 	import { forgotSchema } from '#lib/features/auth/schemas.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -23,7 +24,7 @@
 			formError = null;
 			if (!f.valid) return;
 			try {
-				await api.POST('/auth/forgot-password', { body: f.data });
+				await api.POST('/auth/forgot-password', { body: f.data, headers: mailLocaleHeaders() });
 				sent = true;
 			} catch (err) {
 				formError = authErrorMessage(err);

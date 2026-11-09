@@ -8,6 +8,7 @@
 	import AuthCard from '#lib/features/auth/AuthCard.svelte';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { authErrorMessage } from '#lib/features/auth/errors.js';
+	import { mailLocaleHeaders } from '#lib/features/auth/locale.js';
 	import { afterSignIn } from '#lib/features/auth/navigation.js';
 	import type { Path } from '$app/types';
 	import { localized } from '#lib/nav.js';
@@ -44,7 +45,7 @@
 	async function resend() {
 		resending = true;
 		try {
-			await api.POST('/auth/resend-verification');
+			await api.POST('/auth/resend-verification', { headers: mailLocaleHeaders() });
 			resent = true;
 		} catch (err) {
 			error = authErrorMessage(err);

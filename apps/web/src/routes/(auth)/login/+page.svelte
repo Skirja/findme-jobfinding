@@ -62,15 +62,7 @@
 		<Form.Field {form} name="password">
 			<Form.Control>
 				{#snippet children({ props })}
-					<div class="flex items-center justify-between">
-						<Form.Label>{m.auth_password()}</Form.Label>
-						<a
-							href={resolve(localized('/forgot-password'))}
-							class="text-sm text-primary underline-offset-4 hover:underline"
-						>
-							{m.auth_forgot_link()}
-						</a>
-					</div>
+					<Form.Label>{m.auth_password()}</Form.Label>
 					<Input
 						{...props}
 						type="password"
@@ -80,6 +72,12 @@
 				{/snippet}
 			</Form.Control>
 			<Form.FieldErrors />
+			<a
+				href={resolve(localized('/forgot-password'))}
+				class="block text-right text-sm text-primary underline-offset-4 hover:underline"
+			>
+				{m.auth_forgot_link()}
+			</a>
 		</Form.Field>
 		<Form.Button disabled={$submitting} class="w-full">
 			{$submitting ? m.auth_submitting() : m.auth_submit_login()}

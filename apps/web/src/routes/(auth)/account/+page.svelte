@@ -8,6 +8,7 @@
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import SessionList from '#lib/features/auth/SessionList.svelte';
 	import { authErrorMessage } from '#lib/features/auth/errors.js';
+	import { mailLocaleHeaders } from '#lib/features/auth/locale.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
 
@@ -17,7 +18,7 @@
 	async function resend() {
 		resending = true;
 		try {
-			await api.POST('/auth/resend-verification');
+			await api.POST('/auth/resend-verification', { headers: mailLocaleHeaders() });
 			toast.success(m.auth_verify_resent());
 		} catch (err) {
 			toast.error(authErrorMessage(err));

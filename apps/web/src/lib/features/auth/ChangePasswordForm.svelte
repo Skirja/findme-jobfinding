@@ -18,8 +18,8 @@
 	const form = superForm(defaults(zod4(changePasswordSchema)), {
 		SPA: true,
 		validators: zod4(changePasswordSchema),
-		// Keep what the user typed after a failure; clear the fields only on success.
-		resetForm: false,
+		// Superforms clears the fields when the form is still valid after onUpdate, so a
+		// failure marks it invalid to keep what the user typed.
 		async onUpdate({ form: f }) {
 			formError = null;
 			if (!f.valid) return;
@@ -28,9 +28,9 @@
 					body: { current_password: f.data.current_password, new_password: f.data.new_password }
 				});
 				toast.success(m.auth_change_password_done());
-				form.reset();
 				onChanged?.();
 			} catch (err) {
+				f.valid = false;
 				if (isApiError(err) && err.errors.length > 0) {
 					applyValidationErrors(
 						f,

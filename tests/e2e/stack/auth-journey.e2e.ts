@@ -108,6 +108,11 @@ test('TC-AUTH-120 revoke all other sessions', async ({ page, browser }) => {
 	await expect(page.getByText('Perangkat ini')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Keluarkan', exact: true })).toHaveCount(1);
 	await page.getByRole('button', { name: 'Keluarkan semua perangkat lain' }).click();
+	// Revoke-all asks for confirmation first.
+	await page
+		.getByRole('dialog')
+		.getByRole('button', { name: 'Keluarkan semua perangkat lain' })
+		.click();
 	await expect(page.getByText('Tidak ada perangkat lain yang masuk.')).toBeVisible();
 
 	await otherPage.reload();

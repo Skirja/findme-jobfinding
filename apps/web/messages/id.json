@@ -21,7 +21,7 @@
 	"state_error_body": "Kami tidak dapat memuat halaman ini. Periksa koneksi Anda, lalu coba lagi.",
 	"state_error_retry": "Coba lagi",
 	"state_forbidden_title": "Akses ditolak",
-	"state_forbidden_body": "Akun Anda tidak memiliki izin untuk membuka halaman ini.",
+	"state_forbidden_body": "Akun kamu tidak punya izin untuk membuka halaman ini.",
 	"state_forbidden_home": "Kembali ke beranda",
 	"state_not_found_title": "Halaman tidak ditemukan",
 	"state_not_found_body": "Alamat yang Anda buka tidak ada atau sudah dipindahkan.",
@@ -241,5 +241,8 @@
 	"auth_session_revoked": "Perangkat sudah dikeluarkan.",
 	"auth_sessions_revoke_all": "Keluarkan semua perangkat lain",
 	"auth_sessions_revoked_all": "{count} perangkat lain sudah dikeluarkan.",
-	"auth_sessions_empty": "Tidak ada perangkat lain yang masuk."
+	"auth_sessions_empty": "Tidak ada perangkat lain yang masuk.",
+	"auth_sessions_confirm_title": "Keluarkan semua perangkat lain?",
+	"auth_sessions_confirm_body": "Semua browser dan perangkat lain harus masuk lagi. Perangkat ini tetap masuk.",
+	"auth_cancel": "Batal"
 }

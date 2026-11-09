@@ -12,6 +12,7 @@
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import OAuthButtons from '#lib/features/auth/OAuthButtons.svelte';
 	import { authErrorMessage } from '#lib/features/auth/errors.js';
+	import { mailLocaleHeaders } from '#lib/features/auth/locale.js';
 	import { goAfterSignIn } from '#lib/features/auth/navigation.js';
 	import { registerSchema, selfServiceRoles } from '#lib/features/auth/schemas.js';
 	import { applyValidationErrors } from '#lib/forms/validation.js';
@@ -49,7 +50,8 @@
 				if (!f.valid) return;
 				try {
 					const { data } = await api.POST('/auth/register', {
-						body: { ...f.data, age_confirmed: true, terms_accepted: true }
+						body: { ...f.data, age_confirmed: true, terms_accepted: true },
+						headers: mailLocaleHeaders()
 					});
 					if (!data) return;
 					const u = data.data.user;
@@ -85,7 +87,7 @@
 								class="flex cursor-pointer flex-col items-start gap-1 rounded-lg border p-3 font-normal has-[[data-state=checked]]:border-primary"
 							>
 								<span class="flex items-center gap-2 font-medium">
-									<RadioGroup.Item value={role} {...props} />
+									<RadioGroup.Item value={role} {...props} aria-label={roleText[role].label()} />
 									{roleText[role].label()}
 								</span>
 								<span class="text-xs text-muted-foreground">{roleText[role].desc()}</span>
@@ -138,7 +140,7 @@
 					</div>
 				{/snippet}
 			</Form.Control>
-			<Form.FieldErrors />
+			<Form.FieldErrors class="min-h-5" />
 		</Form.Field>
 		<Form.Field {form} name="terms_accepted">
 			<Form.Control>
@@ -158,7 +160,7 @@
 					{m.auth_privacy_link()}
 				</a>
 			</p>
-			<Form.FieldErrors />
+			<Form.FieldErrors class="min-h-5" />
 		</Form.Field>
 		<Form.Button disabled={$submitting} class="w-full">
 			{$submitting ? m.auth_submitting() : m.auth_submit_register()}

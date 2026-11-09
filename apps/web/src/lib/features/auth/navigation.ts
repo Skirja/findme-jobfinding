@@ -23,7 +23,7 @@ export function afterSignIn(next: string | null, role: Role): string {
 }
 
 export function goAfterSignIn(next: string | null, role: Role): Promise<void> {
-	return goto(resolve(afterSignIn(next, role) as Path), { replaceState: true });
+	return goto(resolve(afterSignIn(next, role) as Path), { replace: true });
 }
 
 /** Page load for login and register: a signed-in visitor goes straight to their area. */
