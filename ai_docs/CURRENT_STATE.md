@@ -5,7 +5,8 @@
 ## Sedang dikerjakan
 - **S2** (seeker profile): **completed lokal**.
   - Branch `slice/S2-seeker-profile` berisi 11 commit di atas `452853e`. S1 sudah di-merge lewat PR #12.
-  - Belum di-push, belum ada PR, dan belum direview (`/code-review`).
+  - `/code-review xhigh` menghasilkan 15 temuan. Semuanya sudah diperbaiki (`185b47d`, `048078b`, `9794de8`), tapi kode final belum direview ulang.
+  - Belum di-push dan belum ada PR.
 
 ## Terakhir selesai
 - **S2:** FR-201..214 dan FR-1202 ✅ di TRACEABILITY.
@@ -149,6 +150,15 @@
   - CORS bucket media/resumes/video di-set oleh `garage-init` (`FINDME_S3_CORS_ORIGINS`);
   - `s3x.Config.PublicEndpoint` dan `s3x.Client.Get`;
   - respons memakai presigned GET 5 menit; DB hanya menyimpan object key.
+- **Upload staging:**
+  - presign ke `user/upload/<kind>/…`;
+  - confirm memindahkan file ke `user/<kind>/…` (Copy) lalu `Take` tiket;
+  - lifecycle Garage menghapus isi `user/upload/` setelah 1 hari;
+  - URL untuk service lain di-sign dengan `PresignGetInternal`;
+  - error storage sementara saat confirm tidak menghapus apa pun.
+- **Parse gagal:** file yang tidak terbaca → `STORAGE_UNAVAILABLE`; parse lebih dari 30 detik (`Config.ParseTimeout`) → `TIMEOUT`.
+- **gRPC resume primary:** `use_primary` tanpa resume → `FailedPrecondition`.
+- **Sinkronisasi bahasa:** profil hanya diterapkan di URL tanpa prefix; `/en` eksplisit selalu menang.
 - **Parse resume:** async in-process.
   - Worker `profile.RunParser`: kick + polling 30 detik, lease 2 menit, `SKIP LOCKED`, diterapkan atomik.
   - Kode gagal yang aman: `NO_TEXT`, `UNREADABLE`.
@@ -214,7 +224,7 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **Review:** S2 belum direview. Kode final S1 (setelah 15 perbaikan), F2, dan F3 juga belum direview ulang.
+- **Review:** kode final S2 (setelah 15 perbaikan) belum direview ulang. Kode final S1 (setelah 15 perbaikan), F2, dan F3 juga belum direview ulang.
 - **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR.
 - **Pagination:** konflik cursor (TDD §4.5) vs page (API §1.6). Diputuskan saat S7/S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
@@ -232,7 +242,6 @@
 ## Batasan yang diketahui
 - **Parser resume:** heuristik. PDF multi-kolom bisa salah urut; pendidikan butuh jenjang yang dikenali (SMA/SMK, D3, S1, S2).
 - **Durasi video:** dari browser, tidak diperiksa ulang server-side. `thumbnail_url` selalu null.
-- **HEAD saat confirm:** HEAD yang gagal dianggap `INVALID_FILE` (objek dihapus).
 - **Port bentrok:** container `spendtime-platform-dev-*` memakai port 5432/6379/8025/3900 yang sama dengan infra FINDME; jalankan hanya salah satu. Stack FINDME (`docker compose --profile all`) masih menyala di akhir sesi 06.
 - **Ryuk lokal:** tes integrasi lokal butuh `TESTCONTAINERS_RYUK_DISABLED=true`.
 - **Service lain:** belum memakai `authjwt.SpecMiddleware`, `ratelimit`, dan `s3x`. Itu dikerjakan oleh slice masing-masing.

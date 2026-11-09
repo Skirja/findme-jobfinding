@@ -82,13 +82,35 @@
 - Dites manual: tidak (di luar e2e Playwright).
 
 ## Review
-Belum direview (`/code-review` belum dijalankan untuk S2).
+Direview: `/code-review xhigh` atas `main...eb8d111` → 15 temuan (NEEDS CHANGES).
+Setelah review: semua 15 diperbaiki di `185b47d` (backend + s3x + Garage lifecycle), `048078b` (web) dan `9794de8` (docs):
+- **gRPC:** URL unduhan untuk Job/AI di-sign untuk endpoint internal (`s3x.PresignGetInternal`).
+- **Upload:**
+  - prefix staging `user/upload/` + lifecycle Garage 1 hari;
+  - tiket di-`Peek` lalu di-`Take` setelah objek lolos; error storage sementara tidak menghapus upload.
+- **Parse:** gagal dengan `STORAGE_UNAVAILABLE` (file tidak terbaca) atau `TIMEOUT` (30 detik), jadi tidak ada resume yang pending selamanya.
+- **Parser:** regex hanya menerima nama bulan asli.
+- **Pencarian skill:** escape LIKE + operator trigram `%`.
+- **gRPC resume primary:** user tanpa resume → `FailedPrecondition`.
+- **Counts:** counter dipakai ulang di `mutate`, tidak di-query dua kali.
+- **Web:**
+  - list profil ikut retry `PROFILE_NOT_FOUND`;
+  - query ber-URL di-refetch tiap 4 menit dan saat fokus;
+  - tipe file diambil dari ekstensi kalau browser tidak memberi tipe;
+  - sinkronisasi bahasa hanya di URL tanpa prefix, lewat TanStack Query;
+  - helper dipakai bersama.
+
+Verifikasi ulang setelah perbaikan:
+- `pnpm gen` tanpa drift; `pnpm lint`, `pnpm typecheck`, `pnpm test` lulus;
+- integrasi user (race) dan s3x Garage lulus;
+- `pnpm test:e2e` 70 lulus terhadap stack yang di-rebuild.
+
+Kode final belum direview ulang.
 
 ## Batasan saat ini
 - **Parser resume:** heuristik.
   - PDF dibaca per glyph lewat `Page.Content()`. Layout multi-kolom atau berbasis tabel bisa salah urut.
   - Entri pendidikan butuh jenjang yang dikenali (SMA/SMK, D3, S1, S2).
-- **Pemeriksaan upload:** HEAD yang gagal (termasuk karena jaringan) dianggap `INVALID_FILE`, dan objeknya dihapus.
 - **Retensi:** resume dan video yang di-soft-delete belum di-hard-delete setelah 30 hari (ERD §15.3); belum ada job untuk itu.
 - **Thumbnail video:** belum dibuat (`thumbnail_url` selalu null).
 - **Erasure:** consumer `findme.user.deleted.v1` di User belum ada; tidak dijadwalkan di slice mana pun selain Q1.
