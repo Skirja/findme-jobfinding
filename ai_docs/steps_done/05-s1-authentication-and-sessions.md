@@ -138,8 +138,24 @@
 - Login OAuth Google/LinkedIn dengan kredensial asli tidak dijalankan.
 
 ## Review
-Direview: tidak ada. `/code-review` belum dijalankan untuk diff S1.
-Setelah review: tidak berlaku.
+Direview: diff `main...02dcd6d` dengan `/code-review xhigh` → NEEDS CHANGES (15 temuan).
+Setelah review: ke-15 temuan diperbaiki di `54a5f9c`:
+- logout mencoba ulang dengan token baru setelah 401;
+- refresh bersamaan (kurang dari 10 detik) dijawab `409 REFRESH_IN_PROGRESS`, tanpa revoke dan tanpa mengubah cookie, lalu SPA mencoba ulang;
+- rate limit per operasi lewat `x-rate-limit` dan `ratelimit.SpecMiddleware`;
+- password di atas 72 byte → 422 `too_long`;
+- user agent disanitasi;
+- `VITE_FINDME_OAUTH_PROVIDERS` diteruskan sebagai build arg Docker;
+- ganti password membatalkan link reset;
+- email forgot dikirim di background;
+- sign-up OAuth dengan email belum terverifikasi menerima email verifikasi;
+- SMTP mengabaikan kegagalan QUIT setelah DATA;
+- CHECK `lower(email)` dihapus;
+- redirect OAuth menjaga locale;
+- provider OAuth di kontrak menjadi string biasa, dan asersi tes 302 dikembalikan;
+- client refresh di web dibuat sekali.
+
+Kode final belum direview ulang. Verifikasi setelah perbaikan: gen bersih, lint/typecheck/test 21/21 hijau, integrasi auth/notification/go-kit lulus, Playwright 56/56 (UI dan stack), dan race refresh di stack nyata menghasilkan 200 + 409.
 
 ## Batasan saat ini
 

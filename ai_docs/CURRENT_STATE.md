@@ -5,7 +5,8 @@
 ## Sedang dikerjakan
 - **S1** (authentication and sessions): **completed lokal**.
   - Branch `slice/S1-auth-sessions` berisi 9 commit di atas `07c259a` (F3 sudah di-merge lewat PR #11).
-  - Belum di-push, belum ada PR, dan belum direview (`/code-review`).
+  - Belum di-push dan belum ada PR.
+  - `/code-review xhigh` menghasilkan 15 temuan. Semuanya sudah diperbaiki di `54a5f9c`, tapi kode final belum direview ulang.
 
 ## Terakhir selesai
 - **S1:** FR-101..121 ✅ di TRACEABILITY.
@@ -101,6 +102,7 @@
   - rotasi memberi `rotated_at` pada token lama dan menyisipkan penerusnya dengan `FOR UPDATE`;
   - reuse mencabut family dan mengirim event `refresh_reuse`.
 - **Revocation:** marker Redis `auth:revoked_sid:<sid>` dengan TTL 15 menit.
+- **Refresh race:** replay dalam 10 detik setelah rotasi (`Config.RefreshReuseGrace`) → `409 REFRESH_IN_PROGRESS`; tidak ada revoke dan cookie tidak diubah. Gateway web mencoba ulang sampai 3× dengan jeda 300 ms. Logout mencoba ulang dengan token hasil refresh kalau token di memori ditolak.
 - **Event `findme.auth.session_revoked.v1`:** satu event per sesi; reason `logout|revoke_all|refresh_reuse|password_changed|suspended|banned`.
 - **Password:**
   - policy minimal 8 karakter, dengan huruf besar, angka, dan simbol;
@@ -119,7 +121,14 @@
   - akun baru wajib `age_confirmed=true`, kalau tidak 302 ke `/login?error=age_confirmation_required`;
   - email provider yang belum terverifikasi tidak pernah di-link ke akun yang sudah ada;
   - `next` divalidasi (`SafeNext` di server, `safeNext` di web).
-- **Rate limit (Redis di Auth):** login, register, dan forgot 10/menit per IP; resend dan change-password 10/menit per user.
+- **Rate limit (Redis di Auth):**
+  - login, register, dan forgot masing-masing 10/menit per IP;
+  - resend dan change-password masing-masing 10/menit per user;
+  - dideklarasikan di kontrak lewat `x-rate-limit: {per, limit, window}` dan ditegakkan oleh `go-kit/ratelimit.SpecMiddleware`, satu bucket per operationId.
+- **Password:** batas 72 byte (bukan karakter) → 422 `too_long`.
+- **Email forgot-password:** dikirim di background (`Deps.Background`).
+- **Provider OAuth:** di kontrak berupa string (bukan enum), jadi provider tidak dikenal di-redirect.
+- **Redirect OAuth:** prefix `/en` kalau `next` berada di bawah `/en`, atau kalau `next` kosong dan Accept-Language en.
 - One-time link hanya lewat gRPC `SendTransactionalEmail`, tidak pernah lewat NATS.
 
 ### Gateway (Traefik)
@@ -163,7 +172,7 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **Review S1:** `/code-review` belum dijalankan. Review ulang F2 dan F3 juga belum.
+- **Review ulang:** kode final S1 (setelah 15 perbaikan), F2, dan F3 belum direview ulang.
 - **Pagination:** konflik cursor (TDD §4.5) dan page (API §1.6). Diputuskan saat S7/S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
