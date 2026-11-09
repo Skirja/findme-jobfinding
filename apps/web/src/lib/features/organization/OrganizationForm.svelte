@@ -36,7 +36,7 @@
 			website: o?.website ?? '',
 			location_city: o?.location_city ?? '',
 			location_province: o?.location_province ?? '',
-			employee_count: o?.employee_count == null ? '' : String(o.employee_count)
+			employee_count: o?.employee_count ?? null
 		};
 	}
 

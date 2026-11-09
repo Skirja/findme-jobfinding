@@ -20,24 +20,30 @@ const org = {
 	website: '',
 	location_city: '',
 	location_province: '',
-	employee_count: '25'
+	employee_count: 25 as number | null
 };
 
 // TC-ORG-221 (web): the organization form mirrors the contract.
 describe('organizationSchema', () => {
 	it('accepts a minimal organization', () => {
-		expect(organizationSchema.safeParse({ ...org, industry: '', employee_count: '' }).success).toBe(
-			true
-		);
+		expect(
+			organizationSchema.safeParse({ ...org, industry: '', employee_count: null }).success
+		).toBe(true);
 	});
 	it.each([
 		['name', ' a '],
 		['website', 'tech.id'],
 		['website', 'ftp://tech.id'],
-		['employee_count', '0'],
-		['employee_count', '1.5']
+		['employee_count', 0],
+		['employee_count', 1.5],
+		['employee_count', '25']
 	])('rejects %s=%s', (field, value) => {
 		expect(organizationSchema.safeParse({ ...org, [field]: value }).success).toBe(false);
+	});
+	// Regression (S3 browser demo): a number input binds a number, or null when cleared.
+	it('accepts the values a number input binds', () => {
+		expect(organizationSchema.safeParse({ ...org, employee_count: 45 }).success).toBe(true);
+		expect(organizationSchema.safeParse({ ...org, employee_count: null }).success).toBe(true);
 	});
 	it('sends company-only fields for a company only (FR-221)', () => {
 		expect(organizationBody('company', org)).toMatchObject({ industry: 'IT', employee_count: 25 });
@@ -70,7 +76,7 @@ describe('extension schemas', () => {
 			accreditation: 'Unggul',
 			faculties: 'Teknik',
 			study_programs: '',
-			student_count: ''
+			student_count: null as number | null
 		};
 		expect(academicSchema.safeParse(d).success).toBe(true);
 		expect(academicBody(d)).toEqual({
@@ -79,7 +85,8 @@ describe('extension schemas', () => {
 			study_programs: [],
 			student_count: null
 		});
-		expect(academicSchema.safeParse({ ...d, student_count: '-1' }).success).toBe(false);
+		expect(academicSchema.safeParse({ ...d, student_count: -1 }).success).toBe(false);
+		expect(academicSchema.safeParse({ ...d, student_count: 12000 }).success).toBe(true);
 	});
 });
 

@@ -70,6 +70,8 @@ test('TC-ORG-221 company onboarding, logo, invite, accept, remove, public page',
 	await expect(page.getByText(/Isi alamat lengkap/)).toBeVisible();
 	await page.getByLabel('Situs web').fill('https://example.com');
 	await page.getByLabel('Industri').fill('Teknologi');
+	// A number input binds a number; the form must accept it (regression from the S3 demo).
+	await page.getByLabel('Jumlah karyawan').fill('25');
 	await page.getByRole('button', { name: 'Buat organisasi' }).click();
 
 	// Step 2: the logo goes presign → PUT to Garage → confirm.
@@ -126,6 +128,7 @@ test('TC-ORG-221 company onboarding, logo, invite, accept, remove, public page',
 	// Public page (FR-225), anonymous, with JSON-LD and no badge while pending.
 	await page.getByRole('link', { name: 'Lihat halaman publik' }).click();
 	await expect(page.getByRole('heading', { name: company, level: 1 })).toBeVisible();
+	await expect(page.getByText('25 karyawan')).toBeVisible();
 	await expect(page.getByTestId('verified-badge')).toHaveCount(0);
 	const ld = await page.locator('script[type="application/ld+json"]').textContent();
 	expect(JSON.parse(ld ?? '{}')).toMatchObject({

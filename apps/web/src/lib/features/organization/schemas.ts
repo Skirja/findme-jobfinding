@@ -15,17 +15,18 @@ const text = (max: number) =>
 		.trim()
 		.max(max, { error: () => m.org_v_too_long() });
 
-/** Whole number text, empty allowed (an `<input type="number">` bound as a string). */
+/**
+ * Optional whole number from an `<input type="number">`: Svelte binds such an input as a number,
+ * or null while it is empty, so the form value is `number | null` like the contract's
+ * `integer | null`.
+ */
 const count = (min: number) =>
 	z
-		.string()
-		.trim()
-		.refine(
-			(v) => v === '' || (/^\d+$/.test(v) && Number(v) >= min && Number(v) <= 2_147_483_647),
-			{
-				error: () => m.org_v_out_of_range()
-			}
-		);
+		.number({ error: () => m.org_v_out_of_range() })
+		.int({ error: () => m.org_v_out_of_range() })
+		.min(min, { error: () => m.org_v_out_of_range() })
+		.max(2_147_483_647, { error: () => m.org_v_out_of_range() })
+		.nullable();
 
 /** One entry per line: at most max entries of at most len characters, no duplicates. */
 const lines = (max: number, len: number) =>
@@ -75,7 +76,7 @@ export function organizationBody(type: OrganizationType, d: OrganizationForm) {
 	return {
 		...common,
 		industry: orNull(d.industry),
-		employee_count: d.employee_count.trim() === '' ? null : Number(d.employee_count)
+		employee_count: d.employee_count
 	};
 }
 
@@ -106,7 +107,7 @@ export function academicBody(d: AcademicForm): AcademicMetadata {
 		accreditation: orNull(d.accreditation),
 		faculties: splitLines(d.faculties),
 		study_programs: splitLines(d.study_programs),
-		student_count: d.student_count.trim() === '' ? null : Number(d.student_count)
+		student_count: d.student_count
 	};
 }
 

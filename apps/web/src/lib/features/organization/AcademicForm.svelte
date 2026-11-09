@@ -25,7 +25,7 @@
 			accreditation: a?.accreditation ?? '',
 			faculties: (a?.faculties ?? []).join('\n'),
 			study_programs: (a?.study_programs ?? []).join('\n'),
-			student_count: a?.student_count == null ? '' : String(a.student_count)
+			student_count: a?.student_count ?? null
 		};
 	}
 
