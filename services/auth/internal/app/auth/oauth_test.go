@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/app/auth"
+	"github.com/Skirja/findme-jobfinding/services/auth/internal/app/auth/authtest"
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/domain"
 )
 
@@ -82,9 +83,9 @@ func TestTC_AUTH_109_OAuthSignUp(t *testing.T) {
 // a verified provider email is linked, not duplicated.
 func TestTC_AUTH_110_OAuthLinksVerifiedEmail(t *testing.T) {
 	h := newHarness(t)
-	linkedin := &fakeProvider{Identities: map[string]auth.Identity{"c": {Subject: "li-9", Email: "budi@example.com", EmailVerified: true}}}
+	linkedin := &authtest.FakeProvider{Identities: map[string]auth.Identity{"c": {Subject: "li-9", Email: "budi@example.com", EmailVerified: true}}}
 	h.svc = auth.New(h.cfg, auth.Deps{
-		Store: h.store, Hasher: plainHasher{}, Signer: fakeSigner{}, Mailer: h.mailer, Revoker: h.revoker, States: h.states,
+		Store: h.store, Hasher: authtest.PlainHasher{}, Signer: authtest.FakeSigner{}, Mailer: h.mailer, Revoker: h.revoker, States: h.states,
 		Providers: map[string]auth.OAuthProvider{"linkedin": linkedin}, Clock: func() time.Time { return clockNow },
 	})
 	reg := h.register(t, "budi@example.com", domain.RoleSeeker)

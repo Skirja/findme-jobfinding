@@ -1,0 +1,111 @@
+// Package domain holds the Auth entities and rules: accounts, roles, the
+// password policy, refresh sessions and one-time tokens (SRS FR-101–FR-121,
+// ERD §4). It has no I/O.
+package domain
+
+import (
+	"errors"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/google/uuid"
+)
+
+// Errors of the Auth domain. The transport maps them to HTTP (API.md §15).
+var (
+	ErrNotFound                 = errors.New("not found")
+	ErrEmailTaken               = errors.New("email already registered")
+	ErrPasswordTooWeak          = errors.New("password does not meet the policy")
+	ErrRoleNotAllowed           = errors.New("role not allowed")
+	ErrAgeNotConfirmed          = errors.New("age confirmation required")
+	ErrTermsNotAccepted         = errors.New("terms not accepted")
+	ErrInvalidCredentials       = errors.New("invalid email or password")
+	ErrAccountUnavailable       = errors.New("account unavailable")
+	ErrSessionInvalid           = errors.New("session invalid")
+	ErrTokenInvalid             = errors.New("token invalid, expired or already used")
+	ErrCurrentPasswordIncorrect = errors.New("current password incorrect")
+)
+
+// Role is a platform role (API.md §2.3).
+type Role string
+
+// Roles.
+const (
+	RoleSeeker   Role = "seeker"
+	RoleEmployer Role = "employer"
+	RoleCampus   Role = "campus"
+	RoleAdmin    Role = "admin"
+)
+
+// SelfService reports whether users may pick r when registering (FR-101):
+// admin accounts come only from the protected bootstrap command.
+func (r Role) SelfService() bool {
+	return r == RoleSeeker || r == RoleEmployer || r == RoleCampus
+}
+
+// Status is the account status.
+type Status string
+
+// Statuses.
+const (
+	StatusActive    Status = "active"
+	StatusSuspended Status = "suspended"
+	StatusBanned    Status = "banned"
+)
+
+// User is an account (auth.users).
+type User struct {
+	ID              uuid.UUID
+	Email           string
+	PasswordHash    *string
+	Role            Role
+	Status          Status
+	EmailVerified   bool
+	EmailVerifiedAt *time.Time
+	AgeConfirmedAt  time.Time
+	TermsVersion    string
+	TermsAcceptedAt time.Time
+	ConsentIP       *string
+	LastLoginAt     *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
+}
+
+// Available reports whether the account may sign in: active and not deleted.
+func (u User) Available() bool {
+	return u.Status == StatusActive && u.DeletedAt == nil
+}
+
+// NormalizeEmail trims and lower-cases an email; emails are stored
+// lower-cased (ERD §4.1).
+func NormalizeEmail(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// MinPasswordLength is the shortest accepted password (FR-102).
+const MinPasswordLength = 8
+
+// ValidatePassword enforces FR-102: at least 8 characters with an uppercase
+// letter, a digit and a symbol. Any character that is not a letter or a
+// digit counts as a symbol.
+func ValidatePassword(pw string) error {
+	var upper, digit, symbol bool
+	n := 0
+	for _, r := range pw {
+		n++
+		switch {
+		case unicode.IsUpper(r):
+			upper = true
+		case unicode.IsDigit(r):
+			digit = true
+		case !unicode.IsLetter(r):
+			symbol = true
+		}
+	}
+	if n < MinPasswordLength || !upper || !digit || !symbol {
+		return ErrPasswordTooWeak
+	}
+	return nil
+}

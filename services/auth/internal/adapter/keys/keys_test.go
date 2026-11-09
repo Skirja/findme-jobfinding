@@ -88,7 +88,7 @@ func TestLoadErrors(t *testing.T) {
 	if _, err := keys.Load(p, ""); err == nil {
 		t.Fatal("garbage accepted")
 	}
-	small, _ := rsa.GenerateKey(rand.Reader, 1024)
+	small, _ := rsa.GenerateKey(rand.Reader, keys.MinBits/2)
 	if _, err := keys.Load(writeKey(t, small), ""); err == nil {
 		t.Fatal("keys under 2048 bits must be rejected")
 	}

@@ -98,7 +98,9 @@ func bearer(tok string) reqOpt {
 }
 
 func cookie(name, val string) reqOpt {
-	return func(r *http.Request) { r.AddCookie(&http.Cookie{Name: name, Value: val}) }
+	return func(r *http.Request) {
+		r.AddCookie(&http.Cookie{Name: name, Value: val, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	}
 }
 
 func fromIP(ip string) reqOpt { return func(r *http.Request) { r.RemoteAddr = ip + ":5555" } }
@@ -520,8 +522,10 @@ func TestTC_AUTH_109_OAuthHTTP(t *testing.T) {
 	if bad.Code != http.StatusFound || bad.Header().Get("Location") != "/login?error=oauth_invalid_request" {
 		t.Fatalf("admin role = %d %q", bad.Code, bad.Header().Get("Location"))
 	}
-	if rec := e.do(t, http.MethodGet, "/api/v1/auth/oauth/github", nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != "/login?error=oauth_invalid_request" {
-		t.Fatalf("unknown provider = %d %q", rec.Code, rec.Header().Get("Location"))
+	// The provider is an enum of the contract, so an unknown one fails
+	// request validation before the handler.
+	if rec := e.do(t, http.MethodGet, "/api/v1/auth/oauth/github", nil); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("unknown provider = %d", rec.Code)
 	}
 
 	start := e.do(t, http.MethodGet, "/api/v1/auth/oauth/google?role=employer&next=%2Femployer&age_confirmed=true", nil)

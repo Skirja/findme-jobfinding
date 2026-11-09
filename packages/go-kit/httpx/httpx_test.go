@@ -39,6 +39,8 @@ paths:
               properties:
                 name: {type: string, minLength: 2}
                 count: {type: integer}
+                email: {type: string, format: email}
+                owner: {type: string, format: uuid}
       responses: {"201": {description: ok}}
 components:
   securitySchemes:
@@ -89,6 +91,9 @@ func TestOpenAPIValidator(t *testing.T) {
 		{"too short", http.MethodPost, "/api/v1/things", `{"name":"x"}`, 422, CodeValidationFailed, "name"},
 		{"wrong type", http.MethodPost, "/api/v1/things", `{"name":"ok","count":"many"}`, 422, CodeValidationFailed, "count"},
 		{"query above maximum", http.MethodPost, "/api/v1/things?limit=500", `{"name":"ok"}`, 422, CodeValidationFailed, "limit"},
+		{"bad email format", http.MethodPost, "/api/v1/things", `{"name":"ok","email":"not-an-email"}`, 422, CodeValidationFailed, "email"},
+		{"bad uuid format", http.MethodPost, "/api/v1/things", `{"name":"ok","owner":"nope"}`, 422, CodeValidationFailed, "owner"},
+		{"valid email and uuid v7", http.MethodPost, "/api/v1/things", `{"name":"ok","email":"a@b.co","owner":"019a3b4c-5d6e-7f80-9123-456789abcdef"}`, 201, "", ""},
 		{"query wrong type", http.MethodPost, "/api/v1/things?limit=abc", `{"name":"ok"}`, 422, CodeValidationFailed, "limit"},
 		{"chunked body over limit", http.MethodPost, "/api/v1/things", `{"name":"` + strings.Repeat("x", 2048) + `"}`, 413, CodePayloadTooLarge, ""},
 		{"unknown path passes through", http.MethodGet, "/api/v1/nothing", ``, 404, CodeNotFound, ""},

@@ -27,6 +27,7 @@ type MemStore struct {
 	State State
 }
 
+// State is the content of a MemStore.
 type State struct {
 	Users    []domain.User
 	Sessions []domain.SessionToken
@@ -35,6 +36,7 @@ type State struct {
 	Events   []outbox.Event
 }
 
+// NewMemStore creates an empty MemStore.
 func NewMemStore() *MemStore {
 	return &MemStore{State: State{Tokens: map[auth.TokenKind][]domain.OneTimeToken{}}}
 }
@@ -53,9 +55,10 @@ func (s State) clone() State {
 	return c
 }
 
+// InTx implements auth.Store.
 func (m *MemStore) InTx(ctx context.Context, fn func(ctx context.Context, tx auth.Tx) error) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.Mu.Lock()
+	defer m.Mu.Unlock()
 	tx := &memTx{s: m.State.clone()}
 	if err := fn(ctx, tx); err != nil {
 		return err
@@ -64,12 +67,14 @@ func (m *MemStore) InTx(ctx context.Context, fn func(ctx context.Context, tx aut
 	return nil
 }
 
+// Snapshot copies the current state.
 func (m *MemStore) Snapshot() State {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.Mu.Lock()
+	defer m.Mu.Unlock()
 	return m.State.clone()
 }
 
+// EventsOf returns the queued events of subject.
 func (m *MemStore) EventsOf(subject string) []outbox.Event {
 	var out []outbox.Event
 	for _, e := range m.Snapshot().Events {
@@ -265,16 +270,21 @@ func (t *memTx) AddEvent(_ context.Context, e outbox.Event) error {
 // itself is covered by the adapter tests (TC-AUTH-118).
 type PlainHasher struct{}
 
+// Hash implements auth.Hasher.
 func (PlainHasher) Hash(pw string) (string, error) { return "h:" + pw, nil }
-func (PlainHasher) Verify(hash, pw string) bool    { return hash == "h:"+pw }
+
+// Verify implements auth.Hasher.
+func (PlainHasher) Verify(hash, pw string) bool { return hash == "h:"+pw }
 
 // FakeSigner encodes the claims readably instead of signing.
 type FakeSigner struct{}
 
+// Sign implements auth.Signer.
 func (FakeSigner) Sign(c auth.AccessClaims) (string, error) {
 	return fmt.Sprintf("jwt|%s|%s|%s|%s", c.UserID, c.SessionID, c.Role, c.ID), nil
 }
 
+// ParseFakeJWT splits a FakeSigner token into user ID, sid and role.
 func ParseFakeJWT(t *testing.T, tok string) (userID, sid, role string) {
 	t.Helper()
 	p := strings.Split(tok, "|")
@@ -284,12 +294,14 @@ func ParseFakeJWT(t *testing.T, tok string) (userID, sid, role string) {
 	return p[1], p[2], p[3]
 }
 
+// FakeMailer records the emails sent.
 type FakeMailer struct {
 	mu   sync.Mutex
 	sent []auth.Email
 	Err  error
 }
 
+// Send implements auth.Mailer.
 func (m *FakeMailer) Send(_ context.Context, e auth.Email) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -300,6 +312,7 @@ func (m *FakeMailer) Send(_ context.Context, e auth.Email) error {
 	return nil
 }
 
+// Last returns the latest email.
 func (m *FakeMailer) Last(t *testing.T) auth.Email {
 	t.Helper()
 	m.mu.Lock()
@@ -310,6 +323,7 @@ func (m *FakeMailer) Last(t *testing.T) auth.Email {
 	return m.sent[len(m.sent)-1]
 }
 
+// Count is the number of emails sent.
 func (m *FakeMailer) Count() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -326,11 +340,13 @@ func TokenFromLink(t *testing.T, link string) string {
 	return tok
 }
 
+// FakeRevoker records the revoked sids.
 type FakeRevoker struct {
 	mu   sync.Mutex
 	sids []string
 }
 
+// Revoke implements auth.Revoker.
 func (r *FakeRevoker) Revoke(_ context.Context, sids ...string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -345,6 +361,7 @@ func (r *FakeRevoker) IsRevoked(_ context.Context, sid string) (bool, error) {
 	return slices.Contains(r.sids, sid), nil
 }
 
+// Has reports whether sid was revoked.
 func (r *FakeRevoker) Has(sid uuid.UUID) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -368,6 +385,7 @@ func NewMemStates(now func() time.Time) *MemStates {
 	return &MemStates{Now: now, m: map[string]stateEntry{}}
 }
 
+// Put implements auth.StateStore.
 func (s *MemStates) Put(_ context.Context, state string, v auth.OAuthState, ttl time.Duration) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -375,6 +393,7 @@ func (s *MemStates) Put(_ context.Context, state string, v auth.OAuthState, ttl 
 	return nil
 }
 
+// Take implements auth.StateStore.
 func (s *MemStates) Take(_ context.Context, state string) (auth.OAuthState, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -393,11 +412,14 @@ type FakeProvider struct {
 	lastVerif  string
 }
 
+// AuthCodeURL implements auth.OAuthProvider.
 func (p *FakeProvider) AuthCodeURL(state, verifier string) string {
 	p.lastVerif = verifier
 	return "https://provider.test/authorize?state=" + state
 }
 
+// Exchange implements auth.OAuthProvider; the verifier must be the one of
+// the last AuthCodeURL.
 func (p *FakeProvider) Exchange(_ context.Context, code, verifier string) (auth.Identity, error) {
 	if p.Err != nil {
 		return auth.Identity{}, p.Err

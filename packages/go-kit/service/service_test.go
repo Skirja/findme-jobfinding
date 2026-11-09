@@ -30,6 +30,23 @@ func TestMain_UnknownCommandAndMigrateUsage(t *testing.T) {
 	}
 }
 
+func TestMain_ExtraCommands(t *testing.T) {
+	var got []string
+	a := App{Name: "auth", Out: io.Discard, Commands: map[string]func(context.Context, []string) error{
+		"admin": func(_ context.Context, args []string) error { got = args; return nil },
+		"fail":  func(context.Context, []string) error { return errors.New("boom") },
+	}}
+	if code := a.Main([]string{"admin", "create", "--email", "x"}); code != 0 || strings.Join(got, " ") != "create --email x" {
+		t.Fatalf("code=%d args=%v", code, got)
+	}
+	if code := a.Main([]string{"fail"}); code != 1 {
+		t.Fatalf("failing command exit = %d", code)
+	}
+	if code := a.Main([]string{"nope"}); code != 2 {
+		t.Fatalf("unknown command exit = %d", code)
+	}
+}
+
 func TestMain_ServeDefaultAndError(t *testing.T) {
 	served := false
 	a := App{Name: "x", Out: io.Discard, Serve: func(context.Context) error { served = true; return nil }}
