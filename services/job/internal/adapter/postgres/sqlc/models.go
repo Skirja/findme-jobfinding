@@ -10,6 +10,56 @@ import (
 	"github.com/google/uuid"
 )
 
+type Organization struct {
+	ID                 uuid.UUID
+	OwnerUserID        uuid.UUID
+	Type               string
+	Name               string
+	Slug               string
+	LogoUrl            *string
+	Description        *string
+	Industry           *string
+	Website            *string
+	LocationCity       *string
+	LocationProvince   *string
+	EmployeeCount      *int32
+	Photos             []byte
+	Benefits           []byte
+	Culture            []byte
+	AcademicMetadata   []byte
+	VerificationStatus string
+	VerificationNote   *string
+	VerifiedAt         *time.Time
+	SearchVector       interface{}
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	DeletedAt          *time.Time
+}
+
+type OrganizationInvitation struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	Email          string
+	Role           string
+	TokenHash      string
+	InvitedBy      uuid.UUID
+	ExpiresAt      time.Time
+	AcceptedAt     *time.Time
+	AcceptedBy     *uuid.UUID
+	RevokedAt      *time.Time
+	CreatedAt      time.Time
+}
+
+type OrganizationMember struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	UserID         uuid.UUID
+	Role           string
+	InvitedAt      *time.Time
+	JoinedAt       *time.Time
+	CreatedAt      time.Time
+}
+
 type OutboxEvent struct {
 	ID            uuid.UUID
 	AggregateType string
