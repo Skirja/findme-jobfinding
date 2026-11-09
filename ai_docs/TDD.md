@@ -278,7 +278,7 @@ sequenceDiagram
 - Roles: `seeker`, `employer`, `campus`, `admin`. Organization membership roles (`owner`, `admin`, `recruiter`/`staff`) are owned by Job.
 - **Every service enforces authorization itself** in its application layer. Traefik never makes authorization decisions.
 - Public registration accepts only `seeker`, `employer` and `campus`. Admin accounts are created by the protected bootstrap command `auth admin create`.
-- Reading a seeker profile (`GET /users/{id}`) requires an employer, campus or admin role **and** the `seeker_profile:read` permission. Anonymous reads are forbidden.
+- Reading a seeker profile (`GET /users/{id}`) requires the `seeker_profile:read` permission. Owner decision 2026-11-09 (S2): the permission **is the role** — employer, campus and admin readers have it; there is no permissions claim in the JWT and User owns no employer–seeker relationship data. Anonymous reads are `401`, seekers `403`. The response carries no contact data or files. Narrower rules (applicants only, talent pool) can be added by S8/S16.
 - Campus-only jobs are visible only to seekers whose verified affiliation matches `audience_organization_id`. Job checks this through User `CheckCampusAudienceAccess`.
 
 | Role | Auth | User | Job | Chat | Payment | AI | Admin |
@@ -306,6 +306,8 @@ Two layers:
 ### 5.5 Files
 
 - Uploads go to Garage through **presigned PUT URLs** issued by the owning service after validating type and size. The service confirms the upload with a `HEAD` request and checks the magic bytes before persisting metadata.
+  - The service records each issued upload as a single-use ticket in Redis keyed by user and object key (10 minutes, ADR-0011), so confirm accepts only keys issued to the caller (S2).
+  - Presigned URLs are signed for `FINDME_S3_PUBLIC_ENDPOINT`, the host browsers reach (dev: `http://localhost:3900`); services talk to `FINDME_S3_ENDPOINT`. The buckets browsers touch (`findme-media`, `findme-resumes`, `findme-video`) get a CORS rule for `FINDME_S3_CORS_ORIGINS`, set by `garage-init`.
 - Limits: resume PDF/DOCX ≤ 5 MB; images ≤ 2 MB; video CV ≤ 50 MB (per SRS).
 - Downloads use short-lived presigned GET URLs issued after an ownership check.
 - Buckets: `findme-resumes`, `findme-media`, `findme-chat`, `findme-video`. All are private. Public images are served through presigned or cached URLs.
@@ -357,6 +359,7 @@ Campus organizations automatically hold the campus partnership plan (FR-517: unl
 ### 6.4 Resume upload and AI analysis
 
 - User stores the validated file, then parses it. Success applies `parsed_data` atomically. Failure keeps the file with `parse_failed` and writes **no** partial profile data; the seeker can retry or edit manually.
+- Parsing is **asynchronous and in-process** (owner decision 2026-11-09, S2; no NATS subject). Confirm stores the resume as `pending` and wakes a worker goroutine of the User service; the worker also polls every 30 s. It leases the oldest pending resume (`FOR UPDATE SKIP LOCKED`, `last_parse_attempt_at` as a 2-minute lease), reads and parses the file outside any transaction, then in one transaction locks the resume and the profile, applies the result (matched skills, new experiences and educations) and sets `parsed`, or sets only `parse_failed` with a safe code. A resume deleted or reset meanwhile is left alone; a storage error leaves it pending for the next lease. Text extraction: DOCX with the Go standard library, PDF with `github.com/ledongthuc/pdf`; heuristics are documented in `services/user/internal/adapter/parser`.
 - AI analysis: AI calls User `GetResumeForAnalysis` (owner-checked, presigned URL), extracts text, prompts the LLM through an OpenAI-compatible client with JSON-schema output, stores `ai.resume_analyses`, and emits `resume.analysis_completed`.
 - LLM calls have timeouts and retries with backoff. Results are cached by input hash. The AI Service runs tests against a deterministic stub provider.
 

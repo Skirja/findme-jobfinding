@@ -199,7 +199,7 @@ Response `meta`: `next_cursor`, `has_more`, `limit`.
 
 ### 1.8 File uploads
 
-Uploads use `multipart/form-data`. Files are stored in Garage (S3-compatible); responses return URLs (presigned where the object is private).
+Uploads use presigned URLs (ADR-0012, owner decision 2026-11-09, S2): the client asks the owning service for an upload ticket (`POST …/uploads` with `content_type`, `content_length`, `file_name`), sends the file straight to Garage with the returned `method`, `url` and `headers`, then confirms with the ticket's `object_key`. A ticket is single-use, belongs to the caller and expires after 10 minutes (`422 UPLOAD_NOT_FOUND` otherwise). Files are stored in Garage (S3-compatible, private buckets); responses return presigned GET URLs valid for 5 minutes.
 
 | Upload | Max size | Types |
 |---|---|---|
@@ -208,7 +208,7 @@ Uploads use `multipart/form-data`. Files are stored in Garage (S3-compatible); r
 | Resume | 5 MB | pdf, docx |
 | Video CV | 50 MB | mp4, webm |
 
-Files are checked by MIME type, magic bytes, and size. Invalid files return `422 INVALID_FILE` and nothing is stored.
+The declared type and size are checked before a ticket is issued; on confirm the stored object is checked again by size and magic bytes. Invalid files return `422 INVALID_FILE`, the object is deleted and nothing is stored.
 
 ### 1.9 Versioning
 
@@ -294,8 +294,9 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | GET | `/.well-known/jwks.json` (absolute) | Auth | Public | |
 | GET | `/users/profile` | User | Bearer (seeker, employer, campus) | |
 | PATCH | `/users/profile` | User | Bearer (seeker, employer, campus) | |
-| POST | `/users/profile/avatar` | User | Bearer (seeker, employer, campus) | |
-| GET | `/users/{user_id}` | User | Bearer (employer, campus, admin) + `seeker_profile:read` | |
+| POST | `/users/profile/avatar/uploads` | User | Bearer (seeker, employer, campus) | FR-202, presign |
+| POST | `/users/profile/avatar` | User | Bearer (seeker, employer, campus) | FR-202, confirm |
+| GET | `/users/{user_id}` | User | Bearer (employer, campus, admin) = `seeker_profile:read` | FR-212 |
 | GET | `/users/profile/educations` | User | Bearer (seeker) | |
 | POST | `/users/profile/educations` | User | Bearer (seeker) | |
 | PATCH | `/users/profile/educations/{id}` | User | Bearer (seeker) | |
@@ -309,8 +310,9 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | POST | `/users/profile/skills` | User | Bearer (seeker) | |
 | PATCH | `/users/profile/skills/{id}` | User | Bearer (seeker) | |
 | DELETE | `/users/profile/skills/{id}` | User | Bearer (seeker) | |
+| POST | `/users/profile/resumes/uploads` | User | Bearer (seeker) | FR-208, presign |
 | GET | `/users/profile/resumes` | User | Bearer (seeker) | |
-| POST | `/users/profile/resumes` | User | Bearer (seeker) | |
+| POST | `/users/profile/resumes` | User | Bearer (seeker) | FR-208, confirm |
 | POST | `/users/profile/resumes/{id}/parse` | User | Bearer (seeker) | |
 | DELETE | `/users/profile/resumes/{id}` | User | Bearer (seeker) | |
 | PATCH | `/users/profile/resumes/{id}/primary` | User | Bearer (seeker) | FR-209 |
@@ -318,8 +320,9 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | POST | `/users/profile/portfolios` | User | Bearer (seeker) | |
 | PATCH | `/users/profile/portfolios/{id}` | User | Bearer (seeker) | |
 | DELETE | `/users/profile/portfolios/{id}` | User | Bearer (seeker) | |
+| POST | `/users/profile/video-cvs/uploads` | User | Bearer (seeker) | FR-211, presign |
 | GET | `/users/profile/video-cvs` | User | Bearer (seeker) | |
-| POST | `/users/profile/video-cvs` | User | Bearer (seeker) | |
+| POST | `/users/profile/video-cvs` | User | Bearer (seeker) | FR-211, confirm |
 | DELETE | `/users/profile/video-cvs/{id}` | User | Bearer (seeker) | |
 | POST | `/users/student-affiliations` | User | Bearer (seeker) | |
 | GET | `/campus/dashboard` | User | Bearer (campus) | |
@@ -446,7 +449,7 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | GET | `/notifications/preferences` | Notification | Bearer | |
 | PATCH | `/notifications/preferences` | Notification | Bearer | |
 
-Totals: Auth 18, User 34, Job 47, Chat 10, Payment 11, AI 12, Admin 33, Notification 6; 171 operations.
+Totals: Auth 18, User 37, Job 47, Chat 10, Payment 11, AI 12, Admin 33, Notification 6; 174 operations.
 
 ---
 
@@ -746,6 +749,8 @@ Owner decision 2026-11-09 (FR-119, FR-120). A session is one sign-in; its ID is 
 
 `GET /users/profile` (Bearer: seeker, employer, campus)
 
+Every non-admin account has a profile, created from `findme.user.registered.v1`; admins get `403 ROLE_NOT_ALLOWED`. Until the event is processed (a moment after registration) the answer is `404 PROFILE_NOT_FOUND`; clients retry. `avatar_url` is a presigned URL (5 minutes). `profile_completeness` follows the weights in SRS FR-203.
+
 Response `200`:
 
 ```json
@@ -783,7 +788,7 @@ Response `200`:
 
 ### 5.2 Update own profile
 
-`PATCH /users/profile` (Bearer)
+`PATCH /users/profile` (Bearer: seeker, employer, campus). Partial update: absent fields are unchanged, `null` clears a nullable field, `social_links` and `preferences` replace the stored object. Response `200` with the profile, as in §5.1.
 
 ```json
 {
@@ -808,11 +813,9 @@ Response `200`:
 
 ### 5.3 Upload avatar
 
-`POST /users/profile/avatar` (Bearer, `multipart/form-data`)
-
-```
-file: <image file, max 2MB, jpg/png/webp>
-```
+1. `POST /users/profile/avatar/uploads` (Bearer: seeker, employer, campus; 20/min per user), body `{"content_type": "image/png", "content_length": 48211, "file_name": "me.png"}` (max 2MB, jpg/png/webp). Response `201`: `{object_key, url, method: "PUT", headers, expires_at}`.
+2. The browser `PUT`s the file to `url` with `headers`.
+3. `POST /users/profile/avatar` with `{"object_key": "user/avatar/0192…"}`. The previous avatar object is deleted.
 
 Response `200`:
 
@@ -820,7 +823,8 @@ Response `200`:
 {
   "success": true,
   "data": {
-    "avatar_url": "https://garage.findme.id/avatars/0192a3b4.jpg"
+    "avatar_url": "https://garage.findme.id/findme-media/user/avatar/0192a3b4…?X-Amz-Signature=…",
+    "profile_completeness": 45
   }
 }
 ```
@@ -829,7 +833,7 @@ Response `200`:
 
 `GET /users/{user_id}` (Bearer: employer, campus, or admin, with permission `seeker_profile:read`)
 
-Anonymous access is forbidden. The response never contains private contact data or resume files.
+`seeker_profile:read` means the role: employer, campus and admin may read (owner decision 2026-11-09, TDD §5.2). Anonymous callers get `401`; seekers `403 ROLE_NOT_ALLOWED`; a user without a seeker profile `404`. The response never contains private contact data (phone, social links) or resume files. `skill_badges` stays empty until S14.
 
 Response `200`:
 
@@ -837,6 +841,7 @@ Response `200`:
 {
   "success": true,
   "data": {
+    "user_id": "0192a3b4-...",
     "full_name": "Budi Santoso",
     "headline": "CS Student @ ITB",
     "avatar_url": "https://...",
@@ -965,33 +970,37 @@ Update request:
 }
 ```
 
-Skill changes publish `findme.user.skill_profile_updated.v1`.
+`GET /users/skills` takes `q`, `category`, `page` and `per_page` and answers with `meta` (§1.6). Adding a skill already on the profile is `409 DUPLICATE_RESOURCE`; an unknown `skill_id` is `422`. Skill changes publish `findme.user.skill_profile_updated.v1`.
+
+Lists on a profile are capped (`422 LIMIT_REACHED`): 50 educations, experiences, skills, resumes and portfolios each, and 5 video CVs. Lists are returned whole, not paginated.
 
 ### 5.8 Resumes
 
 | Method | Path | Description |
 |---|---|---|
 | GET | `/users/profile/resumes` | List resumes |
-| POST | `/users/profile/resumes` | Upload resume (`multipart/form-data`) |
+| POST | `/users/profile/resumes/uploads` | Upload ticket (presign) |
+| POST | `/users/profile/resumes` | Confirm an uploaded resume |
 | POST | `/users/profile/resumes/{id}/parse` | Retry parsing of the stored file |
 | DELETE | `/users/profile/resumes/{id}` | Delete resume |
 | PATCH | `/users/profile/resumes/{id}/primary` | Set primary resume (used by quick apply) |
 
-Upload request:
+Upload: get a ticket from `POST /users/profile/resumes/uploads` (PDF/DOCX, max 5MB, 20/min per user), `PUT` the file to Garage, then confirm:
 
-```
-file: <PDF/DOCX file, max 5MB>
-is_primary: true
+```json
+{ "object_key": "user/resume/0192…", "is_primary": true }
 ```
 
-Response `201`:
+The first resume is primary automatically; deleting the primary makes the newest remaining resume primary.
+
+Parsing runs asynchronously in the User service (owner decision 2026-11-09, TDD §6.4): confirm answers `201` with `parse_status: "pending"`; the client polls the list until it is `parsed` or `parse_failed`. Example after parsing:
 
 ```json
 {
   "success": true,
   "data": {
     "id": "0192a3b4-...",
-    "file_url": "https://garage.findme.id/resumes/0192a3b4.pdf",
+    "file_url": "https://garage.findme.id/findme-resumes/user/resume/0192a3b4…?X-Amz-Signature=…",
     "file_name": "resume_budi.pdf",
     "file_type": "pdf",
     "file_size_kb": 450,
@@ -1001,7 +1010,8 @@ Response `201`:
       "name": "Budi Santoso",
       "email": "budi@example.com",
       "skills": ["JavaScript", "Svelte", "Node.js"],
-      "experience": [ ]
+      "experience": [ ],
+      "education": [ ]
     },
     "is_primary": true,
     "uploaded_at": "2026-07-24T10:00:00Z"
@@ -1009,7 +1019,7 @@ Response `201`:
 }
 ```
 
-Parse failure: a file that passes MIME, magic-byte, and size checks is always stored. If automatic parsing fails the response is still `201` with the retained resume ID, `parse_status: "parse_failed"`, a safe `parse_error`, and `parsed_data: null`. Parsed fields are applied to the profile atomically or not at all; there is never a partial overwrite. The seeker can retry with `POST /users/profile/resumes/{id}/parse` (also atomic) or correct the profile manually. An invalid file returns `422 INVALID_FILE` and nothing is stored.
+Parse failure: a file that passes MIME, magic-byte, and size checks is always stored. If parsing fails the resume shows `parse_status: "parse_failed"`, a safe `parse_error` code (`NO_TEXT`, `UNREADABLE`) and `parsed_data: null`. A successful parse adds matched master skills (level `beginner`), and experiences and educations with a start date that are not already on the profile, in one transaction; name and email are not applied. There is never a partial overwrite. The seeker can retry a failed parse with `POST /users/profile/resumes/{id}/parse` (`202`, back to `pending`; `409 PARSE_NOT_RETRYABLE` for any other status) or correct the profile manually. An invalid file returns `422 INVALID_FILE` and nothing is stored.
 
 Applications keep an immutable snapshot of the resume taken at apply time, so deleting or replacing a resume does not affect submitted applications.
 
@@ -1038,14 +1048,11 @@ Create request:
 | Method | Path |
 |---|---|
 | GET | `/users/profile/video-cvs` |
-| POST | `/users/profile/video-cvs` (`multipart/form-data`) |
+| POST | `/users/profile/video-cvs/uploads` (ticket) |
+| POST | `/users/profile/video-cvs` (confirm) |
 | DELETE | `/users/profile/video-cvs/{id}` |
 
-Upload request:
-
-```
-file: <video file, max 50MB, mp4/webm>
-```
+Upload: ticket (mp4/webm, max 50MB), `PUT` to Garage, then confirm with `{"object_key": "user/video/0192…", "duration_seconds": 45}`. The duration is read by the browser from the media element and must be 1–60 (SRS FR-211 note).
 
 ### 5.11 Campus integration
 
@@ -2888,7 +2895,7 @@ Payload columns summarize the `data` fields; the JSON Schema is authoritative.
 | `findme.user.registered.v1` | Auth | User (create profile), Notification (delivery-contact projection, welcome email) | New account (email or OAuth) | `user_id`, `email`, `full_name`, `role` | |
 | `findme.user.deleted.v1` | Auth | User, Job, Chat, AI, Notification, Payment (anonymize or erase per retention policy) | Account deleted (`DeleteUser`) | `user_id`, `role`, `deleted_by` (`admin` or `self`), `deleted_at` | FR-707 |
 | `findme.auth.session_revoked.v1` | Auth | Chat (close WebSocket connections of that `sid`) | Logout, revoke-all, suspension, or ban | `user_id`, `sid` (one event per revoked session), `reason` (`logout`, `revoke_all`, `refresh_reuse`, `password_changed`, `suspended`, `banned`), `revoked_at` | |
-| `findme.user.skill_profile_updated.v1` | User | Job (applicant projection) | User skills or verification changed | `user_id`, `profile_version`, skill IDs, verified skill IDs | |
+| `findme.user.skill_profile_updated.v1` | User | Job (applicant projection) | User skills or verification changed (add, level change, remove, resume parse) | `user_id`, `profile_version`, `skill_ids`, `verified_skill_ids` (full current set) | |
 | `findme.job.posted.v1` | Job | AI (recommendation refresh), Job alert matcher (internal) | Job published | `job_id`, `organization_id`, `visibility`, `posted_at` | |
 | `findme.job.alert_triggered.v1` | Job | Notification | Saved search matched per its frequency | `saved_search_id`, `user_id`, matching `job_ids`, `alert_frequency` | |
 | `findme.application.submitted.v1` | Job | Notification | Seeker applied | `application_id`, `job_id`, `organization_id`, `user_id`, `applied_at` | |
@@ -2917,14 +2924,18 @@ These 15 subjects are the complete catalog; no other events are published.
 | 403 | `ROLE_NOT_ALLOWED` | Role not allowed for this operation |
 | 403 | `ACCOUNT_UNAVAILABLE` | Account is suspended, banned or deleted |
 | 404 | `NOT_FOUND` | Resource not found or not visible to the caller |
+| 404 | `PROFILE_NOT_FOUND` | The caller's profile does not exist yet (created from `findme.user.registered.v1`) |
 | 409 | `EMAIL_ALREADY_EXISTS` | Email already registered |
 | 409 | `REFRESH_IN_PROGRESS` | Refresh token rotated by a concurrent refresh less than 10 s ago; retry |
 | 409 | `ALREADY_APPLIED` | Already applied to this job |
 | 409 | `DUPLICATE_RESOURCE` | Resource already exists |
+| 409 | `PARSE_NOT_RETRYABLE` | Only a resume whose parse failed can be parsed again |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | Same `Idempotency-Key` sent with a different request body (same key and same body replays the original response) |
 | 409 | `WEBHOOK_REPLAY_CONFLICT` | Same `webhook-id` delivered with a different payload hash |
 | 422 | `VALIDATION_FAILED` | Well-formed request failed semantic validation |
 | 422 | `INVALID_FILE` | Invalid file type, content, or size |
+| 422 | `UPLOAD_NOT_FOUND` | Upload ticket unknown, expired, used or issued to another user |
+| 422 | `LIMIT_REACHED` | A capped list on the profile is full |
 | 422 | `PASSWORD_TOO_WEAK` | Password does not meet policy |
 | 422 | `TOKEN_INVALID` | Email verification or password reset token is unknown, expired or already used |
 | 429 | `RATE_LIMITED` | Too many requests (service-level limiter, always with `Retry-After`; a Traefik per-IP 429 may carry neither the envelope nor `Retry-After`) |
