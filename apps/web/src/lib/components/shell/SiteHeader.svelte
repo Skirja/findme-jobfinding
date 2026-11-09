@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import AccountMenu from '#lib/features/auth/AccountMenu.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import LanguageSwitcher from './LanguageSwitcher.svelte';
@@ -39,9 +39,7 @@
 		<div class="ml-auto flex items-center gap-2">
 			<LanguageSwitcher />
 			<ThemeToggle />
-			<a href={resolve(localized('/login'))} class={buttonVariants({ size: 'sm' })}>
-				{m.shell_nav_login()}
-			</a>
+			<AccountMenu />
 		</div>
 	</div>
 </header>

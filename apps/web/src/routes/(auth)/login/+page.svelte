@@ -1,17 +1,101 @@
 <script lang="ts">
-	import { Empty } from '#lib/components/state/index.js';
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import { defaults, superForm } from 'sveltekit-superforms';
+	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { api } from '#lib/api/index.js';
+	import * as Form from '#lib/components/ui/form/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import AuthCard from '#lib/features/auth/AuthCard.svelte';
+	import FormAlert from '#lib/features/auth/FormAlert.svelte';
+	import OAuthButtons from '#lib/features/auth/OAuthButtons.svelte';
+	import { authErrorMessage, oauthErrorMessage } from '#lib/features/auth/errors.js';
+	import { goAfterSignIn } from '#lib/features/auth/navigation.js';
+	import { loginSchema } from '#lib/features/auth/schemas.js';
+	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { session } from '#lib/session.svelte.js';
 
-	// Slice S1 replaces this page with the login form. It exists now because every guarded
-	// area redirects here.
+	const next = $derived(page.url.searchParams.get('next'));
+	let formError = $state<string | null>(null);
+	const oauthError = $derived(oauthErrorMessage(page.url.searchParams.get('error')));
+
+	const form = superForm(defaults(zod4(loginSchema)), {
+		SPA: true,
+		validators: zod4(loginSchema),
+		resetForm: false,
+		async onUpdate({ form: f }) {
+			formError = null;
+			if (!f.valid) return;
+			try {
+				const { data } = await api.POST('/auth/login', { body: f.data });
+				if (!data) return;
+				const u = data.data.user;
+				session.signIn(data.data.access_token, {
+					id: u.id,
+					email: u.email,
+					role: u.role,
+					email_verified: u.email_verified
+				});
+				await goAfterSignIn(next, u.role);
+			} catch (err) {
+				formError = authErrorMessage(err);
+			}
+		}
+	});
+	const { form: formData, enhance, submitting } = form;
 </script>
 
-<svelte:head>
-	<title>{m.auth_login_title()} | FINDME</title>
-	<meta name="robots" content="noindex" />
-</svelte:head>
+<AuthCard title={m.auth_login_title()} description={m.auth_login_subtitle()}>
+	<FormAlert message={oauthError} />
+	<FormAlert message={formError} />
+	<form method="POST" use:enhance class="flex flex-col gap-4" novalidate>
+		<Form.Field {form} name="email">
+			<Form.Control>
+				{#snippet children({ props })}
+					<Form.Label>{m.auth_email()}</Form.Label>
+					<Input {...props} type="email" autocomplete="email" bind:value={$formData.email} />
+				{/snippet}
+			</Form.Control>
+			<Form.FieldErrors />
+		</Form.Field>
+		<Form.Field {form} name="password">
+			<Form.Control>
+				{#snippet children({ props })}
+					<div class="flex items-center justify-between">
+						<Form.Label>{m.auth_password()}</Form.Label>
+						<a
+							href={resolve(localized('/forgot-password'))}
+							class="text-sm text-primary underline-offset-4 hover:underline"
+						>
+							{m.auth_forgot_link()}
+						</a>
+					</div>
+					<Input
+						{...props}
+						type="password"
+						autocomplete="current-password"
+						bind:value={$formData.password}
+					/>
+				{/snippet}
+			</Form.Control>
+			<Form.FieldErrors />
+		</Form.Field>
+		<Form.Button disabled={$submitting} class="w-full">
+			{$submitting ? m.auth_submitting() : m.auth_submit_login()}
+		</Form.Button>
+	</form>
+	<OAuthButtons {next} />
 
-<div class="mx-auto flex max-w-md flex-col gap-6">
-	<h1 class="text-3xl font-extrabold tracking-tight">{m.auth_login_title()}</h1>
-	<Empty title={m.auth_login_unavailable_title()} description={m.auth_login_unavailable_body()} />
-</div>
+	{#snippet footer()}
+		<p>
+			{m.auth_no_account()}
+			<a
+				href={resolve(localized('/register'))}
+				class="font-medium text-primary underline-offset-4 hover:underline"
+			>
+				{m.shell_nav_register()}
+			</a>
+		</p>
+	{/snippet}
+</AuthCard>

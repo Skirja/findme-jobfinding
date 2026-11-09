@@ -1,0 +1,47 @@
+import { isApiError } from '#lib/api/errors.js';
+import { m } from '#lib/paraglide/messages.js';
+
+/** A user-facing message for a failed Auth call (API §15 codes). */
+export function authErrorMessage(err: unknown): string {
+	if (!isApiError(err)) return m.auth_err_generic();
+	switch (err.code) {
+		case 'INVALID_CREDENTIALS':
+			return m.auth_err_invalid_credentials();
+		case 'ACCOUNT_UNAVAILABLE':
+			return m.auth_err_account_unavailable();
+		case 'EMAIL_ALREADY_EXISTS':
+			return m.auth_err_email_exists();
+		case 'PASSWORD_TOO_WEAK':
+			return m.auth_err_password_weak();
+		case 'TOKEN_INVALID':
+			return m.auth_err_token_invalid();
+		case 'RATE_LIMITED':
+			return err.retryAfter === null
+				? m.auth_err_rate_limited_short()
+				: m.auth_err_rate_limited({ seconds: err.retryAfter });
+		default:
+			return m.auth_err_generic();
+	}
+}
+
+/** Field errors of the server that the user can act on, translated. */
+export function serverFieldMessage(field: string, code: string): string | null {
+	if (field === 'current_password' && code === 'incorrect') return m.auth_err_current_password();
+	if (field === 'password' && code === 'too_weak') return m.auth_err_password_weak();
+	return null;
+}
+
+const OAUTH_ERRORS: Record<string, () => string> = {
+	oauth_invalid_request: m.auth_oauth_err_oauth_invalid_request,
+	oauth_state_invalid: m.auth_oauth_err_oauth_state_invalid,
+	oauth_denied: m.auth_oauth_err_oauth_denied,
+	oauth_provider_error: m.auth_oauth_err_oauth_provider_error,
+	account_unavailable: m.auth_oauth_err_account_unavailable,
+	age_confirmation_required: m.auth_oauth_err_age_confirmation_required
+};
+
+/** The message for `/login?error=<code>` (API §4.10); unknown codes show nothing. */
+export function oauthErrorMessage(code: string | null): string | null {
+	if (!code || !Object.hasOwn(OAUTH_ERRORS, code)) return null;
+	return OAUTH_ERRORS[code]();
+}

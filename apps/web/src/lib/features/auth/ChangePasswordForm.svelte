@@ -1,0 +1,99 @@
+<script lang="ts">
+	import { defaults, superForm } from 'sveltekit-superforms';
+	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { toast } from 'svelte-sonner';
+	import { api, isApiError } from '#lib/api/index.js';
+	import * as Form from '#lib/components/ui/form/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { applyValidationErrors } from '#lib/forms/validation.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import FormAlert from './FormAlert.svelte';
+	import { authErrorMessage, serverFieldMessage } from './errors';
+	import { changePasswordSchema } from './schemas';
+
+	let { onChanged }: { onChanged?: () => void } = $props();
+
+	let formError = $state<string | null>(null);
+
+	const form = superForm(defaults(zod4(changePasswordSchema)), {
+		SPA: true,
+		validators: zod4(changePasswordSchema),
+		// Keep what the user typed after a failure; clear the fields only on success.
+		resetForm: false,
+		async onUpdate({ form: f }) {
+			formError = null;
+			if (!f.valid) return;
+			try {
+				await api.POST('/auth/change-password', {
+					body: { current_password: f.data.current_password, new_password: f.data.new_password }
+				});
+				toast.success(m.auth_change_password_done());
+				form.reset();
+				onChanged?.();
+			} catch (err) {
+				if (isApiError(err) && err.errors.length > 0) {
+					applyValidationErrors(
+						f,
+						err.errors.map((e) => ({
+							...e,
+							message: serverFieldMessage(e.field, e.code) ?? e.message
+						}))
+					);
+				} else {
+					formError = authErrorMessage(err);
+				}
+			}
+		}
+	});
+	const { form: formData, enhance, submitting } = form;
+</script>
+
+<FormAlert message={formError} />
+<form method="POST" use:enhance class="flex flex-col gap-4" novalidate>
+	<Form.Field {form} name="current_password">
+		<Form.Control>
+			{#snippet children({ props })}
+				<Form.Label>{m.auth_current_password()}</Form.Label>
+				<Input
+					{...props}
+					type="password"
+					autocomplete="current-password"
+					bind:value={$formData.current_password}
+				/>
+			{/snippet}
+		</Form.Control>
+		<Form.FieldErrors />
+	</Form.Field>
+	<Form.Field {form} name="new_password">
+		<Form.Control>
+			{#snippet children({ props })}
+				<Form.Label>{m.auth_new_password()}</Form.Label>
+				<Input
+					{...props}
+					type="password"
+					autocomplete="new-password"
+					bind:value={$formData.new_password}
+				/>
+			{/snippet}
+		</Form.Control>
+		<Form.Description>{m.auth_password_hint()}</Form.Description>
+		<Form.FieldErrors />
+	</Form.Field>
+	<Form.Field {form} name="confirm">
+		<Form.Control>
+			{#snippet children({ props })}
+				<Form.Label>{m.auth_confirm_password()}</Form.Label>
+				<Input
+					{...props}
+					type="password"
+					autocomplete="new-password"
+					bind:value={$formData.confirm}
+				/>
+			{/snippet}
+		</Form.Control>
+		<Form.FieldErrors />
+	</Form.Field>
+	<Form.Button disabled={$submitting} class="self-start">
+		{$submitting ? m.auth_submitting() : m.auth_change_password_submit()}
+	</Form.Button>
+</form>

@@ -1,3 +1,5 @@
+import { createHttpGateway } from '#lib/features/auth/gateway.js';
+
 /** Roles a FINDME account can have (API §4, `auth.users.role`). */
 export type Role = 'seeker' | 'employer' | 'campus' | 'admin';
 
@@ -23,18 +25,6 @@ export interface AuthGateway {
 	/** `POST /auth/logout`: revokes the session and clears the cookie. */
 	logout(accessToken: string): Promise<void>;
 }
-
-/**
- * The gateway used until slice S1 ships the Auth endpoints: there is never a session,
- * so every guarded area sends the visitor to `/login`.
- */
-export const anonymousGateway: AuthGateway = {
-	refresh: async () => null,
-	me: async () => {
-		throw new Error('Auth endpoints are delivered in slice S1');
-	},
-	logout: async () => undefined
-};
 
 export class Session {
 	status = $state<SessionStatus>('loading');
@@ -69,6 +59,8 @@ export class Session {
 		const generation = this.#generation;
 		try {
 			const refreshed = await this.#rotate();
+			// A login (signIn) or logout during the bootstrap decides the state instead.
+			if (generation !== this.#generation) return;
 			if (!refreshed) return this.#clear();
 			const user = await this.#gateway.me(refreshed.accessToken);
 			if (generation !== this.#generation) return;
@@ -76,7 +68,7 @@ export class Session {
 			this.user = user;
 			this.status = 'authenticated';
 		} catch {
-			this.#clear();
+			if (generation === this.#generation) this.#clear();
 		}
 	}
 
@@ -121,6 +113,23 @@ export class Session {
 		}
 	}
 
+	/**
+	 * Starts the session after a login or registration answered with an access token (the
+	 * refresh cookie is already set by the response). Ends any earlier session state.
+	 */
+	signIn(accessToken: string, user: SessionUser): void {
+		this.#generation++;
+		this.#bootstrapping ??= Promise.resolve();
+		this.accessToken = accessToken;
+		this.user = user;
+		this.status = 'authenticated';
+	}
+
+	/** Updates the cached user, for example after the email was verified. */
+	setUser(user: SessionUser): void {
+		if (this.status === 'authenticated') this.user = user;
+	}
+
 	hasRole(...roles: Role[]): boolean {
 		return this.status === 'authenticated' && this.role !== null && roles.includes(this.role);
 	}
@@ -133,5 +142,5 @@ export class Session {
 	}
 }
 
-/** The app-wide session. S1 replaces `anonymousGateway` with the real Auth gateway. */
-export const session = new Session(anonymousGateway);
+/** The app-wide session, backed by the Auth endpoints. */
+export const session = new Session(createHttpGateway());

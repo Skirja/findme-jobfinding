@@ -9,8 +9,19 @@ export default defineConfig({
 	use: { baseURL: 'http://localhost:4173' },
 	testMatch: '**/*.e2e.{ts,js}',
 	projects: [
-		{ name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-		{ name: 'mobile', use: { ...devices['Pixel 7'] } }
+		// UI tests against the static build (no backend).
+		{ name: 'chromium', testDir: 'ui', use: { ...devices['Desktop Chrome'] } },
+		{ name: 'mobile', testDir: 'ui', use: { ...devices['Pixel 7'] } },
+		// User journeys against the running stack behind the gateway (`pnpm dev` or
+		// `pnpm dev:docker`), with Mailpit for emails.
+		{
+			name: 'stack',
+			testDir: 'stack',
+			use: {
+				...devices['Desktop Chrome'],
+				baseURL: process.env.E2E_STACK_URL ?? 'http://localhost:8080'
+			}
+		}
 	],
 	reporter: process.env.CI ? [['html', { open: 'never' }], ['github']] : 'list'
 });
