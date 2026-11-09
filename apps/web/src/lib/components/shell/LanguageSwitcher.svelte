@@ -11,6 +11,7 @@
 		type Locale
 	} from '#lib/paraglide/runtime.js';
 	import { rememberLocale } from '#lib/i18n.js';
+	import { saveLanguagePreference } from '#lib/features/profile/language.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	const options: { locale: Locale; short: string; name: string }[] = [
@@ -23,11 +24,13 @@
 	// It matters on SPA pages such as /reset-password?token=…, where the link must keep it.
 	const basePath = $derived(deLocalizeHref(page.url.pathname) + (browser ? page.url.search : ''));
 
-	function choose(event: MouseEvent, locale: Locale) {
+	async function choose(event: MouseEvent, locale: Locale) {
 		if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
 		event.preventDefault();
-		// Remember the explicit choice for the next visit, then load the localized URL.
+		// Remember the explicit choice for the next visit, store it in the profile when signed
+		// in (FR-1202), then load the localized URL.
 		rememberLocale(locale);
+		await saveLanguagePreference(locale);
 		setLocale(locale);
 	}
 </script>
