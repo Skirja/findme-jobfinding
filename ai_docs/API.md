@@ -363,7 +363,8 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | POST | `/jobs/{job_id}/close` | Job | Bearer (employer, campus; owner) | |
 | DELETE | `/jobs/{job_id}` | Job | Bearer (employer, campus; owner) | |
 | POST | `/jobs/{job_id}/duplicate` | Job | Bearer (employer, campus; owner) | |
-| GET | `/jobs/my` | Job | Bearer (employer, campus) | |
+| GET | `/jobs/my` | Job | Bearer (employer, campus) | FR-306 |
+| GET | `/jobs/entitlements` | Job | Bearer (employer, campus) | FR-304, FR-307, FR-308 |
 | POST | `/jobs/{job_id}/apply` | Job | Bearer (seeker) | FR-331, FR-341 |
 | POST | `/jobs/{job_id}/quick-apply` | Job | Bearer (seeker) | FR-332, FR-341, FR-209 |
 | GET | `/applications` | Job | Bearer (seeker) | |
@@ -1414,7 +1415,24 @@ Publish response `200`:
 | Param | Type | Description |
 |---|---|---|
 | `status` | string | `draft`, `active`, `closed`, `expired` |
-| `sort` | string | `posted_at:desc`, `application_count:desc` |
+| `sort` | string | `posted_at:desc` (default; drafts last), `application_count:desc` |
+| `page`, `per_page` | int | Page-based (§1.6) |
+
+`meta` is `PageMeta` plus `status_counts` (`draft`, `active`, `closed`, `expired`) of the whole organization, independent of the filter.
+
+`GET /jobs/entitlements` (Bearer: employer, campus) returns what the organization can publish now, read from Payment `GetOrganizationEntitlements` without the cache: `plan_name`, `trial`, `valid_until`, `unlimited_posts`, `subscription_posts_remaining`, `post_credits_remaining`, `featured`, `sponsored`. The publish confirmation shows it (FR-304) and the editor offers the premium flags from it.
+
+### 6.8.1 Job management decisions (S6, owner delegated 2026-11-10)
+
+- **Who manages jobs:** every member of the owning organization (company owner, hr, recruiter; campus owner, campus_admin, staff). An admin may read a job (`GET /jobs/{id}`) but changes none (`403 ROLE_NOT_ALLOWED`); a seeker gets `403 ROLE_NOT_ALLOWED`; a caller without an organization `404 ORGANIZATION_NOT_FOUND`; another organization's job is `404 NOT_FOUND`.
+- **Responses:** create, update, publish, close and duplicate return the whole management `Job` (6.5), a superset of the fields shown in 6.6/6.7.
+- **Validation (FR-310):** title 5–255 and description 50–20 000 characters after trimming; the deadline is not before today in Asia/Jakarta, checked when the deadline is set and again at publish. Field codes `too_short`, `past_date`, `out_of_range`, `invalid_value`, `required`. Unknown skill ids or a skill both required and nice to have are `422`; at most 20 skills per list.
+- **Skills:** stored as master-list ids; Job checks new ids and resolves names through User `GetSkills` (cached 10 minutes). User unavailable on write is `503`; on read the names are `null`.
+- **Visibility:** a campus organization posts only `campus_only` jobs for itself (FR-517); a company may target any live campus organization. The employer web editor posts public jobs; campus targeting comes with S10.
+- **Lifecycle:** drafts and active jobs can be edited; closed and expired ones only read (`409 INVALID_STATE`). Only an active job closes. Delete is a soft delete in any status. The slug (`<title>-<organization slug>[-n]`) is set on create and never changes. An active job whose deadline has passed is marked `expired` by an hourly sweep.
+- **Publish:** the job row is locked for the whole publish, so concurrent publishes run one after another and only the first holds a post. No post left is `403 ENTITLEMENT_REQUIRED`; Payment unreachable is `503 SERVICE_UNAVAILABLE` (nothing changes); a featured or sponsored flag the plan no longer allows is `403 FORBIDDEN` (checked against fresh entitlements). A commit Payment does not answer is retried in the background (doubling delay, 6 attempts) before the 10-minute reservation expires.
+- **Premium flags:** `is_featured` / `is_sponsored` need the plan feature when they are switched on (`403 FORBIDDEN`). On `findme.subscription.expired.v1` Job re-reads the organization's entitlements and clears the flags the current plan no longer allows (FR-514). A duplicate never copies them.
+- **Description format:** plain text; blank lines split paragraphs and lines starting with `- ` are bullets. No HTML or rich-text markup is stored or rendered.
 
 ### 6.9 Apply and quick apply
 
@@ -2889,6 +2907,7 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | Auth | `GetDailyStats` | Admin | Request: `admin_user_id`, `date`. Response: total users, new users by role, suspended/banned counts for that day | FR-722 |
 | User (`findme.user.v1`) | `GetUserProfile` | Job, AI | `user_id`; profile, skills, education, experience, preferences for apply and recommendations | |
 | User | `GetApplicationResume` | Job | `user_id`, `resume_id` or `use_primary`; owner-checked immutable resume snapshot metadata (name, type, size, SHA-256, download URL signed for the services' storage endpoint) for apply/quick apply. Another user's or an unknown resume is `PermissionDenied`; `use_primary` for a user with no resume is `FailedPrecondition` | FR-209, FR-331, FR-332, FR-341 |
+| User | `GetSkills` | Job | Request: `skill_ids` (at most 100). Response: per known skill `skill_id`, `name`, `category`; unknown ids are omitted (S6) | FR-301 |
 | User | `CheckCampusAudienceAccess` | Job | `user_id`, `audience_organization_id`; verified student affiliation check for `campus_only` reads | FR-802 |
 | User | `ListCampusStudentIds` | Job | Request: `campus_organization_id`, page token. Response: page of `user_id`s with a `verified` affiliation to that campus, next page token | FR-801, FR-805 |
 | User | `GetUserSummaries` | Chat | Request: `user_ids` (batch). Response: per user `user_id`, display name, avatar object key; Chat caches results in Redis for 10 minutes | FR-402 |
@@ -2963,7 +2982,7 @@ Payload columns summarize the `data` fields; the JSON Schema is authoritative.
 | `findme.user.deleted.v1` | Auth | User, Job, Chat, AI, Notification, Payment (anonymize or erase per retention policy) | Account deleted (`DeleteUser`) | `user_id`, `role`, `deleted_by` (`admin` or `self`), `deleted_at` | FR-707 |
 | `findme.auth.session_revoked.v1` | Auth | Chat (close WebSocket connections of that `sid`) | Logout, revoke-all, suspension, or ban | `user_id`, `sid` (one event per revoked session), `reason` (`logout`, `revoke_all`, `refresh_reuse`, `password_changed`, `suspended`, `banned`), `revoked_at` | |
 | `findme.user.skill_profile_updated.v1` | User | Job (applicant projection) | User skills or verification changed (add, level change, remove, resume parse) | `user_id`, `profile_version`, `skill_ids`, `verified_skill_ids` (full current set) | |
-| `findme.job.posted.v1` | Job | AI (recommendation refresh), Job alert matcher (internal) | Job published | `job_id`, `organization_id`, `visibility`, `posted_at` | |
+| `findme.job.posted.v1` | Job | AI (recommendation refresh), Job alert matcher (internal) | Job published | `job_id`, `organization_id`, `visibility`, `audience_organization_id`, `posted_at` | FR-304 |
 | `findme.job.alert_triggered.v1` | Job | Notification | Saved search matched per its frequency | `saved_search_id`, `user_id`, matching `job_ids`, `alert_frequency` | |
 | `findme.application.submitted.v1` | Job | Notification | Seeker applied | `application_id`, `job_id`, `organization_id`, `user_id`, `applied_at` | |
 | `findme.application.status_changed.v1` | Job | Notification | Organization updated application status | `application_id`, `job_id`, `user_id`, `status`, `status_updated_at` | |
@@ -2990,6 +3009,7 @@ These 15 subjects are the complete catalog; no other events are published.
 | 403 | `FORBIDDEN` | No access to the resource |
 | 403 | `ROLE_NOT_ALLOWED` | Role not allowed for this operation |
 | 403 | `ACCOUNT_UNAVAILABLE` | Account is suspended, banned or deleted |
+| 403 | `ENTITLEMENT_REQUIRED` | No job post left to publish: no subscription quota and no purchased post credit (S6) |
 | 404 | `NOT_FOUND` | Resource not found or not visible to the caller |
 | 404 | `PROFILE_NOT_FOUND` | The caller's profile does not exist yet (created from `findme.user.registered.v1`) |
 | 404 | `ORGANIZATION_NOT_FOUND` | The caller does not belong to an organization yet |

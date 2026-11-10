@@ -84,16 +84,16 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-226 | Should | organization member management (invite member via email; company roles owner/hr/rec… | S3 | `TC-ORG-226` | ✅ |
 | FR-227 | Should | remove organization member | S3 | `TC-ORG-227` | ✅ |
 | FR-228 | Must | display a verified organization badge by type once the organization is verified by an admin | S3 | `TC-ORG-228` | ✅ |
-| FR-301 | Must | create job listing with fields: title, description, requirements, employment_type, … | S6 | `TC-JOB-301` | ⬜ |
-| FR-302 | Must | update job listing (PATCH, partial update) | S6 | `TC-JOB-302` | ⬜ |
-| FR-303 | Must | delete job listing (soft delete) | S6 | `TC-JOB-303` | ⬜ |
-| FR-304 | Must | publish job (status draft → active, set posted_at) | S6 | `TC-JOB-304` | ⬜ |
-| FR-305 | Must | close job (status active → closed, set closed_at) | S6 | `TC-JOB-305` | ⬜ |
-| FR-306 | Must | list my jobs (employer, filter by status, sort) | S6 | `TC-JOB-306` | ⬜ |
-| FR-307 | Should | featured listings (shown at the top of search with a "Featured" badge) for employer… | S6 | `TC-JOB-307` | ⬜ |
-| FR-308 | Could | sponsored listings (shown at the top of search with a "Sponsored" badge) | S6 | `TC-JOB-308` | ⬜ |
-| FR-309 | Should | duplicate job (copy an existing job into a new draft) | S6 | `TC-JOB-309` | ⬜ |
-| FR-310 | Must | validate job postings: title min 5 characters, description min 50 characters, deadline not … | S6 | `TC-JOB-310` | ⬜ |
+| FR-301 | Must | create job listing with fields: title, description, requirements, employment_type, … | S6 | `TC-JOB-301` | ✅ |
+| FR-302 | Must | update job listing (PATCH, partial update) | S6 | `TC-JOB-302` | ✅ |
+| FR-303 | Must | delete job listing (soft delete) | S6 | `TC-JOB-303` | ✅ |
+| FR-304 | Must | publish job (status draft → active, set posted_at) | S6 | `TC-JOB-304` | ✅ |
+| FR-305 | Must | close job (status active → closed, set closed_at) | S6 | `TC-JOB-305` | ✅ |
+| FR-306 | Must | list my jobs (employer, filter by status, sort) | S6 | `TC-JOB-306` | ✅ |
+| FR-307 | Should | featured listings (shown at the top of search with a "Featured" badge) for employer… | S6 | `TC-JOB-307` | ✅ |
+| FR-308 | Could | sponsored listings (shown at the top of search with a "Sponsored" badge) | S6 | `TC-JOB-308` | ✅ |
+| FR-309 | Should | duplicate job (copy an existing job into a new draft) | S6 | `TC-JOB-309` | ✅ |
+| FR-310 | Must | validate job postings: title min 5 characters, description min 50 characters, deadline not … | S6 | `TC-JOB-310` | ✅ |
 | FR-311 | Must | job search by keyword (full-text search over title + description) | S7 | `TC-JOB-311` | ⬜ |
 | FR-312 | Must | filters: employment_type (multi-select), experience_level (multi-select), location_… | S7 | `TC-JOB-312` | ⬜ |
 | FR-313 | Must | sorting: posted_at:desc (default), salary:desc, relevance | S7 | `TC-JOB-313` | ⬜ |

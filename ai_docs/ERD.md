@@ -1076,7 +1076,7 @@ CONSTRAINT chk_jobs_salary_range CHECK (
 
 Job Service also validates that `audience_organization_id` refers to an organization of type `campus`. Seeker access to a campus-only job is checked through `UserService.CheckCampusAudienceAccess` (gRPC).
 
-**Indexes**: `idx_jobs_slug` UNIQUE (`slug`); `idx_jobs_status_posted` (`status`, `posted_at DESC`) WHERE `deleted_at IS NULL`; `idx_jobs_organization` (`organization_id`); `idx_jobs_type_location` (`employment_type`, `experience_level`, `location_province`) WHERE `deleted_at IS NULL`; `idx_jobs_audience` (`audience_organization_id`) WHERE `audience_organization_id IS NOT NULL`; `idx_jobs_search` GIN (`search_vector`); `idx_jobs_title_trgm` GIN (`title gin_trgm_ops`).
+**Indexes**: `idx_jobs_slug` UNIQUE (`slug`); `idx_jobs_slug_pattern` (`slug varchar_pattern_ops`, slug suffix lookup); `idx_jobs_org_status` (`organization_id`, `status`) WHERE `deleted_at IS NULL` (my-jobs list, FR-306); `idx_jobs_category` (`category_id`) WHERE `category_id IS NOT NULL`; `idx_jobs_status_posted` (`status`, `posted_at DESC`) WHERE `deleted_at IS NULL`; `idx_jobs_organization` (`organization_id`); `idx_jobs_type_location` (`employment_type`, `experience_level`, `location_province`) WHERE `deleted_at IS NULL`; `idx_jobs_audience` (`audience_organization_id`) WHERE `audience_organization_id IS NOT NULL`; `idx_jobs_search` GIN (`search_vector`); `idx_jobs_title_trgm` GIN (`title gin_trgm_ops`).
 
 ### 6.5 `job.applications`
 

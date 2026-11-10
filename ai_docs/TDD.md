@@ -156,7 +156,7 @@ Use gRPC only when the caller **needs an answer now**. Prefer events for everyth
 
 | Caller → Provider | RPCs | Purpose (FR) |
 |---|---|---|
-| Job → User | `GetUserProfile`, `GetApplicationResume`, `CheckCampusAudienceAccess`, `ListCampusStudentIds` | apply snapshot (FR-209, FR-331, FR-332, FR-341); campus-only visibility (FR-802); campus statistics (FR-801, FR-805) |
+| Job → User | `GetUserProfile`, `GetApplicationResume`, `CheckCampusAudienceAccess`, `ListCampusStudentIds`, `GetSkills` | apply snapshot (FR-209, FR-331, FR-332, FR-341); campus-only visibility (FR-802); campus statistics (FR-801, FR-805); skills of a job posting, checked on write and named on read (FR-301; S6) |
 | AI → User | `GetUserProfile`, `GetResumeForAnalysis`, `MarkUserSkillVerified` | recommendations, ATS analysis (FR-611), assessment result (FR-635) |
 | Chat → User | `GetUserSummaries` (batch name + avatar, cached 10 min) | conversation participants (FR-402) |
 | AI → Job | `ListActiveJobs`, `GetApplications` | matching input; excludes jobs already applied to (FR-601) |
