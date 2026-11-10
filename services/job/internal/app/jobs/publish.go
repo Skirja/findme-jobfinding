@@ -37,6 +37,7 @@ type postedEvent struct {
 func (s *Service) Publish(ctx context.Context, a Actor, id uuid.UUID) (View, error) {
 	var (
 		out      domain.Job
+		cat      *domain.Category
 		reserved bool
 		gen      int32
 		orgID    uuid.UUID
@@ -60,7 +61,7 @@ func (s *Service) Publish(ctx context.Context, a Actor, id uuid.UUID) (View, err
 		if err := checkReferences(ctx, sc, j); err != nil {
 			return err
 		}
-		if err := s.checkPremium(ctx, sc.org.ID, j.IsFeatured, j.IsSponsored, true); err != nil {
+		if err := s.checkPremium(ctx, sc.org.ID, j.IsFeatured, j.IsSponsored); err != nil {
 			return err
 		}
 		gen, err = s.d.Entitlements.Reserve(ctx, sc.org.ID, j.ID, requestKey("job-publish", j.ID.String(), newID().String()))
@@ -84,7 +85,8 @@ func (s *Service) Publish(ctx context.Context, a Actor, id uuid.UUID) (View, err
 			return err
 		}
 		out = j
-		return nil
+		cat, err = category(ctx, sc.tx, j)
+		return err
 	})
 	if err != nil {
 		if reserved {
@@ -92,9 +94,8 @@ func (s *Service) Publish(ctx context.Context, a Actor, id uuid.UUID) (View, err
 		}
 		return View{}, err
 	}
-	s.forgetEntitlements(orgID)
 	s.commit(ctx, orgID, id, gen)
-	return s.view(ctx, out)
+	return s.view(ctx, out, cat)
 }
 
 // release gives a held post back after a failed publish. A failure is
@@ -111,6 +112,8 @@ func (s *Service) release(orgID, jobID uuid.UUID, gen int32) {
 // commit finalizes the reservation of a stored publish. When Payment does
 // not answer, the commit is retried in the background with a doubling
 // delay; a refused commit (stale generation) is logged and not retried.
+// When the service stops (Run returns), a pending retry makes one last
+// attempt at once and Run waits for it, so a deploy does not drop it.
 func (s *Service) commit(ctx context.Context, orgID, jobID uuid.UUID, gen int32) {
 	key := requestKey("job-commit", jobID.String(), strconv.Itoa(int(gen)))
 	err := s.d.Entitlements.Commit(ctx, orgID, jobID, gen, key)
@@ -121,19 +124,29 @@ func (s *Service) commit(ctx context.Context, orgID, jobID uuid.UUID, gen int32)
 		s.d.Logger.ErrorContext(ctx, "commit entitlement refused", "job_id", jobID, "generation", gen, "error", err)
 		return
 	}
+	s.pending.Add(1)
 	s.d.Background(func() {
+		defer s.pending.Done()
 		delay := s.cfg.CommitRetryDelay
 		for range s.cfg.CommitRetries {
-			time.Sleep(delay)
+			stopping := false
+			select {
+			case <-time.After(delay):
+			case <-s.stop:
+				stopping = true
+			}
 			delay *= 2
 			cctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			err := s.d.Entitlements.Commit(cctx, orgID, jobID, gen, key)
 			cancel()
-			if err == nil {
+			switch {
+			case err == nil:
 				return
-			}
-			if !errors.Is(err, domain.ErrUnavailable) {
+			case !errors.Is(err, domain.ErrUnavailable):
 				s.d.Logger.Error("commit entitlement refused", "job_id", jobID, "generation", gen, "error", err)
+				return
+			case stopping:
+				s.d.Logger.Error("commit entitlement not done before shutdown", "job_id", jobID, "generation", gen)
 				return
 			}
 		}
@@ -146,8 +159,7 @@ func (s *Service) commit(ctx context.Context, orgID, jobID uuid.UUID, gen int32)
 // findme.subscription.expired.v1 and re-reads the entitlements, so a plan
 // that replaced the expired one keeps what it allows.
 func (s *Service) ApplyPlanChange(ctx context.Context, orgID uuid.UUID) error {
-	s.forgetEntitlements(orgID)
-	e, err := s.entitlements(ctx, orgID, true)
+	e, err := s.d.Entitlements.Get(ctx, orgID)
 	if err != nil {
 		return err
 	}
@@ -176,11 +188,14 @@ func (s *Service) ExpireDue(ctx context.Context) (int64, error) {
 	return n, err
 }
 
-// RunExpiry expires due jobs at start and then every ExpiryInterval until
-// ctx ends.
-func (s *Service) RunExpiry(ctx context.Context) error {
+// Run expires due jobs at start and then every ExpiryInterval until ctx
+// ends; it then lets pending commit retries make their last attempt and
+// waits for them.
+func (s *Service) Run(ctx context.Context) error {
 	t := time.NewTicker(s.cfg.ExpiryInterval)
 	defer t.Stop()
+	defer s.pending.Wait()
+	defer s.stopOnce.Do(func() { close(s.stop) })
 	for {
 		if n, err := s.ExpireDue(ctx); err != nil {
 			s.d.Logger.ErrorContext(ctx, "expire jobs failed", "error", err)

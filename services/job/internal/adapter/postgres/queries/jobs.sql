@@ -64,11 +64,12 @@ WHERE organization_id = $1 AND deleted_at IS NULL
 GROUP BY status;
 
 -- name: ListActiveJobs :many
--- Active public jobs for AI matching (FR-601), keyset-paged by
--- (posted_at, id) descending.
+-- Active public jobs of live organizations for AI matching (FR-601),
+-- keyset-paged by (posted_at, id) descending; rejected jobs are left out.
 SELECT id, organization_id, category_id, title, slug, description, requirements, employment_type, experience_level, location_city, location_province, is_remote, salary_min, salary_max, currency, duration_months, start_date, application_deadline, experience_years_min, required_skills, nice_to_have_skills, is_featured, is_sponsored, status, moderation_status, visibility, audience_organization_id, view_count, application_count, posted_at, closed_at, created_at, updated_at
-FROM jobs
-WHERE status = 'active' AND visibility = 'public' AND deleted_at IS NULL AND moderation_status <> 'rejected'
+FROM jobs j
+WHERE j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
+  AND EXISTS (SELECT 1 FROM organizations o WHERE o.id = j.organization_id AND o.deleted_at IS NULL)
   AND (sqlc.narg(posted_since)::timestamptz IS NULL OR posted_at >= sqlc.narg(posted_since)::timestamptz)
   AND (sqlc.narg(after_posted)::timestamptz IS NULL
        OR (posted_at, id) < (sqlc.narg(after_posted)::timestamptz, sqlc.arg(after_id)::uuid))
@@ -91,9 +92,11 @@ WHERE organization_id = sqlc.arg(organization_id) AND deleted_at IS NULL
   AND ((is_featured AND sqlc.arg(clear_featured)::boolean) OR (is_sponsored AND sqlc.arg(clear_sponsored)::boolean));
 
 -- name: PublicActiveJobs :many
--- The active public jobs of an organization for its public profile.
+-- The active public jobs of an organization for its public profile;
+-- rejected jobs are left out (the caller reads a live organization).
 SELECT id, slug, title FROM jobs
 WHERE organization_id = $1 AND status = 'active' AND visibility = 'public' AND deleted_at IS NULL
+  AND moderation_status <> 'rejected'
 ORDER BY is_featured DESC, posted_at DESC, id DESC
 LIMIT $2;
 

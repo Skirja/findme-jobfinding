@@ -55,7 +55,7 @@ type EntitlementServiceClient interface {
 	ReleaseJobPublishEntitlement(ctx context.Context, in *ReleaseJobPublishEntitlementRequest, opts ...grpc.CallOption) (*ReleaseJobPublishEntitlementResponse, error)
 	// GetOrganizationEntitlements returns the active plan and its feature
 	// flags (FR-307, FR-308, FR-363, FR-514). Without an active subscription
-	// every flag is false. Job caches the answer for 60 s.
+	// every flag is false. Job may cache the answer for at most 60 s.
 	GetOrganizationEntitlements(ctx context.Context, in *GetOrganizationEntitlementsRequest, opts ...grpc.CallOption) (*GetOrganizationEntitlementsResponse, error)
 }
 
@@ -132,7 +132,7 @@ type EntitlementServiceServer interface {
 	ReleaseJobPublishEntitlement(context.Context, *ReleaseJobPublishEntitlementRequest) (*ReleaseJobPublishEntitlementResponse, error)
 	// GetOrganizationEntitlements returns the active plan and its feature
 	// flags (FR-307, FR-308, FR-363, FR-514). Without an active subscription
-	// every flag is false. Job caches the answer for 60 s.
+	// every flag is false. Job may cache the answer for at most 60 s.
 	GetOrganizationEntitlements(context.Context, *GetOrganizationEntitlementsRequest) (*GetOrganizationEntitlementsResponse, error)
 	mustEmbedUnimplementedEntitlementServiceServer()
 }

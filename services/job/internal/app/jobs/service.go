@@ -14,9 +14,6 @@ import (
 
 // Config holds the limits and timings of the use cases.
 type Config struct {
-	// EntitlementTTL is how long an organization's entitlements are cached
-	// (API.md §6.6: 60 s).
-	EntitlementTTL time.Duration
 	// SkillTTL is how long a resolved skill name is cached.
 	SkillTTL time.Duration
 	// CommitRetries is how many background attempts follow a failed
@@ -32,7 +29,7 @@ type Config struct {
 // DefaultConfig returns the timings recorded in API.md §6.6–6.7.
 func DefaultConfig() Config {
 	return Config{
-		EntitlementTTL: time.Minute, SkillTTL: 10 * time.Minute,
+		SkillTTL:      10 * time.Minute,
 		CommitRetries: 6, CommitRetryDelay: 2 * time.Second,
 		ExpiryInterval: time.Hour,
 	}
@@ -56,13 +53,13 @@ type Service struct {
 	d   Deps
 
 	mu     sync.Mutex
-	ents   map[uuid.UUID]cachedEntitlements
 	skills map[uuid.UUID]cachedSkill
-}
 
-type cachedEntitlements struct {
-	v   Entitlements
-	exp time.Time
+	// pending counts background commit retries; stop is closed when Run
+	// ends, so they make their last attempt at once.
+	pending  sync.WaitGroup
+	stop     chan struct{}
+	stopOnce sync.Once
 }
 
 type cachedSkill struct {
@@ -81,7 +78,7 @@ func New(cfg Config, d Deps) *Service {
 	if d.Background == nil {
 		d.Background = func(f func()) { go f() }
 	}
-	return &Service{cfg: cfg, d: d, ents: map[uuid.UUID]cachedEntitlements{}, skills: map[uuid.UUID]cachedSkill{}}
+	return &Service{cfg: cfg, d: d, skills: map[uuid.UUID]cachedSkill{}, stop: make(chan struct{})}
 }
 
 // Actor is the caller, from the verified access token.
@@ -124,35 +121,6 @@ func (s *Service) within(ctx context.Context, a Actor, fn func(ctx context.Conte
 		}
 		return fn(ctx, scope{tx: tx, org: o})
 	})
-}
-
-// entitlements returns the organization's entitlements, from the 60-second
-// cache unless fresh.
-func (s *Service) entitlements(ctx context.Context, orgID uuid.UUID, fresh bool) (Entitlements, error) {
-	now := s.now()
-	if !fresh {
-		s.mu.Lock()
-		c, ok := s.ents[orgID]
-		s.mu.Unlock()
-		if ok && now.Before(c.exp) {
-			return c.v, nil
-		}
-	}
-	v, err := s.d.Entitlements.Get(ctx, orgID)
-	if err != nil {
-		return Entitlements{}, err
-	}
-	s.mu.Lock()
-	s.ents[orgID] = cachedEntitlements{v: v, exp: now.Add(s.cfg.EntitlementTTL)}
-	s.mu.Unlock()
-	return v, nil
-}
-
-// forgetEntitlements drops the cached entitlements of an organization.
-func (s *Service) forgetEntitlements(orgID uuid.UUID) {
-	s.mu.Lock()
-	delete(s.ents, orgID)
-	s.mu.Unlock()
 }
 
 // skillNames resolves skill names, from the cache where possible.

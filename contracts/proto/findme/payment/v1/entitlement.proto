@@ -29,7 +29,7 @@ service EntitlementService {
   rpc ReleaseJobPublishEntitlement(ReleaseJobPublishEntitlementRequest) returns (ReleaseJobPublishEntitlementResponse);
   // GetOrganizationEntitlements returns the active plan and its feature
   // flags (FR-307, FR-308, FR-363, FR-514). Without an active subscription
-  // every flag is false. Job caches the answer for 60 s.
+  // every flag is false. Job may cache the answer for at most 60 s.
   rpc GetOrganizationEntitlements(GetOrganizationEntitlementsRequest) returns (GetOrganizationEntitlementsResponse);
 }
 

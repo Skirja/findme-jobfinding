@@ -878,5 +878,9 @@
 	"jobs_v_deadline_past": "Batas lamaran tidak boleh di masa lalu.",
 	"jobs_v_salary_range": "Gaji minimum tidak boleh melebihi gaji maksimum.",
 	"jobs_v_skill_twice": "Keahlian tidak boleh wajib sekaligus tambahan.",
-	"jobs_v_too_many_skills": "Maksimal {max} keahlian."
+	"jobs_v_too_many_skills": "Maksimal {max} keahlian.",
+	"jobs_summary_title": "Ringkasan lowongan",
+	"jobs_summary_salary": "Gaji",
+	"jobs_summary_posted": "Diterbitkan",
+	"jobs_summary_closed": "Ditutup"
 }

@@ -878,5 +878,9 @@
 	"jobs_v_deadline_past": "The deadline cannot be in the past.",
 	"jobs_v_salary_range": "The minimum salary cannot exceed the maximum.",
 	"jobs_v_skill_twice": "A skill cannot be both required and nice to have.",
-	"jobs_v_too_many_skills": "At most {max} skills."
+	"jobs_v_too_many_skills": "At most {max} skills.",
+	"jobs_summary_title": "Job summary",
+	"jobs_summary_salary": "Salary",
+	"jobs_summary_posted": "Posted",
+	"jobs_summary_closed": "Closed"
 }

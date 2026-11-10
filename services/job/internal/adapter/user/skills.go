@@ -37,7 +37,7 @@ func (s Skills) Resolve(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]str
 		}
 		req := &userv1.GetSkillsRequest{}
 		req.SetSkillIds(strs)
-		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		res, err := s.Client.GetSkills(cctx, req)
 		cancel()
 		if err != nil {

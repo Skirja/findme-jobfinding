@@ -7,16 +7,12 @@ package main
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"os"
 	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nats.go/jetstream"
 
 	notificationv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/notification/v1"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
@@ -74,41 +70,6 @@ func sender(cfg config.Config) mail.Sender {
 		return brevo.Sender{BaseURL: cfg.BrevoBaseURL, APIKey: cfg.BrevoAPIKey}
 	}
 	return smtp.Sender{Host: cfg.SMTPHost, Port: cfg.SMTPPort}
-}
-
-// startConsumer starts c, retrying with backoff while the producer has not
-// created its stream yet (TDD §4.3: the producer creates it at startup) or
-// JetStream does not answer. Notification consumes the streams of Auth and
-// Job, so its start must not depend on theirs. Any other error (a missing
-// permission, a bad configuration) stops the service so it is noticed.
-func startConsumer(ctx context.Context, c *natsx.Consumer, logger *slog.Logger) error {
-	delay := time.Second
-	for {
-		err := c.Start(ctx)
-		if err == nil {
-			return nil
-		}
-		if ctx.Err() != nil {
-			// Shutting down: the start failed because of it.
-			return ctx.Err()
-		}
-		if !transientStartError(err) {
-			return err
-		}
-		logger.WarnContext(ctx, "consumer not started; retrying", "error", err.Error(), "retry_in", delay.String())
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(delay):
-		}
-		delay = min(delay*2, 30*time.Second)
-	}
-}
-
-// transientStartError reports whether a consumer start may succeed later.
-func transientStartError(err error) bool {
-	return errors.Is(err, jetstream.ErrStreamNotFound) || errors.Is(err, nats.ErrNoResponders) ||
-		errors.Is(err, nats.ErrTimeout) || errors.Is(err, context.DeadlineExceeded)
 }
 
 func serve(ctx context.Context) error {
@@ -174,7 +135,7 @@ func serve(ctx context.Context) error {
 				if err != nil {
 					return err
 				}
-				d.Group.Go(func(ctx context.Context) error { return startConsumer(ctx, consumer, d.Logger) })
+				d.Group.Go(func(ctx context.Context) error { return consumer.StartWithRetry(ctx, d.Logger) })
 			}
 			d.Group.Go(func(ctx context.Context) error { return notify.RunEmailWorker(ctx, s, emailInterval) })
 			d.Group.Go(func(ctx context.Context) error { return notify.RunRetention(ctx, s, retentionInterval) })

@@ -6,6 +6,7 @@
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { formatDate } from '#lib/features/billing/format.js';
+	import { formatLocalDate } from './labels';
 	import Pager from '#lib/features/billing/Pager.svelte';
 	import {
 		createMyOrganizationQuery,
@@ -142,14 +143,10 @@
 					<li class="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:gap-4">
 						<div class="flex min-w-0 flex-1 flex-col gap-1">
 							<div class="flex flex-wrap items-center gap-2">
-								{#if j.status === 'draft' || j.status === 'active'}
-									<a
-										class="truncate font-semibold hover:underline"
-										href={resolve(localized(`/employer/jobs/${j.id}`))}>{j.title}</a
-									>
-								{:else}
-									<span class="truncate font-semibold">{j.title}</span>
-								{/if}
+								<a
+									class="truncate font-semibold hover:underline"
+									href={resolve(localized(`/employer/jobs/${j.id}`))}>{j.title}</a
+								>
 								<Badge variant={statusVariant(j.status)}>{statusLabel(j.status)}</Badge>
 								{#if j.is_featured}<Badge variant="outline">{m.jobs_badge_featured()}</Badge>{/if}
 								{#if j.is_sponsored}<Badge variant="outline">{m.jobs_badge_sponsored()}</Badge>{/if}
@@ -158,7 +155,7 @@
 								{employmentLabel(j.employment_type)} ·
 								{j.is_remote ? m.jobs_remote() : (j.location_city ?? m.jobs_location_unset())}
 								· {j.posted_at
-									? m.jobs_posted_on({ date: formatDate(j.posted_at.slice(0, 10), locale) })
+									? m.jobs_posted_on({ date: formatLocalDate(j.posted_at, locale) })
 									: m.jobs_not_posted()}
 								{#if j.application_deadline}
 									· {m.jobs_deadline_on({ date: formatDate(j.application_deadline, locale) })}

@@ -162,7 +162,7 @@ Use gRPC only when the caller **needs an answer now**. Prefer events for everyth
 | AI → Job | `ListActiveJobs`, `GetApplications` | matching input; excludes jobs already applied to (FR-601) |
 | Chat → Job | `GetOrganizationSummaries` (batch) | employer participant display (FR-402) |
 | Payment → Job | `GetOrganizationBillingInfo`, `GetMemberOrganization` | invoice data and billing contact; the caller's organization and billing permission (FR-502, FR-508; S5) |
-| Job → Payment | `ReserveJobPublishEntitlement`, `CommitJobPublishEntitlement`, `ReleaseJobPublishEntitlement`, `GetOrganizationEntitlements` (cached 60 s) | quota hold before publish (FR-522); plan feature gates (FR-307, FR-308, FR-363, FR-514) |
+| Job → Payment | `ReserveJobPublishEntitlement`, `CommitJobPublishEntitlement`, `ReleaseJobPublishEntitlement`, `GetOrganizationEntitlements` (read fresh for the job-posting gates, S6) | quota hold before publish (FR-522); plan feature gates (FR-307, FR-308, FR-363, FR-514) |
 | Auth → Notification | `SendTransactionalEmail` | verification and reset links (FR-103, FR-111); one-time tokens never travel through NATS |
 | Job → Notification | `SendTransactionalEmail` | organization member invitations (FR-226) |
 | Admin → Auth | `GetAllUsers`, `GetUser`, `SuspendUser`, `BanUser`, `RestoreUser`, `DeleteUser`, `GetDailyStats` | FR-701–FR-707, FR-722 |

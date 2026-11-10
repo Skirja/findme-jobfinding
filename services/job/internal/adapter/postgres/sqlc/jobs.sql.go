@@ -396,8 +396,9 @@ func (q *Queries) JobSlugsWithPrefix(ctx context.Context, base string) ([]string
 
 const listActiveJobs = `-- name: ListActiveJobs :many
 SELECT id, organization_id, category_id, title, slug, description, requirements, employment_type, experience_level, location_city, location_province, is_remote, salary_min, salary_max, currency, duration_months, start_date, application_deadline, experience_years_min, required_skills, nice_to_have_skills, is_featured, is_sponsored, status, moderation_status, visibility, audience_organization_id, view_count, application_count, posted_at, closed_at, created_at, updated_at
-FROM jobs
-WHERE status = 'active' AND visibility = 'public' AND deleted_at IS NULL AND moderation_status <> 'rejected'
+FROM jobs j
+WHERE j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
+  AND EXISTS (SELECT 1 FROM organizations o WHERE o.id = j.organization_id AND o.deleted_at IS NULL)
   AND ($1::timestamptz IS NULL OR posted_at >= $1::timestamptz)
   AND ($2::timestamptz IS NULL
        OR (posted_at, id) < ($2::timestamptz, $3::uuid))
@@ -448,8 +449,8 @@ type ListActiveJobsRow struct {
 	UpdatedAt              time.Time
 }
 
-// Active public jobs for AI matching (FR-601), keyset-paged by
-// (posted_at, id) descending.
+// Active public jobs of live organizations for AI matching (FR-601),
+// keyset-paged by (posted_at, id) descending; rejected jobs are left out.
 func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]ListActiveJobsRow, error) {
 	rows, err := q.db.Query(ctx, listActiveJobs,
 		arg.PostedSince,
@@ -752,6 +753,7 @@ func (q *Queries) LockJobInOrganization(ctx context.Context, arg LockJobInOrgani
 const publicActiveJobs = `-- name: PublicActiveJobs :many
 SELECT id, slug, title FROM jobs
 WHERE organization_id = $1 AND status = 'active' AND visibility = 'public' AND deleted_at IS NULL
+  AND moderation_status <> 'rejected'
 ORDER BY is_featured DESC, posted_at DESC, id DESC
 LIMIT $2
 `
@@ -767,7 +769,8 @@ type PublicActiveJobsRow struct {
 	Title string
 }
 
-// The active public jobs of an organization for its public profile.
+// The active public jobs of an organization for its public profile;
+// rejected jobs are left out (the caller reads a live organization).
 func (q *Queries) PublicActiveJobs(ctx context.Context, arg PublicActiveJobsParams) ([]PublicActiveJobsRow, error) {
 	rows, err := q.db.Query(ctx, publicActiveJobs, arg.OrganizationID, arg.Limit)
 	if err != nil {

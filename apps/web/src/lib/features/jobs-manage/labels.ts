@@ -39,3 +39,12 @@ export function statusVariant(s: JobStatus): 'default' | 'secondary' | 'outline'
 	if (s === 'draft') return 'secondary';
 	return 'outline';
 }
+
+/** A timestamp of the API as a calendar date in the reader's time zone. */
+export function formatLocalDate(iso: string, locale: string): string {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return '-';
+	return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'id-ID', {
+		dateStyle: 'medium'
+	}).format(d);
+}

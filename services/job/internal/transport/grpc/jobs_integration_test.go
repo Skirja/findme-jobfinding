@@ -165,6 +165,14 @@ func TestTC_JOB_304_ListActiveJobsRPC(t *testing.T) {
 			t.Fatalf("missing %s", id)
 		}
 	}
+	// Jobs of a soft-deleted organization are not listed.
+	if _, err := s.pool.Exec(ctx, `UPDATE organizations SET deleted_at = now() WHERE id = $1`, org.Org.ID); err != nil {
+		t.Fatal(err)
+	}
+	page.SetPageToken("")
+	if res, err := c["ai"].ListActiveJobs(ctx, req); err != nil || len(res.GetJobs()) != 0 {
+		t.Fatalf("deleted organization = %v %v", res.GetJobs(), err)
+	}
 	page.SetPageToken("not-a-token")
 	if _, err := c["ai"].ListActiveJobs(ctx, req); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("bad token = %v", err)

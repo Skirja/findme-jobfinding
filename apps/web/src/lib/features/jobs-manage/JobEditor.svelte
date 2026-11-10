@@ -13,7 +13,7 @@
 	import { selectClass } from '#lib/features/profile/form.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { submitError } from './errors';
+	import { listErrors, submitError } from './errors';
 	import JobDescription from './JobDescription.svelte';
 	import { employmentLabel, levelLabel } from './labels';
 	import {
@@ -357,20 +357,20 @@
 			label={m.jobs_field_required_skills()}
 			bind:value={$formData.required_skills}
 			exclude={$formData.nice_to_have_skills}
-			invalid={Boolean($errors.required_skills)}
+			invalid={listErrors($errors.required_skills).length > 0}
 		/>
-		{#if $errors.required_skills?._errors}
-			<p class="text-sm text-destructive">{$errors.required_skills._errors.join(' ')}</p>
+		{#if listErrors($errors.required_skills).length > 0}
+			<p class="text-sm text-destructive">{listErrors($errors.required_skills).join(' ')}</p>
 		{/if}
 		<SkillPicker
 			id="nice-skills"
 			label={m.jobs_field_nice_skills()}
 			bind:value={$formData.nice_to_have_skills}
 			exclude={$formData.required_skills}
-			invalid={Boolean($errors.nice_to_have_skills)}
+			invalid={listErrors($errors.nice_to_have_skills).length > 0}
 		/>
-		{#if $errors.nice_to_have_skills?._errors}
-			<p class="text-sm text-destructive">{$errors.nice_to_have_skills._errors.join(' ')}</p>
+		{#if listErrors($errors.nice_to_have_skills).length > 0}
+			<p class="text-sm text-destructive">{listErrors($errors.nice_to_have_skills).join(' ')}</p>
 		{/if}
 	</section>
 

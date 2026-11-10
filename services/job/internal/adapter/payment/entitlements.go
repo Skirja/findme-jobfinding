@@ -17,9 +17,9 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 )
 
-// callTimeout bounds one Payment call; a publish holds the job row lock
-// across the reservation.
-const callTimeout = 5 * time.Second
+// callTimeout bounds one Payment call (the TDD §4.2 default); a publish
+// holds the job row lock across the reservation.
+const callTimeout = 2 * time.Second
 
 // Entitlements implements jobs.EntitlementService.
 type Entitlements struct {

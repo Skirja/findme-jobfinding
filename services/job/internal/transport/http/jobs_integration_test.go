@@ -4,6 +4,7 @@ package httptransport_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/eventschema"
 
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/postgres"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
@@ -68,6 +71,15 @@ func jakartaDate(days int) string {
 	return time.Now().In(time.FixedZone("WIB", 7*3600)).AddDate(0, 0, days).Format(time.DateOnly)
 }
 
+// draftJob is a valid job for the use cases.
+func (e *jobsEnv) draftJob() domain.Job {
+	return domain.Job{
+		Title: "Frontend Intern", Description: strings.Repeat("Membangun antarmuka web dengan Svelte. ", 3),
+		EmploymentType: domain.EmploymentInternship, ExperienceLevel: domain.LevelInternship,
+		Currency: "IDR", Visibility: domain.VisibilityPublic,
+	}
+}
+
 func jobBody(extra map[string]any) map[string]any {
 	b := map[string]any{
 		"title":            "Frontend Intern",
@@ -107,6 +119,19 @@ func (e *jobsEnv) categoryID(t *testing.T, slug string) string {
 	}
 	t.Fatalf("category %s not in %v", slug, cats)
 	return ""
+}
+
+// postedEvent returns the findme.job.posted.v1 envelope of a job and checks
+// it against contracts/events/job/posted.v1.schema.json.
+func (e *jobsEnv) postedEvent(t *testing.T, jobID string) []byte {
+	t.Helper()
+	var payload []byte
+	if err := e.pool.QueryRow(context.Background(),
+		`SELECT payload FROM outbox_events WHERE subject = 'findme.job.posted.v1' AND aggregate_id = $1`, jobID).Scan(&payload); err != nil {
+		t.Fatal(err)
+	}
+	eventschema.RequireValidEvent(t, payload)
+	return payload
 }
 
 func (e *jobsEnv) outboxCount(t *testing.T, jobID string) int {
@@ -185,6 +210,18 @@ func TestTC_JOB_301_CreateDraft(t *testing.T) {
 		t.Fatalf("name while User is down = %v", n)
 	}
 	e.skills.SetDown(false)
+	// A skill User no longer knows keeps its id (name null), so an editor
+	// that saves the whole list keeps it too.
+	e.skills.Forget(e.ts)
+	r = e.do(t, http.MethodGet, "/api/v1/jobs/"+d["id"].(string), owner, nil)
+	nice := r.data()["nice_to_have_skills"].([]any)
+	if len(nice) != 1 || nice[0].(map[string]any)["id"] != e.ts.String() || nice[0].(map[string]any)["name"] != nil {
+		t.Fatalf("unknown skill = %v", nice)
+	}
+	r = e.do(t, http.MethodPatch, "/api/v1/jobs/"+d["id"].(string), owner, map[string]any{
+		"title": "Frontend Intern Renamed", "nice_to_have_skills": []string{e.ts.String()},
+	})
+	want(t, r, 200, "")
 }
 
 // TC-JOB-301, FR-802: a company may target a campus; a campus organization
@@ -303,6 +340,16 @@ func TestTC_JOB_304_Publish(t *testing.T) {
 	}
 	if e.ents.State(uuid.MustParse(id)) != "committed" || e.outboxCount(t, id) != 1 {
 		t.Fatalf("reservation %q, events %d", e.ents.State(uuid.MustParse(id)), e.outboxCount(t, id))
+	}
+	var ev struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(e.postedEvent(t, id), &ev); err != nil {
+		t.Fatal(err)
+	}
+	if aud, ok := ev.Data["audience_organization_id"]; !ok || aud != nil || ev.Data["visibility"] != "public" ||
+		ev.Data["job_id"] != id || ev.Data["organization_id"] != orgID.String() {
+		t.Fatalf("event = %v", ev.Data)
 	}
 	if posts, credits := e.ents.Remaining(orgID); posts != 0 || credits != 1 {
 		t.Fatalf("remaining = %d %d, subscription posts go first", posts, credits)
@@ -524,7 +571,6 @@ func TestTC_JOB_301_Categories(t *testing.T) {
 	if !tech {
 		t.Fatalf("technology with children missing: %v", cats)
 	}
-	_ = domain.JobDraft
 }
 
 // TC-JOB-305: an active job whose deadline passed (Asia/Jakarta) becomes
@@ -556,9 +602,56 @@ func TestTC_JOB_305_ExpireDue(t *testing.T) {
 	if d := r.Body["data"].([]any); len(d) != 1 {
 		t.Fatalf("expired list = %v", d)
 	}
-	// The public organization profile lists only the active public job.
+	// The public organization profile lists only the active public job, and
+	// not once an admin rejected it.
 	r = e.do(t, http.MethodGet, "/api/v1/organizations/by-slug/tech-co", "", nil)
 	if jobs := r.data()["active_jobs"].([]any); len(jobs) != 1 || jobs[0].(map[string]any)["id"] != fresh {
 		t.Fatalf("active_jobs = %v", r.data()["active_jobs"])
+	}
+	if _, err := e.pool.Exec(context.Background(), `UPDATE jobs SET moderation_status = 'rejected' WHERE id = $1`, fresh); err != nil {
+		t.Fatal(err)
+	}
+	r = e.do(t, http.MethodGet, "/api/v1/organizations/by-slug/tech-co", "", nil)
+	if jobs := r.data()["active_jobs"].([]any); len(jobs) != 0 {
+		t.Fatalf("rejected job listed = %v", jobs)
+	}
+}
+
+// TC-JOB-304, TC-PAY-522: a commit retry that is still waiting when the
+// service stops makes its last attempt at once, and Run waits for it.
+func TestTC_JOB_304_CommitRetryDrainsOnShutdown(t *testing.T) {
+	e := newJobsEnv(t)
+	ownerID, owner := e.user(t, "employer")
+	want(t, e.do(t, http.MethodPost, "/api/v1/organizations/me", owner, map[string]any{"type": "company", "name": "Drain Co"}), 201, "")
+	cfg := jobs.DefaultConfig()
+	cfg.CommitRetryDelay = time.Hour
+	svc := jobs.New(cfg, jobs.Deps{Store: postgres.NewJobStore(e.pool), Entitlements: e.ents, Skills: e.skills})
+	a := jobs.Actor{UserID: ownerID, Role: "employer"}
+	v, err := svc.Create(context.Background(), a, jobs.CreateInput{Job: e.draftJob()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.ents.SetPlan(v.Job.OrganizationID, jobstest.Plan{Name: "Starter", Posts: 1})
+	e.ents.FailCommits = 1
+	if _, err := svc.Publish(context.Background(), a, v.Job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if st := e.ents.State(v.Job.ID); st != "reserved" {
+		t.Fatalf("before shutdown = %q", st)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- svc.Run(ctx) }()
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("Run did not return")
+	}
+	if st := e.ents.State(v.Job.ID); st != "committed" {
+		t.Fatalf("after shutdown = %q", st)
 	}
 }

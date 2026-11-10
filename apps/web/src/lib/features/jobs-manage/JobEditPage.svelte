@@ -14,6 +14,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import JobActions from './JobActions.svelte';
 	import JobEditor from './JobEditor.svelte';
+	import JobSummary from './JobSummary.svelte';
 	import { statusLabel, statusVariant } from './labels';
 	import PublishDialog from './PublishDialog.svelte';
 	import { createJobQuery } from './queries';
@@ -99,6 +100,7 @@
 			{/key}
 		{:else}
 			<p class="rounded-lg border bg-muted/50 px-4 py-3 text-sm">{m.jobs_readonly_note()}</p>
+			<JobSummary job={j} />
 		{/if}
 	{/if}
 </div>

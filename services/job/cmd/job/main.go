@@ -7,16 +7,12 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"sync"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
 	jobv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/job/v1"
@@ -76,34 +72,6 @@ func streamConfig() *jetstream.StreamConfig {
 // grpcAllowlist maps each provided RPC to the services allowed to call it
 // (TDD §4.2). Slices add entries when they implement an RPC.
 var grpcAllowlist = grpctransport.Allowlist
-
-// startConsumer starts c, retrying with backoff while the producer has not
-// created its stream yet (TDD §4.3: the producer creates it at startup) or
-// JetStream does not answer, so Job's start does not depend on Payment's.
-// Any other error stops the service so it is noticed.
-func startConsumer(ctx context.Context, c *natsx.Consumer, logger *slog.Logger) error {
-	delay := time.Second
-	for {
-		err := c.Start(ctx)
-		if err == nil {
-			return nil
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if !errors.Is(err, jetstream.ErrStreamNotFound) && !errors.Is(err, nats.ErrNoResponders) &&
-			!errors.Is(err, nats.ErrTimeout) && !errors.Is(err, context.DeadlineExceeded) {
-			return err
-		}
-		logger.WarnContext(ctx, "consumer not started; retrying", "error", err.Error(), "retry_in", delay.String())
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(delay):
-		}
-		delay = min(delay*2, 30*time.Second)
-	}
-}
 
 func serve(ctx context.Context) error {
 	cfg, err := config.Load()
@@ -192,8 +160,8 @@ func serve(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			d.Group.Go(func(ctx context.Context) error { return startConsumer(ctx, consumer, d.Logger) })
-			d.Group.Go(js.RunExpiry)
+			d.Group.Go(func(ctx context.Context) error { return consumer.StartWithRetry(ctx, d.Logger) })
+			d.Group.Go(js.Run)
 			return nil
 		},
 	})

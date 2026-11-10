@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBody, jakartaToday, jobInitial, jobSchema, updateBody } from './schemas';
+import { listErrors } from './errors';
 import { blocks } from './text';
 
 const valid = () => ({
@@ -80,5 +81,14 @@ describe('blocks', () => {
 		expect(blocks('<script>x</script>')).toEqual([
 			{ kind: 'paragraph', text: '<script>x</script>' }
 		]);
+	});
+});
+
+describe('listErrors', () => {
+	it('reads client _errors and server string arrays', () => {
+		expect(listErrors({ _errors: ['Too many'] })).toEqual(['Too many']);
+		expect(listErrors(['Unknown skill'])).toEqual(['Unknown skill']);
+		expect(listErrors(undefined)).toEqual([]);
+		expect(listErrors({ 0: { id: ['bad'] } })).toEqual([]);
 	});
 });

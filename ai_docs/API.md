@@ -1337,7 +1337,7 @@ UUID-based lookup used by management screens. Returns the same shape as 6.4 plus
 
 `POST /jobs` (Bearer: employer or campus organization member with job-management permission)
 
-`visibility` is `public` or `campus_only`. `campus_only` requires `audience_organization_id` (a campus organization); a `public` job must not have one. Jobs are created as `draft`. `is_featured: true` requires a plan with the featured feature; Job checks plan features with Payment `GetOrganizationEntitlements` (cached 60 s) and returns `403 FORBIDDEN` otherwise.
+`visibility` is `public` or `campus_only`. `campus_only` requires `audience_organization_id` (a campus organization); a `public` job must not have one. Jobs are created as `draft`. `is_featured: true` requires a plan with the featured feature; Job checks plan features with Payment `GetOrganizationEntitlements` when a flag is switched on (read fresh, owner delegation S6) and returns `403 FORBIDDEN` otherwise.
 
 ```json
 {
@@ -1430,8 +1430,9 @@ Publish response `200`:
 - **Skills:** stored as master-list ids; Job checks new ids and resolves names through User `GetSkills` (cached 10 minutes). User unavailable on write is `503`; on read the names are `null`.
 - **Visibility:** a campus organization posts only `campus_only` jobs for itself (FR-517); a company may target any live campus organization. The employer web editor posts public jobs; campus targeting comes with S10.
 - **Lifecycle:** drafts and active jobs can be edited; closed and expired ones only read (`409 INVALID_STATE`). Only an active job closes. Delete is a soft delete in any status. The slug (`<title>-<organization slug>[-n]`) is set on create and never changes. An active job whose deadline has passed is marked `expired` by an hourly sweep.
-- **Publish:** the job row is locked for the whole publish, so concurrent publishes run one after another and only the first holds a post. No post left is `403 ENTITLEMENT_REQUIRED`; Payment unreachable is `503 SERVICE_UNAVAILABLE` (nothing changes); a featured or sponsored flag the plan no longer allows is `403 FORBIDDEN` (checked against fresh entitlements). A commit Payment does not answer is retried in the background (doubling delay, 6 attempts) before the 10-minute reservation expires.
-- **Premium flags:** `is_featured` / `is_sponsored` need the plan feature when they are switched on (`403 FORBIDDEN`). On `findme.subscription.expired.v1` Job re-reads the organization's entitlements and clears the flags the current plan no longer allows (FR-514). A duplicate never copies them.
+- **Publish:** the job row is locked for the whole publish, so concurrent publishes run one after another and only the first holds a post. No post left is `403 ENTITLEMENT_REQUIRED`; Payment unreachable is `503 SERVICE_UNAVAILABLE` (nothing changes); a featured or sponsored flag the plan no longer allows is `403 FORBIDDEN` (checked against fresh entitlements). A commit Payment does not answer is retried in the background (doubling delay, 6 attempts) before the 10-minute reservation expires; at shutdown a waiting retry makes one last attempt and the service waits for it. Payment and User calls use the 2 s default deadline (TDD §4.2).
+- **Premium flags:** `is_featured` / `is_sponsored` need the plan feature when they are switched on (`403 FORBIDDEN`), read fresh from Payment so a plan that just expired never lets a new flag through. On `findme.subscription.expired.v1` Job re-reads the organization's entitlements and clears the flags the current plan no longer allows (FR-514). A duplicate never copies them.
+- **Active-job reads:** `ListActiveJobs` (AI) and the public profile's `active_jobs` leave out jobs of soft-deleted organizations and jobs an admin rejected.
 - **Description format:** plain text; blank lines split paragraphs and lines starting with `- ` are bullets. No HTML or rich-text markup is stored or rendered.
 
 ### 6.9 Apply and quick apply
@@ -2928,7 +2929,7 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | Payment (`findme.payment.v1`) | `ReserveJobPublishEntitlement` | Job | `organization_id`, `job_id`, request key; holds subscription quota, else purchased credit; returns `generation` | FR-522 |
 | Payment | `CommitJobPublishEntitlement` | Job | `organization_id`, `job_id`, `generation`; commit after Job persists the publish | FR-522 |
 | Payment | `ReleaseJobPublishEntitlement` | Job | `organization_id`, `job_id`, `generation`; release on publish failure | FR-522 |
-| Payment | `GetOrganizationEntitlements` | Job | Request: `organization_id`. Response: active plan and feature flags `featured`, `sponsored`, `talent_pool`, `analytics`, valid-until time; Job caches results for 60 s | FR-307, FR-308, FR-363, FR-514 |
+| Payment | `GetOrganizationEntitlements` | Job | Request: `organization_id`. Response: active plan and feature flags `featured`, `sponsored`, `talent_pool`, `analytics`, valid-until time; Job may cache results for at most 60 s (the job-posting checks of S6 read it fresh) | FR-307, FR-308, FR-363, FR-514 |
 | Payment | `GetAllSubscriptions` | Admin | `admin_user_id`, filters | FR-717 |
 | Payment | `GetAllTransactions` | Admin | `admin_user_id`, filters | FR-718 |
 | Payment | `CreatePlan` | Admin | `admin_user_id`, plan fields | FR-719 |

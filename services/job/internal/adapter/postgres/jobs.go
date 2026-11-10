@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/outbox"
-	"github.com/Skirja/findme-jobfinding/packages/go-kit/pgtx"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/postgres/sqlc"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
@@ -22,7 +21,7 @@ type JobStore struct{ s *Store }
 
 // NewJobStore builds a JobStore over pool.
 func NewJobStore(pool *pgxpool.Pool) *JobStore {
-	return &JobStore{s: &Store{tx: pgtx.Pool{DB: pool}, outbox: outbox.NewWriter("job", NewEventStore(pool))}}
+	return &JobStore{s: NewStore(pool)}
 }
 
 // InTx implements jobs.Store.

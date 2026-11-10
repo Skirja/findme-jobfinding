@@ -39,13 +39,10 @@ func fromDate(d openapi_types.Date) time.Time {
 func skillRefs(ids []uuid.UUID, names map[uuid.UUID]string) []gen.JobSkillRef {
 	out := make([]gen.JobSkillRef, 0, len(ids))
 	for _, id := range ids {
+		// A name User did not resolve reads as null; the id is kept, so an
+		// editor that saves the whole list does not drop the skill.
 		ref := gen.JobSkillRef{Id: id, Name: nullable.NewNullNullable[string]()}
-		if names != nil {
-			n, ok := names[id]
-			if !ok {
-				// The skill left the master list; it is not shown.
-				continue
-			}
+		if n, ok := names[id]; ok {
 			ref.Name = nullable.NewNullableWithValue(n)
 		}
 		out = append(out, ref)
@@ -88,12 +85,7 @@ func optDate(v nullable.Nullable[openapi_types.Date]) jobs.Opt[time.Time] {
 		return jobs.Opt[time.Time]{Set: o.Set}
 	}
 	t := fromDate(*o.Value)
-	return jobs.Opt[time.Time]{Set: true, V: &t}
-}
-
-func jobsOpt[T any](v nullable.Nullable[T]) jobs.Opt[T] {
-	o := opt(v)
-	return jobs.Opt[T]{Set: o.Set, V: o.Value}
+	return jobs.Opt[time.Time]{Set: true, Value: &t}
 }
 
 func dateOrNil(v nullable.Nullable[openapi_types.Date]) *time.Time {
@@ -151,12 +143,12 @@ func (s *Server) UpdateJob(ctx context.Context, req gen.UpdateJobRequestObject) 
 	}
 	b := req.Body
 	p := jobs.Patch{
-		Title: b.Title, Description: b.Description, Requirements: jobsOpt(b.Requirements),
-		City: jobsOpt(b.LocationCity), Province: jobsOpt(b.LocationProvince), IsRemote: b.IsRemote,
-		SalaryMin: jobsOpt(b.SalaryMin), SalaryMax: jobsOpt(b.SalaryMax), Currency: b.Currency,
-		DurationMonths: jobsOpt(b.DurationMonths), StartDate: optDate(b.StartDate), Deadline: optDate(b.ApplicationDeadline),
-		ExperienceYearsMin: b.ExperienceYearsMin, AudienceOrgID: jobsOpt(b.AudienceOrganizationId),
-		CategoryID: jobsOpt(b.CategoryId), IsFeatured: b.IsFeatured, IsSponsored: b.IsSponsored,
+		Title: b.Title, Description: b.Description, Requirements: opt(b.Requirements),
+		City: opt(b.LocationCity), Province: opt(b.LocationProvince), IsRemote: b.IsRemote,
+		SalaryMin: opt(b.SalaryMin), SalaryMax: opt(b.SalaryMax), Currency: b.Currency,
+		DurationMonths: opt(b.DurationMonths), StartDate: optDate(b.StartDate), Deadline: optDate(b.ApplicationDeadline),
+		ExperienceYearsMin: b.ExperienceYearsMin, AudienceOrgID: opt(b.AudienceOrganizationId),
+		CategoryID: opt(b.CategoryId), IsFeatured: b.IsFeatured, IsSponsored: b.IsSponsored,
 	}
 	if b.EmploymentType != nil {
 		t := domain.EmploymentType(*b.EmploymentType)

@@ -209,6 +209,13 @@ func (s *Skills) SetDown(down bool) {
 	s.down = down
 }
 
+// Forget removes a skill from the directory, as if it left the master list.
+func (s *Skills) Forget(id uuid.UUID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.names, id)
+}
+
 // Resolve implements jobs.Skills.
 func (s *Skills) Resolve(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
 	s.mu.Lock()

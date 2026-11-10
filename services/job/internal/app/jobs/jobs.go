@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 )
 
@@ -29,11 +30,9 @@ type CreateInput struct {
 	Job domain.Job
 }
 
-// Opt is a nullable PATCH field: Set reports presence, V is nil for null.
-type Opt[T any] struct {
-	Set bool
-	V   *T
-}
+// Opt is a nullable PATCH field (the organization use cases' type): Set
+// reports presence, Value is nil for null.
+type Opt[T any] = organization.Opt[T]
 
 // Patch is a partial update (FR-302); nil pointers and unset Opts are left
 // unchanged.
@@ -62,7 +61,7 @@ type Patch struct {
 
 func apply[T any](dst **T, o Opt[T]) {
 	if o.Set {
-		*dst = o.V
+		*dst = o.Value
 	}
 }
 
@@ -156,12 +155,14 @@ func checkReferences(ctx context.Context, sc scope, j domain.Job) error {
 }
 
 // checkPremium refuses a featured or sponsored flag the plan does not allow
-// (FR-307, FR-308).
-func (s *Service) checkPremium(ctx context.Context, orgID uuid.UUID, featured, sponsored, fresh bool) error {
+// (FR-307, FR-308). It runs only when a flag is switched on (or at
+// publish), so it reads Payment directly: a plan that just expired never
+// lets a new flag through.
+func (s *Service) checkPremium(ctx context.Context, orgID uuid.UUID, featured, sponsored bool) error {
 	if !featured && !sponsored {
 		return nil
 	}
-	e, err := s.entitlements(ctx, orgID, fresh)
+	e, err := s.d.Entitlements.Get(ctx, orgID)
 	if err != nil {
 		return err
 	}
@@ -220,7 +221,10 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (View, er
 	if err := domain.ValidateDeadline(j, domain.JobToday(now)); err != nil {
 		return View{}, err
 	}
-	var out domain.Job
+	var (
+		out domain.Job
+		cat *domain.Category
+	)
 	err := withSlugRetry(func() error {
 		return s.within(ctx, a, func(ctx context.Context, sc scope) error {
 			if err := checkReferences(ctx, sc, j); err != nil {
@@ -229,7 +233,7 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (View, er
 			if err := s.checkSkills(ctx, j, nil); err != nil {
 				return err
 			}
-			if err := s.checkPremium(ctx, sc.org.ID, j.IsFeatured, j.IsSponsored, false); err != nil {
+			if err := s.checkPremium(ctx, sc.org.ID, j.IsFeatured, j.IsSponsored); err != nil {
 				return err
 			}
 			n := j
@@ -241,18 +245,23 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (View, er
 				return err
 			}
 			out = n
-			return nil
+			var err error
+			cat, err = category(ctx, sc.tx, n)
+			return err
 		})
 	})
 	if err != nil {
 		return View{}, err
 	}
-	return s.view(ctx, out)
+	return s.view(ctx, out, cat)
 }
 
 // Update applies a partial update to a draft or active job (FR-302).
 func (s *Service) Update(ctx context.Context, a Actor, id uuid.UUID, p Patch) (View, error) {
-	var out domain.Job
+	var (
+		out domain.Job
+		cat *domain.Category
+	)
 	err := s.within(ctx, a, func(ctx context.Context, sc scope) error {
 		j, err := sc.tx.LockJob(ctx, sc.org.ID, id)
 		if err != nil {
@@ -279,7 +288,7 @@ func (s *Service) Update(ctx context.Context, a Actor, id uuid.UUID, p Patch) (V
 		if err := s.checkSkills(ctx, j, slices.Concat(before.RequiredSkills, before.NiceSkills)); err != nil {
 			return err
 		}
-		if err := s.checkPremium(ctx, sc.org.ID, j.IsFeatured && !before.IsFeatured, j.IsSponsored && !before.IsSponsored, false); err != nil {
+		if err := s.checkPremium(ctx, sc.org.ID, j.IsFeatured && !before.IsFeatured, j.IsSponsored && !before.IsSponsored); err != nil {
 			return err
 		}
 		j.UpdatedAt = now
@@ -287,34 +296,44 @@ func (s *Service) Update(ctx context.Context, a Actor, id uuid.UUID, p Patch) (V
 			return err
 		}
 		out = j
-		return nil
+		cat, err = category(ctx, sc.tx, j)
+		return err
 	})
 	if err != nil {
 		return View{}, err
 	}
-	return s.view(ctx, out)
+	return s.view(ctx, out, cat)
 }
 
 // Get reads a job for management: a member of the owning organization, or
 // an admin (API.md §6.5).
 func (s *Service) Get(ctx context.Context, a Actor, id uuid.UUID) (View, error) {
-	var j domain.Job
+	var (
+		j   domain.Job
+		cat *domain.Category
+	)
+	read := func(ctx context.Context, tx Tx, find func() (domain.Job, error)) error {
+		var err error
+		if j, err = find(); err != nil {
+			return err
+		}
+		cat, err = category(ctx, tx, j)
+		return err
+	}
 	var err error
 	if a.Role == domain.RoleAdmin {
 		err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-			j, err = tx.JobByID(ctx, id)
-			return err
+			return read(ctx, tx, func() (domain.Job, error) { return tx.JobByID(ctx, id) })
 		})
 	} else {
 		err = s.within(ctx, a, func(ctx context.Context, sc scope) error {
-			j, err = sc.tx.Job(ctx, sc.org.ID, id)
-			return err
+			return read(ctx, sc.tx, func() (domain.Job, error) { return sc.tx.Job(ctx, sc.org.ID, id) })
 		})
 	}
 	if err != nil {
 		return View{}, err
 	}
-	return s.view(ctx, j)
+	return s.view(ctx, j, cat)
 }
 
 // Delete soft-deletes a job in any status (FR-303).
@@ -330,7 +349,10 @@ func (s *Service) Delete(ctx context.Context, a Actor, id uuid.UUID) error {
 
 // Close moves an active job to closed (FR-305).
 func (s *Service) Close(ctx context.Context, a Actor, id uuid.UUID) (View, error) {
-	var out domain.Job
+	var (
+		out domain.Job
+		cat *domain.Category
+	)
 	err := s.within(ctx, a, func(ctx context.Context, sc scope) error {
 		j, err := sc.tx.LockJob(ctx, sc.org.ID, id)
 		if err != nil {
@@ -343,17 +365,21 @@ func (s *Service) Close(ctx context.Context, a Actor, id uuid.UUID) (View, error
 			return err
 		}
 		out = j
-		return nil
+		cat, err = category(ctx, sc.tx, j)
+		return err
 	})
 	if err != nil {
 		return View{}, err
 	}
-	return s.view(ctx, out)
+	return s.view(ctx, out, cat)
 }
 
 // Duplicate copies a job into a new draft (FR-309).
 func (s *Service) Duplicate(ctx context.Context, a Actor, id uuid.UUID) (View, error) {
-	var out domain.Job
+	var (
+		out domain.Job
+		cat *domain.Category
+	)
 	err := withSlugRetry(func() error {
 		return s.within(ctx, a, func(ctx context.Context, sc scope) error {
 			j, err := sc.tx.Job(ctx, sc.org.ID, id)
@@ -365,13 +391,14 @@ func (s *Service) Duplicate(ctx context.Context, a Actor, id uuid.UUID) (View, e
 				return err
 			}
 			out = d
-			return nil
+			cat, err = category(ctx, sc.tx, d)
+			return err
 		})
 	})
 	if err != nil {
 		return View{}, err
 	}
-	return s.view(ctx, out)
+	return s.view(ctx, out, cat)
 }
 
 // ListQuery is a my-jobs request (FR-306).
@@ -416,8 +443,8 @@ func (s *Service) ListMine(ctx context.Context, a Actor, q ListQuery) (JobPage, 
 }
 
 // PublishEntitlements returns what the caller's organization can publish
-// now (the publish confirmation, FR-304). It reads Payment directly and
-// refreshes the cache, so posts bought a moment ago show at once.
+// now (the publish confirmation, FR-304), read from Payment so posts bought
+// a moment ago show at once.
 func (s *Service) PublishEntitlements(ctx context.Context, a Actor) (Entitlements, error) {
 	var orgID uuid.UUID
 	if err := s.within(ctx, a, func(_ context.Context, sc scope) error {
@@ -426,7 +453,7 @@ func (s *Service) PublishEntitlements(ctx context.Context, a Actor) (Entitlement
 	}); err != nil {
 		return Entitlements{}, err
 	}
-	return s.entitlements(ctx, orgID, true)
+	return s.d.Entitlements.Get(ctx, orgID)
 }
 
 // CategoryNode is a top-level category and its subcategories.
@@ -463,25 +490,26 @@ func (s *Service) Categories(ctx context.Context) ([]CategoryNode, error) {
 	return out, nil
 }
 
-// view adds the category and the skill names to a job. A failed name
-// lookup leaves the names unresolved instead of failing the read.
-func (s *Service) view(ctx context.Context, j domain.Job) (View, error) {
-	v := View{Job: j}
-	if j.CategoryID != nil {
-		err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-			c, err := tx.Category(ctx, *j.CategoryID)
-			if err == nil {
-				v.Category = &c
-			}
-			if errors.Is(err, domain.ErrNotFound) {
-				return nil
-			}
-			return err
-		})
-		if err != nil {
-			return View{}, err
-		}
+// category reads the category of a job inside the caller's transaction;
+// nil without one.
+func category(ctx context.Context, tx Tx, j domain.Job) (*domain.Category, error) {
+	if j.CategoryID == nil {
+		return nil, nil
 	}
+	c, err := tx.Category(ctx, *j.CategoryID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+// view adds the skill names to a job and its category. A failed name
+// lookup leaves the names unresolved instead of failing the read.
+func (s *Service) view(ctx context.Context, j domain.Job, cat *domain.Category) (View, error) {
+	v := View{Job: j, Category: cat}
 	ids := slices.Concat(j.RequiredSkills, j.NiceSkills)
 	if len(ids) == 0 {
 		v.SkillNames = map[uuid.UUID]string{}

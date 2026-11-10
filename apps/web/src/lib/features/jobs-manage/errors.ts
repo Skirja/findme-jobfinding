@@ -52,3 +52,18 @@ export function submitError<T extends Record<string, unknown>>(
 ): string | null {
 	return showSubmitError(form, err, { field: jobFieldMessage, request: jobErrorMessage });
 }
+
+/**
+ * The messages of a list field (the skill pickers). Client validation puts them on
+ * `_errors` of the array; a server error set with `setError(form, 'required_skills', ...)`
+ * is a plain string array. Errors of single entries are not shown here (the ids come from
+ * the picker).
+ */
+export function listErrors(value: unknown): string[] {
+	if (Array.isArray(value)) return value.filter((v): v is string => typeof v === 'string');
+	if (value && typeof value === 'object' && '_errors' in value) {
+		const own = (value as { _errors?: unknown })._errors;
+		return Array.isArray(own) ? own.filter((v): v is string => typeof v === 'string') : [];
+	}
+	return [];
+}
