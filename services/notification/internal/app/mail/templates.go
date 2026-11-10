@@ -18,6 +18,7 @@ const (
 	TemplateSubscriptionExpiring = "subscription_expiring"
 	TemplateSubscriptionExpired  = "subscription_expired"
 	TemplateApplicationStatus    = "application_status"
+	TemplateJobAlert             = "job_alert"
 )
 
 // copyText is the wording of one template in one language. Lines may hold
@@ -126,9 +127,30 @@ var eventTemplates = map[string]eventTemplate{
 		},
 		path: func(data map[string]string) string { return "/seeker/applications/" + data["application_id"] },
 	},
+	TemplateJobAlert: {
+		id: copyText{
+			Subject: "Lowongan baru untuk pencarian kamu",
+			Lines:   []string{"Ada {count} lowongan baru yang cocok dengan pencarian tersimpan \"{saved_search_name}\":", "{job_list}"},
+			Action:  "Lihat lowongan",
+		},
+		en: copyText{
+			Subject: "New jobs for your saved search",
+			Lines:   []string{"{count} new jobs match your saved search \"{saved_search_name}\":", "{job_list}"},
+			Action:  "View jobs",
+		},
+		path: jobAlertPath,
+	},
 }
 
 func billingPath(map[string]string) string { return "/employer/billing" }
+
+// jobAlertPath opens the job of a one-job alert, else the saved searches.
+func jobAlertPath(data map[string]string) string {
+	if slug := data["job_slug"]; slug != "" {
+		return "/jobs/" + slug
+	}
+	return "/seeker/saved/searches"
+}
 
 func organizationPath(data map[string]string) string {
 	if data["organization_type"] == "campus" {
