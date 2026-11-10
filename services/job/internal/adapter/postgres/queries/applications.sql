@@ -4,14 +4,17 @@
 
 -- name: ApplyTarget :one
 -- A job that accepts applications on today: the S7 public set (ADR-0019).
--- FOR SHARE keeps it from closing or being deleted until the apply commits.
+-- FOR NO KEY UPDATE keeps it from closing or being deleted until the apply
+-- commits and serializes the applies of one job: the transaction then updates
+-- application_count, and two FOR SHARE holders upgrading to an update would
+-- deadlock.
 SELECT j.id, j.organization_id, j.title, o.name AS organization_name, o.owner_user_id
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
 WHERE j.id = sqlc.arg(id) AND j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL
   AND j.moderation_status <> 'rejected'
   AND (j.application_deadline IS NULL OR j.application_deadline >= sqlc.arg(today)::date)
-FOR SHARE OF j;
+FOR NO KEY UPDATE OF j;
 
 -- name: InsertApplication :exec
 INSERT INTO applications (

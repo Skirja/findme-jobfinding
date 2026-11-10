@@ -67,8 +67,10 @@ export interface TimelineStep {
 
 /**
  * The pipeline as the seeker sees it. There is no status history: only the apply time and the
- * time of the current status are known, so the stages in between carry no date. A rejected
- * application shows submitted, then rejected.
+ * time of the current status are known, and an employer may skip stages (ADR-0020). So the
+ * timeline shows submitted, the current status and the stages still ahead; the stages in
+ * between are left out rather than claimed as done. A rejected application shows submitted,
+ * then rejected.
  */
 export function timeline(
 	status: ApplicationStatus,
@@ -82,12 +84,17 @@ export function timeline(
 		];
 	}
 	const at = PIPELINE.indexOf(status);
-	return PIPELINE.map((s, i) => {
-		if (i < at) return { status: s, state: 'done', date: i === 0 ? appliedAt : null };
-		if (i === at)
-			return { status: s, state: 'current', date: i === 0 ? appliedAt : statusUpdatedAt };
-		return { status: s, state: 'upcoming', date: null };
+	const steps: TimelineStep[] = [];
+	PIPELINE.forEach((s, i) => {
+		if (i === at) {
+			steps.push({ status: s, state: 'current', date: i === 0 ? appliedAt : statusUpdatedAt });
+		} else if (i === 0) {
+			steps.push({ status: s, state: 'done', date: appliedAt });
+		} else if (i > at) {
+			steps.push({ status: s, state: 'upcoming', date: null });
+		}
 	});
+	return steps;
 }
 
 const LABELS: Record<ApplicationStatus, () => string> = {

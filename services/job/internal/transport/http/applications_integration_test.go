@@ -37,7 +37,9 @@ func newAppsEnv(t *testing.T) *appsEnv {
 	e := &appsEnv{um: applicationstest.NewUser()}
 	e.files = applicationstest.NewFiles(e.um)
 	e.jobsEnv = newJobsEnvWith(t, func(je *jobsEnv, s *stackEnv, o *httptransport.Options) {
-		e.apps = applications.New(applications.DefaultConfig(), applications.Deps{
+		cfg := applications.DefaultConfig()
+		cfg.PlanTTL = 0 // plan changes in the tests apply at once
+		e.apps = applications.New(cfg, applications.Deps{
 			Store: postgres.NewApplicationStore(s.pool), Resumes: e.um, Files: e.files, Profiles: e.um,
 			Media: applicationstest.Media{}, Plans: je.ents, Clock: time.Now,
 		})
@@ -332,6 +334,29 @@ func TestTC_JOB_333_DuplicateApply(t *testing.T) {
 	}
 	if created != 1 || e.applicationCount(t, job2) != 1 {
 		t.Fatalf("codes = %v, count = %d", codes, e.applicationCount(t, job2))
+	}
+
+	// Concurrent applies of different seekers to one job all succeed and
+	// are all counted (no deadlock on the job row).
+	job3, _, _ := e.published(t, "Third Co", nil)
+	toks := make([]string, 6)
+	resumes := make([]uuid.UUID, 6)
+	for i := range toks {
+		_, toks[i], resumes[i] = e.seeker(t, fmt.Sprintf("Crowd %d", i))
+	}
+	for i := range codes {
+		wg.Go(func() {
+			codes[i] = e.do(t, http.MethodPost, "/api/v1/jobs/"+job3+"/apply", toks[i], map[string]any{"resume_id": resumes[i]}).Status
+		})
+	}
+	wg.Wait()
+	for _, c := range codes {
+		if c != 201 {
+			t.Fatalf("crowd codes = %v", codes)
+		}
+	}
+	if n := e.applicationCount(t, job3); n != len(toks) {
+		t.Fatalf("crowd count = %d", n)
 	}
 
 	// Apply allows 10 per minute per user (TDD §5.3); quick apply has its

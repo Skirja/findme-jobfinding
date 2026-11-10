@@ -140,6 +140,7 @@ func (s *Service) Applicants(ctx context.Context, a Actor, jobID uuid.UUID, f Ap
 		profiles, err = s.d.Profiles.Profiles(pctx, ids)
 		cancel()
 		if err != nil {
+			s.d.Logger.WarnContext(ctx, "applicant profiles unavailable", "error", err.Error())
 			return ApplicantPage{}, err
 		}
 	}
@@ -269,8 +270,15 @@ func (s *Service) ApplySkillProfile(ctx context.Context, eventID uuid.UUID, p Sk
 	var changed bool
 	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
 		var err error
-		changed, err = tx.ApplySkillProfile(ctx, p, eventID, s.now())
+		changed, err = s.ApplySkillProfileIn(ctx, tx, eventID, p)
 		return err
 	})
 	return changed, err
+}
+
+// ApplySkillProfileIn is ApplySkillProfile inside a transaction the caller
+// owns: the event consumer's, so the processed_events mark and the
+// projection commit together (TDD §4.3).
+func (s *Service) ApplySkillProfileIn(ctx context.Context, tx Tx, eventID uuid.UUID, p SkillProfile) (bool, error) {
+	return tx.ApplySkillProfile(ctx, p, eventID, s.now())
 }

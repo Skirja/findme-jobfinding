@@ -11,7 +11,7 @@ import {
 	validScore
 } from './params';
 import { samePagedList } from './queries';
-import { applyBody, applySchema, COVER_LETTER_MAX } from './schemas';
+import { applyBody, applySchema, charCount, COVER_LETTER_MAX } from './schemas';
 import { bulkFailedIds, commonTargets, isFinal, nextStatuses, timeline } from './status';
 
 const RESUME = '0192a3b4-0000-7000-8000-000000000001';
@@ -32,6 +32,14 @@ describe('applySchema (TC-JOB-331)', () => {
 		expect(COVER_LETTER_MAX).toBe(5000);
 		expect(fieldsOf({ resume_id: RESUME, cover_letter: 'x'.repeat(5000) })).toEqual([]);
 		expect(fieldsOf({ resume_id: RESUME, cover_letter: 'x'.repeat(5001) })).toContain(
+			'cover_letter'
+		);
+	});
+
+	it('counts an emoji as one character, like the server', () => {
+		expect(charCount('😀a')).toBe(2);
+		expect(fieldsOf({ resume_id: RESUME, cover_letter: '😀'.repeat(5000) })).toEqual([]);
+		expect(fieldsOf({ resume_id: RESUME, cover_letter: '😀'.repeat(5001) })).toContain(
 			'cover_letter'
 		);
 	});
@@ -204,11 +212,10 @@ describe('timeline (TC-JOB-335)', () => {
 	const applied = '2026-11-01T08:00:00Z';
 	const updated = '2026-11-05T08:00:00Z';
 
-	it('marks the earlier stages done and dates only what is known', () => {
+	it('never claims a stage between submitted and the current one (it may be skipped)', () => {
 		const t = timeline('shortlisted', applied, updated);
 		expect(t.map((s) => [s.status, s.state, s.date])).toEqual([
 			['submitted', 'done', applied],
-			['reviewed', 'done', null],
 			['shortlisted', 'current', updated],
 			['interview', 'upcoming', null],
 			['offered', 'upcoming', null]

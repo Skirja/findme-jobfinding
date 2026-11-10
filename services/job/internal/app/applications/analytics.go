@@ -16,15 +16,34 @@ func (s *Service) analytics(ctx context.Context, a Actor, fn func(ctx context.Co
 		return domain.ErrRoleNotAllowed
 	}
 	return s.member(ctx, a, func(ctx context.Context, tx Tx, org domain.Organization) error {
-		plan, err := s.d.Plans.Get(ctx, org.ID)
+		ok, err := s.hasAnalytics(ctx, org.ID)
 		if err != nil {
 			return err
 		}
-		if !plan.Analytics {
+		if !ok {
 			return domain.ErrForbidden
 		}
 		return fn(ctx, tx, org)
 	})
+}
+
+// hasAnalytics reads the plan feature, cached PlanTTL per organization.
+func (s *Service) hasAnalytics(ctx context.Context, orgID uuid.UUID) (bool, error) {
+	now := s.d.Clock()
+	s.mu.Lock()
+	c, ok := s.plans[orgID]
+	s.mu.Unlock()
+	if ok && now.Before(c.exp) {
+		return c.analytics, nil
+	}
+	plan, err := s.d.Plans.Get(ctx, orgID)
+	if err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	s.plans[orgID] = cachedPlan{analytics: plan.Analytics, exp: now.Add(s.cfg.PlanTTL)}
+	s.mu.Unlock()
+	return plan.Analytics, nil
 }
 
 // checkRange refuses an end before the start.

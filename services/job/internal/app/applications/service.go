@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,11 +24,14 @@ type Config struct {
 	MaxResumeBytes int64
 	// ProfileTimeout bounds reading the applicants' profiles.
 	ProfileTimeout time.Duration
+	// PlanTTL is how long an organization's analytics feature is cached
+	// (API.md §6.13).
+	PlanTTL time.Duration
 }
 
 // DefaultConfig returns the limits recorded in ADR-0020.
 func DefaultConfig() Config {
-	return Config{MaxResumeBytes: 5 << 20, ProfileTimeout: 2 * time.Second}
+	return Config{MaxResumeBytes: 5 << 20, ProfileTimeout: 2 * time.Second, PlanTTL: time.Minute}
 }
 
 // Deps are the ports of the service.
@@ -46,6 +50,14 @@ type Deps struct {
 type Service struct {
 	cfg Config
 	d   Deps
+
+	mu    sync.Mutex
+	plans map[uuid.UUID]cachedPlan
+}
+
+type cachedPlan struct {
+	analytics bool
+	exp       time.Time
 }
 
 // New builds the service.
@@ -56,7 +68,7 @@ func New(cfg Config, d Deps) *Service {
 	if d.Logger == nil {
 		d.Logger = slog.New(slog.DiscardHandler)
 	}
-	return &Service{cfg: cfg, d: d}
+	return &Service{cfg: cfg, d: d, plans: map[uuid.UUID]cachedPlan{}}
 }
 
 // Actor is the caller, from the verified access token.

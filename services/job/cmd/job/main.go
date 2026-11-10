@@ -179,7 +179,7 @@ func serve(ctx context.Context) error {
 			}
 			d.Group.Go(func(ctx context.Context) error { return consumer.StartWithRetry(ctx, d.Logger) })
 			projection, err := natsx.NewConsumer(d.JS, eventstransport.ApplicantProjectionConsumer, pgtx.Pool{DB: d.Pool}, d.Events,
-				eventstransport.ApplicantProjectionHandler(apps), d.Logger)
+				eventstransport.ApplicantProjectionHandler(apps, postgres.NewApplicationStore(d.Pool)), d.Logger)
 			if err != nil {
 				return err
 			}

@@ -88,7 +88,7 @@
 		{m.search_apply_cta()}
 	</Button>
 	<p id="apply-note" class="text-xs text-muted-foreground">{m.search_closed_title()}</p>
-{:else if session.status === 'loading'}
+{:else if session.status === 'loading' || (isSeeker && existing.isPending)}
 	<Button disabled data-testid="apply-button">{m.search_apply_cta()}</Button>
 {:else if session.status !== 'authenticated'}
 	<a href={resolve(loginHref)} class={buttonVariants()} data-testid="apply-button">

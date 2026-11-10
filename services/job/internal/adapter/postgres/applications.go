@@ -32,6 +32,10 @@ func (a *ApplicationStore) InTx(ctx context.Context, fn func(ctx context.Context
 
 var _ applications.Tx = (*txRepo)(nil)
 
+// Bind returns the application Tx over a transaction the caller owns (the
+// event consumer's).
+func (a *ApplicationStore) Bind(tx pgx.Tx) applications.Tx { return a.s.repo(tx) }
+
 // appCols are the application columns every read selects.
 type appCols struct {
 	ID, JobID, UserID    uuid.UUID

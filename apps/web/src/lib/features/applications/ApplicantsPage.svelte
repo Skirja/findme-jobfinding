@@ -82,10 +82,13 @@
 		});
 	});
 	const scoreInvalid = $derived(minScoreInput !== null && !validScore(minScoreInput));
+	// The bulk bar counts and acts on the selected rows still on screen: a row that left the
+	// filtered list after a change is no longer part of the choice.
 	const selectedItems = $derived(items.filter((a) => selected.includes(a.id)));
+
 	const bulkTargets = $derived(commonTargets(selectedItems.map((a) => a.status)));
 	const allSelected = $derived(items.length > 0 && items.every((a) => selected.includes(a.id)));
-	const someSelected = $derived(selected.length > 0 && !allSelected);
+	const someSelected = $derived(selectedItems.length > 0 && !allSelected);
 	const notFound = $derived(
 		(isApiError(job.error) && job.error.status === 404) ||
 			(isApiError(applicants.error) && applicants.error.status === 404)
@@ -158,8 +161,11 @@
 	}
 
 	function askBulk() {
-		if (bulkTarget === '' || selected.length === 0) return;
-		pending = { ids: [...selected], count: selected.length, name: null, status: bulkTarget };
+		// Only rows still on screen: one that left the filtered list after a change is not
+		// part of the choice the bulk targets were computed for.
+		const ids = selectedItems.map((a) => a.id);
+		if (bulkTarget === '' || ids.length === 0) return;
+		pending = { ids, count: ids.length, name: null, status: bulkTarget };
 	}
 
 	async function confirmChange(): Promise<string | null> {
@@ -279,13 +285,13 @@
 			</div>
 		</div>
 
-		{#if selected.length > 0}
+		{#if selectedItems.length > 0}
 			<div
 				class="sticky top-16 z-10 flex flex-col gap-2 rounded-xl border bg-background p-3 shadow-sm sm:flex-row sm:items-center"
 				data-testid="bulk-bar"
 				aria-live="polite"
 			>
-				<span class="text-sm font-medium">{m.apps_selected({ count: selected.length })}</span>
+				<span class="text-sm font-medium">{m.apps_selected({ count: selectedItems.length })}</span>
 				<div class="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
 					{#if bulkTargets.length === 0}
 						<span class="text-sm text-muted-foreground">{m.apps_bulk_no_common()}</span>

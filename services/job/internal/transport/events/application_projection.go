@@ -25,7 +25,12 @@ var ApplicantProjectionConsumer = natsx.ConsumerConfig{
 
 // SkillProfiles applies a skill profile to the projection.
 type SkillProfiles interface {
-	ApplySkillProfile(ctx context.Context, eventID uuid.UUID, p applications.SkillProfile) (bool, error)
+	ApplySkillProfileIn(ctx context.Context, tx applications.Tx, eventID uuid.UUID, p applications.SkillProfile) (bool, error)
+}
+
+// Binder binds the application store to the consumer's transaction.
+type Binder interface {
+	Bind(tx pgx.Tx) applications.Tx
 }
 
 type skillProfileData struct {
@@ -35,17 +40,18 @@ type skillProfileData struct {
 	VerifiedSkillIDs []uuid.UUID `json:"verified_skill_ids"`
 }
 
-// ApplicantProjectionHandler stores the newest skill profile of a seeker;
-// an older or repeated version changes nothing, so redelivery is safe.
-// Malformed data is permanent (DLQ).
-func ApplicantProjectionHandler(svc SkillProfiles) natsx.Handler {
-	return func(ctx context.Context, _ pgx.Tx, ev natsx.Event) error {
+// ApplicantProjectionHandler stores the newest skill profile of a seeker in
+// the consumer's transaction, together with the processed_events mark (TDD
+// §4.3); an older version changes nothing. Malformed data is permanent
+// (DLQ).
+func ApplicantProjectionHandler(svc SkillProfiles, store Binder) natsx.Handler {
+	return func(ctx context.Context, tx pgx.Tx, ev natsx.Event) error {
 		var d skillProfileData
 		if err := json.Unmarshal(ev.Data, &d); err != nil || d.UserID == uuid.Nil || d.ProfileVersion < 1 ||
 			d.SkillIDs == nil || d.VerifiedSkillIDs == nil {
 			return fmt.Errorf("%w: malformed %s", natsx.ErrPermanent, SubjectSkillProfileUpdated)
 		}
-		_, err := svc.ApplySkillProfile(ctx, ev.ID, applications.SkillProfile{
+		_, err := svc.ApplySkillProfileIn(ctx, store.Bind(tx), ev.ID, applications.SkillProfile{
 			UserID: d.UserID, Version: d.ProfileVersion, SkillIDs: d.SkillIDs, VerifiedSkills: d.VerifiedSkillIDs,
 		})
 		return err

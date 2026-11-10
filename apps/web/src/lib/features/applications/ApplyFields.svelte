@@ -11,7 +11,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { isAlreadyApplied, submitError } from './errors';
 	import { createApply } from './queries';
-	import { applyBody, applySchema, COVER_LETTER_MAX } from './schemas';
+	import { applyBody, applySchema, charCount, COVER_LETTER_MAX } from './schemas';
 	import type { ApplicationCreated } from './types';
 
 	/**
@@ -61,7 +61,7 @@
 		}
 	);
 	const { form: formData, enhance, submitting } = form;
-	const letterLength = $derived($formData.cover_letter.length);
+	const letterLength = $derived(charCount($formData.cover_letter));
 </script>
 
 <FormAlert message={formError} />
@@ -95,7 +95,6 @@
 				<Textarea
 					{...props}
 					rows={6}
-					maxlength={COVER_LETTER_MAX}
 					placeholder={m.apps_field_cover_letter_placeholder()}
 					bind:value={$formData.cover_letter}
 					data-testid="apply-cover-letter"

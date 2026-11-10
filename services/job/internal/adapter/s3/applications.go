@@ -16,12 +16,16 @@ import (
 // downloadTimeout bounds reading a resume from User's storage (ADR-0020).
 const downloadTimeout = 15 * time.Second
 
+// downloads is the client of every resume download, so connections to the
+// storage endpoint are reused.
+var downloads = &http.Client{Timeout: downloadTimeout}
+
 // Snapshots implements applications.SnapshotFiles over findme-resumes and
 // applications.MediaSigner over findme-media (ADR-0012, ADR-0020).
 type Snapshots struct {
 	Client *s3x.Client
-	// HTTP downloads the presigned resume URLs; nil means a client with
-	// downloadTimeout.
+	// HTTP downloads the presigned resume URLs; nil means a shared client
+	// with downloadTimeout.
 	HTTP *http.Client
 }
 
@@ -35,7 +39,7 @@ var (
 func (s Snapshots) Download(ctx context.Context, url string, limit int64) ([]byte, error) {
 	c := s.HTTP
 	if c == nil {
-		c = &http.Client{Timeout: downloadTimeout}
+		c = downloads
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
