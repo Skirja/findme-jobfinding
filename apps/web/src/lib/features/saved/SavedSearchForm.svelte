@@ -7,8 +7,9 @@
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { selectClass } from '#lib/features/profile/form.js';
 	import { submitError } from '#lib/forms/submit.js';
+	import { isApiError } from '#lib/api/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { searchFormMessages } from './errors';
+	import { searchErrorMessage, searchFormMessages } from './errors';
 	import { FREQUENCIES } from './filters';
 	import { frequencyLabel } from './labels';
 	import { NAME_MAX, savedSearchSchema, type SavedSearchForm } from './schemas';
@@ -44,7 +45,13 @@
 				try {
 					await onSave(f.data);
 				} catch (err) {
-					formError = submitError(f, err, searchFormMessages);
+					// Errors on the filters (not fields of this form) are one form-level message.
+					if (isApiError(err) && err.errors.some((e) => e.field !== 'name')) {
+						f.valid = false;
+						formError = searchErrorMessage(err);
+					} else {
+						formError = submitError(f, err, searchFormMessages);
+					}
 				}
 			}
 		}

@@ -2,7 +2,6 @@ package saved
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
@@ -207,10 +206,6 @@ func (s *Service) DeleteSearch(ctx context.Context, a Actor, id uuid.UUID) error
 		return err
 	}
 	return s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-		err := tx.DeleteSearch(ctx, a.UserID, id)
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.ErrNotFound
-		}
-		return err
+		return tx.DeleteSearch(ctx, a.UserID, id)
 	})
 }

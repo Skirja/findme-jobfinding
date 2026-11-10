@@ -533,3 +533,24 @@ func TestTC_JOB_355_AlertCapAndRetention(t *testing.T) {
 		t.Fatalf("job_alerts after retention = %d, %v", n, err)
 	}
 }
+
+// TC-JOB-355: a saved search whose digest fails is logged and skipped; the
+// other due searches still get their alert.
+func TestTC_JOB_355_DigestSkipsFailingSearch(t *testing.T) {
+	e := newSavedEnv(t)
+	seekerID, seeker := e.user(t, "seeker")
+	// Stored without the API, with a filter the matcher cannot read; its id
+	// is older, so it is handled first.
+	e.exec(t, `INSERT INTO saved_searches (user_id, name, filter_params, alert_frequency, created_at)
+		VALUES ($1, 'Broken', '{"employment_type": "internship"}', 'daily', now() - interval '2 days')`, seekerID)
+	good := e.createSearch(t, seeker, map[string]any{"name": "Good", "alert_frequency": "daily", "filter_params": map[string]any{}})["id"].(string)
+	e.exec(t, `UPDATE saved_searches SET created_at = now() - interval '2 days'`)
+	e.publishedJob(t, "Tech Startup", nil)
+
+	if n, err := e.saved.RunDigest(t.Context()); err != nil || n != 1 {
+		t.Fatalf("RunDigest = %d, %v", n, err)
+	}
+	if evs := e.alerts(t, good); len(evs) != 1 {
+		t.Fatalf("good search alerts = %v", evs)
+	}
+}

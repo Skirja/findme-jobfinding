@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/outbox"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 )
 
@@ -99,22 +100,12 @@ func seeker(a Actor) error {
 	return nil
 }
 
-// OrgCard is the organization of a saved job.
-type OrgCard struct {
-	ID           uuid.UUID
-	Type         string
-	Name         string
-	Slug         string
-	LogoKey      *string
-	Verification string
-}
-
 // Job is a saved job with its public fields.
 type Job struct {
 	JobID           uuid.UUID
 	Slug            string
 	Title           string
-	Org             OrgCard
+	Org             jobs.OrgCard
 	EmploymentType  domain.EmploymentType
 	ExperienceLevel domain.ExperienceLevel
 	City, Province  *string

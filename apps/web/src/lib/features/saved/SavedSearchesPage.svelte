@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
@@ -35,11 +36,12 @@
 	let editing = $state<SavedSearch | null>(null);
 	let deleting = $state<SavedSearch | null>(null);
 	let deleteError = $state<string | null>(null);
-	let busyId = $state<string | null>(null);
+	/** Rows whose frequency change is in flight. */
+	const busy = new SvelteSet<string>();
 
 	/** Changes the frequency in place; a failure puts the select back to the stored value. */
 	async function setFrequency(s: SavedSearch, select: HTMLSelectElement) {
-		busyId = s.id;
+		busy.add(s.id);
 		try {
 			await update.mutateAsync({
 				id: s.id,
@@ -50,7 +52,7 @@
 			select.value = s.alert_frequency;
 			toast.error(searchErrorMessage(err));
 		} finally {
-			busyId = null;
+			busy.delete(s.id);
 		}
 	}
 
@@ -123,7 +125,7 @@
 							<select
 								class={[selectClass, 'w-40']}
 								value={s.alert_frequency}
-								disabled={busyId === s.id}
+								disabled={busy.has(s.id)}
 								onchange={(e) => setFrequency(s, e.currentTarget)}
 								aria-label={m.saved_frequency_of({ name: s.name })}
 								data-testid="saved-search-row-frequency"

@@ -198,6 +198,7 @@ WHERE j.id = $1::uuid
   AND NOT EXISTS (SELECT 1 FROM job_alerts a
                   WHERE a.saved_search_id = s.id AND a.jobs_snapshot @> jsonb_build_array(jsonb_build_object('id', j.id)))
 ORDER BY s.id
+FOR UPDATE OF s
 `
 
 type InstantAlertMatchesParams struct {
@@ -223,7 +224,9 @@ type InstantAlertMatchesRow struct {
 // of SearchPublicJobs; keep them in step. A job already named by an alert
 // of the search is never matched again. The trigram threshold is set per
 // transaction with SetSearchThreshold first.
-// The instant searches a just-posted job matches.
+// The instant searches a just-posted job matches, locked.
+// Locks the matched searches (in id order) against a concurrent digest or
+// frequency change, so no job is alerted twice to the same search.
 func (q *Queries) InstantAlertMatches(ctx context.Context, arg InstantAlertMatchesParams) ([]InstantAlertMatchesRow, error) {
 	rows, err := q.db.Query(ctx, instantAlertMatches, arg.JobID, arg.Today)
 	if err != nil {

@@ -8,7 +8,7 @@
 -- transaction with SetSearchThreshold first.
 
 -- name: InstantAlertMatches :many
--- The instant searches a just-posted job matches.
+-- The instant searches a just-posted job matches, locked.
 SELECT s.id AS saved_search_id, s.user_id, s.name AS saved_search_name,
        j.id AS job_id, j.slug, j.title, o.name AS organization_name
 FROM jobs j
@@ -40,7 +40,10 @@ WHERE j.id = sqlc.arg(job_id)::uuid
        OR j.experience_years_min <= (s.filter_params->>'experience_years_min')::int)
   AND NOT EXISTS (SELECT 1 FROM job_alerts a
                   WHERE a.saved_search_id = s.id AND a.jobs_snapshot @> jsonb_build_array(jsonb_build_object('id', j.id)))
-ORDER BY s.id;
+ORDER BY s.id
+-- Locks the matched searches (in id order) against a concurrent digest or
+-- frequency change, so no job is alerted twice to the same search.
+FOR UPDATE OF s;
 
 -- name: DueDigestSearches :many
 -- Daily and weekly searches whose last alert (or creation) is at least one

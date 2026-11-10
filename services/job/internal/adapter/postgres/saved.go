@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/postgres/sqlc"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/saved"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 )
@@ -80,8 +81,9 @@ func (r *txRepo) SavedJobs(ctx context.Context, userID uuid.UUID, limit, offset 
 		}
 		out[i] = saved.Job{
 			JobID: j.ID, Slug: j.Slug, Title: j.Title,
-			Org: saved.OrgCard{
-				ID: j.OrgID, Type: j.OrgType, Name: j.OrgName, Slug: j.OrgSlug, LogoKey: j.OrgLogoKey, Verification: j.OrgVerificationStatus,
+			Org: jobs.OrgCard{
+				ID: j.OrgID, Type: domain.OrgType(j.OrgType), Name: j.OrgName, Slug: j.OrgSlug, LogoKey: j.OrgLogoKey,
+				Verification: domain.VerificationStatus(j.OrgVerificationStatus),
 			},
 			EmploymentType: domain.EmploymentType(j.EmploymentType), ExperienceLevel: domain.ExperienceLevel(j.ExperienceLevel),
 			City: j.LocationCity, Province: j.LocationProvince, IsRemote: j.IsRemote,

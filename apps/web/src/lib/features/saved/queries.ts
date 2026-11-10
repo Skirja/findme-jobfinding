@@ -114,7 +114,7 @@ export function createUpdateSavedSearch() {
 			client.setQueryData<SavedSearch[]>(savedKeys.searches, (list) =>
 				list?.map((x) => (x.id === s.id ? s : x))
 			),
-		onSettled: () => client.invalidateQueries({ queryKey: savedKeys.searches })
+		onError: () => client.invalidateQueries({ queryKey: savedKeys.searches })
 	}));
 }
 

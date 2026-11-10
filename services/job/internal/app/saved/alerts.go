@@ -82,7 +82,8 @@ func (s *Service) windows() Windows {
 // RunDigest sends the daily and weekly digests that are due (FR-355): each
 // due search, locked so another replica skips it, gets one alert with its
 // newest MaxAlertJobs new matches. A search without new matches is left
-// due and checked again on the next run. It returns the number of alerts.
+// due and checked again on the next run, and so is a search whose digest
+// failed (logged). It returns the number of alerts.
 func (s *Service) RunDigest(ctx context.Context) (int, error) {
 	w := s.windows()
 	sent := 0
@@ -97,9 +98,15 @@ func (s *Service) RunDigest(ctx context.Context) (int, error) {
 			return sent, err
 		}
 		for _, id := range ids {
+			// One failing search must not hold back the others: it is logged
+			// and retried on the next run.
 			ok, err := s.digest(ctx, id, w)
 			if err != nil {
-				return sent, err
+				if ctx.Err() != nil {
+					return sent, ctx.Err()
+				}
+				s.d.Logger.ErrorContext(ctx, "job alert digest of a saved search failed", "saved_search_id", id.String(), "error", err.Error())
+				continue
 			}
 			if ok {
 				sent++

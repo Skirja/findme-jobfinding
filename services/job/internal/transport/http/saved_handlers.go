@@ -98,10 +98,7 @@ func (s *Server) ListSavedJobs(ctx context.Context, req gen.ListSavedJobsRequest
 	for i, j := range items {
 		data[i] = gen.SavedJobItem{
 			Id: j.JobID, Slug: j.Slug, Title: j.Title,
-			Organization: gen.JobOrganization{
-				Id: j.Org.ID, Type: gen.JobOrganizationType(j.Org.Type), Name: j.Org.Name, Slug: j.Org.Slug, LogoUrl: nval(j.LogoURL),
-				VerificationStatus: gen.JobOrganizationVerificationStatus(j.Org.Verification),
-			},
+			Organization:   toOrgCard(j.Org, j.LogoURL),
 			EmploymentType: gen.JobEmploymentType(j.EmploymentType), ExperienceLevel: gen.JobExperienceLevel(j.ExperienceLevel),
 			LocationCity: nval(j.City), LocationProvince: nval(j.Province), IsRemote: j.IsRemote,
 			SalaryMin: nval(j.SalaryMin), SalaryMax: nval(j.SalaryMax), Currency: j.Currency,
