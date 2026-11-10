@@ -38,6 +38,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/applications"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/saved"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/config"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 	eventstransport "github.com/Skirja/findme-jobfinding/services/job/internal/transport/events"
@@ -111,10 +112,11 @@ func serve(ctx context.Context) error {
 		svc     *organization.Service
 		jobsSvc *jobs.Service
 		appsSvc *applications.Service
+		savedSv *saved.Service
 	)
 	// build creates the use cases once, so HTTP, gRPC and the consumers
 	// share them.
-	build := func(d *service.Deps) (*organization.Service, *jobs.Service, *applications.Service) {
+	build := func(d *service.Deps) (*organization.Service, *jobs.Service, *applications.Service, *saved.Service) {
 		once.Do(func() {
 			svc = organization.New(orgCfg, organization.Deps{
 				Store: postgres.NewStore(d.Pool), Objects: objects, Tickets: uploadticket.Redis[organization.Ticket]{Client: d.Redis, Prefix: "job:upload:", NotFound: domain.ErrUploadNotFound},
@@ -138,8 +140,11 @@ func serve(ctx context.Context) error {
 				Plans:  paymentadapter.Entitlements{Client: paymentv1.NewEntitlementServiceClient(paymentConn)},
 				Logger: d.Logger,
 			})
+			savedSv = saved.New(saved.DefaultConfig(), saved.Deps{
+				Store: postgres.NewSavedStore(d.Pool), Logos: s3adapter.SearchLogos{Objects: objects}, Logger: d.Logger,
+			})
 		})
-		return svc, jobsSvc, appsSvc
+		return svc, jobsSvc, appsSvc, savedSv
 	}
 	return service.Run(ctx, service.Spec{
 		Name:        config.Name,
@@ -150,11 +155,12 @@ func serve(ctx context.Context) error {
 		OpenAPI:     gen.GetSpec,
 		MountAPI: func(api chi.Router, d *service.Deps) error {
 			marks := authjwt.RedisRevocations{Client: d.Redis}
-			org, js, apps := build(d)
+			org, js, apps, sv := build(d)
 			return httptransport.Mount(api, httptransport.Options{
 				Service:      org,
 				Jobs:         js,
 				Applications: apps,
+				Saved:        sv,
 				Verifier:     authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
 				Limiter:      ratelimit.NewRedis(d.Redis, "job"),
 				Logger:       d.Logger,
@@ -170,7 +176,7 @@ func serve(ctx context.Context) error {
 		},
 		GRPC: &service.GRPCSpec{Port: cfg.GRPCPort, CallerTokens: callers, Allowlist: grpcAllowlist},
 		Setup: func(_ context.Context, d *service.Deps) error {
-			org, js, apps := build(d)
+			org, js, apps, sv := build(d)
 			jobv1.RegisterOrganizationServiceServer(d.GRPC, grpctransport.NewOrganizationServer(org))
 			jobv1.RegisterJobServiceServer(d.GRPC, grpctransport.NewJobServer(js))
 			consumer, err := natsx.NewConsumer(d.JS, eventstransport.PlanConsumer, pgtx.Pool{DB: d.Pool}, d.Events, eventstransport.PlanHandler(js), d.Logger)
@@ -184,6 +190,13 @@ func serve(ctx context.Context) error {
 				return err
 			}
 			d.Group.Go(func(ctx context.Context) error { return projection.StartWithRetry(ctx, d.Logger) })
+			matcher, err := natsx.NewConsumer(d.JS, eventstransport.AlertMatcherConsumer, pgtx.Pool{DB: d.Pool}, d.Events,
+				eventstransport.AlertMatcherHandler(sv, postgres.NewSavedStore(d.Pool)), d.Logger)
+			if err != nil {
+				return err
+			}
+			d.Group.Go(func(ctx context.Context) error { return matcher.StartWithRetry(ctx, d.Logger) })
+			d.Group.Go(sv.Run)
 			d.Group.Go(apps.Run)
 			d.Group.Go(js.Run)
 			return nil

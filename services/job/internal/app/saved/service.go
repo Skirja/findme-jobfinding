@@ -48,7 +48,9 @@ func DefaultConfig() Config {
 
 // Deps are the ports of the service.
 type Deps struct {
-	Store  Store
+	Store Store
+	// Logos presigns organization logos; nil shows no logo.
+	Logos  LogoSigner
 	Clock  func() time.Time
 	Logger *slog.Logger
 }
@@ -107,24 +109,24 @@ type OrgCard struct {
 	Verification string
 }
 
-// SavedJob is a saved job with its public fields.
-type SavedJob struct {
-	JobID            uuid.UUID
-	Slug             string
-	Title            string
-	Org              OrgCard
-	EmploymentType   domain.EmploymentType
-	ExperienceLevel  domain.ExperienceLevel
-	City, Province   *string
-	IsRemote         bool
-	SalaryMin        *int64
-	SalaryMax        *int64
-	Currency         string
-	Deadline         *time.Time
-	Status           domain.JobStatus
-	PostedAt         time.Time
-	SavedAt          time.Time
-	LogoURL          *string
+// Job is a saved job with its public fields.
+type Job struct {
+	JobID           uuid.UUID
+	Slug            string
+	Title           string
+	Org             OrgCard
+	EmploymentType  domain.EmploymentType
+	ExperienceLevel domain.ExperienceLevel
+	City, Province  *string
+	IsRemote        bool
+	SalaryMin       *int64
+	SalaryMax       *int64
+	Currency        string
+	Deadline        *time.Time
+	Status          domain.JobStatus
+	PostedAt        time.Time
+	SavedAt         time.Time
+	LogoURL         *string
 }
 
 // Match is one job of one saved search's alert.
@@ -160,7 +162,7 @@ type Tx interface {
 	InsertSavedJob(ctx context.Context, userID, jobID uuid.UUID, at time.Time) (bool, error)
 	SavedJobAt(ctx context.Context, userID, jobID uuid.UUID) (time.Time, error)
 	DeleteSavedJob(ctx context.Context, userID, jobID uuid.UUID) error
-	SavedJobs(ctx context.Context, userID uuid.UUID, limit, offset int) ([]SavedJob, int64, error)
+	SavedJobs(ctx context.Context, userID uuid.UUID, limit, offset int) ([]Job, int64, error)
 	SavedAmong(ctx context.Context, userID uuid.UUID, jobIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 
 	// LockUserSearches serializes the cap check of the user's searches.
@@ -196,6 +198,11 @@ type Tx interface {
 
 	// AddEvent writes an event to the transactional outbox.
 	AddEvent(ctx context.Context, e outbox.Event) error
+}
+
+// LogoSigner presigns an organization logo for 5 minutes (TDD §5.5).
+type LogoSigner interface {
+	LogoURL(ctx context.Context, key string) (string, error)
 }
 
 // Store runs fn in one database transaction, committing only when fn

@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/postgres"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs/jobstest"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/saved"
 	httptransport "github.com/Skirja/findme-jobfinding/services/job/internal/transport/http"
@@ -34,7 +35,18 @@ func (c *testClock) now() time.Time { return c.t }
 func newSavedEnv(t *testing.T) *savedEnv {
 	t.Helper()
 	e := &savedEnv{clock: &testClock{t: time.Now()}}
-	e.jobsEnv = newJobsEnvWith(t, func(_ *jobsEnv, s *stackEnv, o *httptransport.Options) {
+	e.jobsEnv = newJobsEnvWith(t, func(je *jobsEnv, s *stackEnv, o *httptransport.Options) {
+		// The search and job detail carry is_saved: wire the S7 ports.
+		cfg := jobs.DefaultConfig()
+		cfg.CommitRetryDelay = 0
+		cfg.SkillTTL = 0
+		store := postgres.NewJobStore(s.pool)
+		je.svc = jobs.New(cfg, jobs.Deps{
+			Store: store, Search: store, Entitlements: je.ents, Skills: je.skills,
+			Views: jobstest.NewViews(), Logos: jobstest.Logos{},
+			Clock: time.Now, Background: func(f func()) { f() },
+		})
+		o.Jobs = je.svc
 		e.saved = saved.New(saved.DefaultConfig(), saved.Deps{Store: postgres.NewSavedStore(s.pool), Clock: e.clock.now})
 		o.Saved = e.saved
 	})
@@ -166,7 +178,7 @@ func TestTC_JOB_351_SaveJob(t *testing.T) {
 	e.exec(t, `UPDATE jobs SET moderation_status = 'rejected' WHERE id = $1`, rejected)
 	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+rejected+"/save", seeker, nil), 404, "NOT_FOUND")
 	campus := e.publishMore(t, owner, map[string]any{"title": "QA Intern"})
-	e.exec(t, `UPDATE jobs SET visibility = 'campus_only' WHERE id = $1`, campus)
+	e.exec(t, `UPDATE jobs SET visibility = 'campus_only', audience_organization_id = organization_id WHERE id = $1`, campus)
 	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+campus+"/save", seeker, nil), 404, "NOT_FOUND")
 
 	// Roles and input.
@@ -174,7 +186,7 @@ func TestTC_JOB_351_SaveJob(t *testing.T) {
 	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/save", owner, nil), 403, "ROLE_NOT_ALLOWED")
 	_, admin := e.user(t, "admin")
 	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/save", admin, nil), 403, "ROLE_NOT_ALLOWED")
-	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/not-a-uuid/save", seeker, nil), 400, "")
+	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/not-a-uuid/save", seeker, nil), 422, "VALIDATION_FAILED")
 }
 
 // TC-JOB-352: unsave removes the bookmark and is idempotent.
@@ -201,6 +213,7 @@ func TestTC_JOB_352_UnsaveJob(t *testing.T) {
 		t.Fatalf("other's saved = %v", list(r))
 	}
 	search := e.do(t, http.MethodGet, "/api/v1/jobs", seeker, nil)
+	want(t, search, 200, "")
 	if savedFlag(t, list(search), jobID) {
 		t.Fatal("is_saved still true after unsave")
 	}
@@ -492,10 +505,12 @@ func TestTC_JOB_355_AlertCapAndRetention(t *testing.T) {
 	_, seeker := e.user(t, "seeker")
 	daily := e.createSearch(t, seeker, map[string]any{"name": "All", "alert_frequency": "daily", "filter_params": map[string]any{}})["id"].(string)
 	e.exec(t, `UPDATE saved_searches SET created_at = now() - interval '2 days'`)
-	orgID, owner := e.company(t, "Big Corp")
-	e.ents.SetPlan(orgID, jobstest.Plan{Name: "Pro", Posts: 30})
-	for i := range 22 {
-		e.publishMore(t, owner, map[string]any{"title": "Intern " + strconv.Itoa(i)})
+	// Publishing is limited to 10 per minute per user: three companies.
+	for c := range 3 {
+		_, owner := e.publishedJob(t, "Corp "+strconv.Itoa(c), map[string]any{"title": "Intern " + strconv.Itoa(c)})
+		for i := range 6 + c/2 { // 7 + 7 + 8 = 22 jobs
+			e.publishMore(t, owner, map[string]any{"title": "Intern " + strconv.Itoa(c) + "-" + strconv.Itoa(i)})
+		}
 	}
 	if n, err := e.saved.RunDigest(t.Context()); err != nil || n != 1 {
 		t.Fatalf("RunDigest = %d, %v", n, err)
