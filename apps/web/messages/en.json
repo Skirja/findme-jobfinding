@@ -883,5 +883,6 @@
 	"jobs_summary_salary": "Salary",
 	"jobs_summary_posted": "Posted",
 	"jobs_summary_closed": "Closed",
-	"jobs_summary_salary_none": "Not stated"
+	"jobs_summary_salary_none": "Not stated",
+	"jobs_view_title": "Job details"
 }

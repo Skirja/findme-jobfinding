@@ -26,6 +26,10 @@
 			<dd>{employmentLabel(job.employment_type)} · {levelLabel(job.experience_level)}</dd>
 		</div>
 		<div>
+			<dt class="text-muted-foreground">{m.jobs_field_category()}</dt>
+			<dd>{job.category?.name ?? m.jobs_field_category_none()}</dd>
+		</div>
+		<div>
 			<dt class="text-muted-foreground">{m.jobs_section_location()}</dt>
 			<dd>
 				{[job.location_city, job.location_province].filter(Boolean).join(', ') ||

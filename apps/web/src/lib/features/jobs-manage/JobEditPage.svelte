@@ -34,7 +34,13 @@
 </script>
 
 <svelte:head>
-	<title>{jobId ? m.jobs_edit_title() : m.jobs_new_title()} | FINDME</title>
+	<title
+		>{!jobId
+			? m.jobs_new_title()
+			: job.data && !editable
+				? m.jobs_view_title()
+				: m.jobs_edit_title()} | FINDME</title
+	>
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
