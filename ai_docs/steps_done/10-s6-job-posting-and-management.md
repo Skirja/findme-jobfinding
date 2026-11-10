@@ -89,10 +89,10 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
 | 0011 Redis hanya ephemeral | tidak ada data bisnis di Redis; cache nama skill di memori proses | sesuai |
 | 0012 Garage S3 | S6 tidak menyimpan file (deskripsi teks, tanpa lampiran) | n/a |
 | 0013 websocket | hanya untuk Chat | n/a |
-| 0014 Postgres search | `search_vector` A judul, B skill/keyword, C deskripsi | dikoreksi (ERD §14.3 bertentangan, ADR menang) |
+| 0014 Postgres search | `search_vector` A judul, B skill/keyword, C deskripsi | dikoreksi (ERD §14.3 bertentangan, ADR menang); sisi query (`websearch_to_tsquery`, keyset pagination feed) belum ada, dikerjakan di S7 |
 | 0015 Xendit v3 | alur entitlement tetap di Payment; Job hanya memanggil RPC | sesuai |
 | 0016 Docker/Coolify | Dockerfile tidak berubah; `compose.yaml` dev hanya menambah env alamat gRPC Payment/User untuk Job; deploy tetap slice terakhir | sesuai |
-| 0017 GitHub Actions | tidak ada perubahan workflow; drift codegen bersih (`pnpm gen` tanpa diff); CI dijalankan di `main` setelah merge (keputusan owner di AGENTS §9) | sesuai |
+| 0017 GitHub Actions | tidak ada perubahan workflow; drift codegen bersih (`pnpm gen` tanpa diff) | sesuai untuk S6; catatan: ADR-0017 menyebut CI di pull request, sedangkan keputusan owner (AGENTS §9) menjalankan CI hanya di `main` setelah merge — deviasi lama tanpa ADR pengganti, bukan dari S6 |
 | 0018 test-first | tes red di-commit sebelum implementasi (`79fc785`), ID `TC-JOB-3xx` | sesuai |
 
 ## Verifikasi
@@ -107,7 +107,7 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
   - `TC-JOB` di project stack: 1/1;
   - `jobs-guards` chromium + mobile: 4/4;
   - seluruh suite `--workers=1`: 94/95. `TC-UI-1202` (S2) gagal sekali lalu lulus saat diulang; flaky dan tidak terkait S6.
-- Dites manual: ya. Tiga kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, tes 8/8 pada build `936f62d`, dan tes akhir 8/8 setelah fix ADR-0014 dan label (publish tertahan di dialog karena kuota trial demo habis, perilaku yang benar), lalu tes penutup 5/5 setelah review range `936f62d^..HEAD`, dan tes final 8/8 di build final dengan akun employer baru (registrasi → organisasi → trial Starter → buat lowongan dengan skill → terbit, sisa post 3→2 → tutup → ringkasan read-only).
+- Dites manual: ya. Enam kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, tes 8/8 pada build `936f62d`, dan tes akhir 8/8 setelah fix ADR-0014 dan label (publish tertahan di dialog karena kuota trial demo habis, perilaku yang benar), lalu tes penutup 5/5 setelah review range `936f62d^..HEAD`, dan tes final 8/8 di build final dengan akun employer baru (registrasi → organisasi → trial Starter → buat lowongan dengan skill → terbit, sisa post 3→2 → tutup → ringkasan read-only).
 
 ## Review
 Direview: `main...HEAD` dengan `/code-review xhigh` 2×.

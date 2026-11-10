@@ -468,7 +468,7 @@
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
 - **Draf hukum:** teks terms dan privacy masih draf; `FINDME_AUTH_TERMS_VERSION` default `2026-11-07`.
-- **Untuk S7:** pakai `JobDescription.svelte`/`text.ts` untuk detail publik; skill names lewat `GetSkills`; listing harus mengecualikan org yang dihapus dan job yang `rejected`.
+- **Untuk S7:** ADR-0014 sisi query: input pencarian lewat `websearch_to_tsquery`, feed pakai keyset pagination; pakai `JobDescription.svelte`/`text.ts` untuk detail publik; skill names lewat `GetSkills`; listing harus mengecualikan org yang dihapus dan job yang `rejected`.
 - **Untuk S10:** editor campus memakai `JobEditor` dengan `visibility` tetap `campus_only` + audience = org sendiri (backend sudah menegakkan); targeting kampus oleh company butuh UI pemilih kampus.
 - **Untuk S18:** RPC admin Payment (`GetAllSubscriptions`, `GetAllTransactions`, `CreatePlan`/`UpdatePlan`/`DeletePlan`, `GetDailyStats`) belum didefinisikan di proto.
 - **Proses S5:** tes ditulis setelah implementasi (bukan red-first, AGENTS §3); disebutkan di PR.
