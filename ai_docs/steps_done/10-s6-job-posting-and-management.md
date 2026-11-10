@@ -77,7 +77,7 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
 | ADR | Relevansi ke S6 | Hasil |
 |---|---|---|
 | 0001 microservices + schema ownership | Job hanya menulis schema `job`; skill dibaca lewat User | sesuai |
-| 0002 monorepo turbo/pnpm | paket baru di `services/job`, `apps/web`, `packages/go-kit` | sesuai |
+| 0002 monorepo turbo/pnpm | tidak ada modul Go baru; perintah lewat skrip `package.json` (`pnpm gen/lint/test`) yang sudah ada | sesuai |
 | 0003 official CLI | migrasi via `goose create`, kode via `pnpm gen` (oapi-codegen, buf, sqlc) | sesuai |
 | 0004 SvelteKit static SPA | route `employer/jobs` SPA, tanpa `+page.server.ts` | sesuai |
 | 0005 chi + OpenAPI first | kontrak `jobs.yaml` dulu, handler strict-server | sesuai |
@@ -85,13 +85,14 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
 | 0007 NATS + outbox | `posted.v1` via outbox; consumer `job-plan-changes` idempoten (`processed_events`) | sesuai |
 | 0008 Postgres per schema, sqlc, goose, uuidv7 | tabel `jobs`/`job_categories`, query sqlc, Up+Down, tanpa FK lintas schema | sesuai |
 | 0009 JWT lokal | endpoint lowongan memverifikasi JWT lewat `authjwt` | sesuai |
-| 0010 Traefik | tidak ada route gateway baru (prefix `/api/v1/jobs` sudah ada) | sesuai |
+| 0010 Traefik | `routes.yml` sudah merutekan `/api/v1/jobs` dan `/api/v1/categories` ke Job; Traefik tidak mengotorisasi, Job memverifikasi JWT dan rate limit per user (`x-rate-limit`) | sesuai |
 | 0011 Redis hanya ephemeral | tidak ada data bisnis di Redis; cache nama skill di memori proses | sesuai |
-| 0012 Garage S3 | tidak dipakai di S6 | n/a |
-| 0013 websocket | tidak dipakai di S6 | n/a |
+| 0012 Garage S3 | S6 tidak menyimpan file (deskripsi teks, tanpa lampiran) | n/a |
+| 0013 websocket | hanya untuk Chat | n/a |
 | 0014 Postgres search | `search_vector` A judul, B skill/keyword, C deskripsi | dikoreksi (ERD §14.3 bertentangan, ADR menang) |
 | 0015 Xendit v3 | alur entitlement tetap di Payment; Job hanya memanggil RPC | sesuai |
-| 0016/0017 deploy/CI | tidak ada perubahan deploy; CI jalan di `main` setelah merge | n/a |
+| 0016 Docker/Coolify | Dockerfile tidak berubah; `compose.yaml` dev hanya menambah env alamat gRPC Payment/User untuk Job; deploy tetap slice terakhir | sesuai |
+| 0017 GitHub Actions | tidak ada perubahan workflow; drift codegen bersih (`pnpm gen` tanpa diff); CI dijalankan di `main` setelah merge (keputusan owner di AGENTS §9) | sesuai |
 | 0018 test-first | tes red di-commit sebelum implementasi (`79fc785`), ID `TC-JOB-3xx` | sesuai |
 
 ## Verifikasi
