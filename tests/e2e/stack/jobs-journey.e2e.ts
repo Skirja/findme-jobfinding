@@ -90,6 +90,7 @@ test('TC-JOB-304 draft → publish with quota → close → duplicate → delete
 	await page.goto('/employer/jobs');
 	await page.getByRole('button', { name: /^Aktif/ }).click();
 	const active = page.getByRole('listitem').filter({ hasText: 'Frontend Intern E2E' });
+	await expect(active).toHaveCount(1);
 	await active.getByRole('button', { name: /Aksi untuk/ }).click();
 	await page.getByRole('menuitem', { name: 'Tutup lowongan' }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Tutup lowongan' }).click();
@@ -99,6 +100,7 @@ test('TC-JOB-304 draft → publish with quota → close → duplicate → delete
 	// Delete the draft copy.
 	await page.getByRole('button', { name: /^Draf/ }).click();
 	const draft = page.getByRole('listitem').filter({ hasText: 'Frontend Intern E2E' });
+	await expect(draft).toHaveCount(1);
 	await draft.getByRole('button', { name: /Aksi untuk/ }).click();
 	await page.getByRole('menuitem', { name: 'Hapus' }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Hapus' }).click();
