@@ -28,23 +28,21 @@ import (
 type appsEnv struct {
 	*jobsEnv
 	apps  *applications.Service
-	user  *applicationstest.User
+	um    *applicationstest.User
 	files *applicationstest.Files
 }
 
 func newAppsEnv(t *testing.T) *appsEnv {
 	t.Helper()
-	e := &appsEnv{user: applicationstest.NewUser()}
-	e.files = applicationstest.NewFiles(e.user)
-	var jobsE *jobsEnv
-	jobsE = newJobsEnvWith(t, func(s *stackEnv, o *httptransport.Options) {
+	e := &appsEnv{um: applicationstest.NewUser()}
+	e.files = applicationstest.NewFiles(e.um)
+	e.jobsEnv = newJobsEnvWith(t, func(je *jobsEnv, s *stackEnv, o *httptransport.Options) {
 		e.apps = applications.New(applications.DefaultConfig(), applications.Deps{
-			Store: postgres.NewApplicationStore(s.pool), Resumes: e.user, Files: e.files, Profiles: e.user,
-			Media: applicationstest.Media{}, Plans: jobsE.ents, Clock: time.Now,
+			Store: postgres.NewApplicationStore(s.pool), Resumes: e.um, Files: e.files, Profiles: e.um,
+			Media: applicationstest.Media{}, Plans: je.ents, Clock: time.Now,
 		})
 		o.Applications = e.apps
 	})
-	e.jobsEnv = jobsE
 	return e
 }
 
@@ -71,9 +69,9 @@ func (e *appsEnv) another(t *testing.T, owner string) string {
 func (e *appsEnv) seeker(t *testing.T, name string) (uuid.UUID, string, uuid.UUID) {
 	t.Helper()
 	id, tok := e.user(t, "seeker")
-	resume := e.user.AddResume(id, applicationstest.Resume{FileName: name + ".pdf", Body: applicationstest.PDF("cv " + name)})
+	resume := e.um.AddResume(id, applicationstest.Resume{FileName: name + ".pdf", Body: applicationstest.PDF("cv " + name)})
 	city := "Jakarta"
-	e.user.SetProfile(id, applications.Profile{FullName: name, City: &city, Completeness: 80})
+	e.um.SetProfile(id, applications.Profile{FullName: name, City: &city, Completeness: 80})
 	return id, tok, resume
 }
 
@@ -169,7 +167,7 @@ func TestTC_JOB_331_Apply(t *testing.T) {
 	e := newAppsEnv(t)
 	jobID, orgID, owner := e.published(t, "Tech Startup", nil)
 	seekerID, seeker, _ := e.seeker(t, "Budi")
-	second := e.user.AddResume(seekerID, applicationstest.Resume{FileName: "cv-en.pdf", Body: applicationstest.PDF("english cv")})
+	second := e.um.AddResume(seekerID, applicationstest.Resume{FileName: "cv-en.pdf", Body: applicationstest.PDF("english cv")})
 
 	d := e.apply(t, seeker, jobID, second, "Saya tertarik.")
 	appID := d["id"].(string)
@@ -230,13 +228,13 @@ func TestTC_JOB_331_Apply(t *testing.T) {
 	// A file that is not a PDF or DOCX is refused; a corrupted transfer and
 	// a User outage store nothing.
 	bogusID, bogusTok := e.user(t, "seeker")
-	bad := e.user.AddResume(bogusID, applicationstest.Resume{FileName: "x.pdf", Body: []byte("GIF89a not a pdf")})
+	bad := e.um.AddResume(bogusID, applicationstest.Resume{FileName: "x.pdf", Body: []byte("GIF89a not a pdf")})
 	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/apply", bogusTok, map[string]any{"resume_id": bad}), 422, "INVALID_FILE")
-	corrupt := e.user.AddResume(bogusID, applicationstest.Resume{FileName: "y.pdf", Body: applicationstest.PDF("y"), BadChecksum: true})
+	corrupt := e.um.AddResume(bogusID, applicationstest.Resume{FileName: "y.pdf", Body: applicationstest.PDF("y"), BadChecksum: true})
 	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/apply", bogusTok, map[string]any{"resume_id": corrupt}), 503, "SERVICE_UNAVAILABLE")
-	e.user.SetDown(true)
+	e.um.SetDown(true)
 	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/apply", other, body), 503, "SERVICE_UNAVAILABLE")
-	e.user.SetDown(false)
+	e.um.SetDown(false)
 	e.files.FailPut = true
 	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/apply", other, body), 503, "SERVICE_UNAVAILABLE")
 	if n := e.files.Len(); n != 1 {
@@ -255,7 +253,7 @@ func TestTC_JOB_332_QuickApply(t *testing.T) {
 	e := newAppsEnv(t)
 	jobID, _, _ := e.published(t, "Tech Startup", nil)
 	seekerID, seeker, primary := e.seeker(t, "Budi")
-	e.user.AddResume(seekerID, applicationstest.Resume{FileName: "other.pdf", Body: applicationstest.PDF("other")})
+	e.um.AddResume(seekerID, applicationstest.Resume{FileName: "other.pdf", Body: applicationstest.PDF("other")})
 
 	r := e.do(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/quick-apply", seeker, nil)
 	want(t, r, 201, "")
@@ -430,7 +428,7 @@ func TestTC_JOB_336_ListApplicants(t *testing.T) {
 	aSari := e.apply(t, sari, jobID, sariResume, "")["id"].(string)
 	aGone := e.apply(t, gone, jobID, goneResume, "")["id"].(string)
 	// Gone deleted the account: User no longer knows the profile.
-	e.user.RemoveProfile(goneID)
+	e.um.RemoveProfile(goneID)
 
 	// The projection: Budi knows Svelte and scores 85, Sari scores 60.
 	ctx := t.Context()
@@ -501,7 +499,7 @@ func TestTC_JOB_336_ListApplicants(t *testing.T) {
 	want(t, e.do(t, http.MethodGet, path, "", nil), 401, "")
 	_, lonely := e.user(t, "employer")
 	want(t, e.do(t, http.MethodGet, path, lonely, nil), 404, "ORGANIZATION_NOT_FOUND")
-	e.user.SetDown(true)
+	e.um.SetDown(true)
 	want(t, e.do(t, http.MethodGet, path, owner, nil), 503, "SERVICE_UNAVAILABLE")
 }
 
@@ -613,8 +611,8 @@ func TestTC_JOB_341_ResumeSnapshot(t *testing.T) {
 	if err := e.pool.QueryRow(context.Background(), `SELECT resume_object_key FROM applications WHERE id = $1`, appID).Scan(&key); err != nil {
 		t.Fatal(err)
 	}
-	e.user.ReplaceResume(seekerID, resume, applicationstest.PDF("brand new cv"))
-	e.user.DeleteResumes(seekerID)
+	e.um.ReplaceResume(seekerID, resume, applicationstest.PDF("brand new cv"))
+	e.um.DeleteResumes(seekerID)
 	if b, ok := e.files.Object(key); !ok || !bytes.Equal(b, applicationstest.PDF("cv Budi")) {
 		t.Fatalf("snapshot changed: %q %v", b, ok)
 	}

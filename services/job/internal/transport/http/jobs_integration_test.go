@@ -39,7 +39,7 @@ func newJobsEnv(t *testing.T) *jobsEnv {
 }
 
 // newJobsEnvWith is newJobsEnv with more transport wiring (S8).
-func newJobsEnvWith(t *testing.T, more ...func(*stackEnv, *httptransport.Options)) *jobsEnv {
+func newJobsEnvWith(t *testing.T, more ...func(*jobsEnv, *stackEnv, *httptransport.Options)) *jobsEnv {
 	t.Helper()
 	e := &jobsEnv{ents: jobstest.NewEntitlements(), svelte: uuid.Must(uuid.NewV7()), ts: uuid.Must(uuid.NewV7())}
 	e.skills = jobstest.NewSkills(map[uuid.UUID]string{e.svelte: "Svelte", e.ts: "TypeScript"})
@@ -53,7 +53,7 @@ func newJobsEnvWith(t *testing.T, more ...func(*stackEnv, *httptransport.Options
 		})
 		o.Jobs = e.svc
 		for _, f := range more {
-			f(s, o)
+			f(e, s, o)
 		}
 	})
 	return e

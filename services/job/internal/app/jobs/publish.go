@@ -303,8 +303,14 @@ type Application struct {
 	AppliedAt time.Time
 }
 
-// Applications returns the jobs a seeker applied to (FR-601); there are
-// none until S8 adds applications.
-func (s *Service) Applications(context.Context, uuid.UUID) ([]Application, error) {
-	return []Application{}, nil
+// Applications returns the jobs a seeker applied to (FR-601), newest
+// first.
+func (s *Service) Applications(ctx context.Context, userID uuid.UUID) ([]Application, error) {
+	var out []Application
+	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		var err error
+		out, err = tx.SeekerApplicationRefs(ctx, userID)
+		return err
+	})
+	return out, err
 }

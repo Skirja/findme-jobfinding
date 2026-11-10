@@ -101,7 +101,7 @@ func (s *JobServer) ListActiveJobs(ctx context.Context, req *jobv1.ListActiveJob
 	return res, nil
 }
 
-// GetApplications returns the seeker's applications (empty until S8).
+// GetApplications returns the seeker's applications (S8).
 func (s *JobServer) GetApplications(ctx context.Context, req *jobv1.GetApplicationsRequest) (*jobv1.GetApplicationsResponse, error) {
 	userID, err := parseID(req.GetUserId())
 	if err != nil {
