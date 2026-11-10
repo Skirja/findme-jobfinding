@@ -1,0 +1,104 @@
+# Sesi 10 — S6 Job posting and management
+
+**Tanggal:** 2026-11-10 (WIB)
+**Status:** completed (lokal; PR dibuat di akhir sesi)
+
+## Yang dikerjakan
+- FR-301..FR-310 selesai end-to-end di branch `slice/S6-job-posting`, di atas `06ae3cf` (S5 sudah di-merge lewat PR #16).
+- Fitur: create draft, PATCH, soft delete, publish dengan entitlement (Reserve → simpan active + outbox `findme.job.posted.v1` → Commit; Release kalau gagal), close, duplicate, list my jobs (filter status, sort, page, `status_counts`), dan tree kategori.
+- Endpoint `GET /jobs/entitlements` untuk konfirmasi publish.
+- Flag featured/sponsored hanya boleh kalau plan mengizinkan.
+- gRPC Job: `ListActiveJobs` dan `GetApplications` (masih kosong sampai S8), keduanya untuk AI.
+- gRPC User: `GetSkills` (caller Job).
+- Consumer Job `findme.subscription.expired.v1` (durable `job-plan-changes`) untuk unfeature (FR-514).
+- Sweep per jam yang mengubah lowongan lewat deadline menjadi `expired`.
+- `active_jobs` di profil publik organisasi sekarang terisi.
+- Web:
+  - `/employer/jobs`: tabel dengan tab status, sort, aksi, dan pager;
+  - `/employer/jobs/new` dan `/employer/jobs/[job_id]`: editor, picker skill, pratinjau deskripsi, dialog publish dengan kuota, ringkasan read-only untuk lowongan closed/expired;
+  - tautan di menu akun dan dasbor employer; pesan `id` + `en`.
+
+## Perubahan
+- Ditambah:
+  - Kontrak: `contracts/openapi/job/jobs{,-schemas}.yaml`, `contracts/proto/findme/job/v1/jobs.proto`, `contracts/events/job/posted.v1.schema.json`.
+  - Migrasi `services/job/migrations/20261110045354_jobs.sql`, berisi tabel `job_categories` (dengan seed kategori) dan `jobs`.
+  - Query `queries/jobs.sql`.
+  - Backend: `app/jobs/**`, `domain/jobs.go`, `adapter/{payment,user}`, `adapter/postgres/jobs.go`, `transport/{http/jobs_handlers.go,grpc/jobs.go,events/jobs_plan.go}`.
+  - Seed `seeds/S6.sql`.
+  - `packages/go-kit/natsx/start.go` (`StartWithRetry`, `TransientStartError`).
+  - Web: `apps/web/src/lib/features/jobs-manage/**`, `routes/employer/jobs/**`.
+  - E2E: `tests/e2e/{stack/jobs-journey,ui/jobs-guards}.e2e.ts`.
+- Diubah:
+  - `contracts/openapi/job.yaml` (8 path);
+  - `contracts/proto/findme/user/v1/profile.proto` (`GetSkills`);
+  - User service: query `SkillsByIDs`, port, service, gRPC handler, allowlist;
+  - Job service: `cmd/job/main.go` (klien Payment/User, `JobService`, consumer, `Run`), `config` (wajib `FINDME_PAYMENT_GRPC_ADDR` dan `FINDME_USER_GRPC_ADDR`), `store.go` (outbox di `txRepo`), `organization/{ports,reads}.go` (`PublicActiveJobs`), `sqlc.yaml` (override int8 nullable);
+  - `services/notification/cmd/notification/main.go` (pakai `natsx.StartWithRetry`);
+  - komentar di `payment/v1/entitlement.proto`;
+  - `compose.yaml` (alamat gRPC untuk Job);
+  - `AccountMenu.svelte`, `routes/employer/+page.svelte`;
+  - `ai_docs/{API,TDD,ERD,TRACEABILITY,TODO}.md`;
+  - tes S3 `TestTC_ORG_221_MigrationDownUp` sekarang melakukan down 2× karena ada migrasi jobs di atasnya.
+- Dihapus: tidak ada.
+
+## Keputusan
+Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2, §14, §15, TDD §4.2, ERD §6.4, dan delivered note di TODO S6.
+- **Siapa yang mengelola lowongan:** semua anggota organisasi.
+  - Admin hanya boleh `GET /jobs/{id}`.
+  - Seeker dan admin yang mencoba mengubah mendapat 403 `ROLE_NOT_ALLOWED`.
+  - Lowongan milik organisasi lain → 404.
+- **Error kuota habis:** kode baru `403 ENTITLEMENT_REQUIRED`. Payment yang tidak bisa dihubungi → 503 `SERVICE_UNAVAILABLE`, dan job tetap draft.
+- **Publish:**
+  - mengunci baris job selama Reserve, jadi publish konkuren hanya memakan satu post;
+  - entitlement untuk flag premium dibaca fresh; cache 60 detik dihapus;
+  - commit yang gagal dicoba ulang di background (delay berlipat, 6×);
+  - saat shutdown, retry yang tertunda dicoba sekali lagi dan proses menunggunya; commit setelah drain dijalankan inline.
+- **Validasi FR-310:**
+  - judul ≥5 dan deskripsi ≥50 karakter, dihitung setelah trim;
+  - deadline tidak boleh sebelum hari ini menurut Asia/Jakarta, dicek saat deadline diisi dan saat publish;
+  - kode field `too_short` dan `past_date`.
+- **Skill:**
+  - disimpan sebagai ID; ID baru dicek fresh lewat User `GetSkills`;
+  - nama skill di-cache 10 menit hanya untuk tampilan;
+  - nama yang tidak ter-resolve tampil `null` tapi ID-nya tetap disimpan.
+- **Visibility:**
+  - organisasi campus hanya boleh `campus_only` untuk kampusnya sendiri;
+  - company boleh menargetkan kampus mana pun yang masih hidup;
+  - editor web employer hanya membuat lowongan publik; UI campus menyusul di S10.
+- **Slug** = `<judul>-<slug org>[-n]` dan tidak berubah setelah dibuat. **Duplicate** tidak menyalin flag premium, dan deadline yang sudah lewat dikosongkan.
+- **Deskripsi** berupa plain text: paragraf dan bullet `- `. Tidak ada rich-text editor, jadi tidak ada dependensi baru.
+- **Kategori** adalah master data di migrasi. Nama kategori berbahasa Inggris; tidak ada i18n untuk data.
+- **Event `posted.v1`** sekarang juga membawa `audience_organization_id`.
+- **Timestamp** dipotong ke mikrodetik, sama dengan presisi Postgres.
+
+## Verifikasi
+- `pnpm gen`: bersih, tanpa drift.
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`: hijau semua (turbo 22/21/21 task).
+- Tes integrasi:
+  - job `go test -race -tags=integration ./...`: hijau;
+  - user dan notification: hijau;
+  - go-kit `natsx`: hijau.
+- E2E:
+  - `TC-JOB` di project stack: 1/1;
+  - `jobs-guards` chromium + mobile: 4/4;
+  - seluruh suite `--workers=1`: 94/95. `TC-UI-1202` (S2) gagal sekali lalu lulus saat diulang; flaky dan tidak terkait S6.
+- Dites manual: ya. Dua kali lewat subagent browser (Opus, effort low): demo awal 9/9 dan tes akhir 10/10 lulus.
+
+## Review
+Direview: `main...HEAD` dengan `/code-review xhigh` 2×.
+- Putaran 1: 13 temuan, semua fixed.
+- Putaran 2: 6 temuan, semua fixed.
+
+Setelah review putaran 2 ada satu perubahan web yang belum direview: judul "Detail lowongan" untuk halaman read-only dan kategori di ringkasan (`936f62d`). Diff ini sudah dicek lewat typecheck dan lint, tapi belum melalui `/code-review`.
+
+## Batasan saat ini
+- **Dari tes browser:**
+  - label "Close" di dialog shadcn masih bahasa Inggris;
+  - ringkasan menampilkan "Magang · Magang" untuk jenis dan level internship;
+  - lowongan tanpa lokasi tetap boleh diterbitkan (spec tidak mewajibkan lokasi).
+- **Seed S6** tidak berisi skill, karena ID skill berbeda per environment.
+- **Commit entitlement** yang masih gagal saat drain di shutdown dicatat di log; reservasinya lalu di-expire oleh Payment (post kembali).
+- **Sweep expiry** berjalan di setiap replica; aman karena update-nya idempoten.
+
+## Next action
+Owner review dan merge PR S6. Setelah itu cek CI `main` dan jalankan e2e lewat manual run.
