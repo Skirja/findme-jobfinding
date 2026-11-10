@@ -110,6 +110,9 @@ func (s *Service) Apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyI
 	}
 	app.Resume, err = s.snapshot(ctx, a.UserID, app.ID, in)
 	if err != nil {
+		if errors.Is(err, domain.ErrUnavailable) {
+			s.d.Logger.WarnContext(ctx, "resume snapshot failed", "error", err.Error())
+		}
 		return domain.Application{}, err
 	}
 
