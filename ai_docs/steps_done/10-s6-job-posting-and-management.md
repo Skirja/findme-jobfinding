@@ -83,7 +83,7 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
   - `TC-JOB` di project stack: 1/1;
   - `jobs-guards` chromium + mobile: 4/4;
   - seluruh suite `--workers=1`: 94/95. `TC-UI-1202` (S2) gagal sekali lalu lulus saat diulang; flaky dan tidak terkait S6.
-- Dites manual: ya. Tiga kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, tes 8/8 pada build `936f62d`, dan tes akhir 8/8 setelah fix ADR-0014 dan label (publish tertahan di dialog karena kuota trial demo habis, perilaku yang benar).
+- Dites manual: ya. Tiga kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, tes 8/8 pada build `936f62d`, dan tes akhir 8/8 setelah fix ADR-0014 dan label (publish tertahan di dialog karena kuota trial demo habis, perilaku yang benar), lalu tes penutup 5/5 setelah review range `936f62d^..HEAD`.
 
 ## Review
 Direview: `main...HEAD` dengan `/code-review xhigh` 2×.
