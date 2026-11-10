@@ -19,6 +19,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization/organizationtest"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/config"
+	httptransport "github.com/Skirja/findme-jobfinding/services/job/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/job/migrations"
 )
 
@@ -29,7 +30,7 @@ type stackEnv struct {
 	mailer  *organizationtest.Mailer
 }
 
-func newStackEnv(t *testing.T) *stackEnv {
+func newStackEnv(t *testing.T, opts ...func(*stackEnv, *httptransport.Options)) *stackEnv {
 	t.Helper()
 	pg := testkit.StartPostgres(t)
 	dsn := pg.ServiceURL(config.Name)
@@ -49,7 +50,11 @@ func newStackEnv(t *testing.T) *stackEnv {
 		Store: postgres.NewStore(pool), Objects: s.objects, Tickets: organizationtest.NewTickets(), Mailer: s.mailer,
 		Clock: time.Now, Background: func(f func()) { f() },
 	})
-	s.httpEnv = newHTTPEnv(t, svc)
+	s.httpEnv = newHTTPEnv(t, svc, func(o *httptransport.Options) {
+		for _, f := range opts {
+			f(s, o)
+		}
+	})
 	return s
 }
 
