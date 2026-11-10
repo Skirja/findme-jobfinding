@@ -636,7 +636,8 @@ func TestTC_ORG_221_ServiceReads(t *testing.T) {
 	mustErr(t, err, domain.ErrNotFound)
 }
 
-// TC-ORG-221: the organization migration runs down and up again.
+// TC-ORG-221, TC-JOB-301: the jobs migration and then the organization
+// migration run down, and both run up again.
 func TestTC_ORG_221_MigrationDownUp(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
@@ -644,6 +645,12 @@ func TestTC_ORG_221_MigrationDownUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	var n int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'job' AND table_name IN ('jobs', 'job_categories')`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("job tables after down = %d %v", n, err)
+	}
+	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'job' AND table_name LIKE 'organization%'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("tables after down = %d %v", n, err)
 	}

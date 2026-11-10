@@ -22,6 +22,10 @@ LIMIT @lim OFFSET @off;
 -- name: SkillByID :one
 SELECT * FROM skills WHERE id = @id;
 
+-- name: SkillsByIDs :many
+-- Master skills by id for Job (GetSkills, S6); unknown ids are absent.
+SELECT * FROM skills WHERE id = ANY(@ids::uuid[]) ORDER BY name;
+
 -- name: SkillsByLowerNames :many
 SELECT * FROM skills WHERE lower(name) = ANY(@names::text[]);
 

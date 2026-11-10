@@ -30,11 +30,17 @@ type Config struct {
 	S3Region          string `env:"FINDME_S3_REGION" default:"garage"`
 	S3AccessKeyID     string `env:"FINDME_S3_ACCESS_KEY_ID" required:"true"`
 	S3SecretAccessKey string `env:"FINDME_S3_SECRET_ACCESS_KEY" required:"true"`
-	// ServiceToken authenticates Job to Notification (ADR-0006).
+	// ServiceToken authenticates Job to Notification, Payment and User
+	// (ADR-0006).
 	ServiceToken string `env:"FINDME_JOB_SERVICE_TOKEN" required:"true"`
 	// NotificationGRPCAddr is the Notification gRPC address (member
 	// invitation emails, FR-226).
 	NotificationGRPCAddr string `env:"FINDME_NOTIFICATION_GRPC_ADDR" required:"true"`
+	// PaymentGRPCAddr is the Payment gRPC address (publish entitlements and
+	// plan features, FR-304, FR-307, FR-522).
+	PaymentGRPCAddr string `env:"FINDME_PAYMENT_GRPC_ADDR" required:"true"`
+	// UserGRPCAddr is the User gRPC address (skills of a job, FR-301).
+	UserGRPCAddr string `env:"FINDME_USER_GRPC_ADDR" required:"true"`
 	// WebOrigin is the public origin, used for invitation links.
 	WebOrigin string `env:"FINDME_WEB_ORIGIN" required:"true"`
 }

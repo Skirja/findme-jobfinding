@@ -17,13 +17,13 @@ type Plan struct {
 	Name      string
 	Unlimited bool
 	// Posts are the subscription posts left; Credits the purchased ones.
-	Posts, Credits     int32
+	Posts, Credits      int32
 	Featured, Sponsored bool
 }
 
 type reservation struct {
-	gen   int32
-	state string
+	gen        int32
+	state      string
 	fromCredit bool
 }
 
@@ -37,7 +37,7 @@ type Entitlements struct {
 	// Down makes every call fail with domain.ErrUnavailable.
 	Down bool
 	// FailCommits makes the next n commits fail as unavailable.
-	FailCommits int
+	FailCommits                       int
 	reserves, commits, releases, gets int
 }
 

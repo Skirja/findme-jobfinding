@@ -36,6 +36,7 @@ func newJobsEnv(t *testing.T) *jobsEnv {
 	e.stackEnv = newStackEnv(t, func(s *stackEnv, o *httptransport.Options) {
 		cfg := jobs.DefaultConfig()
 		cfg.CommitRetryDelay = 0
+		cfg.SkillTTL = 0
 		e.svc = jobs.New(cfg, jobs.Deps{
 			Store: postgres.NewJobStore(s.pool), Entitlements: e.ents, Skills: e.skills,
 			Clock: time.Now, Background: func(f func()) { f() },
@@ -524,4 +525,40 @@ func TestTC_JOB_301_Categories(t *testing.T) {
 		t.Fatalf("technology with children missing: %v", cats)
 	}
 	_ = domain.JobDraft
+}
+
+// TC-JOB-305: an active job whose deadline passed (Asia/Jakarta) becomes
+// expired; it then only reads and is listed under expired.
+func TestTC_JOB_305_ExpireDue(t *testing.T) {
+	e := newJobsEnv(t)
+	orgID, owner := e.company(t, "Tech Co")
+	e.ents.SetPlan(orgID, jobstest.Plan{Name: "Starter", Posts: 3})
+	old := e.create(t, owner, map[string]any{"application_deadline": jakartaDate(0)})["id"].(string)
+	fresh := e.create(t, owner, map[string]any{"application_deadline": jakartaDate(0)})["id"].(string)
+	for _, id := range []string{old, fresh} {
+		want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+id+"/publish", owner, nil), 200, "")
+	}
+	if _, err := e.pool.Exec(context.Background(), `UPDATE jobs SET application_deadline = application_deadline - 1 WHERE id = $1`, old); err != nil {
+		t.Fatal(err)
+	}
+	n, err := e.svc.ExpireDue(context.Background())
+	if err != nil || n != 1 {
+		t.Fatalf("expired = %d %v", n, err)
+	}
+	if r := e.do(t, http.MethodGet, "/api/v1/jobs/"+old, owner, nil); r.data()["status"] != "expired" {
+		t.Fatalf("old = %v", r.data()["status"])
+	}
+	if r := e.do(t, http.MethodGet, "/api/v1/jobs/"+fresh, owner, nil); r.data()["status"] != "active" {
+		t.Fatalf("deadline today = %v", r.data()["status"])
+	}
+	want(t, e.do(t, http.MethodPatch, "/api/v1/jobs/"+old, owner, map[string]any{"title": "Revive expired"}), 409, "INVALID_STATE")
+	r := e.do(t, http.MethodGet, "/api/v1/jobs/my?status=expired", owner, nil)
+	if d := r.Body["data"].([]any); len(d) != 1 {
+		t.Fatalf("expired list = %v", d)
+	}
+	// The public organization profile lists only the active public job.
+	r = e.do(t, http.MethodGet, "/api/v1/organizations/by-slug/tech-co", "", nil)
+	if jobs := r.data()["active_jobs"].([]any); len(jobs) != 1 || jobs[0].(map[string]any)["id"] != fresh {
+		t.Fatalf("active_jobs = %v", r.data()["active_jobs"])
+	}
 }

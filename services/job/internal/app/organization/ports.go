@@ -61,6 +61,10 @@ type Tx interface {
 	// LockInvitation reads an invitation by token hash FOR UPDATE.
 	LockInvitation(ctx context.Context, tokenHash string) (domain.Invitation, error)
 	MarkInvitationAccepted(ctx context.Context, id, userID uuid.UUID, at time.Time) error
+
+	// PublicActiveJobs lists at most limit active public jobs of the
+	// organization, featured first, then newest.
+	PublicActiveJobs(ctx context.Context, orgID uuid.UUID, limit int) ([]JobSummary, error)
 }
 
 // Store runs fn in one database transaction, committing only when fn

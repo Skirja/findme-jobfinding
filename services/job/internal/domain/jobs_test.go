@@ -34,7 +34,6 @@ func fieldCodes(err error) map[string]string {
 	return out
 }
 
-
 // TC-JOB-310: title at least 5 and description at least 50 characters,
 // counted without surrounding spaces.
 func TestTC_JOB_310_TitleAndDescriptionLength(t *testing.T) {

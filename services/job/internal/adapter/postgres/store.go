@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/outbox"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/pgtx"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/postgres/sqlc"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
@@ -17,23 +18,32 @@ import (
 
 // Store implements organization.Store over the job schema.
 type Store struct {
-	tx pgtx.Runner
+	tx     pgtx.Runner
+	outbox *outbox.Writer
 }
 
 // NewStore builds a Store over pool.
 func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{tx: pgtx.Pool{DB: pool}}
+	return &Store{tx: pgtx.Pool{DB: pool}, outbox: outbox.NewWriter("job", NewEventStore(pool))}
 }
 
 // InTx implements organization.Store.
 func (s *Store) InTx(ctx context.Context, fn func(ctx context.Context, tx organization.Tx) error) error {
 	return s.tx.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return fn(ctx, &txRepo{q: sqlc.New(tx)})
+		return fn(ctx, s.repo(tx))
 	})
 }
 
+func (s *Store) repo(tx pgx.Tx) *txRepo {
+	return &txRepo{q: sqlc.New(tx), tx: tx, outbox: s.outbox}
+}
+
+// txRepo implements the Tx ports of the organization and job use cases
+// over one transaction.
 type txRepo struct {
-	q *sqlc.Queries
+	q      *sqlc.Queries
+	tx     pgx.Tx
+	outbox *outbox.Writer
 }
 
 var _ organization.Tx = (*txRepo)(nil)

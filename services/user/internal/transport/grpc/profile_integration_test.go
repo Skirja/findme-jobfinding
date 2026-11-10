@@ -161,3 +161,44 @@ func TestTC_USER_209_ProfileServiceRPCs(t *testing.T) {
 		t.Fatalf("MarkUserSkillVerified (S14): %v", err)
 	}
 }
+
+// TC-JOB-301: Job resolves the skills of a job posting by id (GetSkills,
+// S6); unknown ids are omitted, malformed or too many ids are refused, and
+// only Job may call it.
+func TestTC_JOB_301_GetSkillsRPC(t *testing.T) {
+	e := newEnv(t)
+	srv := grpctransport.NewServer(e.svc)
+	ctx := t.Context()
+	svelte, golang := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	if _, err := e.pool.Exec(ctx, `INSERT INTO skills (id, name, category) VALUES ($1, 'Svelte', 'technical'), ($2, 'Go', 'technical')`, svelte, golang); err != nil {
+		t.Fatal(err)
+	}
+	req := &userv1.GetSkillsRequest{}
+	req.SetSkillIds([]string{svelte.String(), uuid.NewString(), golang.String()})
+	res, err := srv.GetSkills(ctx, req)
+	if err != nil || len(res.GetSkills()) != 2 {
+		t.Fatalf("skills = %v %v", res, err)
+	}
+	names := map[string]string{}
+	for _, s := range res.GetSkills() {
+		names[s.GetSkillId()] = s.GetName() + "/" + s.GetCategory()
+	}
+	if names[svelte.String()] != "Svelte/technical" || names[golang.String()] != "Go/technical" {
+		t.Fatalf("names = %v", names)
+	}
+	req.SetSkillIds([]string{"nope"})
+	if _, err := srv.GetSkills(ctx, req); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("bad id = %v", err)
+	}
+	many := make([]string, 101)
+	for i := range many {
+		many[i] = uuid.NewString()
+	}
+	req.SetSkillIds(many)
+	if _, err := srv.GetSkills(ctx, req); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("101 ids = %v", err)
+	}
+	if got := grpctransport.Allowlist[userv1.ProfileService_GetSkills_FullMethodName]; len(got) != 1 || got[0] != "job" {
+		t.Fatalf("allowlist = %v", got)
+	}
+}
