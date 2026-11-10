@@ -1055,7 +1055,7 @@ Emailed member invitations (FR-226, added in S3, owner decision 2026-11-09). The
 | `audience_organization_id` | UUID | NULL, FK → `job.organizations.id` | Target campus when `visibility = 'campus_only'` |
 | `view_count` | INT | NOT NULL DEFAULT 0 | Views |
 | `application_count` | INT | NOT NULL DEFAULT 0 | Applications |
-| `search_vector` | TSVECTOR | GENERATED ALWAYS AS (...) STORED | Full-text vector of `title` (weight A) and `description` (weight B); see Section 14 |
+| `search_vector` | TSVECTOR | GENERATED ALWAYS AS (...) STORED | Full-text vector of `title` (A), `requirements` (B, skills/keywords) and `description` (C), per ADR-0014; see Section 14 |
 | `posted_at` | TIMESTAMPTZ | NULL | Publish time |
 | `closed_at` | TIMESTAMPTZ | NULL | Close time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
@@ -2379,8 +2379,12 @@ The `simple` text search configuration is used because content is mixed Indonesi
 ALTER TABLE job.jobs
     ADD COLUMN search_vector tsvector GENERATED ALWAYS AS (
         setweight(to_tsvector('simple', coalesce(title, '')), 'A') ||
-        setweight(to_tsvector('simple', coalesce(description, '')), 'B')
+        setweight(to_tsvector('simple', coalesce(requirements, '')), 'B') ||
+        setweight(to_tsvector('simple', coalesce(description, '')), 'C')
     ) STORED;
+-- ADR-0014 weights (corrected in S6): A title, B skills/keywords, C description.
+-- Skills are logical ids into user_profile, so the requirements text, where
+-- postings list skills and keywords, carries weight B.
 
 CREATE INDEX idx_jobs_search ON job.jobs USING GIN (search_vector);
 CREATE INDEX idx_jobs_title_trgm ON job.jobs USING GIN (title gin_trgm_ops);

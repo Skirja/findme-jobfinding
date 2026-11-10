@@ -23,7 +23,11 @@
 	<dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
 		<div>
 			<dt class="text-muted-foreground">{m.jobs_field_employment_type()}</dt>
-			<dd>{employmentLabel(job.employment_type)} · {levelLabel(job.experience_level)}</dd>
+			<dd>
+				{job.employment_type === 'internship' && job.experience_level === 'internship'
+					? employmentLabel(job.employment_type)
+					: `${employmentLabel(job.employment_type)} · ${levelLabel(job.experience_level)}`}
+			</dd>
 		</div>
 		<div>
 			<dt class="text-muted-foreground">{m.jobs_field_category()}</dt>

@@ -1433,6 +1433,13 @@ Publish response `200`:
 - **Publish:** the job row is locked for the whole publish, so concurrent publishes run one after another and only the first holds a post. No post left is `403 ENTITLEMENT_REQUIRED`; Payment unreachable is `503 SERVICE_UNAVAILABLE` (nothing changes); a featured or sponsored flag the plan no longer allows is `403 FORBIDDEN` (checked against fresh entitlements). A commit Payment does not answer is retried in the background (doubling delay, 6 attempts) before the 10-minute reservation expires; at shutdown a waiting retry makes one last attempt and the service waits for it. Payment and User calls use the 2 s default deadline (TDD §4.2).
 - **Premium flags:** `is_featured` / `is_sponsored` need the plan feature when they are switched on (`403 FORBIDDEN`), read fresh from Payment so a plan that just expired never lets a new flag through. On `findme.subscription.expired.v1` Job re-reads the organization's entitlements and clears the flags the current plan no longer allows (FR-514). A duplicate never copies them.
 - **Active-job reads:** `ListActiveJobs` (AI) and the public profile's `active_jobs` leave out jobs of soft-deleted organizations and jobs an admin rejected.
+- **ADR check:**
+  - ADR-0006: gRPC through allowlisted RPCs, per-service token, 2 s deadline.
+  - ADR-0007: outbox `findme.job.posted.v1`; the idempotent consumer `job-plan-changes` records `processed_events`.
+  - ADR-0008: `job` schema only; skills are logical ids, read through User `GetSkills`.
+  - ADR-0011: no business data in Redis; the skill-name cache lives in process memory.
+  - ADR-0014: `search_vector` A title, B requirements (skills/keywords), C description; ERD §14.3 corrected to match.
+  - ADR-0015: the entitlement flow stays on the Payment side.
 - **Description format:** plain text; blank lines split paragraphs and lines starting with `- ` are bullets. No HTML or rich-text markup is stored or rendered.
 
 ### 6.9 Apply and quick apply

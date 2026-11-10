@@ -6,6 +6,9 @@
 -- ids (logical references, no cross-schema foreign key, ADR-0008).
 -- idx_jobs_org_status supports the my-jobs list (FR-306) and the plan
 -- change that unfeatures an organization's listings (FR-514).
+-- search_vector follows ADR-0014: A title, B skills/keywords, C description.
+-- Skills are ids of another schema, so the requirements text (where postings
+-- list skills and keywords) carries weight B.
 
 -- +goose Up
 CREATE TABLE job_categories (
@@ -55,7 +58,8 @@ CREATE TABLE jobs (
     application_count        int          NOT NULL DEFAULT 0,
     search_vector            tsvector GENERATED ALWAYS AS (
                                  setweight(to_tsvector('simple', coalesce(title, '')), 'A') ||
-                                 setweight(to_tsvector('simple', coalesce(description, '')), 'B')
+                                 setweight(to_tsvector('simple', coalesce(requirements, '')), 'B') ||
+                                 setweight(to_tsvector('simple', coalesce(description, '')), 'C')
                              ) STORED,
     posted_at                timestamptz,
     closed_at                timestamptz,

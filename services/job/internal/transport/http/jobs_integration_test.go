@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -667,5 +668,29 @@ func TestTC_JOB_304_CommitRetryDrainsOnShutdown(t *testing.T) {
 	}
 	if st := e.ents.State(late.Job.ID); st != "committed" {
 		t.Fatalf("late publish = %q", st)
+	}
+}
+
+// TC-JOB-301, ADR-0014: the search vector weighs the title A, the
+// requirements (skills and keywords) B and the description C.
+func TestTC_JOB_301_SearchVectorWeights(t *testing.T) {
+	e := newJobsEnv(t)
+	_, owner := e.company(t, "Tech Co")
+	id := e.create(t, owner, map[string]any{
+		"title":        "Kotlinmaster Intern",
+		"requirements": "- Flutterskill",
+		"description":  "Deskripsi panjang tentang pekerjaan dengan kata unikdeskripsi di dalamnya untuk diuji.",
+	})["id"].(string)
+	var v string
+	if err := e.pool.QueryRow(context.Background(), `SELECT search_vector::text FROM jobs WHERE id = $1`, id).Scan(&v); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"'kotlinmaster':1A", "'flutterskill':", "'unikdeskripsi':"} {
+		if !strings.Contains(v, want) {
+			t.Fatalf("vector %s lacks %s", v, want)
+		}
+	}
+	if !strings.Contains(v, "B") || !regexp.MustCompile(`'flutterskill':\d+B`).MatchString(v) || !regexp.MustCompile(`'unikdeskripsi':\d+C`).MatchString(v) {
+		t.Fatalf("weights = %s", v)
 	}
 }
