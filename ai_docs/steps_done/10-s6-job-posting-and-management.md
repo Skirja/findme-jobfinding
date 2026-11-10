@@ -72,6 +72,28 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
 - **Timestamp** dipotong ke mikrodetik, sama dengan presisi Postgres.
 - **Cek ADR:** keputusan dicocokkan ke ADR-0006/0007/0008/0011/0014/0015 (API §6.8.1). ERD §14.3 bertentangan dengan ADR-0014, jadi `search_vector` dikoreksi menjadi A judul, B requirements (skill/keyword), C deskripsi. Migrasi diubah di tempat karena belum dirilis; DB dev di-down/up lalu di-seed ulang.
 
+## Cek ADR per keputusan
+
+| ADR | Relevansi ke S6 | Hasil |
+|---|---|---|
+| 0001 microservices + schema ownership | Job hanya menulis schema `job`; skill dibaca lewat User | sesuai |
+| 0002 monorepo turbo/pnpm | paket baru di `services/job`, `apps/web`, `packages/go-kit` | sesuai |
+| 0003 official CLI | migrasi via `goose create`, kode via `pnpm gen` (oapi-codegen, buf, sqlc) | sesuai |
+| 0004 SvelteKit static SPA | route `employer/jobs` SPA, tanpa `+page.server.ts` | sesuai |
+| 0005 chi + OpenAPI first | kontrak `jobs.yaml` dulu, handler strict-server | sesuai |
+| 0006 gRPC + buf | `GetSkills`, `ListActiveJobs`/`GetApplications`, allowlist, token per service, deadline 2 s | sesuai (timeout sempat 5 s, dikoreksi di review) |
+| 0007 NATS + outbox | `posted.v1` via outbox; consumer `job-plan-changes` idempoten (`processed_events`) | sesuai |
+| 0008 Postgres per schema, sqlc, goose, uuidv7 | tabel `jobs`/`job_categories`, query sqlc, Up+Down, tanpa FK lintas schema | sesuai |
+| 0009 JWT lokal | endpoint lowongan memverifikasi JWT lewat `authjwt` | sesuai |
+| 0010 Traefik | tidak ada route gateway baru (prefix `/api/v1/jobs` sudah ada) | sesuai |
+| 0011 Redis hanya ephemeral | tidak ada data bisnis di Redis; cache nama skill di memori proses | sesuai |
+| 0012 Garage S3 | tidak dipakai di S6 | n/a |
+| 0013 websocket | tidak dipakai di S6 | n/a |
+| 0014 Postgres search | `search_vector` A judul, B skill/keyword, C deskripsi | dikoreksi (ERD §14.3 bertentangan, ADR menang) |
+| 0015 Xendit v3 | alur entitlement tetap di Payment; Job hanya memanggil RPC | sesuai |
+| 0016/0017 deploy/CI | tidak ada perubahan deploy; CI jalan di `main` setelah merge | n/a |
+| 0018 test-first | tes red di-commit sebelum implementasi (`79fc785`), ID `TC-JOB-3xx` | sesuai |
+
 ## Verifikasi
 - `pnpm gen`: bersih, tanpa drift.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`: hijau semua (turbo 22/21/21 task).
