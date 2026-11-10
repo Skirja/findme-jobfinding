@@ -161,10 +161,14 @@ export function createApply() {
 	}));
 }
 
-/** Refreshes the job's applicant list (and the seeker views another tab may show). */
+/** Refreshes the applicant lists and the analytics, whose funnel counts statuses. */
 function useRefreshApplicants() {
 	const client = useQueryClient();
-	return () => client.invalidateQueries({ queryKey: ['applications', 'applicants'] });
+	return () =>
+		Promise.all([
+			client.invalidateQueries({ queryKey: ['applications', 'applicants'] }),
+			client.invalidateQueries({ queryKey: appKeys.analytics })
+		]);
 }
 
 /** `PATCH /applications/{application_id}/status` (FR-337). */

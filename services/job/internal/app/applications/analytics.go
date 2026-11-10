@@ -27,7 +27,9 @@ func (s *Service) analytics(ctx context.Context, a Actor, fn func(ctx context.Co
 	})
 }
 
-// hasAnalytics reads the plan feature, cached PlanTTL per organization.
+// hasAnalytics reads the plan feature. A granted feature is cached PlanTTL
+// per organization (API.md §6.13); a refusal is not, so a plan bought a
+// moment ago unlocks the dashboard at once.
 func (s *Service) hasAnalytics(ctx context.Context, orgID uuid.UUID) (bool, error) {
 	now := s.d.Clock()
 	s.mu.Lock()
@@ -40,9 +42,11 @@ func (s *Service) hasAnalytics(ctx context.Context, orgID uuid.UUID) (bool, erro
 	if err != nil {
 		return false, err
 	}
-	s.mu.Lock()
-	s.plans[orgID] = cachedPlan{analytics: plan.Analytics, exp: now.Add(s.cfg.PlanTTL)}
-	s.mu.Unlock()
+	if plan.Analytics {
+		s.mu.Lock()
+		s.plans[orgID] = cachedPlan{analytics: true, exp: now.Add(s.cfg.PlanTTL)}
+		s.mu.Unlock()
+	}
 	return plan.Analytics, nil
 }
 

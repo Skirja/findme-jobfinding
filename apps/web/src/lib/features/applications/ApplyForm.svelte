@@ -6,6 +6,7 @@
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import ApplyFields from './ApplyFields.svelte';
+	import { newIdempotencyKey } from './idempotency';
 	import type { ApplicationCreated } from './types';
 
 	/**
@@ -23,7 +24,7 @@
 	} = $props();
 
 	const resumes = createResumesQuery();
-	const idempotencyKey = crypto.randomUUID();
+	const idempotencyKey = newIdempotencyKey();
 </script>
 
 {#if resumes.isPending}

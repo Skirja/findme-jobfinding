@@ -10,6 +10,7 @@ import {
 	validRange,
 	validScore
 } from './params';
+import { newIdempotencyKey } from './idempotency';
 import { samePagedList } from './queries';
 import { applyBody, applySchema, charCount, COVER_LETTER_MAX } from './schemas';
 import { bulkFailedIds, commonTargets, isFinal, nextStatuses, timeline } from './status';
@@ -249,5 +250,18 @@ describe('analytics range', () => {
 	it('sends only the bounds that are set', () => {
 		expect(rangeQuery({ start: '', end: '' })).toEqual({});
 		expect(rangeQuery({ start: '2026-11-01', end: '' })).toEqual({ start_date: '2026-11-01' });
+	});
+});
+
+describe('newIdempotencyKey (TC-JOB-333)', () => {
+	const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+	it('builds a v4 uuid without crypto.randomUUID (plain http)', () => {
+		const key = newIdempotencyKey({ getRandomValues: (a) => crypto.getRandomValues(a) });
+		expect(key).toMatch(V4);
+	});
+
+	it('uses crypto.randomUUID where it exists', () => {
+		expect(newIdempotencyKey()).toMatch(V4);
 	});
 });

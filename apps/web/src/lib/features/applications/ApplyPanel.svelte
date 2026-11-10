@@ -12,6 +12,7 @@
 	import { session } from '#lib/session.svelte.js';
 	import ApplyForm from './ApplyForm.svelte';
 	import { applyErrorMessage, isAlreadyApplied, isNoResume } from './errors';
+	import { newIdempotencyKey } from './idempotency';
 	import { createApplicationForJobQuery, createApply } from './queries';
 	import type { ApplicationCreated } from './types';
 
@@ -63,7 +64,7 @@
 		quickError = null;
 		quickNoResume = false;
 		try {
-			done(await apply.mutateAsync({ jobId, key: crypto.randomUUID(), body: null }));
+			done(await apply.mutateAsync({ jobId, key: newIdempotencyKey(), body: null }));
 		} catch (err) {
 			if (isAlreadyApplied(err)) {
 				already();

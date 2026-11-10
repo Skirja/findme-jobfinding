@@ -73,16 +73,15 @@ func (s *Service) Apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyI
 	if err != nil {
 		return domain.Application{}, err
 	}
-	// Refuse early, before the resume is copied: a job that takes no
-	// applications, and a second application (or its replay).
+	// Refuse early, before the resume is copied: a second application (or
+	// its replay, also after the job closed), then a job that takes no
+	// applications.
 	var replay *domain.Application
 	err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-		if _, err := tx.ApplyTarget(ctx, jobID, domain.JobToday(s.now())); err != nil {
-			return err
-		}
 		prev, err := tx.ApplicationOf(ctx, jobID, a.UserID)
 		if errors.Is(err, domain.ErrNotFound) {
-			return nil
+			_, err = tx.ApplyTarget(ctx, jobID, domain.JobToday(s.now()))
+			return err
 		}
 		if err != nil {
 			return err
@@ -140,9 +139,13 @@ func (s *Service) Apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyI
 	if err == nil {
 		return app, nil
 	}
-	// Nothing refers to the copy: remove it. A concurrent apply that won
-	// the race may be a replay of this one.
-	s.dropSnapshot(ctx, app.Resume.ObjectKey)
+	// Nothing refers to the copy: remove it. A cancelled request may have
+	// failed during COMMIT, after the row was stored, so its copy stays (an
+	// orphan is safer than an application without its resume). A
+	// concurrent apply that won the race may be a replay of this one.
+	if ctx.Err() == nil {
+		s.dropSnapshot(ctx, app.Resume.ObjectKey)
+	}
 	if !errors.Is(err, domain.ErrAlreadyApplied) {
 		return domain.Application{}, err
 	}

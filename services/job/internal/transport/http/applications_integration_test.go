@@ -288,7 +288,7 @@ func TestTC_JOB_332_QuickApply(t *testing.T) {
 // an Idempotency-Key replays; apply allows 10 per minute per user.
 func TestTC_JOB_333_DuplicateApply(t *testing.T) {
 	e := newAppsEnv(t)
-	jobID, _, _ := e.published(t, "Tech Startup", nil)
+	jobID, _, owner := e.published(t, "Tech Startup", nil)
 	_, seeker, resume := e.seeker(t, "Budi")
 	key := map[string]string{"Idempotency-Key": "apply-1"}
 	body := map[string]any{"resume_id": resume, "cover_letter": "Halo"}
@@ -310,6 +310,13 @@ func TestTC_JOB_333_DuplicateApply(t *testing.T) {
 	if n := len(e.events(t, "findme.application.submitted.v1", first.data()["id"].(string))); n != 1 {
 		t.Fatalf("submitted events = %d", n)
 	}
+	// After the job closed, a retry still replays and a second apply is
+	// still ALREADY_APPLIED, not 404.
+	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/close", owner, nil), 200, "")
+	if r := e.doH(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/apply", seeker, body, key); r.Status != 201 || r.data()["id"] != first.data()["id"] {
+		t.Fatalf("replay after close = %d %v", r.Status, r.Body)
+	}
+	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/quick-apply", seeker, nil), 409, "ALREADY_APPLIED")
 
 	// Concurrent applies of one seeker: exactly one wins.
 	job2, _, _ := e.published(t, "Other Co", nil)
