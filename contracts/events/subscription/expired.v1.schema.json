@@ -1,0 +1,18 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:subscription:expired.v1",
+	"title": "findme.subscription.expired.v1",
+	"description": "A subscription or trial ended and its premium features stopped (API.md §14, FR-514): it passed its end_date (expired), the employer cancelled it (cancelled), or a newly paid plan replaced it (replaced). Producer: Payment. Consumers: Notification (email to the billing contact, none for replaced), Job (unfeature listings, from S6; it re-reads the entitlements of the new plan).",
+	"type": "object",
+	"required": ["subscription_id", "organization_id", "billing_contact_user_id", "plan_name", "trial", "reason", "expired_at"],
+	"properties": {
+		"subscription_id": { "type": "string", "format": "uuid" },
+		"organization_id": { "type": "string", "format": "uuid" },
+		"billing_contact_user_id": { "type": "string", "format": "uuid" },
+		"plan_name": { "type": "string", "minLength": 1, "maxLength": 50 },
+		"trial": { "type": "boolean" },
+		"reason": { "type": "string", "enum": ["expired", "cancelled", "replaced"] },
+		"expired_at": { "type": "string", "format": "date-time" }
+	},
+	"additionalProperties": false
+}

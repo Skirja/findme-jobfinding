@@ -93,3 +93,29 @@ func (s *Service) BillingInfo(ctx context.Context, id uuid.UUID) (domain.Organiz
 	})
 	return o, err
 }
+
+// Membership is a user's organization and role in it.
+type Membership struct {
+	Organization domain.Organization
+	Role         domain.MemberRole
+}
+
+// MemberOrganization returns the live organization the user belongs to, for
+// Payment to scope billing (FR-502, FR-508); domain.ErrNotFound when the
+// user has none.
+func (s *Service) MemberOrganization(ctx context.Context, userID uuid.UUID) (Membership, error) {
+	var out Membership
+	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		m, err := tx.MemberByUser(ctx, userID)
+		if err != nil {
+			return err
+		}
+		o, err := tx.Organization(ctx, m.OrganizationID)
+		if err != nil {
+			return err
+		}
+		out = Membership{Organization: o, Role: m.Role}
+		return nil
+	})
+	return out, err
+}

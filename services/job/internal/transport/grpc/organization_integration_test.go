@@ -138,3 +138,35 @@ func TestTC_ORG_221_OrganizationRPCs(t *testing.T) {
 		t.Fatal("ListOrganizationsForAdmin answered before S17")
 	}
 }
+
+// TC-PAY-508: Payment resolves a billing caller's organization and role
+// through GetMemberOrganization (S5); only Payment may call it.
+func TestTC_PAY_508_GetMemberOrganization(t *testing.T) {
+	svc := newService(t)
+	c := dial(t, svc)
+	ctx := t.Context()
+	owner := organization.Actor{UserID: uuid.Must(uuid.NewV7()), Role: domain.RoleEmployer}
+	v, err := svc.Create(ctx, owner, organization.CreateInput{Type: domain.TypeCompany, Name: "Tech Startup"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &jobv1.GetMemberOrganizationRequest{}
+	req.SetUserId(owner.UserID.String())
+	res, err := c["payment"].GetMemberOrganization(ctx, req)
+	if err != nil || res.GetOrganizationId() != v.Org.ID.String() || res.GetType() != "company" ||
+		res.GetMemberRole() != "owner" || !res.GetCanManage() || res.GetOrganizationName() != "Tech Startup" {
+		t.Fatalf("member = %v %v", res, err)
+	}
+	req.SetUserId(uuid.NewString())
+	if _, err := c["payment"].GetMemberOrganization(ctx, req); status.Code(err) != codes.NotFound {
+		t.Fatalf("no organization = %v", err)
+	}
+	req.SetUserId("not-a-uuid")
+	if _, err := c["payment"].GetMemberOrganization(ctx, req); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("bad id = %v", err)
+	}
+	req.SetUserId(owner.UserID.String())
+	if _, err := c["chat"].GetMemberOrganization(ctx, req); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("chat = %v", err)
+	}
+}

@@ -1,3 +1,5 @@
+import { formatDate, lastValidDay } from '#lib/features/billing/format.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
 import type { Role } from '#lib/session.svelte.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { Notification, NotificationType } from './types';
@@ -29,6 +31,31 @@ export function notificationText(n: Notification): NotificationText {
 				body: reason ? m.notif_org_rejected_reason({ reason }) : m.notif_org_rejected_body()
 			};
 		}
+		case 'payment_completed': {
+			const plan = str(n.data.plan_name);
+			const count = typeof n.data.quantity === 'number' ? n.data.quantity : null;
+			return {
+				title: m.notif_payment_title(),
+				body: plan
+					? m.notif_payment_plan_body({ plan })
+					: count !== null
+						? m.notif_payment_credits_body({ count })
+						: n.body
+			};
+		}
+		case 'subscription_expiring': {
+			const plan = str(n.data.plan_name) ?? '-';
+			const date = formatDate(lastValidDay(str(n.data.end_date)), getLocale());
+			return {
+				title: m.notif_sub_expiring_title(),
+				body: m.notif_sub_expiring_body({ plan, date })
+			};
+		}
+		case 'subscription_expired':
+			return {
+				title: m.notif_sub_expired_title(),
+				body: m.notif_sub_expired_body({ plan: str(n.data.plan_name) ?? '-' })
+			};
 		default:
 			return { title: n.title, body: n.body };
 	}
@@ -59,6 +86,10 @@ export function notificationTarget(n: Notification, role: Role): string | null {
 		case 'organization_verified':
 		case 'organization_rejected':
 			return role === 'employer' || role === 'campus' ? `/${role}/organization` : null;
+		case 'payment_completed':
+		case 'subscription_expiring':
+		case 'subscription_expired':
+			return role === 'employer' ? '/employer/billing' : null;
 		default:
 			return null;
 	}

@@ -161,7 +161,7 @@ Use gRPC only when the caller **needs an answer now**. Prefer events for everyth
 | Chat → User | `GetUserSummaries` (batch name + avatar, cached 10 min) | conversation participants (FR-402) |
 | AI → Job | `ListActiveJobs`, `GetApplications` | matching input; excludes jobs already applied to (FR-601) |
 | Chat → Job | `GetOrganizationSummaries` (batch) | employer participant display (FR-402) |
-| Payment → Job | `GetOrganizationBillingInfo` | invoice data |
+| Payment → Job | `GetOrganizationBillingInfo`, `GetMemberOrganization` | invoice data and billing contact; the caller's organization and billing permission (FR-502, FR-508; S5) |
 | Job → Payment | `ReserveJobPublishEntitlement`, `CommitJobPublishEntitlement`, `ReleaseJobPublishEntitlement`, `GetOrganizationEntitlements` (cached 60 s) | quota hold before publish (FR-522); plan feature gates (FR-307, FR-308, FR-363, FR-514) |
 | Auth → Notification | `SendTransactionalEmail` | verification and reset links (FR-103, FR-111); one-time tokens never travel through NATS |
 | Job → Notification | `SendTransactionalEmail` | organization member invitations (FR-226) |
@@ -357,7 +357,8 @@ Campus organizations automatically hold the campus partnership plan (FR-517: unl
 3. On success the response returns `checkout_url` and the SPA redirects to it.
 4. Webhook `POST /webhooks/xendit`: Payment compares `x-callback-token` in constant time, then dedups on `webhook-id` + payload hash. The same ID with the same hash is a no-op `200`; the same ID with a different hash returns `409`. Payment validates the amount, currency and references, then **in one TX** writes the receipt, the state change, the transaction and the outbox `payment.completed`.
 5. `paid` is terminal against later failure/expiry. A valid capture may promote an earlier failed or expired invoice (handles webhook reordering).
-6. A daily scheduler emits `subscription.expiring` (deterministic ID per subscription + window) and `subscription.expired`.
+6. A daily scheduler emits `subscription.expiring` (once per subscription, `expiry_reminder_sent_at`) and `subscription.expired`. It runs at start and hourly, since every step is idempotent; it also moves provider attempts stuck `in_flight` for 5 minutes to `reconciling` and purges finished idempotency records after 30 days. Orphaned reservations (10 minutes) are expired every minute.
+7. Providers: `PAYMENT_PROVIDER=stub` (default; the checkout URL is the result page and a test or developer posts the webhook) or `xendit` (`FINDME_PAYMENT_XENDIT_SECRET_KEY`, `_BASE_URL`, `_CHANNEL_CODE`, default `DANA`, a channel whose action redirects to a web checkout). `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN` is always required. A 4xx answer is a definite rejection except 409; a 409, a 5xx, a timeout or a created request without a web checkout action is ambiguous.
 
 ### 6.4 Resume upload and AI analysis
 
@@ -670,6 +671,7 @@ In dev, Traefik uses its **file provider** (`infra/traefik/dynamic/*.yml`). Upst
 | `PathPrefix(/api/v1/ai)` | ai:8006 | ratelimit-ip, headers |
 | `PathPrefix(/api/v1/admin)`, `PathPrefix(/api/v1/content)`, `Path(/sitemaps/blog.xml)` | admin:8007 | ratelimit-ip, headers |
 | `PathPrefix(/api/v1/notifications)` | notification:8008 | ratelimit-ip, headers |
+| any other `PathPrefix(/api/)` or `PathPrefix(/webhooks/)` (priority 2, S5) | auth:8001, which answers the JSON `404 NOT_FOUND` envelope like every go-kit service | ratelimit-ip, headers |
 | everything else | web | headers, compress |
 
 This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authoritative. It is implemented in `infra/traefik/dynamic/routes.yml`, a Go template that targets `host.docker.internal` when `FINDME_UPSTREAM=host` (`pnpm dev`) and the service containers when `FINDME_UPSTREAM=docker` (`pnpm dev:docker`). Middleware values (assumption recorded in F2, no figure exists elsewhere): `ratelimit-ip` average 300 req/min per IP with burst 100; `body-limit` 1 MiB (JSON only, uploads use presigned URLs); `headers` sets `nosniff`, frame deny and `strict-origin-when-cross-origin` (HSTS comes with TLS in production); `compress` with defaults.

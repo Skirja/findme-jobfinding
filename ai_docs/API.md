@@ -76,6 +76,7 @@ Traefik routing table. This table is the authoritative prefix-to-service mapping
 | `/api/v1/admin`, `/api/v1/content` | Admin |
 | `/sitemaps/blog.xml` (absolute) | Admin |
 | `/api/v1/notifications` | Notification |
+| any other `/api/…` or `/webhooks/…` path | JSON `404 NOT_FOUND` envelope (served by Auth; owner decision 2026-11-10, S5) |
 | everything else | Web app |
 
 Traefik is responsible for routing, TLS (production), rate-limit middleware, and security headers. It does not verify JWTs; each service verifies access tokens locally (see 2.2).
@@ -1896,6 +1897,17 @@ Response `200`:
 
 ## 8. Payment Service
 
+Owner decisions 2026-11-10 (S5):
+
+- **Organization scope.** Payment reads the caller's organization and role from Job `GetMemberOrganization` (13.2). Employer endpoints need the `employer` role (`403 ROLE_NOT_ALLOWED` otherwise) and a company organization (`404 ORGANIZATION_NOT_FOUND` without one). Reading the current subscription needs any company member; every other employer endpoint needs **billing permission**, the managers of the organization (owner or hr; `403 FORBIDDEN` otherwise). Campus organizations have no billing pages: they hold the campus partnership plan, given the first time Payment sees the organization (Reserve or `GetOrganizationEntitlements`).
+- **One live subscription.** A captured subscription starts today (UTC) and runs exactly `duration_days`: `end_date` is exclusive, access ends at its first instant (a 30-day plan from 1 July has `end_date` 31 July; a trial from 10 November ends on 24 November). It replaces the organization's live subscription or trial, which ends at once (`cancelled`) and emits `findme.subscription.expired.v1`. A pending subscription, or one cancelled before it was ever activated (a rejected checkout), is never the current one. Every entitlement and subscription change of one organization is serialized (one advisory lock per organization).
+- **Idempotency-Key** (ADR-0015 "mutating endpoints"): required where a provider payment can be created, `subscribe` and `post-purchases`. `trial` and `subscription/cancel` create no payment and are naturally idempotent: a repeat changes nothing and answers `409 DUPLICATE_RESOURCE` or `409 INVALID_STATE`.
+- **Vanished organization.** A capture for an organization Job no longer knows is still recorded (invoice paid, transaction stored) without `payment.completed`; the scheduler settles such subscriptions without events.
+- **Trial.** The trial is an active subscription of the chosen paid plan with 14 days and 3 posts, linked to the `free_trials` row; its API status is `trial`. It is refused while a paid subscription is live (`409 INVALID_STATE`) and after the one trial of the organization (`409 DUPLICATE_RESOURCE`).
+- **Cancel** ends the live subscription or trial at once (no refund) and emits `findme.subscription.expired.v1`, so premium features stop everywhere.
+- **Checkout.** The reference sent to the provider is the invoice number. The provider return URL is `{WEB_ORIGIN}/employer/billing/result?invoice_id=<id>`, which polls the invoice. A definite provider rejection fails the invoice and cancels its subscription or purchase; replays answer `502 PAYMENT_GATEWAY_ERROR`. A concurrent request with the same key is `409 INVALID_STATE`. Subscribe, trial, cancel and credit purchases are limited to 10 requests per minute per user.
+- **Credits.** The price is `FINDME_PAYMENT_POST_CREDIT_PRICE_IDR` (default 99 000); a purchase holds 1 to 50 credits and never expires.
+
 The Payment Service integrates the Xendit Payments API v3 through Payment Requests (`/v3/payment_requests`, `api-version: 2024-11-11`). `payment.invoices` is FINDME's own invoice aggregate, not a Xendit Invoice API object. Provider identifiers are stored under neutral names `provider_payment_request_id` and `provider_payment_id`; public checkout fields do not expose provider-specific names.
 
 ### 8.1 List plans
@@ -1963,7 +1975,7 @@ Response `200`:
 }
 ```
 
-Subscription states: `trial`, `pending`, `active`, `suspended`, `expired`, `cancelled`.
+Subscription states: `trial`, `pending`, `active`, `suspended`, `expired`, `cancelled`. `meta.trial_available` tells whether the organization can still start its one free trial (S5). `data` is `null` when the organization never had a subscription; otherwise it is the live subscription or trial, else the most recently ended one. An active subscription past its end date already reads `expired`. The `plan` object also carries the feature flags `is_featured_allowed`, `is_sponsored_allowed`, `has_analytics`, `has_talent_pool`.
 
 ### 8.3 Subscribe
 
@@ -2064,6 +2076,8 @@ Response `201`:
 
 `POST /payment/subscription/cancel` (Bearer: employer)
 
+Response `200`: the cancelled subscription (8.2 shape). Without a live subscription: `409 INVALID_STATE`.
+
 ### 8.7 Pay-per-post credits
 
 `GET /payment/post-credits/pricing` (Public): current one-time post-credit price.
@@ -2126,6 +2140,8 @@ Processing rules:
 3. For the first valid delivery, the webhook receipt, invoice/subscription state, transaction (if any), and outbox CloudEvent are written in one database transaction. The outbox dispatcher retries publishing to JetStream until acknowledged.
 4. `paid` is terminal against later failure or expiry (recorded as out-of-order no-ops). A valid capture may still promote an invoice that was marked failed or expired earlier because of delivery ordering.
 5. A successful capture emits `findme.payment.completed.v1`.
+6. An unknown reference is `404 NOT_FOUND`; a mismatch is `422 VALIDATION_FAILED`. Both are stored as `rejected` receipts, and a replay of the same delivery answers the same. A failure or expiry of a paid invoice is a no-op (only its receipt is kept); a failure of an unpaid invoice records a failed transaction and fails it, and an expiry voids it.
+7. The webhook validates its request only after the token check (operation extension `x-defer-validation`, `go-kit/httpx.DeferredValidator`).
 
 Response `200`:
 
@@ -2882,6 +2898,7 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | Job | `GetApplications` | AI | `user_id`; the seeker's applications, used to exclude already-applied jobs from recommendations | FR-601 |
 | Job | `GetOrganizationSummaries` | Chat | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |
 | Job | `GetOrganizationBillingInfo` | Payment | `organization_id`; returns `organization_name`, `billing_contact_user_id` (the owner), `type`, `verification_status` | FR-517 |
+| Job | `GetMemberOrganization` | Payment | Request: `user_id`. Response: the user's live organization `organization_id`, `organization_name`, `type`, `member_role`, `can_manage` (billing permission: owner or hr, owner or campus_admin), `verification_status`; no organization is `NotFound` (owner decision 2026-11-10, S5) | FR-502, FR-508 |
 | Job | `GetAllJobs` | Admin | `admin_user_id`, filters; moderation queue | FR-711 |
 | Job | `ListOrganizationsForAdmin` | Admin | `admin_user_id`, filters; verification queue | FR-708 |
 | Job | `ModerateJob` | Admin | `admin_user_id`, `job_id`, action, `reason`, `notify_employer` | FR-712, FR-713 |
@@ -2904,6 +2921,8 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 Allowlist summary: Auth accepts only Admin; User accepts only Job, AI, and Chat (per method); Job accepts only AI, Chat, Payment, and Admin (per method); Payment accepts only Job and Admin (per method); Notification accepts only Auth and Job.
 
 Admin builds the dashboard, platform analytics, and `admin.platform_stats` from the three `GetDailyStats` RPCs (Auth, Job, Payment) through its daily aggregator; it never reads other schemas.
+
+Entitlement statuses (S5): no post left is `ResourceExhausted`; a request key reused for another request is `AlreadyExists`; a stale generation, a commit of a released or expired reservation, or a release of a committed one is `FailedPrecondition`. A reservation holds its post for 10 minutes before Payment expires it. A retry of the same job, even with another key, returns the held reservation.
 
 Entitlement details: every reserve returns a monotonic `generation` that commit and release must echo. Payment keeps an append-only request ledger so a delayed replay of an old key cannot reactivate a released reservation. Orphaned reservations are expired by Payment.
 
@@ -2951,9 +2970,9 @@ Payload columns summarize the `data` fields; the JSON Schema is authoritative.
 | `findme.organization.verification_updated.v1` | Job | Notification | Admin verification decision on an organization | `organization_id`, `type` (`company` or `campus`), `owner_user_id`, `status` (`verified` or `rejected`), `reason`, `reviewed_at` | FR-709, FR-710 |
 | `findme.resume.analysis_completed.v1` | AI | Job (applicant projection) | ATS analysis finished | `user_id`, `resume_id`, `analysis_id`, `ats_score`, `analyzed_at` | |
 | `findme.skill.badge_issued.v1` | AI | Job (applicant projection) | Assessment passed, badge issued | `user_id`, `skill_id`, `badge_id`, `score`, `issued_at` | FR-340, FR-638 |
-| `findme.payment.completed.v1` | Payment | Notification | Validated `payment.capture` | `invoice_id`, `invoice_number`, `organization_id`, `billing_contact_user_id`, `amount_idr`, purpose (subscription or post purchase), `paid_at` | |
-| `findme.subscription.expiring.v1` | Payment | Notification | Subscription enters reminder window (7 days before end) | `subscription_id`, `organization_id`, `billing_contact_user_id`, `end_date`; deterministic subscription + window identity | FR-515 |
-| `findme.subscription.expired.v1` | Payment | Notification, Job (unfeature listings) | Subscription actually expired | `subscription_id`, `organization_id`, `billing_contact_user_id`, `expired_at` | |
+| `findme.payment.completed.v1` | Payment | Notification | Validated `payment.capture` | `invoice_id`, `invoice_number`, `organization_id`, `billing_contact_user_id`, `amount_idr`, `purpose` (subscription or post purchase), `plan_name`, `quantity`, `paid_at` | FR-516 |
+| `findme.subscription.expiring.v1` | Payment | Notification | Subscription enters reminder window (7 days before end) | `subscription_id`, `organization_id`, `billing_contact_user_id`, `plan_name`, `trial`, `end_date`; emitted once per subscription (`subscriptions.expiry_reminder_sent_at`) | FR-515 |
+| `findme.subscription.expired.v1` | Payment | Notification, Job (unfeature listings) | Subscription expired, was cancelled, or was replaced by a newly paid plan | `subscription_id`, `organization_id`, `billing_contact_user_id`, `plan_name`, `trial`, `reason` (`expired`, `cancelled`, `replaced`; Notification sends nothing for `replaced`), `expired_at` | FR-514 |
 | `findme.message.unread.v1` | Chat | Notification | Message still unread per notification policy | `conversation_id`, `message_id`, `sender_id`, `recipient_id` | |
 
 These 15 subjects are the complete catalog; no other events are published.

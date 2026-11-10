@@ -1,0 +1,678 @@
+# Schemas shared by the Payment paths (API.md §8; FR-501–FR-522).
+openapi: 3.1.2
+info:
+  title: FINDME Payment schemas
+  version: 1.0.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /api/v1
+paths: {}
+components:
+  schemas:
+    Plan:
+      type: object
+      description: A subscription plan offered on the pricing page (FR-501, ERD §8.1).
+      additionalProperties: false
+      required:
+        [id, name, slug, price_idr, duration_days, post_limit, is_featured_allowed, is_sponsored_allowed, has_analytics, has_talent_pool, features]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 50
+        slug:
+          type: string
+          maxLength: 50
+        price_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Price in whole rupiah.
+        duration_days:
+          type: integer
+          format: int32
+          minimum: 1
+        post_limit:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Job posts included per period.
+        is_featured_allowed:
+          type: boolean
+        is_sponsored_allowed:
+          type: boolean
+        has_analytics:
+          type: boolean
+        has_talent_pool:
+          type: boolean
+        features:
+          type: array
+          description: Display lines of the plan, in the language the plan was written in.
+          items:
+            type: string
+
+    PlanListEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Plan'
+
+    PlanRef:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, is_featured_allowed, is_sponsored_allowed, has_analytics, has_talent_pool]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        is_featured_allowed:
+          type: boolean
+        is_sponsored_allowed:
+          type: boolean
+        has_analytics:
+          type: boolean
+        has_talent_pool:
+          type: boolean
+
+    SubscriptionStatus:
+      type: string
+      description: >-
+        `trial` is an active free trial (FR-512). `pending` waits for its payment
+        and is never the current subscription.
+      enum: [trial, pending, active, suspended, expired, cancelled]
+
+    Subscription:
+      type: object
+      description: >-
+        The organization's current subscription (FR-508, FR-518): the active
+        subscription or trial, else the most recent ended one. `posts_used`
+        counts committed posts and posts held by a publish in progress.
+      additionalProperties: false
+      required: [id, plan, status, start_date, end_date, posts_used, posts_limit, posts_remaining]
+      properties:
+        id:
+          type: string
+          format: uuid
+        plan:
+          $ref: '#/components/schemas/PlanRef'
+        status:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        start_date:
+          type: [string, 'null']
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+        posts_used:
+          type: integer
+          format: int32
+          minimum: 0
+        posts_limit:
+          type: integer
+          format: int32
+          minimum: 0
+        posts_remaining:
+          type: integer
+          format: int32
+          minimum: 0
+
+    NullableSubscription:
+      type: [object, 'null']
+      description: The current subscription (see Subscription); null when the organization never had one.
+      additionalProperties: false
+      required: [id, plan, status, start_date, end_date, posts_used, posts_limit, posts_remaining]
+      properties:
+        id:
+          type: string
+          format: uuid
+        plan:
+          $ref: '#/components/schemas/PlanRef'
+        status:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        start_date:
+          type: [string, 'null']
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+        posts_used:
+          type: integer
+          format: int32
+          minimum: 0
+        posts_limit:
+          type: integer
+          format: int32
+          minimum: 0
+        posts_remaining:
+          type: integer
+          format: int32
+          minimum: 0
+
+    SubscriptionEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data, meta]
+          properties:
+            data:
+              $ref: '#/components/schemas/NullableSubscription'
+            meta:
+              $ref: '#/components/schemas/SubscriptionMeta'
+
+    SubscriptionMeta:
+      type: object
+      additionalProperties: false
+      required: [trial_available]
+      properties:
+        trial_available:
+          type: boolean
+          description: Whether the organization can still start its one free trial (FR-513).
+
+    SubscribeRequest:
+      type: object
+      additionalProperties: false
+      required: [plan_id]
+      properties:
+        plan_id:
+          type: string
+          format: uuid
+
+    CheckoutStatus:
+      type: string
+      description: Invoice status of a new checkout; always `pending`.
+      enum: [pending]
+
+    SubscribeResult:
+      type: object
+      description: A pending subscription and its invoice (FR-502, FR-503).
+      additionalProperties: false
+      required: [subscription_id, invoice_id, invoice_number, amount_idr, checkout_url, status]
+      properties:
+        subscription_id:
+          type: string
+          format: uuid
+        invoice_id:
+          type: string
+          format: uuid
+        invoice_number:
+          type: string
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 0
+        checkout_url:
+          type: string
+          description: Provider checkout page; the browser is redirected to it.
+        status:
+          $ref: '#/components/schemas/CheckoutStatus'
+
+    SubscribeEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/SubscribeResult'
+
+    TrialRequest:
+      type: object
+      additionalProperties: false
+      required: [plan_id]
+      properties:
+        plan_id:
+          type: string
+          format: uuid
+
+    TrialResult:
+      type: object
+      description: "A started free trial (FR-512): 14 days and 3 posts with the features of the chosen plan."
+      additionalProperties: false
+      required: [trial_id, subscription_id, start_date, end_date, posts_limit, posts_used]
+      properties:
+        trial_id:
+          type: string
+          format: uuid
+        subscription_id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        posts_limit:
+          type: integer
+          format: int32
+          minimum: 0
+        posts_used:
+          type: integer
+          format: int32
+          minimum: 0
+
+    TrialEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/TrialResult'
+
+    CurrentSubscriptionEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/Subscription'
+
+    InvoiceStatus:
+      type: string
+      enum: [pending, paid, failed, void]
+
+    InvoicePurpose:
+      type: string
+      enum: [subscription, post_purchase]
+
+    InvoiceSummary:
+      type: object
+      additionalProperties: false
+      required: [id, invoice_number, purpose, plan_name, quantity, amount_idr, currency, status, checkout_url, due_date, paid_at, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoice_number:
+          type: string
+        purpose:
+          $ref: '#/components/schemas/InvoicePurpose'
+        plan_name:
+          type: [string, 'null']
+          description: Plan of a subscription invoice; null for post credits.
+        quantity:
+          type: [integer, 'null']
+          format: int32
+          description: Credits of a post-purchase invoice; null for a subscription.
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          const: IDR
+        status:
+          $ref: '#/components/schemas/InvoiceStatus'
+        checkout_url:
+          type: [string, 'null']
+          description: Provider checkout page while the invoice is pending; null otherwise.
+        due_date:
+          type: [string, 'null']
+          format: date
+        paid_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    InvoiceListEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/InvoiceSummary'
+            meta:
+              $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    Transaction:
+      type: object
+      additionalProperties: false
+      required: [id, payment_method, status, amount_idr, processed_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        payment_method:
+          type: string
+          enum: [qris, va, card, ewallet]
+        status:
+          type: string
+          enum: [pending, success, failed]
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 0
+        processed_at:
+          type: [string, 'null']
+          format: date-time
+
+    InvoiceSubscriptionRef:
+      type: [object, 'null']
+      description: The subscription of a subscription invoice; null for post credits.
+      additionalProperties: false
+      required: [id, plan_name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        plan_name:
+          type: string
+
+    InvoicePostPurchaseRef:
+      type: [object, 'null']
+      description: The purchase of a post-credit invoice; null for a subscription.
+      additionalProperties: false
+      required: [id, quantity]
+      properties:
+        id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          format: int32
+
+    InvoiceDetail:
+      type: object
+      description: An invoice with its transaction history (FR-510).
+      additionalProperties: false
+      required:
+        [id, invoice_number, purpose, subscription, post_purchase, amount_idr, currency, status, checkout_url, due_date, paid_at, created_at, transactions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoice_number:
+          type: string
+        purpose:
+          $ref: '#/components/schemas/InvoicePurpose'
+        subscription:
+          $ref: '#/components/schemas/InvoiceSubscriptionRef'
+        post_purchase:
+          $ref: '#/components/schemas/InvoicePostPurchaseRef'
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          const: IDR
+        status:
+          $ref: '#/components/schemas/InvoiceStatus'
+        checkout_url:
+          type: [string, 'null']
+        due_date:
+          type: [string, 'null']
+          format: date
+        paid_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+
+    InvoiceEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/InvoiceDetail'
+
+    PostCreditPricing:
+      type: object
+      description: The one-time price of one post credit (FR-519).
+      additionalProperties: false
+      required: [unit_price_idr, currency, min_quantity, max_quantity]
+      properties:
+        unit_price_idr:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          const: IDR
+        min_quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        max_quantity:
+          type: integer
+          format: int32
+          minimum: 1
+
+    PostCreditPricingEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/PostCreditPricing'
+
+    PostPurchaseRequest:
+      type: object
+      additionalProperties: false
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 50
+
+    PostPurchaseCheckout:
+      type: object
+      description: A pending post-credit purchase and its invoice (FR-520).
+      additionalProperties: false
+      required: [post_purchase_id, invoice_id, invoice_number, amount_idr, checkout_url, status]
+      properties:
+        post_purchase_id:
+          type: string
+          format: uuid
+        invoice_id:
+          type: string
+          format: uuid
+        invoice_number:
+          type: string
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 0
+        checkout_url:
+          type: string
+        status:
+          $ref: '#/components/schemas/CheckoutStatus'
+
+    PostPurchaseCheckoutEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: '#/components/schemas/PostPurchaseCheckout'
+
+    PostPurchase:
+      type: object
+      description: One purchase of post credits (FR-519–FR-521). Credits are usable only while `active`.
+      additionalProperties: false
+      required: [id, quantity, posts_used, remaining, unit_price_idr, total_amount_idr, status, activated_at, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        posts_used:
+          type: integer
+          format: int32
+          minimum: 0
+        remaining:
+          type: integer
+          format: int32
+          minimum: 0
+        unit_price_idr:
+          type: integer
+          format: int64
+          minimum: 0
+        total_amount_idr:
+          type: integer
+          format: int64
+          minimum: 0
+        status:
+          type: string
+          enum: [pending, active, exhausted, cancelled, refunded]
+        activated_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    PostPurchaseListMeta:
+      type: object
+      description: Page meta (API.md §1.6) plus the credits still usable across every active purchase.
+      additionalProperties: false
+      required: [page, per_page, total, total_pages, credits_remaining]
+      properties:
+        page:
+          type: integer
+          format: int32
+          minimum: 1
+        per_page:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        total_pages:
+          type: integer
+          format: int32
+          minimum: 0
+        credits_remaining:
+          type: integer
+          format: int64
+          minimum: 0
+
+    PostPurchaseListEnvelope:
+      allOf:
+        - $ref: '../shared/components.yaml#/components/schemas/SuccessEnvelope'
+        - type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/PostPurchase'
+            meta:
+              $ref: '#/components/schemas/PostPurchaseListMeta'
+
+    XenditWebhookData:
+      type: object
+      description: >-
+        The provider-native `data` of a Payments API v3 webhook (API.md §8.8).
+        Other provider fields are allowed and ignored.
+      additionalProperties: true
+      required: [payment_request_id, reference_id, request_amount, currency, status]
+      properties:
+        payment_id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        payment_request_id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        reference_id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        request_amount:
+          type: number
+          format: double
+          minimum: 0
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [SUCCEEDED, FAILED, EXPIRED]
+        failure_code:
+          type: string
+          maxLength: 255
+        channel_code:
+          type: string
+          maxLength: 100
+
+    XenditWebhook:
+      type: object
+      additionalProperties: true
+      required: [event, created, data]
+      properties:
+        event:
+          type: string
+          enum: [payment.capture, payment.failure, payment_request.expiry]
+        business_id:
+          type: string
+        created:
+          type: string
+          format: date-time
+        data:
+          $ref: '#/components/schemas/XenditWebhookData'
+
+    MessageEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+
+  parameters:
+    InvoiceId:
+      name: invoice_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadGateway:
+      description: The payment provider failed or did not answer (`PAYMENT_GATEWAY_ERROR`).
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'

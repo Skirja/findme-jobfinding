@@ -52,6 +52,11 @@
 					{m.org_nav_organization()}
 				</DropdownMenu.Item>
 			{/if}
+			{#if session.role === 'employer'}
+				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/employer/billing')))}>
+					{m.billing_nav()}
+				</DropdownMenu.Item>
+			{/if}
 			<DropdownMenu.Item onSelect={() => goto(resolve(localized('/account')))}>
 				{m.shell_nav_account()}
 			</DropdownMenu.Item>

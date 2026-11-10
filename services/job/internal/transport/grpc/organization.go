@@ -20,6 +20,7 @@ import (
 var Allowlist = grpcx.Allowlist{
 	jobv1.OrganizationService_GetOrganizationSummaries_FullMethodName:   {"chat"},
 	jobv1.OrganizationService_GetOrganizationBillingInfo_FullMethodName: {"payment"},
+	jobv1.OrganizationService_GetMemberOrganization_FullMethodName:      {"payment"},
 }
 
 // OrganizationServer implements jobv1.OrganizationServiceServer.
@@ -96,6 +97,32 @@ func (s *OrganizationServer) GetOrganizationBillingInfo(ctx context.Context, req
 	res.SetOrganizationName(o.Name)
 	res.SetType(string(o.Type))
 	res.SetBillingContactUserId(o.OwnerUserID.String())
+	res.SetVerificationStatus(string(o.VerificationStatus))
+	return res, nil
+}
+
+// GetMemberOrganization returns the organization a user belongs to and the
+// user's role (caller: Payment); a user without a live organization is
+// NotFound.
+func (s *OrganizationServer) GetMemberOrganization(ctx context.Context, req *jobv1.GetMemberOrganizationRequest) (*jobv1.GetMemberOrganizationResponse, error) {
+	id, err := parseID(req.GetUserId())
+	if err != nil {
+		return nil, err
+	}
+	m, err := s.svc.MemberOrganization(ctx, id)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil, grpcx.ToStatus(grpcx.ErrNotFound)
+	}
+	if err != nil {
+		return nil, grpcx.ToStatus(err)
+	}
+	o := m.Organization
+	res := &jobv1.GetMemberOrganizationResponse{}
+	res.SetOrganizationId(o.ID.String())
+	res.SetOrganizationName(o.Name)
+	res.SetType(string(o.Type))
+	res.SetMemberRole(string(m.Role))
+	res.SetCanManage(domain.CanManage(o.Type, m.Role))
 	res.SetVerificationStatus(string(o.VerificationStatus))
 	return res, nil
 }

@@ -45,3 +45,21 @@ func TestRenderEventEmail(t *testing.T) {
 		t.Fatal("unknown template must fail")
 	}
 }
+
+// TC-PAY-516, TC-PAY-515, TC-PAY-514: the billing emails are bilingual and
+// open the billing dashboard.
+func TestRenderBillingEmails(t *testing.T) {
+	for tpl, data := range map[string]map[string]string{
+		mail.TemplatePaymentCompleted:     {"invoice_number": "INV-2026-000001", "amount": "Rp 999.000", "item_id": "Paket Pro aktif.", "item_en": "Pro is active."},
+		mail.TemplateSubscriptionExpiring: {"plan_name": "Pro", "end_date": "17-11-2026"},
+		mail.TemplateSubscriptionExpired:  {"plan_name": "Pro"},
+	} {
+		m, err := mail.Render(tpl, data, "https://findme.test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(m.Text, "https://findme.test/employer/billing") || !strings.Contains(m.Subject, " / ") || strings.Contains(m.Text, "{") {
+			t.Fatalf("%s = %q / %q", tpl, m.Subject, m.Text)
+		}
+	}
+}

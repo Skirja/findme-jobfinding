@@ -139,28 +139,28 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-413 | Should | send an email notification to the recipient if a message remains unread for 1 hour | S11 | `TC-CHAT-413` | ⬜ |
 | FR-414 | Must | store presence in Redis (TTL 30 seconds) for real-time lookup | S11 | `TC-CHAT-414` | ⬜ |
 | FR-415 | Must | issue a one-time WebSocket ticket with a 30-second TTL through an authenticated REST endpoi… | S11 | `TC-CHAT-415` | ⬜ |
-| FR-501 | Must | list plans (public, for the pricing page) | S5 | `TC-PAY-501` | ⬜ |
-| FR-502 | Must | subscribe (employer selects a plan; create subscription + invoice) | S5 | `TC-PAY-502` | ⬜ |
-| FR-503 | Must | integrate Xendit Payments API v3 through Payment Requests and return a public `checkout_url… | S5 | `TC-PAY-503` | ⬜ |
-| FR-504 | Must | a webhook receiver for provider-native payloads `payment.capture` (`SUCCEEDED`), `p… | S5 | `TC-PAY-504` | ⬜ |
-| FR-505 | Must | authenticate Xendit webhooks with `x-callback-token` and require `webhook-id`; the token is… | S5 | `TC-PAY-505` | ⬜ |
-| FR-506 | Must | set the subscription status to active after successful payment | S5 | `TC-PAY-506` | ⬜ |
-| FR-507 | Must | set the invoice status to paid and record a transaction after successful payment | S5 | `TC-PAY-507` | ⬜ |
-| FR-508 | Must | get current subscription (employer; active plan, posts_used, posts_remaining) | S5 | `TC-PAY-508` | ⬜ |
-| FR-509 | Must | list invoices (employer) | S5 | `TC-PAY-509` | ⬜ |
-| FR-510 | Must | get invoice detail (employer, with transaction history) | S5 | `TC-PAY-510` | ⬜ |
-| FR-511 | Must | cancel subscription (employer) | S5 | `TC-PAY-511` | ⬜ |
-| FR-512 | Should | start free trial (employer, specific plan, 14-day duration, post limit 3) | S5 | `TC-PAY-512` | ⬜ |
-| FR-513 | Should | limit the free trial to once per organization | S5 | `TC-PAY-513` | ⬜ |
-| FR-514 | Must | disable premium features (featured, sponsored, talent pool, analytics) when the subscriptio… | S5 | `TC-PAY-514` | ⬜ |
-| FR-515 | Should | send an email notification when a subscription is about to expire (7 days before) | S5 | `TC-PAY-515` | ⬜ |
-| FR-516 | Must | send an email notification when payment succeeds | S5 | `TC-PAY-516` | ⬜ |
-| FR-517 | Must | a campus organization plan (free or special partnership according to policy) | S5 | `TC-PAY-517` | ⬜ |
-| FR-518 | Must | track posts_used and posts_limit per subscription | S5 | `TC-PAY-518` | ⬜ |
-| FR-519 | Should | pay-per-post / posting credit pricing as an alternative to subscription | S5 | `TC-PAY-519` | ⬜ |
-| FR-520 | Should | one-time purchase of post credits through Xendit and generate an invoice | S5 | `TC-PAY-520` | ⬜ |
-| FR-521 | Should | activate purchased post credits only after payment is verified as successful | S5 | `TC-PAY-521` | ⬜ |
-| FR-522 | Must | When a job is published, the system must consume entitlement deterministically: active subscription quota f… | S5 | `TC-PAY-522` | ⬜ |
+| FR-501 | Must | list plans (public, for the pricing page) | S5 | `TC-PAY-501` | ✅ |
+| FR-502 | Must | subscribe (employer selects a plan; create subscription + invoice) | S5 | `TC-PAY-502` | ✅ |
+| FR-503 | Must | integrate Xendit Payments API v3 through Payment Requests and return a public `checkout_url… | S5 | `TC-PAY-503` | ✅ |
+| FR-504 | Must | a webhook receiver for provider-native payloads `payment.capture` (`SUCCEEDED`), `p… | S5 | `TC-PAY-504` | ✅ |
+| FR-505 | Must | authenticate Xendit webhooks with `x-callback-token` and require `webhook-id`; the token is… | S5 | `TC-PAY-505` | ✅ |
+| FR-506 | Must | set the subscription status to active after successful payment | S5 | `TC-PAY-506` | ✅ |
+| FR-507 | Must | set the invoice status to paid and record a transaction after successful payment | S5 | `TC-PAY-507` | ✅ |
+| FR-508 | Must | get current subscription (employer; active plan, posts_used, posts_remaining) | S5 | `TC-PAY-508` | ✅ |
+| FR-509 | Must | list invoices (employer) | S5 | `TC-PAY-509` | ✅ |
+| FR-510 | Must | get invoice detail (employer, with transaction history) | S5 | `TC-PAY-510` | ✅ |
+| FR-511 | Must | cancel subscription (employer) | S5 | `TC-PAY-511` | ✅ |
+| FR-512 | Should | start free trial (employer, specific plan, 14-day duration, post limit 3) | S5 | `TC-PAY-512` | ✅ |
+| FR-513 | Should | limit the free trial to once per organization | S5 | `TC-PAY-513` | ✅ |
+| FR-514 | Must | disable premium features (featured, sponsored, talent pool, analytics) when the subscriptio… | S5 | `TC-PAY-514` | ✅ |
+| FR-515 | Should | send an email notification when a subscription is about to expire (7 days before) | S5 | `TC-PAY-515` | ✅ |
+| FR-516 | Must | send an email notification when payment succeeds | S5 | `TC-PAY-516` | ✅ |
+| FR-517 | Must | give every campus organization the campus partnership plan on creation or verification (unlimited campus-only postings, no payment) | S5 | `TC-PAY-517` | ✅ |
+| FR-518 | Must | track posts_used and posts_limit per subscription | S5 | `TC-PAY-518` | ✅ |
+| FR-519 | Should | pay-per-post / posting credit pricing as an alternative to subscription | S5 | `TC-PAY-519` | ✅ |
+| FR-520 | Should | one-time purchase of post credits through Xendit and generate an invoice | S5 | `TC-PAY-520` | ✅ |
+| FR-521 | Should | activate purchased post credits only after payment is verified as successful | S5 | `TC-PAY-521` | ✅ |
+| FR-522 | Must | When a job is published, the system must consume entitlement deterministically: active subscription quota f… | S5 | `TC-PAY-522` | ✅ |
 | FR-601 | Must | job recommendations based on the seeker profile (skills, education, experience, pre… | S13 | `TC-AI-601` | ⬜ |
 | FR-602 | Must | compute a match_score (0–100) for every recommendation | S13 | `TC-AI-602` | ⬜ |
 | FR-603 | Must | match_reasons (why the job fits: skills match, location match, experience match) | S13 | `TC-AI-603` | ⬜ |

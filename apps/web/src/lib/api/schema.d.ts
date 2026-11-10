@@ -1050,6 +1050,210 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/payment/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List plans
+         * @description Active public plans for the pricing page, cheapest first (FR-501). The campus partnership plan is never listed.
+         */
+        get: operations["listPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my organization's current subscription
+         * @description The active subscription or trial, else the most recent ended one, with `posts_used`, `posts_limit` and `posts_remaining` (FR-508, FR-518). `data` is null when the organization never had one.
+         */
+        get: operations["getSubscription"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment/subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subscribe to a plan
+         * @description Creates a pending subscription, its invoice and a provider Payment Request, and returns the `checkout_url` (FR-502, FR-503). The same `Idempotency-Key` with the same body replays the first response; with another body it is `409 IDEMPOTENCY_KEY_REUSED`. A provider call that times out leaves the attempt `reconciling`: it is never retried and a replay answers `502 PAYMENT_GATEWAY_ERROR` until a webhook resolves it. The subscription becomes active only after a validated capture (FR-506); it then replaces any active subscription or trial.
+         */
+        post: operations["subscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the free trial
+         * @description Starts a 14-day trial with 3 posts and the features of the chosen plan (FR-512), once per organization (FR-513: `409 DUPLICATE_RESOURCE`). An organization with an active paid subscription gets `409 INVALID_STATE`.
+         */
+        post: operations["startTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment/subscription/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the current subscription
+         * @description Ends the active subscription or trial at once (FR-511); premium features stop and nothing is refunded. Without one it is `409 INVALID_STATE`.
+         */
+        post: operations["cancelSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my organization's invoices
+         * @description Newest first (FR-509).
+         */
+        get: operations["listInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment/invoices/{invoice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one invoice
+         * @description An invoice of the caller's organization with its transactions (FR-510). An invoice of another organization is `404 NOT_FOUND`.
+         */
+        get: operations["getInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment/post-credits/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the post-credit price
+         * @description The current one-time price of one job-post credit (FR-519).
+         */
+        get: operations["getPostCreditPricing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment/post-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my organization's post-credit purchases
+         * @description Newest first, with the credits still usable in `meta.credits_remaining`.
+         */
+        get: operations["listPostPurchases"];
+        put?: never;
+        /**
+         * Buy post credits
+         * @description Creates a pending purchase, its invoice and a provider Payment Request (FR-520). The credits become usable only after a validated capture (FR-521). Idempotency rules are those of subscribe.
+         */
+        post: operations["purchasePostCredits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/xendit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a Xendit webhook
+         * @description Handles `payment.capture` (`SUCCEEDED`), `payment.failure` (`FAILED`) and `payment_request.expiry` (`EXPIRED`). A missing or wrong `x-callback-token`, or a missing `webhook-id`, is `401 UNAUTHORIZED` with no side effect. The same `webhook-id` with the same payload hash replays the first outcome; with another hash it is `409 WEBHOOK_REPLAY_CONFLICT`. An unknown reference is `404 NOT_FOUND`; an amount, currency or provider-ID mismatch is `422 VALIDATION_FAILED` and changes nothing. The receipt, the invoice and subscription or purchase change, the transaction and the outbox event are written in one transaction. `paid` is terminal; a capture may promote a failed or expired invoice.
+         */
+        post: operations["receiveXenditWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -1764,6 +1968,321 @@ export interface components {
             verified: boolean;
             active_jobs: components["schemas"]["PublicJobSummary"][];
         };
+        /** @description A subscription plan offered on the pricing page (FR-501, ERD §8.1). */
+        Plan: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            /**
+             * Format: int64
+             * @description Price in whole rupiah.
+             */
+            price_idr: number;
+            /** Format: int32 */
+            duration_days: number;
+            /**
+             * Format: int32
+             * @description Job posts included per period.
+             */
+            post_limit: number;
+            is_featured_allowed: boolean;
+            is_sponsored_allowed: boolean;
+            has_analytics: boolean;
+            has_talent_pool: boolean;
+            /** @description Display lines of the plan, in the language the plan was written in. */
+            features: string[];
+        };
+        PlanListEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["Plan"][];
+        };
+        PlanRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            is_featured_allowed: boolean;
+            is_sponsored_allowed: boolean;
+            has_analytics: boolean;
+            has_talent_pool: boolean;
+        };
+        /**
+         * @description `trial` is an active free trial (FR-512). `pending` waits for its payment and is never the current subscription.
+         * @enum {string}
+         */
+        SubscriptionStatus: "trial" | "pending" | "active" | "suspended" | "expired" | "cancelled";
+        /** @description The current subscription (see Subscription); null when the organization never had one. */
+        NullableSubscription: {
+            /** Format: uuid */
+            id: string;
+            plan: components["schemas"]["PlanRef"];
+            status: components["schemas"]["SubscriptionStatus"];
+            /** Format: date */
+            start_date: string | null;
+            /** Format: date */
+            end_date: string | null;
+            /** Format: int32 */
+            posts_used: number;
+            /** Format: int32 */
+            posts_limit: number;
+            /** Format: int32 */
+            posts_remaining: number;
+        } | null;
+        SubscriptionMeta: {
+            /** @description Whether the organization can still start its one free trial (FR-513). */
+            trial_available: boolean;
+        };
+        SubscriptionEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["NullableSubscription"];
+            meta: components["schemas"]["SubscriptionMeta"];
+        };
+        SubscribeRequest: {
+            /** Format: uuid */
+            plan_id: string;
+        };
+        /**
+         * @description Invoice status of a new checkout; always `pending`.
+         * @enum {string}
+         */
+        CheckoutStatus: "pending";
+        /** @description A pending subscription and its invoice (FR-502, FR-503). */
+        SubscribeResult: {
+            /** Format: uuid */
+            subscription_id: string;
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_number: string;
+            /** Format: int64 */
+            amount_idr: number;
+            /** @description Provider checkout page; the browser is redirected to it. */
+            checkout_url: string;
+            status: components["schemas"]["CheckoutStatus"];
+        };
+        SubscribeEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["SubscribeResult"];
+        };
+        TrialRequest: {
+            /** Format: uuid */
+            plan_id: string;
+        };
+        /** @description A started free trial (FR-512): 14 days and 3 posts with the features of the chosen plan. */
+        TrialResult: {
+            /** Format: uuid */
+            trial_id: string;
+            /** Format: uuid */
+            subscription_id: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            /** Format: int32 */
+            posts_limit: number;
+            /** Format: int32 */
+            posts_used: number;
+        };
+        TrialEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["TrialResult"];
+        };
+        /** @description The organization's current subscription (FR-508, FR-518): the active subscription or trial, else the most recent ended one. `posts_used` counts committed posts and posts held by a publish in progress. */
+        Subscription: {
+            /** Format: uuid */
+            id: string;
+            plan: components["schemas"]["PlanRef"];
+            status: components["schemas"]["SubscriptionStatus"];
+            /** Format: date */
+            start_date: string | null;
+            /** Format: date */
+            end_date: string | null;
+            /** Format: int32 */
+            posts_used: number;
+            /** Format: int32 */
+            posts_limit: number;
+            /** Format: int32 */
+            posts_remaining: number;
+        };
+        CurrentSubscriptionEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["Subscription"];
+        };
+        /** @enum {string} */
+        InvoicePurpose: "subscription" | "post_purchase";
+        /** @enum {string} */
+        InvoiceStatus: "pending" | "paid" | "failed" | "void";
+        InvoiceSummary: {
+            /** Format: uuid */
+            id: string;
+            invoice_number: string;
+            purpose: components["schemas"]["InvoicePurpose"];
+            /** @description Plan of a subscription invoice; null for post credits. */
+            plan_name: string | null;
+            /**
+             * Format: int32
+             * @description Credits of a post-purchase invoice; null for a subscription.
+             */
+            quantity: number | null;
+            /** Format: int64 */
+            amount_idr: number;
+            /** @constant */
+            currency: "IDR";
+            status: components["schemas"]["InvoiceStatus"];
+            /** @description Provider checkout page while the invoice is pending; null otherwise. */
+            checkout_url: string | null;
+            /** Format: date */
+            due_date: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        InvoiceListEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["InvoiceSummary"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        /** @description The subscription of a subscription invoice; null for post credits. */
+        InvoiceSubscriptionRef: {
+            /** Format: uuid */
+            id: string;
+            plan_name: string;
+        } | null;
+        /** @description The purchase of a post-credit invoice; null for a subscription. */
+        InvoicePostPurchaseRef: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            quantity: number;
+        } | null;
+        Transaction: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            payment_method: "qris" | "va" | "card" | "ewallet";
+            /** @enum {string} */
+            status: "pending" | "success" | "failed";
+            /** Format: int64 */
+            amount_idr: number;
+            /** Format: date-time */
+            processed_at: string | null;
+        };
+        /** @description An invoice with its transaction history (FR-510). */
+        InvoiceDetail: {
+            /** Format: uuid */
+            id: string;
+            invoice_number: string;
+            purpose: components["schemas"]["InvoicePurpose"];
+            subscription: components["schemas"]["InvoiceSubscriptionRef"];
+            post_purchase: components["schemas"]["InvoicePostPurchaseRef"];
+            /** Format: int64 */
+            amount_idr: number;
+            /** @constant */
+            currency: "IDR";
+            status: components["schemas"]["InvoiceStatus"];
+            checkout_url: string | null;
+            /** Format: date */
+            due_date: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            transactions: components["schemas"]["Transaction"][];
+        };
+        InvoiceEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["InvoiceDetail"];
+        };
+        /** @description The one-time price of one post credit (FR-519). */
+        PostCreditPricing: {
+            /** Format: int64 */
+            unit_price_idr: number;
+            /** @constant */
+            currency: "IDR";
+            /** Format: int32 */
+            min_quantity: number;
+            /** Format: int32 */
+            max_quantity: number;
+        };
+        PostCreditPricingEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["PostCreditPricing"];
+        };
+        /** @description One purchase of post credits (FR-519–FR-521). Credits are usable only while `active`. */
+        PostPurchase: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            posts_used: number;
+            /** Format: int32 */
+            remaining: number;
+            /** Format: int64 */
+            unit_price_idr: number;
+            /** Format: int64 */
+            total_amount_idr: number;
+            /** @enum {string} */
+            status: "pending" | "active" | "exhausted" | "cancelled" | "refunded";
+            /** Format: date-time */
+            activated_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description Page meta (API.md §1.6) plus the credits still usable across every active purchase. */
+        PostPurchaseListMeta: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            total_pages: number;
+            /** Format: int64 */
+            credits_remaining: number;
+        };
+        PostPurchaseListEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["PostPurchase"][];
+            meta: components["schemas"]["PostPurchaseListMeta"];
+        };
+        PostPurchaseRequest: {
+            /** Format: int32 */
+            quantity: number;
+        };
+        /** @description A pending post-credit purchase and its invoice (FR-520). */
+        PostPurchaseCheckout: {
+            /** Format: uuid */
+            post_purchase_id: string;
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_number: string;
+            /** Format: int64 */
+            amount_idr: number;
+            checkout_url: string;
+            status: components["schemas"]["CheckoutStatus"];
+        };
+        PostPurchaseCheckoutEnvelope: components["schemas"]["SuccessEnvelope"] & {
+            data: components["schemas"]["PostPurchaseCheckout"];
+        };
+        /** @description The provider-native `data` of a Payments API v3 webhook (API.md §8.8). Other provider fields are allowed and ignored. */
+        XenditWebhookData: {
+            payment_id?: string;
+            payment_request_id: string;
+            reference_id: string;
+            /** Format: double */
+            request_amount: number;
+            currency: string;
+            /** @enum {string} */
+            status: "SUCCEEDED" | "FAILED" | "EXPIRED";
+            failure_code?: string;
+            channel_code?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        XenditWebhook: {
+            /** @enum {string} */
+            event: "payment.capture" | "payment.failure" | "payment_request.expiry";
+            business_id?: string;
+            /** Format: date-time */
+            created: string;
+            data: components["schemas"]["XenditWebhookData"];
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * @description Kind of in-app notification (FR-901, ERD §11.1).
          * @enum {string}
@@ -1927,6 +2446,15 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description The payment provider failed or did not answer (`PAYMENT_GATEWAY_ERROR`). */
+        BadGateway: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
     };
     parameters: {
         /** @description Opaque refresh token. A missing cookie is `401 UNAUTHORIZED`. */
@@ -1940,6 +2468,9 @@ export interface components {
         MemberId: string;
         InvitationId: string;
         Slug: string;
+        /** @description Client-generated key that makes a mutation safe to retry (API.md §1.5, error `IDEMPOTENCY_KEY_REUSED`). */
+        IdempotencyKey: string;
+        InvoiceId: string;
         NotificationId: string;
     };
     requestBodies: never;
@@ -3882,6 +4413,309 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanListEnvelope"];
+                };
+            };
+        };
+    };
+    getSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    subscribe: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key that makes a mutation safe to retry (API.md §1.5, error `IDEMPOTENCY_KEY_REUSED`). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscribeRequest"];
+            };
+        };
+        responses: {
+            /** @description Pending subscription and checkout. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscribeEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    startTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialRequest"];
+            };
+        };
+        responses: {
+            /** @description Trial started. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    cancelSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentSubscriptionEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listInvoices: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of invoices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: components["parameters"]["InvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getPostCreditPricing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Price. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostCreditPricingEnvelope"];
+                };
+            };
+        };
+    };
+    listPostPurchases: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of purchases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostPurchaseListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    purchasePostCredits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key that makes a mutation safe to retry (API.md §1.5, error `IDEMPOTENCY_KEY_REUSED`). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostPurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Pending purchase and checkout. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostPurchaseCheckoutEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    receiveXenditWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-callback-token": string;
+                "webhook-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["XenditWebhook"];
+            };
+        };
+        responses: {
+            /** @description Processed, or an exact replay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];
         };
     };

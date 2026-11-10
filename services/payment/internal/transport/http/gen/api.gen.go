@@ -8,23 +8,1356 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for CheckoutStatus.
+const (
+	CheckoutStatusPending CheckoutStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the CheckoutStatus enum.
+func (e CheckoutStatus) Valid() bool {
+	switch e {
+	case CheckoutStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CurrentSubscriptionEnvelopeSuccess.
+const (
+	CurrentSubscriptionEnvelopeSuccessTrue CurrentSubscriptionEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the CurrentSubscriptionEnvelopeSuccess enum.
+func (e CurrentSubscriptionEnvelopeSuccess) Valid() bool {
+	switch e {
+	case CurrentSubscriptionEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ErrorEnvelopeSuccess.
+const (
+	False ErrorEnvelopeSuccess = false
+)
+
+// Valid indicates whether the value is a known member of the ErrorEnvelopeSuccess enum.
+func (e ErrorEnvelopeSuccess) Valid() bool {
+	switch e {
+	case False:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvoiceDetailCurrency.
+const (
+	InvoiceDetailCurrencyIDR InvoiceDetailCurrency = "IDR"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceDetailCurrency enum.
+func (e InvoiceDetailCurrency) Valid() bool {
+	switch e {
+	case InvoiceDetailCurrencyIDR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvoiceEnvelopeSuccess.
+const (
+	InvoiceEnvelopeSuccessTrue InvoiceEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the InvoiceEnvelopeSuccess enum.
+func (e InvoiceEnvelopeSuccess) Valid() bool {
+	switch e {
+	case InvoiceEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvoiceListEnvelopeSuccess.
+const (
+	InvoiceListEnvelopeSuccessTrue InvoiceListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the InvoiceListEnvelopeSuccess enum.
+func (e InvoiceListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case InvoiceListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvoicePurpose.
+const (
+	InvoicePurposePostPurchase InvoicePurpose = "post_purchase"
+	InvoicePurposeSubscription InvoicePurpose = "subscription"
+)
+
+// Valid indicates whether the value is a known member of the InvoicePurpose enum.
+func (e InvoicePurpose) Valid() bool {
+	switch e {
+	case InvoicePurposePostPurchase:
+		return true
+	case InvoicePurposeSubscription:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvoiceStatus.
+const (
+	InvoiceStatusFailed  InvoiceStatus = "failed"
+	InvoiceStatusPaid    InvoiceStatus = "paid"
+	InvoiceStatusPending InvoiceStatus = "pending"
+	InvoiceStatusVoid    InvoiceStatus = "void"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceStatus enum.
+func (e InvoiceStatus) Valid() bool {
+	switch e {
+	case InvoiceStatusFailed:
+		return true
+	case InvoiceStatusPaid:
+		return true
+	case InvoiceStatusPending:
+		return true
+	case InvoiceStatusVoid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvoiceSummaryCurrency.
+const (
+	InvoiceSummaryCurrencyIDR InvoiceSummaryCurrency = "IDR"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceSummaryCurrency enum.
+func (e InvoiceSummaryCurrency) Valid() bool {
+	switch e {
+	case InvoiceSummaryCurrencyIDR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageEnvelopeSuccess.
+const (
+	MessageEnvelopeSuccessTrue MessageEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the MessageEnvelopeSuccess enum.
+func (e MessageEnvelopeSuccess) Valid() bool {
+	switch e {
+	case MessageEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlanListEnvelopeSuccess.
+const (
+	PlanListEnvelopeSuccessTrue PlanListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the PlanListEnvelopeSuccess enum.
+func (e PlanListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case PlanListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PostCreditPricingCurrency.
+const (
+	PostCreditPricingCurrencyIDR PostCreditPricingCurrency = "IDR"
+)
+
+// Valid indicates whether the value is a known member of the PostCreditPricingCurrency enum.
+func (e PostCreditPricingCurrency) Valid() bool {
+	switch e {
+	case PostCreditPricingCurrencyIDR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PostCreditPricingEnvelopeSuccess.
+const (
+	PostCreditPricingEnvelopeSuccessTrue PostCreditPricingEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the PostCreditPricingEnvelopeSuccess enum.
+func (e PostCreditPricingEnvelopeSuccess) Valid() bool {
+	switch e {
+	case PostCreditPricingEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PostPurchaseStatus.
+const (
+	PostPurchaseStatusActive    PostPurchaseStatus = "active"
+	PostPurchaseStatusCancelled PostPurchaseStatus = "cancelled"
+	PostPurchaseStatusExhausted PostPurchaseStatus = "exhausted"
+	PostPurchaseStatusPending   PostPurchaseStatus = "pending"
+	PostPurchaseStatusRefunded  PostPurchaseStatus = "refunded"
+)
+
+// Valid indicates whether the value is a known member of the PostPurchaseStatus enum.
+func (e PostPurchaseStatus) Valid() bool {
+	switch e {
+	case PostPurchaseStatusActive:
+		return true
+	case PostPurchaseStatusCancelled:
+		return true
+	case PostPurchaseStatusExhausted:
+		return true
+	case PostPurchaseStatusPending:
+		return true
+	case PostPurchaseStatusRefunded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PostPurchaseCheckoutEnvelopeSuccess.
+const (
+	PostPurchaseCheckoutEnvelopeSuccessTrue PostPurchaseCheckoutEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the PostPurchaseCheckoutEnvelopeSuccess enum.
+func (e PostPurchaseCheckoutEnvelopeSuccess) Valid() bool {
+	switch e {
+	case PostPurchaseCheckoutEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PostPurchaseListEnvelopeSuccess.
+const (
+	PostPurchaseListEnvelopeSuccessTrue PostPurchaseListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the PostPurchaseListEnvelopeSuccess enum.
+func (e PostPurchaseListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case PostPurchaseListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubscribeEnvelopeSuccess.
+const (
+	SubscribeEnvelopeSuccessTrue SubscribeEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the SubscribeEnvelopeSuccess enum.
+func (e SubscribeEnvelopeSuccess) Valid() bool {
+	switch e {
+	case SubscribeEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubscriptionEnvelopeSuccess.
+const (
+	SubscriptionEnvelopeSuccessTrue SubscriptionEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the SubscriptionEnvelopeSuccess enum.
+func (e SubscriptionEnvelopeSuccess) Valid() bool {
+	switch e {
+	case SubscriptionEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubscriptionStatus.
+const (
+	SubscriptionStatusActive    SubscriptionStatus = "active"
+	SubscriptionStatusCancelled SubscriptionStatus = "cancelled"
+	SubscriptionStatusExpired   SubscriptionStatus = "expired"
+	SubscriptionStatusPending   SubscriptionStatus = "pending"
+	SubscriptionStatusSuspended SubscriptionStatus = "suspended"
+	SubscriptionStatusTrial     SubscriptionStatus = "trial"
+)
+
+// Valid indicates whether the value is a known member of the SubscriptionStatus enum.
+func (e SubscriptionStatus) Valid() bool {
+	switch e {
+	case SubscriptionStatusActive:
+		return true
+	case SubscriptionStatusCancelled:
+		return true
+	case SubscriptionStatusExpired:
+		return true
+	case SubscriptionStatusPending:
+		return true
+	case SubscriptionStatusSuspended:
+		return true
+	case SubscriptionStatusTrial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SuccessEnvelopeSuccess.
+const (
+	SuccessEnvelopeSuccessTrue SuccessEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the SuccessEnvelopeSuccess enum.
+func (e SuccessEnvelopeSuccess) Valid() bool {
+	switch e {
+	case SuccessEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionPaymentMethod.
+const (
+	Card    TransactionPaymentMethod = "card"
+	Ewallet TransactionPaymentMethod = "ewallet"
+	Qris    TransactionPaymentMethod = "qris"
+	Va      TransactionPaymentMethod = "va"
+)
+
+// Valid indicates whether the value is a known member of the TransactionPaymentMethod enum.
+func (e TransactionPaymentMethod) Valid() bool {
+	switch e {
+	case Card:
+		return true
+	case Ewallet:
+		return true
+	case Qris:
+		return true
+	case Va:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransactionStatus.
+const (
+	TransactionStatusFailed  TransactionStatus = "failed"
+	TransactionStatusPending TransactionStatus = "pending"
+	TransactionStatusSuccess TransactionStatus = "success"
+)
+
+// Valid indicates whether the value is a known member of the TransactionStatus enum.
+func (e TransactionStatus) Valid() bool {
+	switch e {
+	case TransactionStatusFailed:
+		return true
+	case TransactionStatusPending:
+		return true
+	case TransactionStatusSuccess:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrialEnvelopeSuccess.
+const (
+	TrialEnvelopeSuccessTrue TrialEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the TrialEnvelopeSuccess enum.
+func (e TrialEnvelopeSuccess) Valid() bool {
+	switch e {
+	case TrialEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for XenditWebhookEvent.
+const (
+	PaymentCapture       XenditWebhookEvent = "payment.capture"
+	PaymentFailure       XenditWebhookEvent = "payment.failure"
+	PaymentRequestExpiry XenditWebhookEvent = "payment_request.expiry"
+)
+
+// Valid indicates whether the value is a known member of the XenditWebhookEvent enum.
+func (e XenditWebhookEvent) Valid() bool {
+	switch e {
+	case PaymentCapture:
+		return true
+	case PaymentFailure:
+		return true
+	case PaymentRequestExpiry:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for XenditWebhookDataStatus.
+const (
+	EXPIRED   XenditWebhookDataStatus = "EXPIRED"
+	FAILED    XenditWebhookDataStatus = "FAILED"
+	SUCCEEDED XenditWebhookDataStatus = "SUCCEEDED"
+)
+
+// Valid indicates whether the value is a known member of the XenditWebhookDataStatus enum.
+func (e XenditWebhookDataStatus) Valid() bool {
+	switch e {
+	case EXPIRED:
+		return true
+	case FAILED:
+		return true
+	case SUCCEEDED:
+		return true
+	default:
+		return false
+	}
+}
+
+// CheckoutStatus Invoice status of a new checkout; always `pending`.
+type CheckoutStatus string
+
+// CurrentSubscriptionEnvelope defines model for CurrentSubscriptionEnvelope.
+type CurrentSubscriptionEnvelope struct {
+	// Data The organization's current subscription (FR-508, FR-518): the active subscription or trial, else the most recent ended one. `posts_used` counts committed posts and posts held by a publish in progress.
+	Data    Subscription                       `json:"data"`
+	Message *string                            `json:"message,omitempty"`
+	Success CurrentSubscriptionEnvelopeSuccess `json:"success"`
+}
+
+// CurrentSubscriptionEnvelopeSuccess defines model for CurrentSubscriptionEnvelope.Success.
+type CurrentSubscriptionEnvelopeSuccess bool
+
+// ErrorDetail defines model for ErrorDetail.
+type ErrorDetail struct {
+	// Code Error code from API.md §15, for example `VALIDATION_FAILED`.
+	Code string `json:"code"`
+}
+
+// ErrorEnvelope Body of every non-2xx response.
+type ErrorEnvelope struct {
+	Error   ErrorDetail          `json:"error"`
+	Errors  *[]ValidationError   `json:"errors,omitempty"`
+	Message string               `json:"message"`
+	Success ErrorEnvelopeSuccess `json:"success"`
+}
+
+// ErrorEnvelopeSuccess defines model for ErrorEnvelope.Success.
+type ErrorEnvelopeSuccess bool
+
+// InvoiceDetail An invoice with its transaction history (FR-510).
+type InvoiceDetail struct {
+	AmountIdr     int64                 `json:"amount_idr"`
+	CheckoutUrl   *string               `json:"checkout_url"`
+	CreatedAt     time.Time             `json:"created_at"`
+	Currency      InvoiceDetailCurrency `json:"currency"`
+	DueDate       *openapi_types.Date   `json:"due_date"`
+	Id            openapi_types.UUID    `json:"id"`
+	InvoiceNumber string                `json:"invoice_number"`
+	PaidAt        *time.Time            `json:"paid_at"`
+
+	// PostPurchase The purchase of a post-credit invoice; null for a subscription.
+	PostPurchase *InvoicePostPurchaseRef `json:"post_purchase"`
+	Purpose      InvoicePurpose          `json:"purpose"`
+	Status       InvoiceStatus           `json:"status"`
+
+	// Subscription The subscription of a subscription invoice; null for post credits.
+	Subscription *InvoiceSubscriptionRef `json:"subscription"`
+	Transactions []Transaction           `json:"transactions"`
+}
+
+// InvoiceDetailCurrency defines model for InvoiceDetail.Currency.
+type InvoiceDetailCurrency string
+
+// InvoiceEnvelope defines model for InvoiceEnvelope.
+type InvoiceEnvelope struct {
+	// Data An invoice with its transaction history (FR-510).
+	Data    InvoiceDetail          `json:"data"`
+	Message *string                `json:"message,omitempty"`
+	Success InvoiceEnvelopeSuccess `json:"success"`
+}
+
+// InvoiceEnvelopeSuccess defines model for InvoiceEnvelope.Success.
+type InvoiceEnvelopeSuccess bool
+
+// InvoiceListEnvelope defines model for InvoiceListEnvelope.
+type InvoiceListEnvelope struct {
+	Data    []InvoiceSummary `json:"data"`
+	Message *string          `json:"message,omitempty"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta                   `json:"meta"`
+	Success InvoiceListEnvelopeSuccess `json:"success"`
+}
+
+// InvoiceListEnvelopeSuccess defines model for InvoiceListEnvelope.Success.
+type InvoiceListEnvelopeSuccess bool
+
+// InvoicePostPurchaseRef The purchase of a post-credit invoice; null for a subscription.
+type InvoicePostPurchaseRef struct {
+	Id       openapi_types.UUID `json:"id"`
+	Quantity int32              `json:"quantity"`
+}
+
+// InvoicePurpose defines model for InvoicePurpose.
+type InvoicePurpose string
+
+// InvoiceStatus defines model for InvoiceStatus.
+type InvoiceStatus string
+
+// InvoiceSubscriptionRef The subscription of a subscription invoice; null for post credits.
+type InvoiceSubscriptionRef struct {
+	Id       openapi_types.UUID `json:"id"`
+	PlanName string             `json:"plan_name"`
+}
+
+// InvoiceSummary defines model for InvoiceSummary.
+type InvoiceSummary struct {
+	AmountIdr int64 `json:"amount_idr"`
+
+	// CheckoutUrl Provider checkout page while the invoice is pending; null otherwise.
+	CheckoutUrl   *string                `json:"checkout_url"`
+	CreatedAt     time.Time              `json:"created_at"`
+	Currency      InvoiceSummaryCurrency `json:"currency"`
+	DueDate       *openapi_types.Date    `json:"due_date"`
+	Id            openapi_types.UUID     `json:"id"`
+	InvoiceNumber string                 `json:"invoice_number"`
+	PaidAt        *time.Time             `json:"paid_at"`
+
+	// PlanName Plan of a subscription invoice; null for post credits.
+	PlanName *string        `json:"plan_name"`
+	Purpose  InvoicePurpose `json:"purpose"`
+
+	// Quantity Credits of a post-purchase invoice; null for a subscription.
+	Quantity *int32        `json:"quantity"`
+	Status   InvoiceStatus `json:"status"`
+}
+
+// InvoiceSummaryCurrency defines model for InvoiceSummary.Currency.
+type InvoiceSummaryCurrency string
+
+// MessageEnvelope defines model for MessageEnvelope.
+type MessageEnvelope struct {
+	Message string                 `json:"message"`
+	Success MessageEnvelopeSuccess `json:"success"`
+}
+
+// MessageEnvelopeSuccess defines model for MessageEnvelope.Success.
+type MessageEnvelopeSuccess bool
+
+// NullableSubscription The current subscription (see Subscription); null when the organization never had one.
+type NullableSubscription struct {
+	EndDate        *openapi_types.Date `json:"end_date"`
+	Id             openapi_types.UUID  `json:"id"`
+	Plan           PlanRef             `json:"plan"`
+	PostsLimit     int32               `json:"posts_limit"`
+	PostsRemaining int32               `json:"posts_remaining"`
+	PostsUsed      int32               `json:"posts_used"`
+	StartDate      *openapi_types.Date `json:"start_date"`
+
+	// Status `trial` is an active free trial (FR-512). `pending` waits for its payment and is never the current subscription.
+	Status SubscriptionStatus `json:"status"`
+}
+
+// PageMeta Meta of a page-based list (API.md §1.6).
+type PageMeta struct {
+	Page       int32 `json:"page"`
+	PerPage    int32 `json:"per_page"`
+	Total      int64 `json:"total"`
+	TotalPages int32 `json:"total_pages"`
+}
+
+// Plan A subscription plan offered on the pricing page (FR-501, ERD §8.1).
+type Plan struct {
+	DurationDays int32 `json:"duration_days"`
+
+	// Features Display lines of the plan, in the language the plan was written in.
+	Features           []string           `json:"features"`
+	HasAnalytics       bool               `json:"has_analytics"`
+	HasTalentPool      bool               `json:"has_talent_pool"`
+	Id                 openapi_types.UUID `json:"id"`
+	IsFeaturedAllowed  bool               `json:"is_featured_allowed"`
+	IsSponsoredAllowed bool               `json:"is_sponsored_allowed"`
+	Name               string             `json:"name"`
+
+	// PostLimit Job posts included per period.
+	PostLimit int32 `json:"post_limit"`
+
+	// PriceIdr Price in whole rupiah.
+	PriceIdr int64  `json:"price_idr"`
+	Slug     string `json:"slug"`
+}
+
+// PlanListEnvelope defines model for PlanListEnvelope.
+type PlanListEnvelope struct {
+	Data    []Plan                  `json:"data"`
+	Message *string                 `json:"message,omitempty"`
+	Success PlanListEnvelopeSuccess `json:"success"`
+}
+
+// PlanListEnvelopeSuccess defines model for PlanListEnvelope.Success.
+type PlanListEnvelopeSuccess bool
+
+// PlanRef defines model for PlanRef.
+type PlanRef struct {
+	HasAnalytics       bool               `json:"has_analytics"`
+	HasTalentPool      bool               `json:"has_talent_pool"`
+	Id                 openapi_types.UUID `json:"id"`
+	IsFeaturedAllowed  bool               `json:"is_featured_allowed"`
+	IsSponsoredAllowed bool               `json:"is_sponsored_allowed"`
+	Name               string             `json:"name"`
+	Slug               string             `json:"slug"`
+}
+
+// PostCreditPricing The one-time price of one post credit (FR-519).
+type PostCreditPricing struct {
+	Currency     PostCreditPricingCurrency `json:"currency"`
+	MaxQuantity  int32                     `json:"max_quantity"`
+	MinQuantity  int32                     `json:"min_quantity"`
+	UnitPriceIdr int64                     `json:"unit_price_idr"`
+}
+
+// PostCreditPricingCurrency defines model for PostCreditPricing.Currency.
+type PostCreditPricingCurrency string
+
+// PostCreditPricingEnvelope defines model for PostCreditPricingEnvelope.
+type PostCreditPricingEnvelope struct {
+	// Data The one-time price of one post credit (FR-519).
+	Data    PostCreditPricing                `json:"data"`
+	Message *string                          `json:"message,omitempty"`
+	Success PostCreditPricingEnvelopeSuccess `json:"success"`
+}
+
+// PostCreditPricingEnvelopeSuccess defines model for PostCreditPricingEnvelope.Success.
+type PostCreditPricingEnvelopeSuccess bool
+
+// PostPurchase One purchase of post credits (FR-519–FR-521). Credits are usable only while `active`.
+type PostPurchase struct {
+	ActivatedAt    *time.Time         `json:"activated_at"`
+	CreatedAt      time.Time          `json:"created_at"`
+	Id             openapi_types.UUID `json:"id"`
+	PostsUsed      int32              `json:"posts_used"`
+	Quantity       int32              `json:"quantity"`
+	Remaining      int32              `json:"remaining"`
+	Status         PostPurchaseStatus `json:"status"`
+	TotalAmountIdr int64              `json:"total_amount_idr"`
+	UnitPriceIdr   int64              `json:"unit_price_idr"`
+}
+
+// PostPurchaseStatus defines model for PostPurchase.Status.
+type PostPurchaseStatus string
+
+// PostPurchaseCheckout A pending post-credit purchase and its invoice (FR-520).
+type PostPurchaseCheckout struct {
+	AmountIdr      int64              `json:"amount_idr"`
+	CheckoutUrl    string             `json:"checkout_url"`
+	InvoiceId      openapi_types.UUID `json:"invoice_id"`
+	InvoiceNumber  string             `json:"invoice_number"`
+	PostPurchaseId openapi_types.UUID `json:"post_purchase_id"`
+
+	// Status Invoice status of a new checkout; always `pending`.
+	Status CheckoutStatus `json:"status"`
+}
+
+// PostPurchaseCheckoutEnvelope defines model for PostPurchaseCheckoutEnvelope.
+type PostPurchaseCheckoutEnvelope struct {
+	// Data A pending post-credit purchase and its invoice (FR-520).
+	Data    PostPurchaseCheckout                `json:"data"`
+	Message *string                             `json:"message,omitempty"`
+	Success PostPurchaseCheckoutEnvelopeSuccess `json:"success"`
+}
+
+// PostPurchaseCheckoutEnvelopeSuccess defines model for PostPurchaseCheckoutEnvelope.Success.
+type PostPurchaseCheckoutEnvelopeSuccess bool
+
+// PostPurchaseListEnvelope defines model for PostPurchaseListEnvelope.
+type PostPurchaseListEnvelope struct {
+	Data    []PostPurchase `json:"data"`
+	Message *string        `json:"message,omitempty"`
+
+	// Meta Page meta (API.md §1.6) plus the credits still usable across every active purchase.
+	Meta    PostPurchaseListMeta            `json:"meta"`
+	Success PostPurchaseListEnvelopeSuccess `json:"success"`
+}
+
+// PostPurchaseListEnvelopeSuccess defines model for PostPurchaseListEnvelope.Success.
+type PostPurchaseListEnvelopeSuccess bool
+
+// PostPurchaseListMeta Page meta (API.md §1.6) plus the credits still usable across every active purchase.
+type PostPurchaseListMeta struct {
+	CreditsRemaining int64 `json:"credits_remaining"`
+	Page             int32 `json:"page"`
+	PerPage          int32 `json:"per_page"`
+	Total            int64 `json:"total"`
+	TotalPages       int32 `json:"total_pages"`
+}
+
+// PostPurchaseRequest defines model for PostPurchaseRequest.
+type PostPurchaseRequest struct {
+	Quantity int32 `json:"quantity"`
+}
+
+// SubscribeEnvelope defines model for SubscribeEnvelope.
+type SubscribeEnvelope struct {
+	// Data A pending subscription and its invoice (FR-502, FR-503).
+	Data    SubscribeResult          `json:"data"`
+	Message *string                  `json:"message,omitempty"`
+	Success SubscribeEnvelopeSuccess `json:"success"`
+}
+
+// SubscribeEnvelopeSuccess defines model for SubscribeEnvelope.Success.
+type SubscribeEnvelopeSuccess bool
+
+// SubscribeRequest defines model for SubscribeRequest.
+type SubscribeRequest struct {
+	PlanId openapi_types.UUID `json:"plan_id"`
+}
+
+// SubscribeResult A pending subscription and its invoice (FR-502, FR-503).
+type SubscribeResult struct {
+	AmountIdr int64 `json:"amount_idr"`
+
+	// CheckoutUrl Provider checkout page; the browser is redirected to it.
+	CheckoutUrl   string             `json:"checkout_url"`
+	InvoiceId     openapi_types.UUID `json:"invoice_id"`
+	InvoiceNumber string             `json:"invoice_number"`
+
+	// Status Invoice status of a new checkout; always `pending`.
+	Status         CheckoutStatus     `json:"status"`
+	SubscriptionId openapi_types.UUID `json:"subscription_id"`
+}
+
+// Subscription The organization's current subscription (FR-508, FR-518): the active subscription or trial, else the most recent ended one. `posts_used` counts committed posts and posts held by a publish in progress.
+type Subscription struct {
+	EndDate        *openapi_types.Date `json:"end_date"`
+	Id             openapi_types.UUID  `json:"id"`
+	Plan           PlanRef             `json:"plan"`
+	PostsLimit     int32               `json:"posts_limit"`
+	PostsRemaining int32               `json:"posts_remaining"`
+	PostsUsed      int32               `json:"posts_used"`
+	StartDate      *openapi_types.Date `json:"start_date"`
+
+	// Status `trial` is an active free trial (FR-512). `pending` waits for its payment and is never the current subscription.
+	Status SubscriptionStatus `json:"status"`
+}
+
+// SubscriptionEnvelope defines model for SubscriptionEnvelope.
+type SubscriptionEnvelope struct {
+	// Data The current subscription (see Subscription); null when the organization never had one.
+	Data    *NullableSubscription       `json:"data"`
+	Message *string                     `json:"message,omitempty"`
+	Meta    SubscriptionMeta            `json:"meta"`
+	Success SubscriptionEnvelopeSuccess `json:"success"`
+}
+
+// SubscriptionEnvelopeSuccess defines model for SubscriptionEnvelope.Success.
+type SubscriptionEnvelopeSuccess bool
+
+// SubscriptionMeta defines model for SubscriptionMeta.
+type SubscriptionMeta struct {
+	// TrialAvailable Whether the organization can still start its one free trial (FR-513).
+	TrialAvailable bool `json:"trial_available"`
+}
+
+// SubscriptionStatus `trial` is an active free trial (FR-512). `pending` waits for its payment and is never the current subscription.
+type SubscriptionStatus string
+
+// SuccessEnvelope Base of every 2xx JSON response. Endpoints compose it with `allOf` and add `data` and, for lists, `meta`.
+type SuccessEnvelope struct {
+	Message *string                `json:"message,omitempty"`
+	Success SuccessEnvelopeSuccess `json:"success"`
+}
+
+// SuccessEnvelopeSuccess defines model for SuccessEnvelope.Success.
+type SuccessEnvelopeSuccess bool
+
+// Transaction defines model for Transaction.
+type Transaction struct {
+	AmountIdr     int64                    `json:"amount_idr"`
+	Id            openapi_types.UUID       `json:"id"`
+	PaymentMethod TransactionPaymentMethod `json:"payment_method"`
+	ProcessedAt   *time.Time               `json:"processed_at"`
+	Status        TransactionStatus        `json:"status"`
+}
+
+// TransactionPaymentMethod defines model for Transaction.PaymentMethod.
+type TransactionPaymentMethod string
+
+// TransactionStatus defines model for Transaction.Status.
+type TransactionStatus string
+
+// TrialEnvelope defines model for TrialEnvelope.
+type TrialEnvelope struct {
+	// Data A started free trial (FR-512): 14 days and 3 posts with the features of the chosen plan.
+	Data    TrialResult          `json:"data"`
+	Message *string              `json:"message,omitempty"`
+	Success TrialEnvelopeSuccess `json:"success"`
+}
+
+// TrialEnvelopeSuccess defines model for TrialEnvelope.Success.
+type TrialEnvelopeSuccess bool
+
+// TrialRequest defines model for TrialRequest.
+type TrialRequest struct {
+	PlanId openapi_types.UUID `json:"plan_id"`
+}
+
+// TrialResult A started free trial (FR-512): 14 days and 3 posts with the features of the chosen plan.
+type TrialResult struct {
+	EndDate        openapi_types.Date `json:"end_date"`
+	PostsLimit     int32              `json:"posts_limit"`
+	PostsUsed      int32              `json:"posts_used"`
+	StartDate      openapi_types.Date `json:"start_date"`
+	SubscriptionId openapi_types.UUID `json:"subscription_id"`
+	TrialId        openapi_types.UUID `json:"trial_id"`
+}
+
+// ValidationError One field-level validation failure.
+type ValidationError struct {
+	// Code Machine-readable reason, for example `required` or `too_long`.
+	Code string `json:"code"`
+
+	// Field Field path in the request, for example `email` or `educations[0].start_date`.
+	Field string `json:"field"`
+
+	// Message Human-readable message.
+	Message string `json:"message"`
+}
+
+// XenditWebhook defines model for XenditWebhook.
+type XenditWebhook struct {
+	BusinessId *string   `json:"business_id,omitempty"`
+	Created    time.Time `json:"created"`
+
+	// Data The provider-native `data` of a Payments API v3 webhook (API.md §8.8). Other provider fields are allowed and ignored.
+	Data                 XenditWebhookData      `json:"data"`
+	Event                XenditWebhookEvent     `json:"event"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// XenditWebhookEvent defines model for XenditWebhook.Event.
+type XenditWebhookEvent string
+
+// XenditWebhookData The provider-native `data` of a Payments API v3 webhook (API.md §8.8). Other provider fields are allowed and ignored.
+type XenditWebhookData struct {
+	ChannelCode          *string                 `json:"channel_code,omitempty"`
+	Currency             string                  `json:"currency"`
+	FailureCode          *string                 `json:"failure_code,omitempty"`
+	PaymentId            *string                 `json:"payment_id,omitempty"`
+	PaymentRequestId     string                  `json:"payment_request_id"`
+	ReferenceId          string                  `json:"reference_id"`
+	RequestAmount        float64                 `json:"request_amount"`
+	Status               XenditWebhookDataStatus `json:"status"`
+	AdditionalProperties map[string]interface{}  `json:"-"`
+}
+
+// XenditWebhookDataStatus defines model for XenditWebhookData.Status.
+type XenditWebhookDataStatus string
+
+// IdempotencyKey defines model for IdempotencyKey.
+type IdempotencyKey = string
+
+// InvoiceId defines model for InvoiceId.
+type InvoiceId = openapi_types.UUID
+
+// Page defines model for Page.
+type Page = int32
+
+// PerPage defines model for PerPage.
+type PerPage = int32
+
+// BadGateway Body of every non-2xx response.
+type BadGateway = ErrorEnvelope
+
+// BadRequest Body of every non-2xx response.
+type BadRequest = ErrorEnvelope
+
+// Conflict Body of every non-2xx response.
+type Conflict = ErrorEnvelope
+
+// Forbidden Body of every non-2xx response.
+type Forbidden = ErrorEnvelope
+
+// NotFound Body of every non-2xx response.
+type NotFound = ErrorEnvelope
+
+// TooManyRequests Body of every non-2xx response.
+type TooManyRequests = ErrorEnvelope
+
+// Unauthorized Body of every non-2xx response.
+type Unauthorized = ErrorEnvelope
+
+// UnprocessableEntity Body of every non-2xx response.
+type UnprocessableEntity = ErrorEnvelope
+
+// ListInvoicesParams defines parameters for ListInvoices.
+type ListInvoicesParams struct {
+	Page    *Page    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// ListPostPurchasesParams defines parameters for ListPostPurchases.
+type ListPostPurchasesParams struct {
+	Page    *Page    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// PurchasePostCreditsParams defines parameters for PurchasePostCredits.
+type PurchasePostCreditsParams struct {
+	// IdempotencyKey Client-generated key that makes a mutation safe to retry (API.md §1.5, error `IDEMPOTENCY_KEY_REUSED`).
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// SubscribeParams defines parameters for Subscribe.
+type SubscribeParams struct {
+	// IdempotencyKey Client-generated key that makes a mutation safe to retry (API.md §1.5, error `IDEMPOTENCY_KEY_REUSED`).
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReceiveXenditWebhookParams defines parameters for ReceiveXenditWebhook.
+type ReceiveXenditWebhookParams struct {
+	XCallbackToken string `json:"x-callback-token"`
+	WebhookId      string `json:"webhook-id"`
+}
+
+// PurchasePostCreditsJSONRequestBody defines body for PurchasePostCredits for application/json ContentType.
+type PurchasePostCreditsJSONRequestBody = PostPurchaseRequest
+
+// SubscribeJSONRequestBody defines body for Subscribe for application/json ContentType.
+type SubscribeJSONRequestBody = SubscribeRequest
+
+// StartTrialJSONRequestBody defines body for StartTrial for application/json ContentType.
+type StartTrialJSONRequestBody = TrialRequest
+
+// ReceiveXenditWebhookJSONRequestBody defines body for ReceiveXenditWebhook for application/json ContentType.
+type ReceiveXenditWebhookJSONRequestBody = XenditWebhook
+
+// Getter for additional properties for XenditWebhook. Returns the specified
+// element and whether it was found
+func (a XenditWebhook) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for XenditWebhook
+func (a *XenditWebhook) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for XenditWebhook to handle AdditionalProperties
+func (a *XenditWebhook) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["business_id"]; found {
+		err = json.Unmarshal(raw, &a.BusinessId)
+		if err != nil {
+			return fmt.Errorf("error reading 'business_id': %w", err)
+		}
+		delete(object, "business_id")
+	}
+
+	if raw, found := object["created"]; found {
+		err = json.Unmarshal(raw, &a.Created)
+		if err != nil {
+			return fmt.Errorf("error reading 'created': %w", err)
+		}
+		delete(object, "created")
+	}
+
+	if raw, found := object["data"]; found {
+		err = json.Unmarshal(raw, &a.Data)
+		if err != nil {
+			return fmt.Errorf("error reading 'data': %w", err)
+		}
+		delete(object, "data")
+	}
+
+	if raw, found := object["event"]; found {
+		err = json.Unmarshal(raw, &a.Event)
+		if err != nil {
+			return fmt.Errorf("error reading 'event': %w", err)
+		}
+		delete(object, "event")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for XenditWebhook to handle AdditionalProperties
+func (a XenditWebhook) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.BusinessId != nil {
+		object["business_id"], err = json.Marshal(a.BusinessId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'business_id': %w", err)
+		}
+	}
+
+	object["created"], err = json.Marshal(a.Created)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'created': %w", err)
+	}
+
+	object["data"], err = json.Marshal(a.Data)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'data': %w", err)
+	}
+
+	object["event"], err = json.Marshal(a.Event)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'event': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for XenditWebhookData. Returns the specified
+// element and whether it was found
+func (a XenditWebhookData) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for XenditWebhookData
+func (a *XenditWebhookData) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for XenditWebhookData to handle AdditionalProperties
+func (a *XenditWebhookData) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["channel_code"]; found {
+		err = json.Unmarshal(raw, &a.ChannelCode)
+		if err != nil {
+			return fmt.Errorf("error reading 'channel_code': %w", err)
+		}
+		delete(object, "channel_code")
+	}
+
+	if raw, found := object["currency"]; found {
+		err = json.Unmarshal(raw, &a.Currency)
+		if err != nil {
+			return fmt.Errorf("error reading 'currency': %w", err)
+		}
+		delete(object, "currency")
+	}
+
+	if raw, found := object["failure_code"]; found {
+		err = json.Unmarshal(raw, &a.FailureCode)
+		if err != nil {
+			return fmt.Errorf("error reading 'failure_code': %w", err)
+		}
+		delete(object, "failure_code")
+	}
+
+	if raw, found := object["payment_id"]; found {
+		err = json.Unmarshal(raw, &a.PaymentId)
+		if err != nil {
+			return fmt.Errorf("error reading 'payment_id': %w", err)
+		}
+		delete(object, "payment_id")
+	}
+
+	if raw, found := object["payment_request_id"]; found {
+		err = json.Unmarshal(raw, &a.PaymentRequestId)
+		if err != nil {
+			return fmt.Errorf("error reading 'payment_request_id': %w", err)
+		}
+		delete(object, "payment_request_id")
+	}
+
+	if raw, found := object["reference_id"]; found {
+		err = json.Unmarshal(raw, &a.ReferenceId)
+		if err != nil {
+			return fmt.Errorf("error reading 'reference_id': %w", err)
+		}
+		delete(object, "reference_id")
+	}
+
+	if raw, found := object["request_amount"]; found {
+		err = json.Unmarshal(raw, &a.RequestAmount)
+		if err != nil {
+			return fmt.Errorf("error reading 'request_amount': %w", err)
+		}
+		delete(object, "request_amount")
+	}
+
+	if raw, found := object["status"]; found {
+		err = json.Unmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for XenditWebhookData to handle AdditionalProperties
+func (a XenditWebhookData) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.ChannelCode != nil {
+		object["channel_code"], err = json.Marshal(a.ChannelCode)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'channel_code': %w", err)
+		}
+	}
+
+	object["currency"], err = json.Marshal(a.Currency)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'currency': %w", err)
+	}
+
+	if a.FailureCode != nil {
+		object["failure_code"], err = json.Marshal(a.FailureCode)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'failure_code': %w", err)
+		}
+	}
+
+	if a.PaymentId != nil {
+		object["payment_id"], err = json.Marshal(a.PaymentId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'payment_id': %w", err)
+		}
+	}
+
+	object["payment_request_id"], err = json.Marshal(a.PaymentRequestId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'payment_request_id': %w", err)
+	}
+
+	object["reference_id"], err = json.Marshal(a.ReferenceId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'reference_id': %w", err)
+	}
+
+	object["request_amount"], err = json.Marshal(a.RequestAmount)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'request_amount': %w", err)
+	}
+
+	object["status"], err = json.Marshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListInvoices List my organization's invoices
+	// (GET /payment/invoices)
+	ListInvoices(w http.ResponseWriter, r *http.Request, params ListInvoicesParams)
+	// GetInvoice Get one invoice
+	// (GET /payment/invoices/{invoice_id})
+	GetInvoice(w http.ResponseWriter, r *http.Request, invoiceId InvoiceId)
+	// ListPlans List plans
+	// (GET /payment/plans)
+	ListPlans(w http.ResponseWriter, r *http.Request)
+	// GetPostCreditPricing Get the post-credit price
+	// (GET /payment/post-credits/pricing)
+	GetPostCreditPricing(w http.ResponseWriter, r *http.Request)
+	// ListPostPurchases List my organization's post-credit purchases
+	// (GET /payment/post-purchases)
+	ListPostPurchases(w http.ResponseWriter, r *http.Request, params ListPostPurchasesParams)
+	// PurchasePostCredits Buy post credits
+	// (POST /payment/post-purchases)
+	PurchasePostCredits(w http.ResponseWriter, r *http.Request, params PurchasePostCreditsParams)
+	// Subscribe Subscribe to a plan
+	// (POST /payment/subscribe)
+	Subscribe(w http.ResponseWriter, r *http.Request, params SubscribeParams)
+	// GetSubscription Get my organization's current subscription
+	// (GET /payment/subscription)
+	GetSubscription(w http.ResponseWriter, r *http.Request)
+	// CancelSubscription Cancel the current subscription
+	// (POST /payment/subscription/cancel)
+	CancelSubscription(w http.ResponseWriter, r *http.Request)
+	// StartTrial Start the free trial
+	// (POST /payment/trial)
+	StartTrial(w http.ResponseWriter, r *http.Request)
+	// ReceiveXenditWebhook Receive a Xendit webhook
+	// (POST /webhooks/xendit)
+	ReceiveXenditWebhook(w http.ResponseWriter, r *http.Request, params ReceiveXenditWebhookParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ListInvoices List my organization's invoices
+// (GET /payment/invoices)
+func (_ Unimplemented) ListInvoices(w http.ResponseWriter, r *http.Request, params ListInvoicesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetInvoice Get one invoice
+// (GET /payment/invoices/{invoice_id})
+func (_ Unimplemented) GetInvoice(w http.ResponseWriter, r *http.Request, invoiceId InvoiceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPlans List plans
+// (GET /payment/plans)
+func (_ Unimplemented) ListPlans(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPostCreditPricing Get the post-credit price
+// (GET /payment/post-credits/pricing)
+func (_ Unimplemented) GetPostCreditPricing(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPostPurchases List my organization's post-credit purchases
+// (GET /payment/post-purchases)
+func (_ Unimplemented) ListPostPurchases(w http.ResponseWriter, r *http.Request, params ListPostPurchasesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PurchasePostCredits Buy post credits
+// (POST /payment/post-purchases)
+func (_ Unimplemented) PurchasePostCredits(w http.ResponseWriter, r *http.Request, params PurchasePostCreditsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Subscribe Subscribe to a plan
+// (POST /payment/subscribe)
+func (_ Unimplemented) Subscribe(w http.ResponseWriter, r *http.Request, params SubscribeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSubscription Get my organization's current subscription
+// (GET /payment/subscription)
+func (_ Unimplemented) GetSubscription(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelSubscription Cancel the current subscription
+// (POST /payment/subscription/cancel)
+func (_ Unimplemented) CancelSubscription(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartTrial Start the free trial
+// (POST /payment/trial)
+func (_ Unimplemented) StartTrial(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReceiveXenditWebhook Receive a Xendit webhook
+// (POST /webhooks/xendit)
+func (_ Unimplemented) ReceiveXenditWebhook(w http.ResponseWriter, r *http.Request, params ReceiveXenditWebhookParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
@@ -34,6 +1367,352 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListInvoices operation middleware
+func (siw *ServerInterfaceWrapper) ListInvoices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInvoicesParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInvoices(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInvoice operation middleware
+func (siw *ServerInterfaceWrapper) GetInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "invoice_id" -------------
+	var invoiceId InvoiceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invoice_id", chi.URLParam(r, "invoice_id"), &invoiceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invoice_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInvoice(w, r, invoiceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPlans operation middleware
+func (siw *ServerInterfaceWrapper) ListPlans(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPlans(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPostCreditPricing operation middleware
+func (siw *ServerInterfaceWrapper) GetPostCreditPricing(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPostCreditPricing(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPostPurchases operation middleware
+func (siw *ServerInterfaceWrapper) ListPostPurchases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPostPurchasesParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPostPurchases(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PurchasePostCredits operation middleware
+func (siw *ServerInterfaceWrapper) PurchasePostCredits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PurchasePostCreditsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PurchasePostCredits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Subscribe operation middleware
+func (siw *ServerInterfaceWrapper) Subscribe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SubscribeParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Subscribe(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSubscription operation middleware
+func (siw *ServerInterfaceWrapper) GetSubscription(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSubscription(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelSubscription operation middleware
+func (siw *ServerInterfaceWrapper) CancelSubscription(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelSubscription(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartTrial operation middleware
+func (siw *ServerInterfaceWrapper) StartTrial(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartTrial(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReceiveXenditWebhook operation middleware
+func (siw *ServerInterfaceWrapper) ReceiveXenditWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReceiveXenditWebhookParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "x-callback-token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("x-callback-token")]; found {
+		var XCallbackToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "x-callback-token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "x-callback-token", valueList[0], &XCallbackToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "x-callback-token", Err: err})
+			return
+		}
+
+		params.XCallbackToken = XCallbackToken
+
+	} else {
+		err := fmt.Errorf("Header parameter x-callback-token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "x-callback-token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "webhook-id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("webhook-id")]; found {
+		var WebhookId string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "webhook-id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "webhook-id", valueList[0], &WebhookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhook-id", Err: err})
+			return
+		}
+
+		params.WebhookId = WebhookId
+
+	} else {
+		err := fmt.Errorf("Header parameter webhook-id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "webhook-id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReceiveXenditWebhook(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 type UnescapedCookieParamError struct {
 	ParamName string
@@ -142,12 +1821,1066 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		}
 	}
+	wrapper := ServerInterfaceWrapper{
+		Handler:            si,
+		HandlerMiddlewares: options.Middlewares,
+		ErrorHandlerFunc:   options.ErrorHandlerFunc,
+	}
+
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payment/plans", wrapper.ListPlans)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payment/subscription", wrapper.GetSubscription)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payment/subscribe", wrapper.Subscribe)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payment/trial", wrapper.StartTrial)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payment/subscription/cancel", wrapper.CancelSubscription)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payment/invoices", wrapper.ListInvoices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payment/invoices/{invoice_id}", wrapper.GetInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payment/post-credits/pricing", wrapper.GetPostCreditPricing)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payment/post-purchases", wrapper.ListPostPurchases)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payment/post-purchases", wrapper.PurchasePostCredits)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/webhooks/xendit", wrapper.ReceiveXenditWebhook)
+	})
 
 	return r
 }
 
+type BadGatewayJSONResponse ErrorEnvelope
+
+type BadRequestJSONResponse ErrorEnvelope
+
+type ConflictJSONResponse ErrorEnvelope
+
+type ForbiddenJSONResponse ErrorEnvelope
+
+type NotFoundJSONResponse ErrorEnvelope
+
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter int32
+}
+type TooManyRequestsJSONResponse struct {
+	Body ErrorEnvelope
+
+	Headers TooManyRequestsResponseHeaders
+}
+
+type UnauthorizedJSONResponse ErrorEnvelope
+
+type UnprocessableEntityJSONResponse ErrorEnvelope
+
+type ListInvoicesRequestObject struct {
+	Params ListInvoicesParams
+}
+
+type ListInvoicesResponseObject interface {
+	VisitListInvoicesResponse(w http.ResponseWriter) error
+}
+
+type ListInvoices200JSONResponse InvoiceListEnvelope
+
+func (response ListInvoices200JSONResponse) VisitListInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoices400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListInvoices400JSONResponse) VisitListInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoices401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListInvoices401JSONResponse) VisitListInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoices403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListInvoices403JSONResponse) VisitListInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoices404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListInvoices404JSONResponse) VisitListInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoices422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ListInvoices422JSONResponse) VisitListInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceRequestObject struct {
+	InvoiceId InvoiceId `json:"invoice_id"`
+}
+
+type GetInvoiceResponseObject interface {
+	VisitGetInvoiceResponse(w http.ResponseWriter) error
+}
+
+type GetInvoice200JSONResponse InvoiceEnvelope
+
+func (response GetInvoice200JSONResponse) VisitGetInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoice401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetInvoice401JSONResponse) VisitGetInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoice403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetInvoice403JSONResponse) VisitGetInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoice404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetInvoice404JSONResponse) VisitGetInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoice422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response GetInvoice422JSONResponse) VisitGetInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPlansRequestObject struct {
+}
+
+type ListPlansResponseObject interface {
+	VisitListPlansResponse(w http.ResponseWriter) error
+}
+
+type ListPlans200JSONResponse PlanListEnvelope
+
+func (response ListPlans200JSONResponse) VisitListPlansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPostCreditPricingRequestObject struct {
+}
+
+type GetPostCreditPricingResponseObject interface {
+	VisitGetPostCreditPricingResponse(w http.ResponseWriter) error
+}
+
+type GetPostCreditPricing200JSONResponse PostCreditPricingEnvelope
+
+func (response GetPostCreditPricing200JSONResponse) VisitGetPostCreditPricingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPostPurchasesRequestObject struct {
+	Params ListPostPurchasesParams
+}
+
+type ListPostPurchasesResponseObject interface {
+	VisitListPostPurchasesResponse(w http.ResponseWriter) error
+}
+
+type ListPostPurchases200JSONResponse PostPurchaseListEnvelope
+
+func (response ListPostPurchases200JSONResponse) VisitListPostPurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPostPurchases400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListPostPurchases400JSONResponse) VisitListPostPurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPostPurchases401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListPostPurchases401JSONResponse) VisitListPostPurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPostPurchases403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListPostPurchases403JSONResponse) VisitListPostPurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPostPurchases404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListPostPurchases404JSONResponse) VisitListPostPurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPostPurchases422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ListPostPurchases422JSONResponse) VisitListPostPurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurchasePostCreditsRequestObject struct {
+	Params PurchasePostCreditsParams
+	Body   *PurchasePostCreditsJSONRequestBody
+}
+
+type PurchasePostCreditsResponseObject interface {
+	VisitPurchasePostCreditsResponse(w http.ResponseWriter) error
+}
+
+type PurchasePostCredits201JSONResponse PostPurchaseCheckoutEnvelope
+
+func (response PurchasePostCredits201JSONResponse) VisitPurchasePostCreditsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurchasePostCredits400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PurchasePostCredits400JSONResponse) VisitPurchasePostCreditsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurchasePostCredits401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PurchasePostCredits401JSONResponse) VisitPurchasePostCreditsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurchasePostCredits403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PurchasePostCredits403JSONResponse) VisitPurchasePostCreditsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurchasePostCredits404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PurchasePostCredits404JSONResponse) VisitPurchasePostCreditsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurchasePostCredits409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PurchasePostCredits409JSONResponse) VisitPurchasePostCreditsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurchasePostCredits422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response PurchasePostCredits422JSONResponse) VisitPurchasePostCreditsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurchasePostCredits429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response PurchasePostCredits429JSONResponse) VisitPurchasePostCreditsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurchasePostCredits502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response PurchasePostCredits502JSONResponse) VisitPurchasePostCreditsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubscribeRequestObject struct {
+	Params SubscribeParams
+	Body   *SubscribeJSONRequestBody
+}
+
+type SubscribeResponseObject interface {
+	VisitSubscribeResponse(w http.ResponseWriter) error
+}
+
+type Subscribe201JSONResponse SubscribeEnvelope
+
+func (response Subscribe201JSONResponse) VisitSubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Subscribe400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response Subscribe400JSONResponse) VisitSubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Subscribe401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response Subscribe401JSONResponse) VisitSubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Subscribe403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response Subscribe403JSONResponse) VisitSubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Subscribe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response Subscribe404JSONResponse) VisitSubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Subscribe409JSONResponse struct{ ConflictJSONResponse }
+
+func (response Subscribe409JSONResponse) VisitSubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Subscribe422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response Subscribe422JSONResponse) VisitSubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Subscribe429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response Subscribe429JSONResponse) VisitSubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Subscribe502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response Subscribe502JSONResponse) VisitSubscribeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubscriptionRequestObject struct {
+}
+
+type GetSubscriptionResponseObject interface {
+	VisitGetSubscriptionResponse(w http.ResponseWriter) error
+}
+
+type GetSubscription200JSONResponse SubscriptionEnvelope
+
+func (response GetSubscription200JSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubscription401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetSubscription401JSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubscription403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetSubscription403JSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubscription404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetSubscription404JSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelSubscriptionRequestObject struct {
+}
+
+type CancelSubscriptionResponseObject interface {
+	VisitCancelSubscriptionResponse(w http.ResponseWriter) error
+}
+
+type CancelSubscription200JSONResponse CurrentSubscriptionEnvelope
+
+func (response CancelSubscription200JSONResponse) VisitCancelSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelSubscription401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CancelSubscription401JSONResponse) VisitCancelSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelSubscription403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CancelSubscription403JSONResponse) VisitCancelSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelSubscription404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CancelSubscription404JSONResponse) VisitCancelSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelSubscription409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CancelSubscription409JSONResponse) VisitCancelSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelSubscription429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CancelSubscription429JSONResponse) VisitCancelSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTrialRequestObject struct {
+	Body *StartTrialJSONRequestBody
+}
+
+type StartTrialResponseObject interface {
+	VisitStartTrialResponse(w http.ResponseWriter) error
+}
+
+type StartTrial201JSONResponse TrialEnvelope
+
+func (response StartTrial201JSONResponse) VisitStartTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTrial400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartTrial400JSONResponse) VisitStartTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTrial401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartTrial401JSONResponse) VisitStartTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTrial403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response StartTrial403JSONResponse) VisitStartTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTrial404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartTrial404JSONResponse) VisitStartTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTrial409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartTrial409JSONResponse) VisitStartTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTrial422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response StartTrial422JSONResponse) VisitStartTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTrial429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response StartTrial429JSONResponse) VisitStartTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveXenditWebhookRequestObject struct {
+	Params ReceiveXenditWebhookParams
+	Body   *ReceiveXenditWebhookJSONRequestBody
+}
+
+type ReceiveXenditWebhookResponseObject interface {
+	VisitReceiveXenditWebhookResponse(w http.ResponseWriter) error
+}
+
+type ReceiveXenditWebhook200JSONResponse MessageEnvelope
+
+func (response ReceiveXenditWebhook200JSONResponse) VisitReceiveXenditWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveXenditWebhook400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReceiveXenditWebhook400JSONResponse) VisitReceiveXenditWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveXenditWebhook401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReceiveXenditWebhook401JSONResponse) VisitReceiveXenditWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveXenditWebhook404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ReceiveXenditWebhook404JSONResponse) VisitReceiveXenditWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveXenditWebhook409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ReceiveXenditWebhook409JSONResponse) VisitReceiveXenditWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReceiveXenditWebhook422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ReceiveXenditWebhook422JSONResponse) VisitReceiveXenditWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListInvoices List my organization's invoices
+	// (GET /payment/invoices)
+	ListInvoices(ctx context.Context, request ListInvoicesRequestObject) (ListInvoicesResponseObject, error)
+	// GetInvoice Get one invoice
+	// (GET /payment/invoices/{invoice_id})
+	GetInvoice(ctx context.Context, request GetInvoiceRequestObject) (GetInvoiceResponseObject, error)
+	// ListPlans List plans
+	// (GET /payment/plans)
+	ListPlans(ctx context.Context, request ListPlansRequestObject) (ListPlansResponseObject, error)
+	// GetPostCreditPricing Get the post-credit price
+	// (GET /payment/post-credits/pricing)
+	GetPostCreditPricing(ctx context.Context, request GetPostCreditPricingRequestObject) (GetPostCreditPricingResponseObject, error)
+	// ListPostPurchases List my organization's post-credit purchases
+	// (GET /payment/post-purchases)
+	ListPostPurchases(ctx context.Context, request ListPostPurchasesRequestObject) (ListPostPurchasesResponseObject, error)
+	// PurchasePostCredits Buy post credits
+	// (POST /payment/post-purchases)
+	PurchasePostCredits(ctx context.Context, request PurchasePostCreditsRequestObject) (PurchasePostCreditsResponseObject, error)
+	// Subscribe Subscribe to a plan
+	// (POST /payment/subscribe)
+	Subscribe(ctx context.Context, request SubscribeRequestObject) (SubscribeResponseObject, error)
+	// GetSubscription Get my organization's current subscription
+	// (GET /payment/subscription)
+	GetSubscription(ctx context.Context, request GetSubscriptionRequestObject) (GetSubscriptionResponseObject, error)
+	// CancelSubscription Cancel the current subscription
+	// (POST /payment/subscription/cancel)
+	CancelSubscription(ctx context.Context, request CancelSubscriptionRequestObject) (CancelSubscriptionResponseObject, error)
+	// StartTrial Start the free trial
+	// (POST /payment/trial)
+	StartTrial(ctx context.Context, request StartTrialRequestObject) (StartTrialResponseObject, error)
+	// ReceiveXenditWebhook Receive a Xendit webhook
+	// (POST /webhooks/xendit)
+	ReceiveXenditWebhook(ctx context.Context, request ReceiveXenditWebhookRequestObject) (ReceiveXenditWebhookResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -189,17 +2922,403 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// ListInvoices operation middleware
+func (sh *strictHandler) ListInvoices(w http.ResponseWriter, r *http.Request, params ListInvoicesParams) {
+	var request ListInvoicesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListInvoices(ctx, request.(ListInvoicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListInvoices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListInvoicesResponseObject); ok {
+		if err := validResponse.VisitListInvoicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInvoice operation middleware
+func (sh *strictHandler) GetInvoice(w http.ResponseWriter, r *http.Request, invoiceId InvoiceId) {
+	var request GetInvoiceRequestObject
+
+	request.InvoiceId = invoiceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetInvoice(ctx, request.(GetInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInvoiceResponseObject); ok {
+		if err := validResponse.VisitGetInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPlans operation middleware
+func (sh *strictHandler) ListPlans(w http.ResponseWriter, r *http.Request) {
+	var request ListPlansRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListPlans(ctx, request.(ListPlansRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPlans")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPlansResponseObject); ok {
+		if err := validResponse.VisitListPlansResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPostCreditPricing operation middleware
+func (sh *strictHandler) GetPostCreditPricing(w http.ResponseWriter, r *http.Request) {
+	var request GetPostCreditPricingRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPostCreditPricing(ctx, request.(GetPostCreditPricingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPostCreditPricing")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPostCreditPricingResponseObject); ok {
+		if err := validResponse.VisitGetPostCreditPricingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPostPurchases operation middleware
+func (sh *strictHandler) ListPostPurchases(w http.ResponseWriter, r *http.Request, params ListPostPurchasesParams) {
+	var request ListPostPurchasesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListPostPurchases(ctx, request.(ListPostPurchasesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPostPurchases")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPostPurchasesResponseObject); ok {
+		if err := validResponse.VisitListPostPurchasesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PurchasePostCredits operation middleware
+func (sh *strictHandler) PurchasePostCredits(w http.ResponseWriter, r *http.Request, params PurchasePostCreditsParams) {
+	var request PurchasePostCreditsRequestObject
+
+	request.Params = params
+
+	var body PurchasePostCreditsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PurchasePostCredits(ctx, request.(PurchasePostCreditsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PurchasePostCredits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PurchasePostCreditsResponseObject); ok {
+		if err := validResponse.VisitPurchasePostCreditsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Subscribe operation middleware
+func (sh *strictHandler) Subscribe(w http.ResponseWriter, r *http.Request, params SubscribeParams) {
+	var request SubscribeRequestObject
+
+	request.Params = params
+
+	var body SubscribeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Subscribe(ctx, request.(SubscribeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Subscribe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubscribeResponseObject); ok {
+		if err := validResponse.VisitSubscribeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSubscription operation middleware
+func (sh *strictHandler) GetSubscription(w http.ResponseWriter, r *http.Request) {
+	var request GetSubscriptionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSubscription(ctx, request.(GetSubscriptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSubscription")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSubscriptionResponseObject); ok {
+		if err := validResponse.VisitGetSubscriptionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelSubscription operation middleware
+func (sh *strictHandler) CancelSubscription(w http.ResponseWriter, r *http.Request) {
+	var request CancelSubscriptionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CancelSubscription(ctx, request.(CancelSubscriptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelSubscription")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelSubscriptionResponseObject); ok {
+		if err := validResponse.VisitCancelSubscriptionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartTrial operation middleware
+func (sh *strictHandler) StartTrial(w http.ResponseWriter, r *http.Request) {
+	var request StartTrialRequestObject
+
+	var body StartTrialJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartTrial(ctx, request.(StartTrialRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartTrial")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartTrialResponseObject); ok {
+		if err := validResponse.VisitStartTrialResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReceiveXenditWebhook operation middleware
+func (sh *strictHandler) ReceiveXenditWebhook(w http.ResponseWriter, r *http.Request, params ReceiveXenditWebhookParams) {
+	var request ReceiveXenditWebhookRequestObject
+
+	request.Params = params
+
+	var body ReceiveXenditWebhookJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReceiveXenditWebhook(ctx, request.(ReceiveXenditWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReceiveXenditWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReceiveXenditWebhookResponseObject); ok {
+		if err := validResponse.VisitReceiveXenditWebhookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"XJFBaxsxEIX/yjBndROntAfdXJqAS1tMbOgh+DDWznaH7EpCmt2yBP33ok1wGx/1ZjTve7wXdGGMwbPX",
-	"jPYFM7spiS4H1/PIq3RmSpy2k/b/Xg8hjaRo8duvIxpsObskUSV4tPh4uPv0Gcg5zhk0PLMHyXniFs4L",
-	"aM9Qb0HmNItjIN/CzEk64RaG4GgYlrrI5C5LDRrMKxHaNwI0qEus7141YinFoPguVMYrnPvDEbb7HYRu",
-	"dX/Y/fz64x72tIzs9WIBXygzRNIebijKzbyBM/fi2/XTMRF38gy/SfkPLRVoEMc+czWUlr3WBAktfn/V",
-	"H7n7sE8hJmGltKBBTyv//2IxqKJDla+wtvsdGpw55dcUm+a2ua37IbKnKGjxY7Np7tBgZa5NFXOpD+3T",
-	"++KeTuVUx6leXKdTGtDiW1Qsp/J3AA==",
+	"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",
+	"/x0A",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

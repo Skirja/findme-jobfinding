@@ -317,14 +317,14 @@ Delivered note (2026-11-10): owner delegated the open decisions to the agent ("d
 - **Data:** `payment.plans`, `subscriptions`, `post_purchases`, `invoices`, `transactions`, `free_trials`, `idempotency_records`, `entitlement_reservations`, `entitlement_reservation_requests`, `webhook_receipts`, `outbox_events`
 
 Tasks
-- [ ] Contract:
+- [x] Contract:
   - list plans (public), current subscription, subscribe and start free trial;
   - list invoices and invoice detail, cancel subscription;
   - pay-per-post pricing, purchase credits, list purchases;
   - the Xendit webhook `POST /webhooks/xendit`.
-- [ ] Proto: `ReserveJobPublishEntitlement`, `CommitJobPublishEntitlement`, `ReleaseJobPublishEntitlement` and `GetOrganizationEntitlements` (Job → Payment). Campus organizations get the campus partnership plan automatically (FR-517). Admin RPCs are implemented in S18.
-- [ ] Xendit adapter (Payments API v3, `api-version: 2024-11-11`) and a stub adapter.
-- [ ] Tests, required:
+- [x] Proto: `ReserveJobPublishEntitlement`, `CommitJobPublishEntitlement`, `ReleaseJobPublishEntitlement` and `GetOrganizationEntitlements` (Job → Payment). Campus organizations get the campus partnership plan automatically (FR-517). Admin RPCs are implemented in S18.
+- [x] Xendit adapter (Payments API v3, `api-version: 2024-11-11`) and a stub adapter.
+- [x] Tests, required:
   - idempotent subscribe with the same key returns the same result;
   - an ambiguous timeout leads to `reconciling` with no retry;
   - webhook token mismatch returns `401`;
@@ -337,9 +337,9 @@ Tasks
   - entitlement: subscription quota is consumed before credits, generation-checked commit/release, a stale generation is rejected, an orphaned reservation expires;
   - premium features are disabled after expiry (FR-514);
   - the campus plan (FR-517).
-- [ ] Schedulers: reservation expiry; the daily `findme.subscription.expiring.v1` (7 days before) and `findme.subscription.expired.v1` (Job consumes it to unfeature listings).
-- [ ] Web: the pricing page plan cards (client-loaded), the checkout redirect, the payment result page (polls the invoice status), the billing dashboard (plan, usage `posts_used/posts_limit`, invoices, credits) and cancellation.
-- [ ] Playwright with the stub provider: subscribe → webhook simulated → active subscription shown.
+- [x] Schedulers: reservation expiry; the daily `findme.subscription.expiring.v1` (7 days before) and `findme.subscription.expired.v1` (Job consumes it to unfeature listings).
+- [x] Web: the pricing page plan cards (client-loaded), the checkout redirect, the payment result page (polls the invoice status), the billing dashboard (plan, usage `posts_used/posts_limit`, invoices, credits) and cancellation.
+- [x] Playwright with the stub provider: subscribe → webhook simulated → active subscription shown.
 
 ---
 

@@ -13,3 +13,9 @@ openapi/auth/oauth.yaml:
 openapi/auth/jwks.yaml:
   operation-4xx-response:
     - '#/paths/jwks/get/responses'
+# The public plan list and post-credit price take no input and have no error
+# response (API.md §8.1, §8.7).
+openapi/payment/billing.yaml:
+  operation-4xx-response:
+    - '#/paths/plans/get/responses'
+    - '#/paths/postCreditPricing/get/responses'

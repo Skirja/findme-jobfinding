@@ -20,7 +20,31 @@ import (
 // INVALID_REQUEST; a schema violation is 422 VALIDATION_FAILED with
 // field-level errors. Requests that match no operation pass through, so the
 // router answers 404/405. Authentication is checked by authjwt, not here.
+//
+// An operation marked `x-defer-validation: true` passes through unvalidated:
+// its service authenticates the request first (for example a webhook that
+// must compare a token before its body is parsed) and then validates it with
+// DeferredValidator.
 func OpenAPIValidator(spec *openapi3.T) (func(http.Handler) http.Handler, error) {
+	return newValidator(spec, false)
+}
+
+// DeferredValidator validates only the operations marked
+// `x-defer-validation: true`, with the same answers as OpenAPIValidator;
+// every other request passes through.
+func DeferredValidator(spec *openapi3.T) (func(http.Handler) http.Handler, error) {
+	return newValidator(spec, true)
+}
+
+// deferredExtension marks an operation validated after authentication.
+const deferredExtension = "x-defer-validation"
+
+func deferred(op *openapi3.Operation) bool {
+	v, ok := op.Extensions[deferredExtension].(bool)
+	return ok && v
+}
+
+func newValidator(spec *openapi3.T, onlyDeferred bool) (func(http.Handler) http.Handler, error) {
 	defineFormats.Do(func() {
 		// kin-openapi checks only date and date-time by default; a wrong
 		// email or UUID must be a 422 field error too, not a 400 from the
@@ -47,6 +71,10 @@ func OpenAPIValidator(spec *openapi3.T) (func(http.Handler) http.Handler, error)
 					return
 				}
 				WriteError(w, http.StatusBadRequest, CodeInvalidRequest, "malformed request")
+				return
+			}
+			if deferred(route.Operation) != onlyDeferred {
+				next.ServeHTTP(w, r)
 				return
 			}
 			in := &openapi3filter.RequestValidationInput{

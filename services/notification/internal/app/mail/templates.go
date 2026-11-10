@@ -14,6 +14,9 @@ const (
 	TemplateWelcome              = "welcome"
 	TemplateOrganizationVerified = "organization_verified"
 	TemplateOrganizationRejected = "organization_rejected"
+	TemplatePaymentCompleted     = "payment_completed"
+	TemplateSubscriptionExpiring = "subscription_expiring"
+	TemplateSubscriptionExpired  = "subscription_expired"
 )
 
 // copyText is the wording of one template in one language. Lines may hold
@@ -70,7 +73,48 @@ var eventTemplates = map[string]eventTemplate{
 		},
 		path: organizationPath,
 	},
+	TemplatePaymentCompleted: {
+		id: copyText{
+			Subject: "Pembayaran berhasil",
+			Lines:   []string{"Pembayaran invoice {invoice_number} sebesar {amount} sudah kami terima.", "{item_id}"},
+			Action:  "Lihat tagihan",
+		},
+		en: copyText{
+			Subject: "Payment received",
+			Lines:   []string{"We received the payment of {amount} for invoice {invoice_number}.", "{item_en}"},
+			Action:  "View billing",
+		},
+		path: billingPath,
+	},
+	TemplateSubscriptionExpiring: {
+		id: copyText{
+			Subject: "Langganan kamu segera berakhir",
+			Lines:   []string{"Paket {plan_name} organisasi kamu berlaku sampai {end_date}.", "Perpanjang paling lambat tanggal itu supaya lowongan unggulan dan fitur premium tetap aktif."},
+			Action:  "Perpanjang langganan",
+		},
+		en: copyText{
+			Subject: "Your subscription ends soon",
+			Lines:   []string{"Your organization's {plan_name} plan is valid until {end_date}.", "Renew by then to keep featured listings and premium features active."},
+			Action:  "Renew subscription",
+		},
+		path: billingPath,
+	},
+	TemplateSubscriptionExpired: {
+		id: copyText{
+			Subject: "Langganan kamu sudah berakhir",
+			Lines:   []string{"Paket {plan_name} organisasi kamu sudah berakhir. Lowongan unggulan, talent pool, dan analitik lanjutan kini nonaktif.", "Pilih paket baru untuk mengaktifkannya lagi."},
+			Action:  "Pilih paket",
+		},
+		en: copyText{
+			Subject: "Your subscription has ended",
+			Lines:   []string{"Your organization's {plan_name} plan has ended. Featured listings, the talent pool and advanced analytics are now off.", "Choose a new plan to turn them back on."},
+			Action:  "Choose a plan",
+		},
+		path: billingPath,
+	},
 }
+
+func billingPath(map[string]string) string { return "/employer/billing" }
 
 func organizationPath(data map[string]string) string {
 	if data["organization_type"] == "campus" {

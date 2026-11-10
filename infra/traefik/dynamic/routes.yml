@@ -44,6 +44,16 @@ http:
       rule: "PathPrefix(`/api/v1/notifications`)"
       service: notification
       middlewares: [ratelimit-ip, headers]
+    # An API or webhook path no service owns must get the JSON 404 envelope
+    # (API §1.4), never the SPA (Caddy answers 405 to a POST, and Vite would
+    # proxy it back to the gateway). Every go-kit service answers an unknown
+    # path with that envelope; Auth serves it. Below every service router,
+    # above the web catch-all.
+    api-fallback:
+      rule: "PathPrefix(`/api/`) || PathPrefix(`/webhooks/`)"
+      priority: 2
+      service: auth
+      middlewares: [ratelimit-ip, headers]
     web:
       rule: "PathPrefix(`/`)"
       priority: 1

@@ -1490,7 +1490,11 @@ The campus partnership plan (slug `campus-partnership`, `price_idr = 0`) is refe
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 
-**Indexes**: `idx_subscriptions_org_status` (`organization_id`, `status`); `idx_subscriptions_end_date` (`end_date`) WHERE `status = 'active'` (expiry and reminder scans).
+| `expiry_reminder_sent_at` | TIMESTAMPTZ | NULL | When the FR-515 reminder was emitted (S5); one reminder per subscription |
+
+`end_date` is exclusive (S5): the subscription grants access on the days before it, so `end_date = start_date + duration_days` gives exactly `duration_days` days.
+
+**Indexes**: `idx_subscriptions_org_status` (`organization_id`, `status`); `idx_subscriptions_end_date` (`end_date`) WHERE `status = 'active'` (expiry and reminder scans); `idx_subscriptions_org_active` UNIQUE (`organization_id`) WHERE `status = 'active'` (S5: at most one live subscription; the campus partnership has `end_date` NULL).
 
 Campus organizations automatically receive an `active` subscription to the campus partnership plan when the organization is created or verified, with no invoice and no payment. Job Service still runs `ReserveJobPublishEntitlement` and `CommitJobPublishEntitlement` for every campus posting, so all postings follow one path; for this plan the reservation always succeeds and the post limit is not enforced.
 
@@ -1529,7 +1533,7 @@ Campus organizations automatically receive an `active` subscription to the campu
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 
-**Constraints**: `chk_invoices_single_source CHECK (num_nonnulls(subscription_id, post_purchase_id) = 1)`.
+**Constraints**: `chk_invoices_single_source CHECK (num_nonnulls(subscription_id, post_purchase_id) = 1)`. Invoice numbers come from the sequence `payment.invoice_number_seq` as `INV-<year>-<6 digits>`; the number is the provider `reference_id`.
 
 **Indexes**: `idx_invoices_subscription` (`subscription_id`); `idx_invoices_post_purchase` (`post_purchase_id`).
 
@@ -1555,6 +1559,7 @@ Campus organizations automatically receive an `active` subscription to the campu
 |--------|------|-------------|-------------|
 | `id` | UUID | PK, DEFAULT uuidv7() | ID |
 | `organization_id` | UUID | NOT NULL, UNIQUE, logical ref → `job.organizations.id` | One trial per organization lifetime |
+| `subscription_id` | UUID | NOT NULL, UNIQUE, FK → `payment.subscriptions.id` | The active subscription that carries the trial's quota and the features of the chosen plan (S5); `posts_used` is kept equal to it |
 | `start_date` | DATE | NOT NULL | Trial start |
 | `end_date` | DATE | NOT NULL | Trial end |
 | `posts_used` | INT | NOT NULL DEFAULT 0 | Posts used |
@@ -1570,7 +1575,7 @@ Campus organizations automatically receive an `active` subscription to the campu
 | `id` | UUID | PK, DEFAULT uuidv7() | Record ID |
 | `organization_id` | UUID | NOT NULL, logical ref → `job.organizations.id` | Caller scope |
 | `operation` | VARCHAR(80) | NOT NULL | `subscribe` or `post_purchase` |
-| `idempotency_key` | VARCHAR(100) | NOT NULL | Client `Idempotency-Key` header |
+| `idempotency_key` | VARCHAR(255) | NOT NULL | Client `Idempotency-Key` header (the contract allows 255 characters) |
 | `request_hash` | CHAR(64) | NOT NULL | SHA-256 of the canonical payload |
 | `provider_reference_id` | VARCHAR(255) | NULL, UNIQUE | Stable reference persisted before the provider call and reused for retry and reconciliation |
 | `provider_attempt_status` | VARCHAR(24) | NOT NULL DEFAULT 'not_started', CHECK IN ('not_started','in_flight','reconciling','resolved','failed') | Provider call state |

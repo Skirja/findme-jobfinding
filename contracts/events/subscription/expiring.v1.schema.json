@@ -1,0 +1,17 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:subscription:expiring.v1",
+	"title": "findme.subscription.expiring.v1",
+	"description": "A subscription or trial entered its reminder window, 7 days before end_date (API.md §14, FR-515). Emitted once per subscription and end_date. Producer: Payment. Consumer: Notification (reminder email to the billing contact).",
+	"type": "object",
+	"required": ["subscription_id", "organization_id", "billing_contact_user_id", "plan_name", "trial", "end_date"],
+	"properties": {
+		"subscription_id": { "type": "string", "format": "uuid" },
+		"organization_id": { "type": "string", "format": "uuid" },
+		"billing_contact_user_id": { "type": "string", "format": "uuid" },
+		"plan_name": { "type": "string", "minLength": 1, "maxLength": 50 },
+		"trial": { "type": "boolean" },
+		"end_date": { "type": "string", "format": "date" }
+	},
+	"additionalProperties": false
+}
