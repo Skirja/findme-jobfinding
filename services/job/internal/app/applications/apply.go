@@ -200,7 +200,7 @@ func (s *Service) snapshot(ctx context.Context, userID, appID uuid.UUID, in Appl
 	if _, err := s3x.SniffMagic(bytes.NewReader(body), s3x.ResumeKinds); err != nil {
 		return domain.ResumeSnapshot{}, domain.ErrInvalidFile
 	}
-	key := "job/applications/" + appID.String()
+	key := SnapshotPrefix + appID.String()
 	if err := s.d.Files.Put(ctx, key, f.ContentType, body); err != nil {
 		return domain.ResumeSnapshot{}, err
 	}

@@ -109,12 +109,26 @@ Semua keputusan diambil agen dan dicatat di ADR-0020 (status Proposed, bisa diba
 - **Kode final:** memuat perbaikan putaran 2 yang tidak direview ulang. Perbaikan itu dijaga oleh tes otomatis dan tes browser akhir.
 - **Verdict:** APPROVE WITH SUGGESTIONS (yang tersisa: sweeper salinan yatim).
 
+## Tambahan setelah PR dibuka (permintaan owner)
+- **Sweeper salinan yatim** (temuan review putaran 2 yang tadinya dilewati):
+  - `applications.Service.Run` berjalan tiap jam;
+  - menghapus salinan di `job/applications/` yang lebih tua dari 1 jam dan tidak dirujuk lamaran;
+  - menambah `s3x.List`, query `ReferencedSnapshotKeys`, dan `Stale` di port `SnapshotFiles`.
+- **Tes:**
+  - `TestTC_JOB_341_SweepOrphanSnapshots`;
+  - tes integrasi `s3x` diperluas untuk `List` terhadap Garage.
+- **Verifikasi:**
+  - `go test -race -tags=integration -count=1 ./...` di `services/job` lulus. Paket `adapter/postgres` sempat gagal 0.00s karena flake start container, lalu lulus saat diulang;
+  - tes `s3x` lulus;
+  - `golangci-lint` 0 issue;
+  - Job di Docker start dan sweep pertama berjalan tanpa error.
+- **Review:** perubahan ini tidak melewati `/code-review`.
+
 ## Batasan saat ini
 - **Seed S8:** lamaran seed tidak punya objek salinan resume, jadi unduhannya 404 di storage.
 - **Proyeksi:** `ats_score`/`skill_badges` kosong sampai slice AI. Skill seed tidak punya id stabil, jadi filter skill tanpa data di stack dev.
 - **Campus:** API mengizinkan, tapi belum ada halaman pipeline campus (route campus, S10).
 - **Timeline:** tidak menampilkan tahap yang benar-benar dilewati sebelum status sekarang (tidak ada tabel riwayat).
-- **Salinan yatim:** salinan dari apply yang crash tidak dibersihkan.
 - **Docker Desktop:** gRPC Job→User sempat menggantung setelah rebuild stack; pulih setelah `docker compose restart user`.
 
 ## Next action

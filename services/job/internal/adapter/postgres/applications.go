@@ -358,3 +358,16 @@ func (r *txRepo) SeekerApplicationRefs(ctx context.Context, userID uuid.UUID) ([
 	}
 	return out, nil
 }
+
+// ReferencedSnapshots implements applications.Tx.
+func (r *txRepo) ReferencedSnapshots(ctx context.Context, keys []string) (map[string]bool, error) {
+	rows, err := r.q.ReferencedSnapshotKeys(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(rows))
+	for _, k := range rows {
+		out[k] = true
+	}
+	return out, nil
+}

@@ -598,6 +598,31 @@ func (q *Queries) OrganizationTotals(ctx context.Context, organizationID uuid.UU
 	return i, err
 }
 
+const referencedSnapshotKeys = `-- name: ReferencedSnapshotKeys :many
+SELECT resume_object_key FROM applications WHERE resume_object_key = ANY ($1::text[])
+`
+
+// The resume copies among keys an application refers to (orphan sweep).
+func (q *Queries) ReferencedSnapshotKeys(ctx context.Context, keys []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, referencedSnapshotKeys, keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var resume_object_key string
+		if err := rows.Scan(&resume_object_key); err != nil {
+			return nil, err
+		}
+		items = append(items, resume_object_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const seekerApplication = `-- name: SeekerApplication :one
 SELECT a.id, a.job_id, a.user_id, a.status, a.cover_letter, a.resume_id, a.resume_object_key, a.resume_file_name, a.resume_content_type, a.resume_checksum_sha256, a.answers, a.idempotency_key, a.idempotency_request_hash, a.applied_at, a.status_updated_at,
        j.slug AS job_slug, j.title AS job_title, j.status AS job_status,

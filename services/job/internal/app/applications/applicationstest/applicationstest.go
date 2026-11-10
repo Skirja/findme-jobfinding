@@ -181,13 +181,14 @@ type Files struct {
 	user    *User
 	objects map[string][]byte
 	types   map[string]string
+	puts    map[string]time.Time
 	// FailPut makes the next Put fail.
 	FailPut bool
 }
 
 // NewFiles creates an empty bucket that downloads from user.
 func NewFiles(user *User) *Files {
-	return &Files{user: user, objects: map[string][]byte{}, types: map[string]string{}}
+	return &Files{user: user, objects: map[string][]byte{}, types: map[string]string{}, puts: map[string]time.Time{}}
 }
 
 // Object returns a stored copy.
@@ -231,6 +232,7 @@ func (f *Files) Put(_ context.Context, key, contentType string, body []byte) err
 	}
 	f.objects[key] = append([]byte(nil), body...)
 	f.types[key] = contentType
+	f.puts[key] = time.Now()
 	return nil
 }
 
@@ -240,6 +242,7 @@ func (f *Files) Delete(_ context.Context, key string) error {
 	defer f.mu.Unlock()
 	delete(f.objects, key)
 	delete(f.types, key)
+	delete(f.puts, key)
 	return nil
 }
 
@@ -251,6 +254,26 @@ func (f *Files) DownloadURL(_ context.Context, key string) (string, time.Time, e
 		return "", time.Time{}, domain.ErrNotFound
 	}
 	return "https://s3.test/findme-resumes/" + key + "?signed", time.Now().Add(5 * time.Minute), nil
+}
+
+// Backdate makes a stored copy look stored at t.
+func (f *Files) Backdate(key string, t time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.puts[key] = t
+}
+
+// Stale implements applications.SnapshotFiles.
+func (f *Files) Stale(_ context.Context, before time.Time) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for k, t := range f.puts {
+		if strings.HasPrefix(k, applications.SnapshotPrefix) && t.Before(before) {
+			out = append(out, k)
+		}
+	}
+	return out, nil
 }
 
 // Media signs media keys as fake URLs.

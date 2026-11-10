@@ -1106,7 +1106,7 @@ At apply time Job Service obtains the resume metadata from User Service through 
 
 **Indexes**: `idx_applications_job_user` UNIQUE (`job_id`, `user_id`) (one application per user per job); `idx_applications_user_status` (`user_id`, `status`); `idx_applications_job_status` (`job_id`, `status`, `applied_at DESC`).
 
-The snapshot object key is `job/applications/<application_id>` in `findme-resumes`; `resume_object_version` stays `NULL` because Garage has no versioning (ADR-0020).
+The snapshot object key is `job/applications/<application_id>` in `findme-resumes`; `resume_object_version` stays `NULL` because Garage has no versioning (ADR-0020). An hourly sweep deletes copies older than one hour that no row refers to.
 
 Applications have no separate status history table. A status change updates `status` and `status_updated_at`, and emits an event through the outbox.
 

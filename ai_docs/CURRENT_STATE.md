@@ -433,6 +433,7 @@
 - **Status:** maju (boleh lompat), `rejected` dari status terbuka, `offered`/`rejected` final, lainnya 409 `INVALID_STATE`; tanpa `note`. Bulk all-or-nothing 1–100 (`application_ids[i]` di errors).
 - **Siapa:** semua anggota organisasi (employer/campus) melihat dan mengubah pelamar; analytics hanya role employer + fitur plan `analytics` (izin di-cache 60 s, penolakan tidak).
 - **Pelamar:** data tampilan dari `GetUserProfile` per baris (maks 50/halaman, 10 paralel); filter/sort di SQL pada `applicant_search_projection` (LEFT JOIN).
+- **Sweeper:** `applications.Service.Run` tiap jam menghapus salinan `job/applications/` > 1 jam yang tidak dirujuk lamaran.
 - **Proyeksi:** durable `job-applicant-projection` di `FINDME_USER`, ditulis di transaksi consumer (`ApplicationStore.Bind`).
 - **Event:** submitted/status_changed membawa `job_title`, `organization_name` (+ `organization_owner_user_id`); Notification durable `notification-applications`; email hanya untuk perubahan status.
 - **Web:** `GET /applications?job_id=` untuk state "sudah melamar"; key idempotensi via `newIdempotencyKey()` (fallback non-secure context); panjang cover letter dihitung per code point; timeline tidak mengklaim tahap di antara submitted dan status sekarang.
@@ -479,7 +480,7 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **S8:** ADR-0020 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S8 (`92b518b`) belum direview ulang. Salinan resume yatim (apply crash) belum punya sweeper.
+- **S8:** ADR-0020 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S8 (`92b518b`) dan sweeper salinan yatim (ditambahkan setelah PR dibuka) belum direview ulang.
 - **Untuk S10:** halaman pipeline pelamar untuk role campus (API sudah mengizinkan); link notifikasi `application_received` untuk campus masih null.
 - **Review:** fix putaran 2 S5 hanya diperiksa inline, tanpa `/code-review` ketiga (owner: cukup 2×). Temuan S5 yang di-skip: (a) activation "last capture wins": checkout lama yang dibayar belakangan menggantikan plan yang lebih baru; (b) membership gRPC tiap request billing tanpa cache; (c) refactor loop scheduler. Fix review putaran 2 S4 (`2e42088`) belum direview ulang. Kode final S3 (setelah 15 perbaikan) juga belum direview ulang, begitu pula kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
 - **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR (S3 juga memakai `nullable` di job).

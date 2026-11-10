@@ -157,6 +157,10 @@ SELECT
     (SELECT count(*) FROM applications a JOIN jobs j ON j.id = a.job_id
      WHERE j.organization_id = sqlc.arg(organization_id) AND j.deleted_at IS NULL) AS total_applications;
 
+-- name: ReferencedSnapshotKeys :many
+-- The resume copies among keys an application refers to (orphan sweep).
+SELECT resume_object_key FROM applications WHERE resume_object_key = ANY (sqlc.arg(keys)::text[]);
+
 -- name: SeekerApplicationRefs :many
 -- GetApplications for AI (FR-601): every job the seeker applied to.
 SELECT id, job_id, status, applied_at FROM applications WHERE user_id = $1 ORDER BY applied_at DESC;

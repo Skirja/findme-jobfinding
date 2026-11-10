@@ -167,6 +167,10 @@ type Tx interface {
 	Funnel(ctx context.Context, orgID uuid.UUID, r Range) (Funnel, error)
 	OrgTotals(ctx context.Context, orgID uuid.UUID) (OrgTotals, error)
 
+	// ReferencedSnapshots returns which of the keys an application
+	// refers to.
+	ReferencedSnapshots(ctx context.Context, keys []string) (map[string]bool, error)
+
 	// AddEvent writes an event to the transactional outbox.
 	AddEvent(ctx context.Context, e outbox.Event) error
 }
@@ -204,7 +208,13 @@ type SnapshotFiles interface {
 	Delete(ctx context.Context, key string) error
 	// DownloadURL presigns a 5-minute GET of a stored copy.
 	DownloadURL(ctx context.Context, key string) (string, time.Time, error)
+	// Stale lists the keys of the copies (SnapshotPrefix) stored before
+	// the given time.
+	Stale(ctx context.Context, before time.Time) ([]string, error)
 }
+
+// SnapshotPrefix is the key prefix of every resume copy (ADR-0020).
+const SnapshotPrefix = "job/applications/"
 
 // Profile is a seeker's display data from User GetUserProfile.
 type Profile struct {

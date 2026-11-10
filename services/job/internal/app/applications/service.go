@@ -27,11 +27,18 @@ type Config struct {
 	// PlanTTL is how long an organization's analytics feature is cached
 	// (API.md §6.13).
 	PlanTTL time.Duration
+	// SweepInterval is how often resume copies without an application are
+	// removed; SweepGrace is how old a copy must be first, well beyond the
+	// longest apply, so a copy whose row is still being written is kept.
+	SweepInterval, SweepGrace time.Duration
 }
 
 // DefaultConfig returns the limits recorded in ADR-0020.
 func DefaultConfig() Config {
-	return Config{MaxResumeBytes: 5 << 20, ProfileTimeout: 2 * time.Second, PlanTTL: time.Minute}
+	return Config{
+		MaxResumeBytes: 5 << 20, ProfileTimeout: 2 * time.Second, PlanTTL: time.Minute,
+		SweepInterval: time.Hour, SweepGrace: time.Hour,
+	}
 }
 
 // Deps are the ports of the service.

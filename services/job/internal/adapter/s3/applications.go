@@ -85,6 +85,11 @@ func (s Snapshots) DownloadURL(ctx context.Context, key string) (string, time.Ti
 	return p.URL, p.Expires, nil
 }
 
+// Stale implements applications.SnapshotFiles.
+func (s Snapshots) Stale(ctx context.Context, before time.Time) ([]string, error) {
+	return s.Client.List(ctx, s3x.BucketResumes, applications.SnapshotPrefix, before)
+}
+
 // AvatarURL implements applications.MediaSigner.
 func (s Snapshots) AvatarURL(ctx context.Context, key string) (string, error) {
 	p, err := s.Client.PresignGet(ctx, s3x.BucketMedia, key, 0)

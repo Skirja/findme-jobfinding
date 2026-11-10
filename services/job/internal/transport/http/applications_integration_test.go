@@ -674,6 +674,38 @@ func TestTC_JOB_341_ResumeSnapshot(t *testing.T) {
 	want(t, e.do(t, http.MethodGet, path, "", nil), 401, "")
 }
 
+// TC-JOB-341: the sweep removes only resume copies that no application
+// refers to and that are older than the grace period (ADR-0020).
+func TestTC_JOB_341_SweepOrphanSnapshots(t *testing.T) {
+	e := newAppsEnv(t)
+	jobID, _, _ := e.published(t, "Tech Startup", nil)
+	_, seeker, resume := e.seeker(t, "Budi")
+	appID := e.apply(t, seeker, jobID, resume, "")["id"].(string)
+	used := applications.SnapshotPrefix + appID
+	old, fresh := applications.SnapshotPrefix+uuid.NewString(), applications.SnapshotPrefix+uuid.NewString()
+	other := "job/logo/" + uuid.NewString()
+	for _, k := range []string{old, fresh, other} {
+		if err := e.files.Put(t.Context(), k, "application/pdf", applicationstest.PDF("x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	past := time.Now().Add(-2 * time.Hour)
+	for _, k := range []string{used, old, other} {
+		e.files.Backdate(k, past)
+	}
+	n, err := e.apps.SweepSnapshots(t.Context())
+	if err != nil || n != 1 {
+		t.Fatalf("swept = %d %v", n, err)
+	}
+	for k, want := range map[string]bool{used: true, old: false, fresh: true, other: true} {
+		if _, ok := e.files.Object(k); ok != want {
+			t.Fatalf("%s kept = %v, want %v", k, ok, want)
+		}
+	}
+	// The application's resume still downloads.
+	want(t, e.do(t, http.MethodGet, "/api/v1/applications/"+appID+"/resume", seeker, nil), 200, "")
+}
+
 // Employer analytics (API.md §6.13, ADR-0020): gated by the plan's
 // analytics feature; untracked metrics are null.
 func TestTC_JOB_336_EmployerAnalytics(t *testing.T) {

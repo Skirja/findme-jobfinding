@@ -184,6 +184,7 @@ func serve(ctx context.Context) error {
 				return err
 			}
 			d.Group.Go(func(ctx context.Context) error { return projection.StartWithRetry(ctx, d.Logger) })
+			d.Group.Go(apps.Run)
 			d.Group.Go(js.Run)
 			return nil
 		},

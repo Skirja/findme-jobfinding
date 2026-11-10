@@ -239,6 +239,25 @@ func (c *Client) Put(ctx context.Context, bucket, key, contentType string, body 
 	return nil
 }
 
+// List returns the keys under prefix last modified before cutoff, for
+// example copies a sweeper may remove once nothing refers to them.
+func (c *Client) List(ctx context.Context, bucket, prefix string, before time.Time) ([]string, error) {
+	var out []string
+	p := s3.NewListObjectsV2Paginator(c.s3, &s3.ListObjectsV2Input{Bucket: aws.String(bucket), Prefix: aws.String(prefix)})
+	for p.HasMorePages() {
+		page, err := p.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("s3x: list: %w", err)
+		}
+		for _, o := range page.Contents {
+			if o.LastModified != nil && o.LastModified.Before(before) {
+				out = append(out, aws.ToString(o.Key))
+			}
+		}
+	}
+	return out, nil
+}
+
 // Copy copies an object within a bucket on the server (no download).
 func (c *Client) Copy(ctx context.Context, bucket, src, dst string) error {
 	_, err := c.s3.CopyObject(ctx, &s3.CopyObjectInput{

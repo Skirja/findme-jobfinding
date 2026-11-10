@@ -74,6 +74,6 @@ S8 (FR-331–FR-339, FR-341) ships apply, quick apply, the seeker tracker, the e
 
 ## Consequences
 - Job reads every resume byte once per apply. The 5 MiB cap and the 2 s gRPC deadline keep this bounded. The download itself has its own 15 s timeout.
-- The snapshot bucket key prefix `job/applications/` is never expired by the lifecycle rule (which covers only `job/upload/`). A copy whose apply never stored its row (the process died, or a cancelled request whose COMMIT outcome is unknown keeps its copy on purpose) stays as an orphan; a sweep of copies without an application is left for a later slice.
+- The snapshot bucket key prefix `job/applications/` is never expired by the lifecycle rule (which covers only `job/upload/`). A copy whose apply never stored its row (the process died, or a cancelled request whose COMMIT outcome is unknown keeps its copy on purpose) is an orphan. Job sweeps them every hour: copies under `job/applications/` older than one hour that no application refers to are deleted (`s3x.List` + one reference query per 500 keys). The hour of grace keeps a copy whose row is still being written.
 - The analytics page shows "not tracked yet" for four metrics until a later ADR adds click, source and follower tracking.
 - Changing a name in User shows up in applicant lists at once, at the cost of one gRPC call per row.
