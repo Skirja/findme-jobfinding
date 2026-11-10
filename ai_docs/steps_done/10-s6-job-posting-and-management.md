@@ -95,6 +95,7 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
 | 0018 test-first | tes red di-commit sebelum implementasi (`79fc785`), ID `TC-JOB-3xx` | sesuai |
 
 ## Verifikasi
+- Coverage ADR-0018: `app/jobs` + `domain` = 88,4% statement (gabungan tes unit dan integrasi, `-coverpkg`).
 - `pnpm gen`: bersih, tanpa drift.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`: hijau semua (turbo 22/21/21 task).
 - Tes integrasi:
@@ -105,7 +106,7 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
   - `TC-JOB` di project stack: 1/1;
   - `jobs-guards` chromium + mobile: 4/4;
   - seluruh suite `--workers=1`: 94/95. `TC-UI-1202` (S2) gagal sekali lalu lulus saat diulang; flaky dan tidak terkait S6.
-- Dites manual: ya. Tiga kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, tes 8/8 pada build `936f62d`, dan tes akhir 8/8 setelah fix ADR-0014 dan label (publish tertahan di dialog karena kuota trial demo habis, perilaku yang benar), lalu tes penutup 5/5 setelah review range `936f62d^..HEAD`.
+- Dites manual: ya. Tiga kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, tes 8/8 pada build `936f62d`, dan tes akhir 8/8 setelah fix ADR-0014 dan label (publish tertahan di dialog karena kuota trial demo habis, perilaku yang benar), lalu tes penutup 5/5 setelah review range `936f62d^..HEAD`, dan tes final 8/8 di build final dengan akun employer baru (registrasi → organisasi → trial Starter → buat lowongan dengan skill → terbit, sisa post 3→2 → tutup → ringkasan read-only).
 
 ## Review
 Direview: `main...HEAD` dengan `/code-review xhigh` 2×.
