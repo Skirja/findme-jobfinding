@@ -1,0 +1,293 @@
+# Plans, subscriptions, invoices and post credits (API.md §8.1–§8.7;
+# FR-501–FR-522). Employer endpoints act on the caller's company
+# organization, resolved through Job `GetMemberOrganization`. Reads of the
+# current subscription need any company member; every other employer
+# endpoint needs billing permission (organization owner or hr). Campus
+# organizations hold the campus partnership plan automatically (FR-517) and
+# have no billing pages.
+paths:
+  plans:
+    get:
+      operationId: listPlans
+      tags: [payment]
+      summary: List plans
+      description: Active public plans for the pricing page, cheapest first (FR-501). The campus partnership plan is never listed.
+      security: []
+      responses:
+        '200':
+          description: Plans.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/PlanListEnvelope'
+
+  subscription:
+    get:
+      operationId: getSubscription
+      tags: [payment]
+      summary: Get my organization's current subscription
+      description: >-
+        The active subscription or trial, else the most recent ended one, with
+        `posts_used`, `posts_limit` and `posts_remaining` (FR-508, FR-518).
+        `data` is null when the organization never had one.
+      responses:
+        '200':
+          description: Current subscription.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/SubscriptionEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+
+  subscribe:
+    post:
+      operationId: subscribe
+      tags: [payment]
+      summary: Subscribe to a plan
+      description: >-
+        Creates a pending subscription, its invoice and a provider Payment
+        Request, and returns the `checkout_url` (FR-502, FR-503). The same
+        `Idempotency-Key` with the same body replays the first response; with
+        another body it is `409 IDEMPOTENCY_KEY_REUSED`. A provider call that
+        times out leaves the attempt `reconciling`: it is never retried and a
+        replay answers `502 PAYMENT_GATEWAY_ERROR` until a webhook resolves it.
+        The subscription becomes active only after a validated capture
+        (FR-506); it then replaces any active subscription or trial.
+      x-rate-limit: {per: user, limit: 10, window: 60}
+      parameters:
+        - $ref: '../shared/components.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/components/schemas/SubscribeRequest'
+      responses:
+        '201':
+          description: Pending subscription and checkout.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/SubscribeEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '502':
+          $ref: './schemas.yaml#/components/responses/BadGateway'
+
+  trial:
+    post:
+      operationId: startTrial
+      tags: [payment]
+      summary: Start the free trial
+      description: >-
+        Starts a 14-day trial with 3 posts and the features of the chosen plan
+        (FR-512), once per organization (FR-513: `409 DUPLICATE_RESOURCE`). An
+        organization with an active paid subscription gets `409 INVALID_STATE`.
+      x-rate-limit: {per: user, limit: 10, window: 60}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/components/schemas/TrialRequest'
+      responses:
+        '201':
+          description: Trial started.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/TrialEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  subscriptionCancel:
+    post:
+      operationId: cancelSubscription
+      tags: [payment]
+      summary: Cancel the current subscription
+      description: >-
+        Ends the active subscription or trial at once (FR-511); premium
+        features stop and nothing is refunded. Without one it is
+        `409 INVALID_STATE`.
+      x-rate-limit: {per: user, limit: 10, window: 60}
+      responses:
+        '200':
+          description: The cancelled subscription.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/CurrentSubscriptionEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  invoices:
+    get:
+      operationId: listInvoices
+      tags: [payment]
+      summary: List my organization's invoices
+      description: Newest first (FR-509).
+      parameters:
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Page of invoices.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/InvoiceListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  invoice:
+    get:
+      operationId: getInvoice
+      tags: [payment]
+      summary: Get one invoice
+      description: >-
+        An invoice of the caller's organization with its transactions (FR-510).
+        An invoice of another organization is `404 NOT_FOUND`.
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/InvoiceId'
+      responses:
+        '200':
+          description: Invoice.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/InvoiceEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  postCreditPricing:
+    get:
+      operationId: getPostCreditPricing
+      tags: [payment]
+      summary: Get the post-credit price
+      description: The current one-time price of one job-post credit (FR-519).
+      security: []
+      responses:
+        '200':
+          description: Price.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/PostCreditPricingEnvelope'
+
+  postPurchases:
+    get:
+      operationId: listPostPurchases
+      tags: [payment]
+      summary: List my organization's post-credit purchases
+      description: Newest first, with the credits still usable in `meta.credits_remaining`.
+      parameters:
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Page of purchases.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/PostPurchaseListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+    post:
+      operationId: purchasePostCredits
+      tags: [payment]
+      summary: Buy post credits
+      description: >-
+        Creates a pending purchase, its invoice and a provider Payment Request
+        (FR-520). The credits become usable only after a validated capture
+        (FR-521). Idempotency rules are those of subscribe.
+      x-rate-limit: {per: user, limit: 10, window: 60}
+      parameters:
+        - $ref: '../shared/components.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/components/schemas/PostPurchaseRequest'
+      responses:
+        '201':
+          description: Pending purchase and checkout.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/PostPurchaseCheckoutEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '502':
+          $ref: './schemas.yaml#/components/responses/BadGateway'

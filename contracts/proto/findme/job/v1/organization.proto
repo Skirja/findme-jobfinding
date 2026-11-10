@@ -1,6 +1,7 @@
 // Job gRPC API: organizations (API.md §13.3, TDD §4.2). Defined in S3.
 // GetOrganizationSummaries (caller: Chat) and GetOrganizationBillingInfo
-// (caller: Payment) are implemented in S3; ListOrganizationsForAdmin and
+// (caller: Payment) are implemented in S3; GetMemberOrganization (caller:
+// Payment) in S5; ListOrganizationsForAdmin and
 // ReviewOrganization (caller: Admin) are implemented in S17.
 edition = "2024";
 
@@ -18,6 +19,11 @@ service OrganizationService {
   // organization (FR-503, FR-517; caller: Payment). The billing contact is
   // the owner.
   rpc GetOrganizationBillingInfo(GetOrganizationBillingInfoRequest) returns (GetOrganizationBillingInfoResponse);
+  // GetMemberOrganization returns the organization a user belongs to and the
+  // user's role in it, so Payment can scope and authorize billing requests
+  // (FR-502, FR-508; caller: Payment). A user without a live organization is
+  // NotFound.
+  rpc GetMemberOrganization(GetMemberOrganizationRequest) returns (GetMemberOrganizationResponse);
   // ListOrganizationsForAdmin lists organizations by verification status and
   // type (FR-708; caller: Admin; implemented in S17).
   rpc ListOrganizationsForAdmin(ListOrganizationsForAdminRequest) returns (ListOrganizationsForAdminResponse);
@@ -59,6 +65,24 @@ message GetOrganizationBillingInfoResponse {
   string billing_contact_user_id = 4;
   // unverified, pending, verified or rejected.
   string verification_status = 5;
+}
+
+message GetMemberOrganizationRequest {
+  string user_id = 1;
+}
+
+message GetMemberOrganizationResponse {
+  string organization_id = 1;
+  string organization_name = 2;
+  // company or campus.
+  string type = 3;
+  // owner, hr, recruiter (company) or owner, campus_admin, staff (campus).
+  string member_role = 4;
+  // True for the roles that manage the organization: owner and hr (company),
+  // owner and campus_admin (campus). They hold billing permission.
+  bool can_manage = 5;
+  // unverified, pending, verified or rejected.
+  string verification_status = 6;
 }
 
 // AdminOrganization is one row of the admin verification queue.

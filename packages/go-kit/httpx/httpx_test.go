@@ -255,3 +255,58 @@ func TestWriteErr(t *testing.T) {
 		t.Fatalf("got %d", rec.Code)
 	}
 }
+
+const deferredSpec = `
+openapi: 3.1.0
+info: {title: t, version: "1"}
+servers: [{url: /api/v1}]
+paths:
+  /hooks:
+    servers: [{url: /}]
+    post:
+      operationId: hook
+      x-defer-validation: true
+      parameters:
+        - {name: x-token, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string}}}
+      responses: {"200": {description: ok}}
+`
+
+// An operation marked x-defer-validation skips OpenAPIValidator, so its
+// service can authenticate before the body is parsed, and is validated by
+// DeferredValidator instead.
+func TestDeferredValidation(t *testing.T) {
+	spec, err := openapi3.NewLoader().LoadFromData([]byte(deferredSpec))
+	if err != nil {
+		t.Fatal(err)
+	}
+	early, err := OpenAPIValidator(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	late, err := DeferredValidator(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	do := func(h http.Handler, body string) int {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hooks", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if got := do(early(ok), `{"name":`); got != http.StatusOK {
+		t.Fatalf("early validator must pass a deferred operation through, got %d", got)
+	}
+	if got := do(late(ok), `{"name":`); got != http.StatusBadRequest {
+		t.Fatalf("deferred validator: malformed body = %d, want 400", got)
+	}
+	if got := do(late(ok), `{"name":"x"}`); got != http.StatusUnprocessableEntity {
+		t.Fatalf("deferred validator: missing header = %d, want 422", got)
+	}
+}

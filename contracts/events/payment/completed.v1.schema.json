@@ -1,0 +1,20 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:payment:completed.v1",
+	"title": "findme.payment.completed.v1",
+	"description": "A validated payment.capture marked an invoice paid (API.md §14, FR-507, FR-516). Producer: Payment. Consumer: Notification (payment notification and email to the billing contact).",
+	"type": "object",
+	"required": ["invoice_id", "invoice_number", "organization_id", "billing_contact_user_id", "amount_idr", "purpose", "plan_name", "quantity", "paid_at"],
+	"properties": {
+		"invoice_id": { "type": "string", "format": "uuid" },
+		"invoice_number": { "type": "string", "minLength": 1, "maxLength": 50 },
+		"organization_id": { "type": "string", "format": "uuid" },
+		"billing_contact_user_id": { "type": "string", "format": "uuid" },
+		"amount_idr": { "type": "integer", "minimum": 0 },
+		"purpose": { "type": "string", "enum": ["subscription", "post_purchase"] },
+		"plan_name": { "type": ["string", "null"], "maxLength": 50 },
+		"quantity": { "type": ["integer", "null"], "minimum": 1 },
+		"paid_at": { "type": "string", "format": "date-time" }
+	},
+	"additionalProperties": false
+}

@@ -1,0 +1,127 @@
+// Payment gRPC API: job-publish entitlements and plan features (API.md
+// §13.2, TDD §4.2, §6.2). Defined and implemented in S5; caller: Job. The
+// admin RPCs (GetAllSubscriptions, GetAllTransactions, CreatePlan,
+// UpdatePlan, DeletePlan, GetDailyStats) are defined in S18.
+edition = "2024";
+
+package findme.payment.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// EntitlementService holds, commits and releases the posting quota of an
+// organization and reports its plan features.
+service EntitlementService {
+  // ReserveJobPublishEntitlement holds one post for (organization_id,
+  // job_id): active subscription quota first, then the oldest active
+  // purchased credit (FR-522). A campus organization holds the campus
+  // partnership plan, which is unlimited (FR-517). Retries return the same
+  // reservation; a released or expired one starts a new generation. No
+  // entitlement left is ResourceExhausted; a request_key reused for another
+  // request is AlreadyExists.
+  rpc ReserveJobPublishEntitlement(ReserveJobPublishEntitlementRequest) returns (ReserveJobPublishEntitlementResponse);
+  // CommitJobPublishEntitlement finalizes the reservation of the given
+  // generation after Job stored the publish. Idempotent; a stale generation,
+  // or a released or expired reservation, is FailedPrecondition.
+  rpc CommitJobPublishEntitlement(CommitJobPublishEntitlementRequest) returns (CommitJobPublishEntitlementResponse);
+  // ReleaseJobPublishEntitlement gives the held post back when the publish
+  // failed. Idempotent; a stale generation or a committed reservation is
+  // FailedPrecondition.
+  rpc ReleaseJobPublishEntitlement(ReleaseJobPublishEntitlementRequest) returns (ReleaseJobPublishEntitlementResponse);
+  // GetOrganizationEntitlements returns the active plan and its feature
+  // flags (FR-307, FR-308, FR-363, FR-514). Without an active subscription
+  // every flag is false. Job caches the answer for 60 s.
+  rpc GetOrganizationEntitlements(GetOrganizationEntitlementsRequest) returns (GetOrganizationEntitlementsResponse);
+}
+
+// EntitlementSource is where a reserved post comes from.
+enum EntitlementSource {
+  ENTITLEMENT_SOURCE_UNSPECIFIED = 0;
+  // The quota of the active subscription, trial or campus partnership plan.
+  ENTITLEMENT_SOURCE_SUBSCRIPTION = 1;
+  // A purchased pay-per-post credit.
+  ENTITLEMENT_SOURCE_POST_CREDIT = 2;
+}
+
+// ReservationStatus is the lifecycle state of a reservation.
+enum ReservationStatus {
+  RESERVATION_STATUS_UNSPECIFIED = 0;
+  RESERVATION_STATUS_RESERVED = 1;
+  RESERVATION_STATUS_COMMITTED = 2;
+  RESERVATION_STATUS_RELEASED = 3;
+  RESERVATION_STATUS_EXPIRED = 4;
+}
+
+// Reservation is the state of the entitlement of one job.
+message Reservation {
+  string reservation_id = 1;
+  string organization_id = 2;
+  string job_id = 3;
+  // Monotonic attempt token; commit and release must echo it.
+  int32 generation = 4;
+  EntitlementSource source = 5;
+  ReservationStatus status = 6;
+  // Deadline of a held reservation; Payment expires it afterwards.
+  google.protobuf.Timestamp expires_at = 7;
+}
+
+message ReserveJobPublishEntitlementRequest {
+  string organization_id = 1;
+  string job_id = 2;
+  // Replay identity of this request (at most 255 characters).
+  string request_key = 3;
+}
+
+message ReserveJobPublishEntitlementResponse {
+  Reservation reservation = 1;
+}
+
+message CommitJobPublishEntitlementRequest {
+  string organization_id = 1;
+  string job_id = 2;
+  int32 generation = 3;
+  // Replay identity of this request (at most 255 characters).
+  string request_key = 4;
+}
+
+message CommitJobPublishEntitlementResponse {
+  Reservation reservation = 1;
+}
+
+message ReleaseJobPublishEntitlementRequest {
+  string organization_id = 1;
+  string job_id = 2;
+  int32 generation = 3;
+  // Replay identity of this request (at most 255 characters).
+  string request_key = 4;
+}
+
+message ReleaseJobPublishEntitlementResponse {
+  Reservation reservation = 1;
+}
+
+message GetOrganizationEntitlementsRequest {
+  string organization_id = 1;
+}
+
+message GetOrganizationEntitlementsResponse {
+  string organization_id = 1;
+  // Empty when the organization has no active subscription or trial.
+  string plan_id = 2;
+  string plan_slug = 3;
+  string plan_name = 4;
+  // True during a free trial.
+  bool trial = 5;
+  bool featured = 6;
+  bool sponsored = 7;
+  bool talent_pool = 8;
+  bool analytics = 9;
+  // Last moment of the subscription; unset when there is none or it does
+  // not end (campus partnership).
+  google.protobuf.Timestamp valid_until = 10;
+  // True for the campus partnership plan: the post limit is not enforced.
+  bool unlimited_posts = 11;
+  // Posts left in the subscription period; 0 when unlimited or none.
+  int32 subscription_posts_remaining = 12;
+  // Purchased credits left across every active purchase.
+  int32 post_credits_remaining = 13;
+}

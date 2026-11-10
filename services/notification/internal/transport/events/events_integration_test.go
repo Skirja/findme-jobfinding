@@ -321,3 +321,68 @@ func TestRetention(t *testing.T) {
 		t.Fatal("expired rows were kept")
 	}
 }
+
+// TC-PAY-516, TC-PAY-515, TC-PAY-514: Payment's events notify the billing
+// contact in-app and by email, once per event; malformed data is permanent.
+func TestTC_PAY_516_PaymentConsumer(t *testing.T) {
+	e := newEnv(t)
+	contactsH := eventstransport.ContactsHandler(e.svc, e.store)
+	h := eventstransport.PaymentHandler(e.svc, e.store)
+	owner := uuid.Must(uuid.NewV7())
+	if err := e.deliver(t, contacts, contactsH, uuid.Must(uuid.NewV7()), eventstransport.SubjectUserRegistered, registered(owner, "owner@example.com", "employer")); err != nil {
+		t.Fatal(err)
+	}
+	const consumer = "notification-payment"
+	org := uuid.NewString()
+	completed := `{"invoice_id":"` + uuid.NewString() + `","invoice_number":"INV-2026-000001","organization_id":"` + org +
+		`","billing_contact_user_id":"` + owner.String() + `","amount_idr":999000,"purpose":"subscription","plan_name":"Pro","quantity":null,"paid_at":"2026-11-10T08:00:00Z"}`
+	id := uuid.Must(uuid.NewV7())
+	for range 2 {
+		if err := e.deliver(t, consumer, h, id, eventstransport.SubjectPaymentCompleted, completed); err != nil {
+			t.Fatal(err)
+		}
+	}
+	credits := `{"invoice_id":"` + uuid.NewString() + `","invoice_number":"INV-2026-000002","organization_id":"` + org +
+		`","billing_contact_user_id":"` + owner.String() + `","amount_idr":297000,"purpose":"post_purchase","plan_name":null,"quantity":3,"paid_at":"2026-11-10T08:00:00Z"}`
+	expiring := `{"subscription_id":"` + uuid.NewString() + `","organization_id":"` + org + `","billing_contact_user_id":"` + owner.String() +
+		`","plan_name":"Pro","trial":false,"end_date":"2026-11-17"}`
+	expired := `{"subscription_id":"` + uuid.NewString() + `","organization_id":"` + org + `","billing_contact_user_id":"` + owner.String() +
+		`","plan_name":"Pro","trial":true,"reason":"expired","expired_at":"2026-11-18T00:00:00Z"}`
+	for subject, data := range map[string]string{
+		eventstransport.SubjectPaymentCompleted:     credits,
+		eventstransport.SubjectSubscriptionExpiring: expiring,
+		eventstransport.SubjectSubscriptionExpired:  expired,
+	} {
+		if err := e.deliver(t, consumer, h, uuid.Must(uuid.NewV7()), subject, data); err != nil {
+			t.Fatalf("%s: %v", subject, err)
+		}
+	}
+	// A plan replaced by a newly paid one notifies nobody.
+	replaced := `{"subscription_id":"` + uuid.NewString() + `","organization_id":"` + org + `","billing_contact_user_id":"` + owner.String() +
+		`","plan_name":"Starter","trial":false,"reason":"replaced","expired_at":"2026-11-18T00:00:00Z"}`
+	if err := e.deliver(t, consumer, h, uuid.Must(uuid.NewV7()), eventstransport.SubjectSubscriptionExpired, replaced); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM notification.notifications WHERE user_id = $1 AND type = 'payment'`, owner); n != 4 {
+		t.Fatalf("payment notifications = %d, want 4", n)
+	}
+	for _, tpl := range []string{mail.TemplatePaymentCompleted, mail.TemplateSubscriptionExpiring, mail.TemplateSubscriptionExpired} {
+		if n := e.count(t, `SELECT count(*) FROM notification.email_logs WHERE template_name = $1 AND recipient_email = 'owner@example.com'`, tpl); n < 1 {
+			t.Fatalf("no %s email", tpl)
+		}
+	}
+	if n := e.count(t, `SELECT count(*) FROM notification.notifications WHERE user_id = $1 AND data->>'kind' = 'payment_completed'`, owner); n != 2 {
+		t.Fatalf("payment_completed kinds = %d", n)
+	}
+	for _, bad := range []string{`{`, `{"invoice_id":"` + uuid.NewString() + `","purpose":"subscription"}`} {
+		if err := e.deliver(t, consumer, h, uuid.Must(uuid.NewV7()), eventstransport.SubjectPaymentCompleted, bad); !errors.Is(err, natsx.ErrPermanent) {
+			t.Fatalf("malformed %q = %v", bad, err)
+		}
+	}
+	if err := e.deliver(t, consumer, h, uuid.Must(uuid.NewV7()), eventstransport.SubjectSubscriptionExpiring, `{"subscription_id":"`+uuid.NewString()+`","billing_contact_user_id":"`+owner.String()+`","plan_name":"Pro","end_date":"soon"}`); !errors.Is(err, natsx.ErrPermanent) {
+		t.Fatalf("bad end_date = %v", err)
+	}
+	if err := e.deliver(t, consumer, h, uuid.Must(uuid.NewV7()), "findme.payment.unknown.v1", `{}`); !errors.Is(err, natsx.ErrPermanent) {
+		t.Fatalf("unknown subject = %v", err)
+	}
+}

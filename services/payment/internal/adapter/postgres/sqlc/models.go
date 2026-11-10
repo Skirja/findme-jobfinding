@@ -10,6 +10,78 @@ import (
 	"github.com/google/uuid"
 )
 
+type EntitlementReservation struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	JobID          uuid.UUID
+	IdempotencyKey string
+	SubscriptionID *uuid.UUID
+	PostPurchaseID *uuid.UUID
+	Status         string
+	Generation     int32
+	ReservedAt     time.Time
+	CommittedAt    *time.Time
+	ReleasedAt     *time.Time
+	ExpiresAt      time.Time
+	CreatedAt      time.Time
+}
+
+type EntitlementReservationRequest struct {
+	ID             uuid.UUID
+	ReservationID  uuid.UUID
+	Generation     int32
+	Action         string
+	IdempotencyKey string
+	RequestHash    string
+	Response       []byte
+	CreatedAt      time.Time
+}
+
+type FreeTrial struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	SubscriptionID uuid.UUID
+	StartDate      time.Time
+	EndDate        time.Time
+	PostsUsed      int32
+	PostsLimit     int32
+	IsActive       bool
+	CreatedAt      time.Time
+	EndedAt        *time.Time
+}
+
+type IdempotencyRecord struct {
+	ID                    uuid.UUID
+	OrganizationID        uuid.UUID
+	Operation             string
+	IdempotencyKey        string
+	RequestHash           string
+	ProviderReferenceID   *string
+	ProviderAttemptStatus string
+	ResourceType          *string
+	ResourceID            *uuid.UUID
+	ResponseStatus        *int16
+	ResponseBody          []byte
+	CreatedAt             time.Time
+	ExpiresAt             *time.Time
+}
+
+type Invoice struct {
+	ID                       uuid.UUID
+	SubscriptionID           *uuid.UUID
+	PostPurchaseID           *uuid.UUID
+	InvoiceNumber            string
+	AmountIdr                int64
+	Currency                 string
+	Status                   string
+	ProviderPaymentRequestID *string
+	CheckoutUrl              *string
+	DueDate                  *time.Time
+	PaidAt                   *time.Time
+	CreatedAt                time.Time
+	UpdatedAt                time.Time
+}
+
 type OutboxEvent struct {
 	ID            uuid.UUID
 	AggregateType string
@@ -23,9 +95,80 @@ type OutboxEvent struct {
 	CreatedAt     time.Time
 }
 
+type Plan struct {
+	ID                 uuid.UUID
+	Name               string
+	Slug               string
+	PriceIdr           int64
+	DurationDays       int32
+	PostLimit          int32
+	IsFeaturedAllowed  bool
+	IsSponsoredAllowed bool
+	HasAnalytics       bool
+	HasTalentPool      bool
+	Features           []byte
+	IsActive           bool
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type PostPurchase struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	Quantity       int32
+	PostsUsed      int32
+	UnitPriceIdr   int64
+	TotalAmountIdr int64
+	Status         string
+	ActivatedAt    *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type ProcessedEvent struct {
 	Consumer    string
 	EventID     uuid.UUID
 	Subject     string
 	ProcessedAt time.Time
+}
+
+type Subscription struct {
+	ID                   uuid.UUID
+	OrganizationID       uuid.UUID
+	PlanID               uuid.UUID
+	Status               string
+	StartDate            *time.Time
+	EndDate              *time.Time
+	PostsUsed            int32
+	PostsLimit           int32
+	ActivatedAt          *time.Time
+	ExpiredAt            *time.Time
+	CancelledAt          *time.Time
+	ExpiryReminderSentAt *time.Time
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
+type Transaction struct {
+	ID                uuid.UUID
+	InvoiceID         uuid.UUID
+	ProviderPaymentID *string
+	AmountIdr         int64
+	PaymentMethod     string
+	Status            string
+	ProviderResponse  []byte
+	ProcessedAt       *time.Time
+	CreatedAt         time.Time
+}
+
+type WebhookReceipt struct {
+	ID            uuid.UUID
+	Provider      string
+	WebhookID     string
+	EventType     string
+	PayloadHash   string
+	Status        string
+	ReceivedAt    time.Time
+	ProcessedAt   *time.Time
+	FailureReason *string
 }

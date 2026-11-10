@@ -1,0 +1,62 @@
+# Xendit Payments API v3 webhook (API.md §8.8; FR-504–FR-507, ADR-0015).
+# Served on the absolute origin path /webhooks/xendit, outside /api/v1
+# (path-level `servers`). `x-defer-validation` makes the service compare the
+# callback token before the request is validated or its body parsed.
+paths:
+  xendit:
+    servers:
+      - url: /
+    post:
+      operationId: receiveXenditWebhook
+      tags: [payment]
+      summary: Receive a Xendit webhook
+      description: >-
+        Handles `payment.capture` (`SUCCEEDED`), `payment.failure` (`FAILED`)
+        and `payment_request.expiry` (`EXPIRED`). A missing or wrong
+        `x-callback-token`, or a missing `webhook-id`, is `401 UNAUTHORIZED`
+        with no side effect. The same `webhook-id` with the same payload hash
+        replays the first outcome; with another hash it is
+        `409 WEBHOOK_REPLAY_CONFLICT`. An unknown reference is `404 NOT_FOUND`;
+        an amount, currency or provider-ID mismatch is `422 VALIDATION_FAILED`
+        and changes nothing. The receipt, the invoice and subscription or
+        purchase change, the transaction and the outbox event are written in
+        one transaction. `paid` is terminal; a capture may promote a failed or
+        expired invoice.
+      security: []
+      x-defer-validation: true
+      parameters:
+        - name: x-callback-token
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: webhook-id
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/components/schemas/XenditWebhook'
+      responses:
+        '200':
+          description: Processed, or an exact replay.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/MessageEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'

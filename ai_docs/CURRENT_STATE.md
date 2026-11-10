@@ -1,27 +1,28 @@
 # Current State
 
-**Diperbarui:** 2026-11-10 02:10 WIB
+**Diperbarui:** 2026-11-10 10:57 WIB
 
 ## Sedang dikerjakan
-- **S4** (notification core): **completed lokal**.
-  - Branch `slice/S4-notification-core` di atas `fb69695`. S3 sudah di-merge lewat PR #14.
-  - Sudah direview `/code-review xhigh` 2×: putaran 1 punya 13 temuan (12 fixed, 1 skipped), putaran 2 punya 7 temuan (semua fixed).
-  - Kode final direview xhigh penuh (7 temuan, semua diperbaiki), plus review delta (1 temuan, diperbaiki).
-  - Branch berisi satu commit (squash).
-  - PR #15 (https://github.com/Skirja/findme-jobfinding/pull/15).
+- **S5** (plans, subscriptions, payments, entitlements): **completed lokal**.
+  - Branch `slice/S5-payments` di atas `5e6486d`; S4 sudah di-merge lewat PR #15.
+  - Sudah direview `/code-review xhigh` 2×:
+    - putaran 1: 13 temuan, semua fixed;
+    - putaran 2: 8 temuan, 5 fixed dan 3 skipped.
+  - Diff fix putaran 2 diperiksa inline: 1 fix tambahan (`lastValidDay`).
+  - Tes browser akhir 9/9.
+  - Branch berisi satu commit (squash); PR #16 (https://github.com/Skirja/findme-jobfinding/pull/16).
 
 ## Terakhir selesai
-- **S4:** FR-901..909 ✅ di TRACEABILITY.
-  - Inbox in-app: list dengan filter + page, read, read-all, delete.
-  - Preferensi.
-  - Consumer `user.registered`/`user.deleted` (kontak + welcome + erasure) dan `organization.verification_updated`.
-  - Email worker dengan retry dan `email_logs`; adapter Brevo + SMTP.
-  - Web: bell, `/notifications`, `/notifications/preferences`.
+- **S5:** FR-501..522 ✅ di TRACEABILITY.
+  - Payment: plan, subscribe, trial, cancel, invoice, kredit, webhook Xendit v3, entitlement gRPC, campus plan, dan scheduler.
+  - Job: RPC `GetMemberOrganization`.
+  - Notification: consumer `notification-payment`.
+  - Web: billing dashboard, halaman hasil, detail invoice, kartu plan di `/pricing`.
 - **Kode tersentuh:**
-  - `services/notification/**`, `contracts/openapi/notification/**`;
-  - `apps/web/src/lib/features/notifications/**`, `apps/web/src/routes/(auth)/notifications/**`;
-  - web shell, perubahan minimal: `#lib/nav.ts`, `lib/api/account-cache.ts`, `routes/+layout.svelte`, `SiteHeader`, cast `LocalizedPath` di 4 file;
-  - `tests/e2e/{stack/notification-journey,ui/notification-guards}`;
+  - `services/payment/**`, `contracts/{openapi/payment,proto/findme/payment,events/payment,events/subscription}/**`;
+  - perubahan minimal: `contracts/proto/findme/job/v1/organization.proto`, `services/job` (reads, grpc), `services/notification` (main, `mail/templates.go`, `transport/events/{payment_completed,subscription_*}.go`), `packages/go-kit/httpx/validate.go`;
+  - `apps/web/src/lib/features/billing/**`, `routes/employer/billing/**`, `routes/(marketing)/pricing`, `AccountMenu`, `notifications/text.ts`;
+  - `tests/e2e/{stack/billing-journey,ui/billing-guards}`;
   - `compose.yaml`, `.env.example`, `ai_docs/*`.
 
 ## Keputusan yang dikunci
@@ -292,7 +293,92 @@
   - saat sign-out: `clear()`;
   - saat ganti akun: hapus query inaktif, reset dan refetch query aktif (observer yang tetap ter-mount tidak terlepas).
 
+### Payment (S5) — owner decisions 2026-11-10 (API §8)
+
+**Scope dan otorisasi**
+- **Organisasi pemanggil** dari Job `GetMemberOrganization`:
+  - `can_manage` = billing permission (owner/hr);
+  - role selain employer → 403 `ROLE_NOT_ALLOWED`;
+  - tanpa org → 404 `ORGANIZATION_NOT_FOUND`;
+  - bukan manager → 403 `FORBIDDEN`. Pengecualian: `GET /payment/subscription` boleh semua anggota.
+- **Campus partnership** (slug `campus-partnership`, dari migrasi): di-provision lazy saat Reserve atau Entitlements tidak menemukan langganan live, lewat `GetOrganizationBillingInfo`. Unlimited, `end_date` NULL.
+
+**Langganan dan periode**
+- **Satu langganan live per org:** partial unique index `idx_subscriptions_org_active`.
+- **Penggantian plan:** capture mengganti plan live → emit `subscription.expired` dengan `reason=replaced` (Notification tidak mengirim apa pun).
+- **Cancel** langsung berakhir, tanpa refund, `reason=cancelled`.
+- **Expiry scheduler:** `reason=expired`.
+- **`end_date` eksklusif:** `end = start + duration_days`. UI dan email menampilkan "berlaku sampai" `end − 1` hari (`lastValidDay`).
+- **Trial:**
+  - wujudnya subscription aktif dari plan pilihan, 14 hari, 3 post;
+  - `free_trials.subscription_id`; status API `trial`; `meta.trial_available`;
+  - ditolak saat ada plan berbayar live (409 `INVALID_STATE`) atau sudah pernah dipakai (409 `DUPLICATE_RESOURCE`).
+- **Current subscription:** yang live, kalau tidak ada yang terakhir berakhir. Pending dan yang tidak pernah aktif (`activated_at` NULL) tidak dihitung.
+
+**Checkout dan idempotency**
+- **Reference** = nomor invoice `INV-<tahun>-<6 digit>` (`invoice_number_seq`).
+- **Return URL:** `{WEB_ORIGIN}/employer/billing/result?invoice_id=`.
+- **Idempotency** (`idempotency_records`, key ≤255):
+  - plan dicek setelah klaim, jadi replay tetap jalan;
+  - penolakan pasti → invoice failed, sub/purchase cancelled, replay 502;
+  - ambigu → `reconciling`, tidak pernah di-retry, diselesaikan webhook;
+  - key yang sedang dipakai → 409 `INVALID_STATE`;
+  - `in_flight` lebih dari 5 menit → `reconciling`;
+  - purge 30 hari.
+- **Idempotency-Key** hanya untuk `subscribe` dan `post-purchases` (tafsir ADR-0015, tercatat di API).
+
+**Webhook** (`/webhooks/xendit`, `x-defer-validation`)
+- **Urutan:** cek token constant-time (401 tanpa jejak) → hash raw body → validasi.
+- **Hasil per kasus:**
+  - reference tidak dikenal → 404;
+  - mismatch → 422 (receipt `rejected`, replay menjawab sama);
+  - `webhook-id` sama dengan hash beda → 409 `WEBHOOK_REPLAY_CONFLICT`.
+- **Status invoice:**
+  - `paid` terminal; failure/expiry untuk invoice paid = no-op;
+  - failure → `failed`, expiry → `void`; capture mempromosikan invoice failed atau void.
+- **Kasus khusus:**
+  - capture untuk org yang hilang tetap dicatat tanpa event;
+  - pembayaran kedua dicatat dan diberi log warn.
+- **Rute kembar** `/api/v1/webhooks/xendit` di-override menjadi 404.
+
+**Entitlement**
+- **Lock:** advisory lock per org (`LockOrganization`) untuk reserve, settle, activate, trial, dan cancel.
+- **Hold:** memotong `posts_used` (subscription dulu, lalu kredit tertua); release dan expiry mengembalikannya. TTL 10 menit, sweeper tiap menit.
+- **Ledger** `entitlement_reservation_requests`:
+  - generation basi atau state salah → `FailedPrecondition`;
+  - key dipakai ulang → `AlreadyExists`;
+  - kuota habis → `ResourceExhausted`.
+
+**Scheduler dan Notification**
+- **Scheduler** jalan saat start lalu tiap jam:
+  - reminder sekali per subscription (`expiry_reminder_sent_at`, window H-1..H-7);
+  - expiry; org yang hilang diselesaikan tanpa event.
+- **Event:**
+  - `payment.completed`: `{…, purpose, plan_name, quantity, paid_at}`;
+  - `subscription.expiring`: `{…, plan_name, trial, end_date}`;
+  - `subscription.expired`: `{…, plan_name, trial, reason, expired_at}`.
+- **Notification:** durable `notification-payment` (FINDME_PAYMENT); `data.kind` `payment_completed`, `subscription_expiring`, `subscription_expired`; email dari `app/mail/templates.go`.
+
+**Config dan seed**
+- **Env:**
+  - `PAYMENT_PROVIDER=stub|xendit` (nama dari ADR);
+  - `FINDME_PAYMENT_XENDIT_{SECRET_KEY,CALLBACK_TOKEN,BASE_URL,CHANNEL_CODE=DANA}`;
+  - `FINDME_PAYMENT_POST_CREDIT_PRICE_IDR=99000`;
+  - Payment kini wajib `FINDME_JWKS_URL`, `FINDME_JOB_GRPC_ADDR`, `FINDME_WEB_ORIGIN`, `FINDME_PAYMENT_SERVICE_TOKEN`.
+- **Stub:** checkout URL = halaman hasil; webhook disimulasikan dengan token dev `dev-xendit-callback-token`. `payment_request_id` = `pr-stub-<INV>`.
+- **Xendit:** 4xx = ditolak, kecuali 409; 409, 5xx, timeout, atau tanpa action web = ambigu.
+- **Plan publik** Starter/Pro/Enterprise hanya di `seeds/S5.sql` (dev); di produksi lewat admin (S18).
+- **Web:**
+  - fitur plan dibangun dari flag (i18n);
+  - satu Idempotency-Key per niat (dipakai ulang saat retry plan atau jumlah yang sama);
+  - `safeCheckoutUrl` hanya http(s);
+  - halaman hasil polling 2 detik selama maksimal 2 menit;
+  - tombol Berlangganan disembunyikan untuk plan yang sedang aktif;
+  - trial perlu dialog konfirmasi.
+- **go-kit:** `httpx.DeferredValidator` dan extension `x-defer-validation`.
+
 ### Gateway (Traefik)
+- Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
 - Upstream web `host` mengarah ke Vite `:5173`, yang listen di **127.0.0.1** (`::1` tidak terjangkau dari Docker). Upstream `docker` mengarah ke Caddy.
 - Middleware: `ratelimit-ip` 300/menit, `body-limit` 1 MiB, `headers`, `compress`.
@@ -333,13 +419,15 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **Review:** fix review putaran 2 S4 (`2e42088`) belum direview ulang. Kode final S3 (setelah 15 perbaikan) juga belum direview ulang, begitu pula kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
+- **Review:** fix putaran 2 S5 hanya diperiksa inline, tanpa `/code-review` ketiga (owner: cukup 2×). Temuan S5 yang di-skip: (a) activation "last capture wins": checkout lama yang dibayar belakangan menggantikan plan yang lebih baru; (b) membership gRPC tiap request billing tanpa cache; (c) refactor loop scheduler. Fix review putaran 2 S4 (`2e42088`) belum direview ulang. Kode final S3 (setelah 15 perbaikan) juga belum direview ulang, begitu pula kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
 - **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR (S3 juga memakai `nullable` di job).
 - **Pagination:** konflik cursor (TDD §4.5) vs page (API §1.6). Diputuskan saat S7/S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
 - **Draf hukum:** teks terms dan privacy masih draf; `FINDME_AUTH_TERMS_VERSION` default `2026-11-07`.
-- **Untuk S5:** plan campus FR-517 lewat `GetOrganizationBillingInfo` (tipe campus).
+- **Untuk S6:** Job memanggil Reserve, Commit, dan Release dengan `request_key` sendiri; `GetOrganizationEntitlements` di-cache 60 detik; consumer `subscription.expired` (unfeature, cek `reason` + entitlement baru); visibilitas `campus_only` untuk campus plan ditegakkan Job.
+- **Untuk S18:** RPC admin Payment (`GetAllSubscriptions`, `GetAllTransactions`, `CreatePlan`/`UpdatePlan`/`DeletePlan`, `GetDailyStats`) belum didefinisikan di proto.
+- **Proses S5:** tes ditulis setelah implementasi (bukan red-first, AGENTS §3); disebutkan di PR.
 - **Untuk S17:**
   - `AdminUserService` (allowlist Auth masih kosong); suspend/ban memakai `revokeAll` dengan reason `suspended`/`banned`;
   - `ListOrganizationsForAdmin`/`ReviewOrganization` (emit `organization.verification_updated` lewat outbox; Store job belum punya `AddEvent`);
@@ -352,6 +440,15 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Payment (S5):**
+  - Xendit belum diuji dengan kunci asli;
+  - label "Close" dialog shadcn masih bahasa Inggris.
+- **Docker Desktop (Windows):** port forward Traefik/Mailpit/Garage kadang macet setelah rebuild container lain (curl 000 / ECONNRESET); jalankan `FINDME_UPSTREAM=docker docker compose --profile all up -d --force-recreate --no-deps traefik mailpit garage`.
+- **E2E flaky:**
+  - `TC-UI-1203` theme toggle gagal saat paralel (lulus dengan `--workers=1`);
+  - suite stack hampir menyentuh batas register 10/menit per IP: setiap registrasi tambahan di tes baru bisa membuat tes berikutnya kena 429 (S5 menggabungkan journey billing jadi satu employer).
+- **Seed S5:** stack docker perlu `docker compose --profile all run --rm --no-deps payment seed` supaya ada plan.
+- **Python di Windows** menulis CRLF; `core.autocrlf=true` menormalkan ke LF saat commit.
 - **Notification:**
   - request unread count lonceng kadang terkirim 2× saat halaman dimuat (boros, tapi tidak salah);
   - durable baru mulai dari awal stream (deploy pertama mengirim welcome ke akun 7 hari terakhir);
@@ -380,7 +477,7 @@
 
 
 ## Next action
-- Owner mereview dan merge PR S4. Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR #16. Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/08-s4-notification-core.md
+- ai_docs/steps_done/09-s5-plans-subscriptions-payments.md

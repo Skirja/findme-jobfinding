@@ -19,7 +19,7 @@ import (
 
 func handler(t *testing.T, checks ...httpx.Check) http.Handler {
 	t.Helper()
-	h, err := service.NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), gen.GetSpec, checks, func(api chi.Router) { _ = mountAPI(api, nil) })
+	h, err := service.NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), gen.GetSpec, checks, func(chi.Router) {})
 	if err != nil {
 		t.Fatal(err)
 	}

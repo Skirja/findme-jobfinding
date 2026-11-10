@@ -13,7 +13,27 @@ servers:
   - url: /api/v1
 security:
   - bearerAuth: []
-paths: {}
+paths:
+  /payment/plans:
+    $ref: ./payment/billing.yaml#/paths/plans
+  /payment/subscription:
+    $ref: ./payment/billing.yaml#/paths/subscription
+  /payment/subscribe:
+    $ref: ./payment/billing.yaml#/paths/subscribe
+  /payment/trial:
+    $ref: ./payment/billing.yaml#/paths/trial
+  /payment/subscription/cancel:
+    $ref: ./payment/billing.yaml#/paths/subscriptionCancel
+  /payment/invoices:
+    $ref: ./payment/billing.yaml#/paths/invoices
+  /payment/invoices/{invoice_id}:
+    $ref: ./payment/billing.yaml#/paths/invoice
+  /payment/post-credits/pricing:
+    $ref: ./payment/billing.yaml#/paths/postCreditPricing
+  /payment/post-purchases:
+    $ref: ./payment/billing.yaml#/paths/postPurchases
+  /webhooks/xendit:
+    $ref: ./payment/webhooks.yaml#/paths/xendit
 components:
   securitySchemes:
     bearerAuth:
