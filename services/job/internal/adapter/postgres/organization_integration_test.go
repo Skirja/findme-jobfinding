@@ -643,7 +643,14 @@ func TestTC_ORG_221_MigrationDownUp(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	var n int
-	// S8: applications and the applicant projection go first.
+	// S9: saved jobs, saved searches and job alerts go first.
+	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'job' AND table_name IN ('saved_jobs', 'saved_searches', 'job_alerts')`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("saved tables after down = %d %v", n, err)
+	}
+	// S8: applications and the applicant projection go next.
 	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
 		t.Fatal(err)
 	}
