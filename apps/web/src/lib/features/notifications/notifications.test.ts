@@ -119,6 +119,63 @@ describe('notificationTarget', () => {
 	});
 });
 
+// TC-JOB-338 (web): the S8 application notices render in the UI language and open the
+// application or the applicant pipeline.
+describe('application notifications', () => {
+	const appId = '0192a3b4-0000-7000-8000-0000000000aa';
+	const jobId = '0192a3b4-0000-7000-8000-0000000000bb';
+	const data = {
+		application_id: appId,
+		job_id: jobId,
+		job_title: 'Frontend Intern',
+		organization_name: 'PT Maju'
+	};
+
+	it('renders submitted, received and status changed', () => {
+		const sent = notificationText(
+			note({ type: 'application_status', data: { ...data, kind: 'application_submitted' } })
+		);
+		expect(sent.title).not.toBe('Judul tersimpan');
+		expect(sent.body).toContain('Frontend Intern');
+		expect(sent.body).toContain('PT Maju');
+		const received = notificationText(
+			note({ type: 'application_status', data: { ...data, kind: 'application_received' } })
+		);
+		expect(received.body).toContain('Frontend Intern');
+		const changed = notificationText(
+			note({
+				type: 'application_status',
+				data: { ...data, kind: 'application_status_changed', status: 'interview' }
+			})
+		);
+		expect(changed.body).toContain('Frontend Intern');
+		expect(changed.body).not.toBe('Isi tersimpan');
+	});
+
+	it('keeps the stored body for an unknown status', () => {
+		const t = notificationText(
+			note({ data: { ...data, kind: 'application_status_changed', status: 'hired' } })
+		);
+		expect(t.body).toBe('Isi tersimpan');
+	});
+
+	it('links the seeker to the application and the owner to the applicants', () => {
+		const sent = note({ data: { ...data, kind: 'application_submitted' } });
+		expect(notificationTarget(sent, 'seeker')).toBe(`/seeker/applications/${appId}`);
+		expect(notificationTarget(sent, 'employer')).toBeNull();
+		const changed = note({ data: { ...data, kind: 'application_status_changed' } });
+		expect(notificationTarget(changed, 'seeker')).toBe(`/seeker/applications/${appId}`);
+		const received = note({ data: { ...data, kind: 'application_received' } });
+		expect(notificationTarget(received, 'employer')).toBe(`/employer/applicants/${jobId}`);
+		expect(notificationTarget(received, 'seeker')).toBeNull();
+	});
+
+	it('never builds a path from an id that is not a uuid', () => {
+		const odd = note({ data: { kind: 'application_submitted', application_id: '../admin' } });
+		expect(notificationTarget(odd, 'seeker')).toBeNull();
+	});
+});
+
 describe('badge and time', () => {
 	it('caps the badge at 99+', () => {
 		expect(badgeCount(7)).toBe('7');

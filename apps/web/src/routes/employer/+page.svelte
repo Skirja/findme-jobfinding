@@ -14,8 +14,16 @@
 <div class="flex flex-col gap-6">
 	<h1 class="text-3xl font-extrabold tracking-tight">{m.area_employer_title()}</h1>
 	<OrganizationPrompt area="employer" />
-	<a href={resolve(localized('/employer/jobs'))} class={[buttonVariants(), 'self-start']}>
-		{m.jobs_nav()}
-	</a>
+	<div class="flex flex-wrap gap-2">
+		<a href={resolve(localized('/employer/jobs'))} class={buttonVariants()}>
+			{m.jobs_nav()}
+		</a>
+		<a
+			href={resolve(localized('/employer/analytics'))}
+			class={buttonVariants({ variant: 'outline' })}
+		>
+			{m.analytics_nav()}
+		</a>
+	</div>
 	<Empty description={m.area_empty_body()} />
 </div>
