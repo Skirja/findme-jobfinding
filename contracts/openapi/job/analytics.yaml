@@ -1,0 +1,266 @@
+# Employer analytics (API.md §6.13; decisions in ADR-0020). Members of an
+# employer organization whose plan includes analytics (Payment
+# `GetOrganizationEntitlements`, feature `analytics`); without it the caller
+# gets `403 FORBIDDEN`, a seeker, campus or admin `403 ROLE_NOT_ALLOWED`.
+# Metrics nothing records yet (`clicks`, `source_breakdown`, `profile_views`,
+# `followers`) are null.
+# Descriptions are plain text: line breaks are kept and lines that start
+# with "- " are shown as bullets (no HTML, no rich-text markup).
+paths:
+  listings:
+    get:
+      operationId: getListingAnalytics
+      tags: [analytics]
+      summary: Listing performance
+      description: >-
+        One row per job of the organization (drafts and deleted jobs excluded),
+        newest first. `start_date`/`end_date` (inclusive, UTC) filter the
+        applications by `applied_at`; `views` is the lifetime count.
+        - `conversion_rate` = applications ÷ views × 100, null without views.
+        - `time_to_hire_days` = mean days from apply to `offered`, null without offers.
+      parameters:
+        - name: job_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingAnalyticsEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: './jobs-schemas.yaml#/components/responses/PaymentUnavailable'
+
+  funnel:
+    get:
+      operationId: getFunnelAnalytics
+      tags: [analytics]
+      summary: Hiring funnel
+      description: >-
+        Applications to the organization's jobs, by current status, in the date
+        range (by `applied_at`).
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: The funnel.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FunnelAnalyticsEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: './jobs-schemas.yaml#/components/responses/PaymentUnavailable'
+
+  organization:
+    get:
+      operationId: getOrganizationAnalytics
+      tags: [analytics]
+      summary: Organization profile analytics
+      description: Totals of the organization's jobs and applications.
+      responses:
+        '200':
+          description: The totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationAnalyticsEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '503':
+          $ref: './jobs-schemas.yaml#/components/responses/PaymentUnavailable'
+
+components:
+  parameters:
+    StartDate:
+      name: start_date
+      in: query
+      required: false
+      description: First day (inclusive, UTC).
+      schema:
+        type: string
+        format: date
+    EndDate:
+      name: end_date
+      in: query
+      required: false
+      description: Last day (inclusive, UTC); not before `start_date`.
+      schema:
+        type: string
+        format: date
+
+  schemas:
+    ListingAnalytics:
+      type: object
+      additionalProperties: false
+      required: [job_id, job_title, views, clicks, applications, conversion_rate, time_to_hire_days]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        job_title:
+          type: string
+        views:
+          type: integer
+          format: int64
+          minimum: 0
+        clicks:
+          type: [integer, 'null']
+          format: int64
+          description: Not tracked yet (ADR-0020); always null.
+        applications:
+          type: integer
+          format: int64
+          minimum: 0
+        conversion_rate:
+          type: [number, 'null']
+          format: double
+        time_to_hire_days:
+          type: [number, 'null']
+          format: double
+
+    ListingAnalyticsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListingAnalytics'
+
+    StatusCounts:
+      type: object
+      additionalProperties: false
+      required: [submitted, reviewed, shortlisted, interview, offered, rejected]
+      properties:
+        submitted:
+          type: integer
+          format: int64
+        reviewed:
+          type: integer
+          format: int64
+        shortlisted:
+          type: integer
+          format: int64
+        interview:
+          type: integer
+          format: int64
+        offered:
+          type: integer
+          format: int64
+        rejected:
+          type: integer
+          format: int64
+
+    SourceBreakdown:
+      type: object
+      additionalProperties: false
+      required: [search, recommendation, direct_link]
+      properties:
+        search:
+          type: integer
+          format: int64
+        recommendation:
+          type: integer
+          format: int64
+        direct_link:
+          type: integer
+          format: int64
+
+    FunnelAnalytics:
+      type: object
+      additionalProperties: false
+      required: [total_applications, by_status, avg_time_to_hire_days, source_breakdown]
+      properties:
+        total_applications:
+          type: integer
+          format: int64
+        by_status:
+          $ref: '#/components/schemas/StatusCounts'
+        avg_time_to_hire_days:
+          type: [number, 'null']
+          format: double
+        source_breakdown:
+          description: Not tracked yet (ADR-0020); always null.
+          oneOf:
+            - $ref: '#/components/schemas/SourceBreakdown'
+            - type: 'null'
+
+    FunnelAnalyticsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/FunnelAnalytics'
+
+    OrganizationAnalytics:
+      type: object
+      additionalProperties: false
+      required: [profile_views, followers, total_jobs, active_jobs, total_applications]
+      properties:
+        profile_views:
+          type: [integer, 'null']
+          format: int64
+          description: Not tracked yet (ADR-0020); always null.
+        followers:
+          type: [integer, 'null']
+          format: int64
+          description: Not tracked yet (ADR-0020); always null.
+        total_jobs:
+          type: integer
+          format: int64
+        active_jobs:
+          type: integer
+          format: int64
+        total_applications:
+          type: integer
+          format: int64
+
+    OrganizationAnalyticsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/OrganizationAnalytics'

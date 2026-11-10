@@ -79,6 +79,15 @@ func TestPresignedUploadAndConfirm(t *testing.T) {
 		t.Fatalf("copied object: %q %v", body, err)
 	}
 
+	put := Key("job", "applications")
+	if err := c.Put(ctx, BucketResumes, put, "application/pdf", []byte("%PDF-1.7
+put")); err != nil {
+		t.Fatal(err)
+	}
+	if obj, err := c.Confirm(ctx, BucketResumes, put, MaxResumeBytes, ResumeKinds); err != nil || obj.Size != 12 || obj.ContentType != "application/pdf" {
+		t.Fatalf("put object: %+v %v", obj, err)
+	}
+
 	g, err := c.PresignGet(ctx, BucketResumes, good, 0)
 	if err != nil {
 		t.Fatal(err)

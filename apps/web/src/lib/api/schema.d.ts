@@ -1210,6 +1210,238 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply to a job
+         * @description FR-331, FR-333, FR-341. A seeker applies with a chosen resume and an optional cover letter. Job reads the resume through User `GetApplicationResume` and stores its own immutable copy. - Only an active, public, live job whose deadline has not passed accepts applications; any other job is `404 NOT_FOUND`. - A second application to the same job is `409 ALREADY_APPLIED`, unless it repeats the first request's `Idempotency-Key` and body, which replays the original `201`; the same key with another body is `409 IDEMPOTENCY_KEY_REUSED`. - A resume that is not the caller's is `422 VALIDATION_FAILED` on `resume_id`. - Apply and quick apply share a limit of 10 per minute per user (`429 APPLICATION_LIMIT_REACHED`).
+         */
+        post: operations["applyToJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/quick-apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quick apply with the primary resume
+         * @description FR-332, FR-333, FR-341. One click: the primary resume, no cover letter. The same rules as apply. A seeker without a resume is `422 VALIDATION_FAILED` on `resume_id` (code `required`).
+         */
+        post: operations["quickApplyToJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/applicants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a job's applicants
+         * @description FR-336. Members of the job's organization. Filtering and sorting run on Job's applicant projection before pagination; `ats_score` sorts nulls last. Page-based, `per_page` at most 50.
+         */
+        get: operations["listApplicants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my applications
+         * @description FR-334. The caller's applications (seeker only), page-based (API.md §1.6).
+         */
+        get: operations["listMyApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/bulk-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the status of several applications
+         * @description FR-339. 1–100 distinct applications of the caller's organization, all or nothing. An id outside the organization makes the whole request `404 NOT_FOUND`; an invalid transition makes it `409 INVALID_STATE`, with the offending ids in `errors` (field `application_ids[<index>]`). Each changed application emits its own `status_changed` event.
+         */
+        patch: operations["bulkUpdateApplicationStatus"];
+        trace?: never;
+    };
+    "/applications/{application_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: components["parameters"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one of my applications
+         * @description FR-335. The applicant only; anyone else's application is `404 NOT_FOUND`.
+         */
+        get: operations["getMyApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: components["parameters"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download URL of the resume snapshot
+         * @description FR-341 (ADR-0020). The `resume_url` of an application: a 5-minute presigned download URL of the copy stored at apply time. The applicant or a member of the job's organization; anyone else is `404 NOT_FOUND`.
+         */
+        get: operations["getApplicationResume"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: components["parameters"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an application's status
+         * @description FR-337, FR-338. Members of the job's organization. The order is submitted → reviewed → shortlisted → interview → offered; a change moves forward and may skip stages, `rejected` is reachable from any open status, and `offered` and `rejected` are final. Anything else is `409 INVALID_STATE`. Emits `findme.application.status_changed.v1`, which emails the seeker.
+         */
+        patch: operations["updateApplicationStatus"];
+        trace?: never;
+    };
+    "/analytics/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listing performance
+         * @description One row per job of the organization (drafts and deleted jobs excluded), newest first. `start_date`/`end_date` (inclusive, UTC) filter the applications by `applied_at`; `views` is the lifetime count. - `conversion_rate` = applications ÷ views × 100, null without views. - `time_to_hire_days` = mean days from apply to `offered`, null without offers.
+         */
+        get: operations["getListingAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hiring funnel
+         * @description Applications to the organization's jobs, by current status, in the date range (by `applied_at`).
+         */
+        get: operations["getFunnelAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/analytics/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Organization profile analytics
+         * @description Totals of the organization's jobs and applications.
+         */
+        get: operations["getOrganizationAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories": {
         parameters: {
             query?: never;
@@ -2543,6 +2775,268 @@ export interface components {
             is_featured?: boolean;
             is_sponsored?: boolean;
         };
+        ApplyRequest: {
+            /** Format: uuid */
+            resume_id: string;
+            cover_letter?: string | null;
+            /** @description Answers to custom questions, keyed by question id (at most 20). */
+            answers?: {
+                [key: string]: string;
+            } | null;
+        };
+        /** @enum {string} */
+        ApplicationStatus: "submitted" | "reviewed" | "shortlisted" | "interview" | "offered" | "rejected";
+        ApplicationCreated: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            job_id: string;
+            status: components["schemas"]["ApplicationStatus"];
+            /** @description API path of the snapshot download (`getApplicationResume`). */
+            resume_url: string;
+            /** Format: date-time */
+            applied_at: string;
+        };
+        ApplicationCreatedEnvelope: {
+            /** @constant */
+            success: true;
+            message?: string;
+            data: components["schemas"]["ApplicationCreated"];
+        };
+        /** @description The applicant's profile now (User `GetUserProfile`); the fields are null for a deleted account. */
+        ApplicantUser: {
+            /** Format: uuid */
+            id: string;
+            full_name: string | null;
+            /** @description Presigned for 5 minutes (TDD §5.5). */
+            avatar_url: string | null;
+            headline: string | null;
+            location_city: string | null;
+            /** Format: int32 */
+            profile_completeness: number | null;
+        };
+        ResumeSnapshot: {
+            /** @description API path of the snapshot download (`getApplicationResume`). */
+            url: string;
+            file_name: string;
+            content_type: string;
+        };
+        BadgeSkill: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            category: string;
+        };
+        SkillBadge: {
+            /** Format: uuid */
+            id: string;
+            skill: components["schemas"]["BadgeSkill"];
+            /** Format: int32 */
+            score: number;
+            /** Format: date-time */
+            issued_at: string;
+        };
+        Applicant: {
+            /** Format: uuid */
+            id: string;
+            user: components["schemas"]["ApplicantUser"];
+            status: components["schemas"]["ApplicationStatus"];
+            cover_letter: string | null;
+            resume: components["schemas"]["ResumeSnapshot"];
+            /** Format: int32 */
+            ats_score: number | null;
+            skill_badges: components["schemas"]["SkillBadge"][];
+            /** Format: date-time */
+            applied_at: string;
+            /** Format: date-time */
+            status_updated_at: string;
+        };
+        ApplicantListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Applicant"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        ApplicationOrganization: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            /** @description Presigned for 5 minutes (TDD §5.5). */
+            logo_url: string | null;
+        };
+        ApplicationJob: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            /**
+             * @description The job's lifecycle status now.
+             * @enum {string}
+             */
+            status: "draft" | "active" | "closed" | "expired";
+            organization: components["schemas"]["ApplicationOrganization"];
+        };
+        MyApplication: {
+            /** Format: uuid */
+            id: string;
+            job: components["schemas"]["ApplicationJob"];
+            status: components["schemas"]["ApplicationStatus"];
+            /** Format: date-time */
+            applied_at: string;
+            /** Format: date-time */
+            status_updated_at: string;
+        };
+        MyApplicationListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["MyApplication"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        /**
+         * @description A status an employer can set; `submitted` is only the initial one.
+         * @enum {string}
+         */
+        TargetStatus: "reviewed" | "shortlisted" | "interview" | "offered" | "rejected";
+        BulkStatusUpdate: {
+            application_ids: string[];
+            status: components["schemas"]["TargetStatus"];
+        };
+        ApplicationStatusChange: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ApplicationStatus"];
+            /** Format: date-time */
+            status_updated_at: string;
+        };
+        ApplicationStatusListEnvelope: {
+            /** @constant */
+            success: true;
+            message?: string;
+            data: components["schemas"]["ApplicationStatusChange"][];
+        };
+        MyApplicationDetail: {
+            /** Format: uuid */
+            id: string;
+            job: components["schemas"]["ApplicationJob"];
+            status: components["schemas"]["ApplicationStatus"];
+            cover_letter: string | null;
+            resume: components["schemas"]["ResumeSnapshot"];
+            answers: {
+                [key: string]: string;
+            } | null;
+            /** Format: date-time */
+            applied_at: string;
+            /** Format: date-time */
+            status_updated_at: string;
+        };
+        MyApplicationEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["MyApplicationDetail"];
+        };
+        ResumeDownload: {
+            /** @description Presigned GET URL of the snapshot. */
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        ResumeDownloadEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["ResumeDownload"];
+        };
+        StatusUpdate: {
+            status: components["schemas"]["TargetStatus"];
+        };
+        ApplicationStatusEnvelope: {
+            /** @constant */
+            success: true;
+            message?: string;
+            data: components["schemas"]["ApplicationStatusChange"];
+        };
+        ListingAnalytics: {
+            /** Format: uuid */
+            job_id: string;
+            job_title: string;
+            /** Format: int64 */
+            views: number;
+            /**
+             * Format: int64
+             * @description Not tracked yet (ADR-0020); always null.
+             */
+            clicks: number | null;
+            /** Format: int64 */
+            applications: number;
+            /** Format: double */
+            conversion_rate: number | null;
+            /** Format: double */
+            time_to_hire_days: number | null;
+        };
+        ListingAnalyticsEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["ListingAnalytics"][];
+        };
+        StatusCounts: {
+            /** Format: int64 */
+            submitted: number;
+            /** Format: int64 */
+            reviewed: number;
+            /** Format: int64 */
+            shortlisted: number;
+            /** Format: int64 */
+            interview: number;
+            /** Format: int64 */
+            offered: number;
+            /** Format: int64 */
+            rejected: number;
+        };
+        SourceBreakdown: {
+            /** Format: int64 */
+            search: number;
+            /** Format: int64 */
+            recommendation: number;
+            /** Format: int64 */
+            direct_link: number;
+        };
+        FunnelAnalytics: {
+            /** Format: int64 */
+            total_applications: number;
+            by_status: components["schemas"]["StatusCounts"];
+            /** Format: double */
+            avg_time_to_hire_days: number | null;
+            /** @description Not tracked yet (ADR-0020); always null. */
+            source_breakdown: components["schemas"]["SourceBreakdown"] | null;
+        };
+        FunnelAnalyticsEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["FunnelAnalytics"];
+        };
+        OrganizationAnalytics: {
+            /**
+             * Format: int64
+             * @description Not tracked yet (ADR-0020); always null.
+             */
+            profile_views: number | null;
+            /**
+             * Format: int64
+             * @description Not tracked yet (ADR-0020); always null.
+             */
+            followers: number | null;
+            /** Format: int64 */
+            total_jobs: number;
+            /** Format: int64 */
+            active_jobs: number;
+            /** Format: int64 */
+            total_applications: number;
+        };
+        OrganizationAnalyticsEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["OrganizationAnalytics"];
+        };
         /** @description A top-level category and its subcategories (FR-317). */
         JobCategory: {
             /** Format: uuid */
@@ -3121,6 +3615,15 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description `SERVICE_UNAVAILABLE`: the User service could not be reached; nothing changed. */
+        UserUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
         /** @description An XML sitemap (sitemaps.org 0.9). No envelope. */
         Xml: {
             headers: {
@@ -3182,6 +3685,21 @@ export interface components {
         /** @description `posted_at:desc` (default; drafts, which have no `posted_at`, come last, newest first) or `application_count:desc`. */
         MyJobsSort: "posted_at:desc" | "application_count:desc";
         JobId: string;
+        /** @description Makes a retry replay the original response (ADR-0020). */
+        OptionalIdempotencyKey: string;
+        ApplicationStatusFilter: components["schemas"]["ApplicationStatus"];
+        ApplicantsSort: "applied_at:desc" | "ats_score:desc";
+        /** @description Applicants who list this skill. */
+        SkillIdFilter: string;
+        /** @description Applicants whose latest ATS score is at least this; applicants without a score are left out. */
+        MinAtsScore: number;
+        ApplicantsPerPage: number;
+        MyApplicationsSort: "applied_at:desc" | "status_updated_at:desc";
+        ApplicationId: string;
+        /** @description First day (inclusive, UTC). */
+        StartDate: string;
+        /** @description Last day (inclusive, UTC); not before `start_date`. */
+        EndDate: string;
         /** @description Client-generated key that makes a mutation safe to retry (API.md §1.5, error `IDEMPOTENCY_KEY_REUSED`). */
         IdempotencyKey: string;
         InvoiceId: string;
@@ -5424,6 +5942,345 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["JobNotFound"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    applyToJob: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a retry replay the original response (ADR-0020). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Submitted (or replayed). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationCreatedEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["JobNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["UserUnavailable"];
+        };
+    };
+    quickApplyToJob: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a retry replay the original response (ADR-0020). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submitted (or replayed). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationCreatedEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["JobNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["UserUnavailable"];
+        };
+    };
+    listApplicants: {
+        parameters: {
+            query?: {
+                status?: components["parameters"]["ApplicationStatusFilter"];
+                sort?: components["parameters"]["ApplicantsSort"];
+                /** @description Applicants who list this skill. */
+                skill_id?: components["parameters"]["SkillIdFilter"];
+                /** @description Applicants whose latest ATS score is at least this; applicants without a score are left out. */
+                min_ats_score?: components["parameters"]["MinAtsScore"];
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["ApplicantsPerPage"];
+            };
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of applicants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicantListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["JobNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            503: components["responses"]["UserUnavailable"];
+        };
+    };
+    listMyApplications: {
+        parameters: {
+            query?: {
+                status?: components["parameters"]["ApplicationStatusFilter"];
+                sort?: components["parameters"]["MyApplicationsSort"];
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of applications. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplicationListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    bulkUpdateApplicationStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationStatusListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getMyApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: components["parameters"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The application. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplicationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getApplicationResume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: components["parameters"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeDownloadEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateApplicationStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: components["parameters"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationStatusEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getListingAnalytics: {
+        parameters: {
+            query?: {
+                job_id?: string;
+                /** @description First day (inclusive, UTC). */
+                start_date?: components["parameters"]["StartDate"];
+                /** @description Last day (inclusive, UTC); not before `start_date`. */
+                end_date?: components["parameters"]["EndDate"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingAnalyticsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            503: components["responses"]["PaymentUnavailable"];
+        };
+    };
+    getFunnelAnalytics: {
+        parameters: {
+            query?: {
+                /** @description First day (inclusive, UTC). */
+                start_date?: components["parameters"]["StartDate"];
+                /** @description Last day (inclusive, UTC); not before `start_date`. */
+                end_date?: components["parameters"]["EndDate"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The funnel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FunnelAnalyticsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            503: components["responses"]["PaymentUnavailable"];
+        };
+    };
+    getOrganizationAnalytics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationAnalyticsEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            503: components["responses"]["PaymentUnavailable"];
         };
     };
     listCategories: {

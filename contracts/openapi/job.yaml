@@ -58,6 +58,28 @@ paths:
     $ref: ./job/jobs.yaml#/paths/closeJob
   /jobs/{job_id}/duplicate:
     $ref: ./job/jobs.yaml#/paths/duplicateJob
+  /jobs/{job_id}/apply:
+    $ref: ./job/applications.yaml#/paths/apply
+  /jobs/{job_id}/quick-apply:
+    $ref: ./job/applications.yaml#/paths/quickApply
+  /jobs/{job_id}/applicants:
+    $ref: ./job/applications.yaml#/paths/applicants
+  /applications:
+    $ref: ./job/applications.yaml#/paths/myApplications
+  /applications/bulk-status:
+    $ref: ./job/applications.yaml#/paths/bulkStatus
+  /applications/{application_id}:
+    $ref: ./job/applications.yaml#/paths/myApplication
+  /applications/{application_id}/resume:
+    $ref: ./job/applications.yaml#/paths/applicationResume
+  /applications/{application_id}/status:
+    $ref: ./job/applications.yaml#/paths/applicationStatus
+  /analytics/listings:
+    $ref: ./job/analytics.yaml#/paths/listings
+  /analytics/funnel:
+    $ref: ./job/analytics.yaml#/paths/funnel
+  /analytics/organization:
+    $ref: ./job/analytics.yaml#/paths/organization
   /categories:
     $ref: ./job/jobs.yaml#/paths/categories
   /public/jobs/{slug}:

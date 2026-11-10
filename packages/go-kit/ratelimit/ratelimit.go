@@ -28,6 +28,8 @@ type Rule struct {
 	Name   string
 	Limit  int
 	Window time.Duration
+	// Code is the error code of the 429; empty means RATE_LIMITED.
+	Code string
 }
 
 // Presets from TDD §5.3.
@@ -137,7 +139,11 @@ func Middleware(l Limiter, rule Rule, key KeyFunc, logger *slog.Logger) func(htt
 			if !d.Allowed {
 				secs := max(int(math.Ceil(d.RetryAfter.Seconds())), 1)
 				w.Header().Set("Retry-After", strconv.Itoa(secs))
-				httpx.WriteError(w, http.StatusTooManyRequests, httpx.CodeRateLimited, "too many requests")
+				code := rule.Code
+				if code == "" {
+					code = httpx.CodeRateLimited
+				}
+				httpx.WriteError(w, http.StatusTooManyRequests, code, "too many requests")
 				return
 			}
 			next.ServeHTTP(w, r)

@@ -5,6 +5,7 @@
 package s3x
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -223,6 +224,19 @@ func (c *Client) Get(ctx context.Context, bucket, key string, maxBytes int64) ([
 		return nil, ErrInvalidFile
 	}
 	return b, nil
+}
+
+// Put stores body under key, for a file the service received from another
+// service (for example the resume snapshot of an application, ADR-0020).
+func (c *Client) Put(ctx context.Context, bucket, key, contentType string, body []byte) error {
+	_, err := c.s3.PutObject(ctx, &s3.PutObjectInput{
+		Bucket: aws.String(bucket), Key: aws.String(key), ContentType: aws.String(contentType),
+		ContentLength: aws.Int64(int64(len(body))), Body: bytes.NewReader(body),
+	})
+	if err != nil {
+		return fmt.Errorf("s3x: put: %w", err)
+	}
+	return nil
 }
 
 // Copy copies an object within a bucket on the server (no download).
