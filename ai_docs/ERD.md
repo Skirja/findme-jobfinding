@@ -1097,12 +1097,16 @@ At apply time Job Service obtains the resume metadata from User Service through 
 | `resume_checksum_sha256` | CHAR(64) | NOT NULL | Snapshot integrity checksum |
 | `resume_url` | VARCHAR(500) | NOT NULL | Stable API download path for the snapshot; the gateway endpoint issues a fresh presigned URL from `resume_object_key` on each request |
 | `answers` | JSONB | NULL | Answers to custom questions |
+| `idempotency_key` | VARCHAR(255) | NULL | `Idempotency-Key` of the apply request (ADR-0020) |
+| `idempotency_request_hash` | CHAR(64) | NULL, set exactly when `idempotency_key` is | SHA-256 of the apply body, to tell a replay from a reused key |
 | `applied_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Apply time |
 | `status_updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Last status change |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 
 **Indexes**: `idx_applications_job_user` UNIQUE (`job_id`, `user_id`) (one application per user per job); `idx_applications_user_status` (`user_id`, `status`); `idx_applications_job_status` (`job_id`, `status`, `applied_at DESC`).
+
+The snapshot object key is `job/applications/<application_id>` in `findme-resumes`; `resume_object_version` stays `NULL` because Garage has no versioning (ADR-0020).
 
 Applications have no separate status history table. A status change updates `status` and `status_updated_at`, and emits an event through the outbox.
 

@@ -1223,7 +1223,7 @@ export interface paths {
         put?: never;
         /**
          * Apply to a job
-         * @description FR-331, FR-333, FR-341. A seeker applies with a chosen resume and an optional cover letter. Job reads the resume through User `GetApplicationResume` and stores its own immutable copy. - Only an active, public, live job whose deadline has not passed accepts applications; any other job is `404 NOT_FOUND`. - A second application to the same job is `409 ALREADY_APPLIED`, unless it repeats the first request's `Idempotency-Key` and body, which replays the original `201`; the same key with another body is `409 IDEMPOTENCY_KEY_REUSED`. - A resume that is not the caller's is `422 VALIDATION_FAILED` on `resume_id`. - Apply and quick apply share a limit of 10 per minute per user (`429 APPLICATION_LIMIT_REACHED`).
+         * @description FR-331, FR-333, FR-341. A seeker applies with a chosen resume and an optional cover letter. Job reads the resume through User `GetApplicationResume` and stores its own immutable copy. - Only an active, public, live job whose deadline has not passed accepts applications; any other job is `404 NOT_FOUND`. - A second application to the same job is `409 ALREADY_APPLIED`, unless it repeats the first request's `Idempotency-Key` and body, which replays the original `201`; the same key with another body is `409 IDEMPOTENCY_KEY_REUSED`. - A resume that is not the caller's is `422 VALIDATION_FAILED` on `resume_id`. - Apply is limited to 10 per minute per user, and so is quick apply (`429 APPLICATION_LIMIT_REACHED`, TDD §5.3).
          */
         post: operations["applyToJob"];
         delete?: never;

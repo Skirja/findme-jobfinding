@@ -283,7 +283,7 @@ func TestTC_JOB_332_QuickApply(t *testing.T) {
 }
 
 // TC-JOB-333: one application per seeker and job, also under concurrency;
-// an Idempotency-Key replays; apply and quick apply share 10/min.
+// an Idempotency-Key replays; apply allows 10 per minute per user.
 func TestTC_JOB_333_DuplicateApply(t *testing.T) {
 	e := newAppsEnv(t)
 	jobID, _, _ := e.published(t, "Tech Startup", nil)
@@ -334,24 +334,25 @@ func TestTC_JOB_333_DuplicateApply(t *testing.T) {
 		t.Fatalf("codes = %v, count = %d", codes, e.applicationCount(t, job2))
 	}
 
-	// Apply and quick apply share one limit of 10 per minute per user.
+	// Apply allows 10 per minute per user (TDD §5.3); quick apply has its
+	// own counter with the same limit and code.
 	_, limited, limitedResume := e.seeker(t, "Limit")
-	var last response
-	for i := range 11 {
-		path := "/api/v1/jobs/" + uuid.NewString() + "/apply"
-		var b any = map[string]any{"resume_id": limitedResume}
-		if i%2 == 1 {
-			path = "/api/v1/jobs/" + uuid.NewString() + "/quick-apply"
-			b = nil
+	for _, op := range []string{"apply", "quick-apply"} {
+		var last response
+		for i := range 11 {
+			var b any
+			if op == "apply" {
+				b = map[string]any{"resume_id": limitedResume}
+			}
+			last = e.do(t, http.MethodPost, "/api/v1/jobs/"+uuid.NewString()+"/"+op, limited, b)
+			if i < 10 && last.Status != 404 {
+				t.Fatalf("%s call %d = %d %v", op, i, last.Status, last.Body)
+			}
 		}
-		last = e.do(t, http.MethodPost, path, limited, b)
-		if i < 10 && last.Status != 404 {
-			t.Fatalf("call %d = %d %v", i, last.Status, last.Body)
+		want(t, last, 429, "APPLICATION_LIMIT_REACHED")
+		if last.Header.Get("Retry-After") == "" {
+			t.Fatalf("%s: 429 without Retry-After", op)
 		}
-	}
-	want(t, last, 429, "APPLICATION_LIMIT_REACHED")
-	if last.Header.Get("Retry-After") == "" {
-		t.Fatal("429 without Retry-After")
 	}
 }
 

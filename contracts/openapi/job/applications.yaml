@@ -16,7 +16,6 @@ paths:
         per: user
         limit: 10
         window: 60
-        bucket: apply
         code: APPLICATION_LIMIT_REACHED
       tags: [applications]
       summary: Apply to a job
@@ -30,8 +29,8 @@ paths:
         repeats the first request's `Idempotency-Key` and body, which replays the
         original `201`; the same key with another body is `409 IDEMPOTENCY_KEY_REUSED`.
         - A resume that is not the caller's is `422 VALIDATION_FAILED` on `resume_id`.
-        - Apply and quick apply share a limit of 10 per minute per user
-        (`429 APPLICATION_LIMIT_REACHED`).
+        - Apply is limited to 10 per minute per user, and so is quick apply
+        (`429 APPLICATION_LIMIT_REACHED`, TDD §5.3).
       parameters:
         - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
@@ -73,7 +72,6 @@ paths:
         per: user
         limit: 10
         window: 60
-        bucket: apply
         code: APPLICATION_LIMIT_REACHED
       tags: [applications]
       summary: Quick apply with the primary resume

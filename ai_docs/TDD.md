@@ -294,7 +294,7 @@ sequenceDiagram
 
 Two layers:
 1. **Traefik** `ratelimit` middleware, coarse and per source IP, protects all of `/api` from floods.
-2. **Service level** (`go-kit/ratelimit`, Redis sliding window). The limit is 100 req/min per authenticated user and per IP when anonymous. Login, register and forgot-password (per IP, in Auth), resend-verification and change-password (per user), and apply and quick-apply are limited to 10 req/min each. Limits are declared in the contract with the operation extension `x-rate-limit: {per: ip|user, limit, window}` and enforced by `go-kit/ratelimit.SpecMiddleware`, one counter per operation. Rejections return `429` with `Retry-After` (seconds).
+2. **Service level** (`go-kit/ratelimit`, Redis sliding window). The limit is 100 req/min per authenticated user and per IP when anonymous. Login, register and forgot-password (per IP, in Auth), resend-verification and change-password (per user), and apply and quick-apply are limited to 10 req/min each. Limits are declared in the contract with the operation extension `x-rate-limit: {per: ip|user, limit, window, code?}` (`code` sets the 429 error code, ADR-0020) and enforced by `go-kit/ratelimit.SpecMiddleware`, one counter per operation. Rejections return `429` with `Retry-After` (seconds).
 
 ### 5.4 WebSocket
 

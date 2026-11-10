@@ -16,22 +16,19 @@ import (
 
 // Extension is the OpenAPI operation extension that declares a
 // service-level limit: `x-rate-limit: {per: ip|user, limit: <n>, window:
-// <seconds>, bucket?: <name>, code?: <error code>}`. Operations that name the
-// same bucket share one counter; code replaces RATE_LIMITED in the 429.
+// <seconds>, code?: <error code>}`; code replaces RATE_LIMITED in the 429.
 const Extension = "x-rate-limit"
 
 type specLimit struct {
 	Per    string `json:"per"`
 	Limit  int    `json:"limit"`
 	Window int    `json:"window"`
-	Bucket string `json:"bucket"`
 	Code   string `json:"code"`
 }
 
 // SpecMiddleware enforces the `x-rate-limit` of each operation in spec. Every
-// operation gets its own bucket (the rule is named after its operationId)
-// unless it names a shared one, so limits declared on different endpoints
-// share a counter only when they say so. `per: ip`
+// operation gets its own bucket (the rule is named after its operationId), so
+// limits declared on different endpoints never share a counter. `per: ip`
 // keys by ClientIP, `per: user` by UserOrIP; place it after the
 // authentication middleware so the claims are known. Operations without the
 // extension, and requests that match no operation, pass through.
@@ -104,10 +101,6 @@ func operationLimit(op *openapi3.Operation, raw any, l Limiter, logger *slog.Log
 	default:
 		return nil, fmt.Errorf("ratelimit: %s of %s: per must be ip or user, got %q", Extension, op.OperationID, sl.Per)
 	}
-	name := op.OperationID
-	if sl.Bucket != "" {
-		name = "bucket:" + sl.Bucket
-	}
-	rule := Rule{Name: name, Limit: sl.Limit, Window: time.Duration(sl.Window) * time.Second, Code: sl.Code}
+	rule := Rule{Name: op.OperationID, Limit: sl.Limit, Window: time.Duration(sl.Window) * time.Second, Code: sl.Code}
 	return Middleware(l, rule, key, logger), nil
 }

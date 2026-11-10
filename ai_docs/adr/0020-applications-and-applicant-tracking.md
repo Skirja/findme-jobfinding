@@ -13,7 +13,7 @@ S8 (FR-331–FR-339, FR-341) ships apply, quick apply, the seeker tracker, the e
 - which analytics metrics can be computed from data that exists;
 - the `note` field of a status change, which has no column;
 - what the Notification consumer can say without reading the Job schema;
-- that `apply` and `quick-apply` share one "10/min per user" limit and answer `429 APPLICATION_LIMIT_REACHED`.
+- that the "10/min per user" limit of `apply` and `quick-apply` (TDD §5.3, one counter each) answers `429 APPLICATION_LIMIT_REACHED` and not the generic `RATE_LIMITED`.
 
 ## Options considered
 1. **Snapshot:** (a) server-side copy from User's object key, (b) download through the presigned `download_url` that `GetApplicationResume` returns, verify, and upload a Job-owned copy, (c) keep pointing at User's object.
@@ -39,9 +39,7 @@ S8 (FR-331–FR-339, FR-341) ships apply, quick apply, the seeker tracker, the e
   - `Idempotency-Key` is optional on apply and quick apply (1–255 chars). `applications` gains `idempotency_key` and `idempotency_request_hash`.
   - A second apply to the same job with the same key and body replays the original `201`. The same key with a different body is `409 IDEMPOTENCY_KEY_REUSED`. Anything else is `409 ALREADY_APPLIED`.
   - The unique index `(job_id, user_id)` decides races.
-- **Rate limit.** `x-rate-limit` gains two optional fields in `go-kit/ratelimit`:
-  - `bucket` lets operations share a counter; apply and quick apply share `apply`.
-  - `code` sets the 429 error code; here it is `APPLICATION_LIMIT_REACHED`.
+- **Rate limit.** `x-rate-limit` gains an optional `code` in `go-kit/ratelimit` that sets the 429 error code. Apply and quick apply each keep their own 10/min counter (TDD §5.3) and answer `APPLICATION_LIMIT_REACHED`.
 - **Status transitions (FR-337).**
   - The order is `submitted → reviewed → shortlisted → interview → offered`. A change may move forward and skip stages.
   - `rejected` is reachable from any open status. `offered` and `rejected` are final.

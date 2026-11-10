@@ -115,7 +115,7 @@ paths:
 	}
 }
 
-const sharedDoc = `
+const codeDoc = `
 openapi: 3.1.0
 info: {title: t, version: "1"}
 servers: [{url: /api/v1}]
@@ -123,20 +123,14 @@ paths:
   /apply:
     post:
       operationId: apply
-      x-rate-limit: {per: ip, limit: 2, window: 60, bucket: apply, code: APPLICATION_LIMIT_REACHED}
-      responses: {'200': {description: ok}}
-  /quick:
-    post:
-      operationId: quick
-      x-rate-limit: {per: ip, limit: 2, window: 60, bucket: apply, code: APPLICATION_LIMIT_REACHED}
+      x-rate-limit: {per: ip, limit: 2, window: 60, code: APPLICATION_LIMIT_REACHED}
       responses: {'200': {description: ok}}
 `
 
-// Operations naming the same bucket share a counter, and the 429 carries
-// the declared code.
-func TestSpecMiddlewareSharedBucketAndCode(t *testing.T) {
+// A declared code replaces RATE_LIMITED in the 429.
+func TestSpecMiddlewareCode(t *testing.T) {
 	l := &countLimiter{n: map[string]int{}, rules: map[string]Rule{}}
-	mw, err := SpecMiddleware(load(t, sharedDoc), l, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	mw, err := SpecMiddleware(load(t, codeDoc), l, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,12 +145,12 @@ func TestSpecMiddlewareSharedBucketAndCode(t *testing.T) {
 	if c := post("/api/v1/apply").Code; c != http.StatusOK {
 		t.Fatalf("apply = %d", c)
 	}
-	if c := post("/api/v1/quick").Code; c != http.StatusOK {
-		t.Fatalf("quick = %d", c)
+	if c := post("/api/v1/apply").Code; c != http.StatusOK {
+		t.Fatalf("second apply = %d", c)
 	}
 	rec := post("/api/v1/apply")
 	if rec.Code != http.StatusTooManyRequests {
-		t.Fatalf("third call in the shared bucket = %d, want 429", rec.Code)
+		t.Fatalf("third call = %d, want 429", rec.Code)
 	}
 	if body := rec.Body.String(); !strings.Contains(body, `"APPLICATION_LIMIT_REACHED"`) {
 		t.Fatalf("body = %s", body)
