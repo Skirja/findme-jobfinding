@@ -103,10 +103,11 @@ test('TC-JOB-331 apply → employer shortlists → seeker tracks and is emailed'
 	await dialog.getByTestId('apply-submit').click();
 	await expect(seeker.getByTestId('applied-state')).toBeVisible();
 
-	// FR-333: quick apply to the same job is refused and shows the applied state.
+	// FR-333: after a reload the job page still shows the application and offers no second
+	// apply (the server's 409 is covered by the integration tests).
 	await seeker.reload();
-	await seeker.getByTestId('quick-apply-button').click();
 	await expect(seeker.getByTestId('applied-state')).toBeVisible();
+	await expect(seeker.getByTestId('quick-apply-button')).toHaveCount(0);
 
 	await seeker.goto('/seeker/applications');
 	const mine = seeker.getByTestId('my-applications');
