@@ -80,8 +80,7 @@ func TestPresignedUploadAndConfirm(t *testing.T) {
 	}
 
 	put := Key("job", "applications")
-	if err := c.Put(ctx, BucketResumes, put, "application/pdf", []byte("%PDF-1.7
-put")); err != nil {
+	if err := c.Put(ctx, BucketResumes, put, "application/pdf", []byte("%PDF-1.7\nput")); err != nil {
 		t.Fatal(err)
 	}
 	if obj, err := c.Confirm(ctx, BucketResumes, put, MaxResumeBytes, ResumeKinds); err != nil || obj.Size != 12 || obj.ContentType != "application/pdf" {

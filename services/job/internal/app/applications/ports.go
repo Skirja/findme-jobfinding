@@ -194,10 +194,10 @@ type ResumeSource interface {
 }
 
 // SnapshotFiles stores the resume copies of applications (findme-resumes).
-// Download fails with domain.ErrInvalidFile above max bytes and with
+// Download fails with domain.ErrInvalidFile above limit bytes and with
 // domain.ErrUnavailable when the file cannot be read.
 type SnapshotFiles interface {
-	Download(ctx context.Context, url string, max int64) ([]byte, error)
+	Download(ctx context.Context, url string, limit int64) ([]byte, error)
 	Put(ctx context.Context, key, contentType string, body []byte) error
 	Delete(ctx context.Context, key string) error
 	// DownloadURL presigns a 5-minute GET of a stored copy.
