@@ -82,14 +82,14 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
   - `TC-JOB` di project stack: 1/1;
   - `jobs-guards` chromium + mobile: 4/4;
   - seluruh suite `--workers=1`: 94/95. `TC-UI-1202` (S2) gagal sekali lalu lulus saat diulang; flaky dan tidak terkait S6.
-- Dites manual: ya. Dua kali lewat subagent browser (Opus, effort low): demo awal 9/9 dan tes akhir 10/10 lulus.
+- Dites manual: ya. Tiga kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, dan tes akhir 8/8 pada build yang memuat `936f62d`; semuanya lulus.
 
 ## Review
 Direview: `main...HEAD` dengan `/code-review xhigh` 2×.
 - Putaran 1: 13 temuan, semua fixed.
 - Putaran 2: 6 temuan, semua fixed.
 
-Setelah review putaran 2 ada satu perubahan web yang belum direview: judul "Detail lowongan" untuk halaman read-only dan kategori di ringkasan (`936f62d`). Diff ini sudah dicek lewat typecheck dan lint, tapi belum melalui `/code-review`.
+Setelah review putaran 2 ada satu perubahan web kecil (`936f62d`: judul "Detail lowongan" dan kategori di ringkasan). Diff-nya direview tersendiri di level xhigh tanpa temuan, lalu dites di browser. Kode final = kode yang direview.
 
 ## Batasan saat ini
 - **Dari tes browser:**

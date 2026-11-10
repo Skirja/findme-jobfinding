@@ -6,7 +6,8 @@
 - **S6** (job posting and management): **completed lokal**.
   - Branch `slice/S6-job-posting` di atas `06ae3cf` (S5 sudah di-merge lewat PR #16).
   - Sudah direview `/code-review xhigh` 2×: putaran 1 berisi 13 temuan dan putaran 2 berisi 6 temuan; semuanya fixed.
-  - Tes browser: demo 9/9 dan tes akhir 10/10.
+  - Commit `936f62d` direview tersendiri (xhigh, tanpa temuan).
+  - Tes browser: demo 9/9, tes setelah review 10/10, dan tes akhir 8/8 pada build final.
   - PR dibuat di akhir sesi.
 
 ## Terakhir selesai
@@ -465,7 +466,6 @@
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
 - **Draf hukum:** teks terms dan privacy masih draf; `FINDME_AUTH_TERMS_VERSION` default `2026-11-07`.
-- **Review S6:** commit `936f62d` (judul read-only dan kategori di ringkasan) dibuat setelah review putaran 2 dan belum di-`/code-review`.
 - **Untuk S7:** pakai `JobDescription.svelte`/`text.ts` untuk detail publik; skill names lewat `GetSkills`; listing harus mengecualikan org yang dihapus dan job yang `rejected`.
 - **Untuk S10:** editor campus memakai `JobEditor` dengan `visibility` tetap `campus_only` + audience = org sendiri (backend sudah menegakkan); targeting kampus oleh company butuh UI pemilih kampus.
 - **Untuk S18:** RPC admin Payment (`GetAllSubscriptions`, `GetAllTransactions`, `CreatePlan`/`UpdatePlan`/`DeletePlan`, `GetDailyStats`) belum didefinisikan di proto.
