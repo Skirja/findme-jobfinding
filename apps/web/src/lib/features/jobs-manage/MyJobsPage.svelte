@@ -19,7 +19,7 @@
 	import { employmentLabel, statusLabel, statusVariant } from './labels';
 	import PublishDialog from './PublishDialog.svelte';
 	import { createMyJobsQuery } from './queries';
-	import type { JobStatus, MyJobsSort } from './types';
+	import type { JobStatus, MyJobsMeta, MyJobsSort } from './types';
 
 	/** My organization's jobs (FR-306): status tabs with counts, sort, paging and actions. */
 	const org = createMyOrganizationQuery();
@@ -31,7 +31,14 @@
 	const locale = getLocale();
 
 	const tabs: (JobStatus | null)[] = [null, 'draft', 'active', 'closed', 'expired'];
-	const counts = $derived(jobs.data?.meta.status_counts);
+	// The counts do not depend on the filter, so the last known ones stay on the tabs while
+	// another status or sort loads.
+	let knownCounts: MyJobsMeta['status_counts'] | undefined;
+	const counts = $derived.by(() => {
+		const c = jobs.data?.meta.status_counts;
+		if (c) knownCounts = c;
+		return c ?? knownCounts;
+	});
 	const allCount = $derived(
 		counts ? counts.draft + counts.active + counts.closed + counts.expired : 0
 	);
