@@ -53,6 +53,9 @@
 				</DropdownMenu.Item>
 			{/if}
 			{#if session.role === 'employer'}
+				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/employer/jobs')))}>
+					{m.jobs_nav()}
+				</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/employer/billing')))}>
 					{m.billing_nav()}
 				</DropdownMenu.Item>

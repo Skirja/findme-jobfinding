@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { Empty } from '#lib/components/state/index.js';
+	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import { localized } from '#lib/nav.js';
 	import OrganizationPrompt from '#lib/features/organization/OrganizationPrompt.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 </script>
@@ -11,5 +14,8 @@
 <div class="flex flex-col gap-6">
 	<h1 class="text-3xl font-extrabold tracking-tight">{m.area_employer_title()}</h1>
 	<OrganizationPrompt area="employer" />
+	<a href={resolve(localized('/employer/jobs'))} class={[buttonVariants(), 'self-start']}>
+		{m.jobs_nav()}
+	</a>
 	<Empty description={m.area_empty_body()} />
 </div>
