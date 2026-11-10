@@ -10,6 +10,53 @@ import (
 	"github.com/google/uuid"
 )
 
+type EmailLog struct {
+	ID                uuid.UUID
+	RecipientEmail    string
+	Subject           string
+	TemplateName      *string
+	TemplateData      []byte
+	Status            string
+	ProviderMessageID *string
+	ErrorMessage      *string
+	AttemptCount      int32
+	NextAttemptAt     time.Time
+	SentAt            *time.Time
+	CreatedAt         time.Time
+}
+
+type ErasedUser struct {
+	// logical ref auth.users.id
+	UserID   uuid.UUID
+	ErasedAt time.Time
+}
+
+type Notification struct {
+	ID uuid.UUID
+	// logical ref auth.users.id
+	UserID    uuid.UUID
+	Type      string
+	Title     string
+	Body      *string
+	Data      []byte
+	Channel   string
+	IsRead    bool
+	ReadAt    *time.Time
+	SentAt    *time.Time
+	CreatedAt time.Time
+}
+
+type NotificationPreference struct {
+	// logical ref auth.users.id
+	UserID             uuid.UUID
+	EmailNotifications bool
+	ApplicationStatus  bool
+	JobAlerts          bool
+	Messages           bool
+	System             bool
+	UpdatedAt          time.Time
+}
+
 type OutboxEvent struct {
 	ID            uuid.UUID
 	AggregateType string
@@ -28,4 +75,12 @@ type ProcessedEvent struct {
 	EventID     uuid.UUID
 	Subject     string
 	ProcessedAt time.Time
+}
+
+type RecipientContact struct {
+	// logical ref auth.users.id
+	UserID        uuid.UUID
+	Email         string
+	SourceEventID uuid.UUID
+	UpdatedAt     time.Time
 }

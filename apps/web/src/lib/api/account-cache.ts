@@ -16,3 +16,25 @@ export function accountCacheGuard(
 		current = userId;
 	};
 }
+
+/**
+ * Forgets every cached result of the previous account. Signed out, the whole cache is cleared:
+ * nothing may refetch without a session. Signed in to another account, mounted observers stay
+ * attached: `QueryClient.clear()` would destroy active queries too, silently cancelling their
+ * fetch and leaving a component that stays mounted across the switch (the header's
+ * notification bell) on a removed query until its next poll. So inactive queries and
+ * mutations are dropped, and active ones are reset to their initial state (the old data is
+ * gone) and refetched for the new account.
+ */
+export function forgetAccount(
+	client: Pick<QueryClient, 'clear' | 'removeQueries' | 'resetQueries' | 'getMutationCache'>,
+	signedIn: boolean
+): void {
+	if (!signedIn) {
+		client.clear();
+		return;
+	}
+	client.getMutationCache().clear();
+	client.removeQueries({ type: 'inactive' });
+	void client.resetQueries({ type: 'active' });
+}

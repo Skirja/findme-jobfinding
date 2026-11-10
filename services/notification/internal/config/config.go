@@ -27,6 +27,15 @@ type Config struct {
 	SMTPPort int    `env:"FINDME_NOTIFICATION_SMTP_PORT" default:"1025"`
 	// EmailFrom is the sender of every email.
 	EmailFrom string `env:"FINDME_NOTIFICATION_EMAIL_FROM" default:"FINDME <no-reply@findme.local>"`
+	// BrevoAPIKey selects the Brevo adapter (POST /v3/smtp/email) when set;
+	// otherwise emails go over SMTP.
+	BrevoAPIKey string `env:"FINDME_NOTIFICATION_BREVO_API_KEY"`
+	// BrevoBaseURL is the Brevo API origin.
+	BrevoBaseURL string `env:"FINDME_NOTIFICATION_BREVO_BASE_URL" default:"https://api.brevo.com"`
+	// WebOrigin is the public origin of the web app, for links in emails.
+	WebOrigin string `env:"FINDME_WEB_ORIGIN" required:"true"`
+	// JWKSURL is where access-token keys are fetched (ADR-0009).
+	JWKSURL string `env:"FINDME_JWKS_URL" required:"true"`
 }
 
 // Load reads and validates the configuration.

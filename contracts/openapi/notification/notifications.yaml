@@ -1,0 +1,148 @@
+# In-app notifications and preferences of the caller (API.md §11; FR-901–FR-907).
+# Every role has notifications. The web app polls the list every 30 s and on
+# window focus; there is no WebSocket push (API.md §11).
+paths:
+  notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List my notifications
+      description: >-
+        The caller's notifications, newest first, filtered by `is_read` and
+        `type` (FR-902). `meta.unread_count` counts every unread notification of
+        the caller, regardless of the filters.
+      parameters:
+        - name: is_read
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: './schemas.yaml#/components/schemas/NotificationType'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Page of notifications.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/NotificationListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  notificationRead:
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark one notification as read
+      description: >-
+        Idempotent (FR-903). A notification of another user is `404 NOT_FOUND`.
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: The notification, read.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/NotificationEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  notificationsReadAll:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Mark all my notifications as read
+      description: Marks every unread notification of the caller as read (FR-904).
+      responses:
+        '200':
+          description: Number of notifications marked.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/ReadAllEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+
+  notification:
+    delete:
+      operationId: deleteNotification
+      tags: [notifications]
+      summary: Delete one notification
+      description: >-
+        Hard delete (FR-905). A notification of another user, or one already
+        deleted, is `404 NOT_FOUND`.
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/MessageEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  preferences:
+    get:
+      operationId: getNotificationPreferences
+      tags: [notifications]
+      summary: Get my notification preferences
+      description: Every toggle is `true` until the caller changes it (FR-907, ERD §11.3).
+      responses:
+        '200':
+          description: Preferences.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/NotificationPreferencesEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+    patch:
+      operationId: updateNotificationPreferences
+      tags: [notifications]
+      summary: Update my notification preferences
+      description: Partial update; fields left out keep their value (FR-907).
+      x-rate-limit:
+        per: user
+        limit: 30
+        window: 60
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/components/schemas/NotificationPreferencesUpdate'
+      responses:
+        '200':
+          description: Updated preferences.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/NotificationPreferencesEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'

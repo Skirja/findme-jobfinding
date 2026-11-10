@@ -1,4 +1,4 @@
-package grpctransport
+package mail
 
 import (
 	"bytes"
@@ -6,29 +6,43 @@ import (
 	htmltemplate "html/template"
 	"strings"
 	texttemplate "text/template"
-
-	notificationv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/notification/v1"
 )
 
-// copyText is the wording of one template in one locale.
-type copyText struct {
+// Transactional templates: the one-time-link emails of
+// SendTransactionalEmail (API.md §13.2), rendered in id or en. Their names
+// are the email_logs template_name.
+const (
+	TemplateVerifyEmail   = "verify_email"
+	TemplateResetPassword = "reset_password"
+	TemplateMemberInvite  = "member_invite"
+)
+
+// transactionalCopy is the wording of one transactional template in one
+// locale. Subject and Intro may hold {placeholders} filled from the
+// required variables; the HTML body escapes them.
+type transactionalCopy struct {
 	Subject, Intro, Action, Expiry, Ignore string
 }
 
-// template renders one transactional email in id or en. Subject and Intro
-// may hold {placeholders} filled from the required variables; the HTML body
-// escapes them.
-type template struct {
-	copy map[string]copyText
+// Transactional renders one transactional email in id or en.
+type Transactional struct {
+	copy map[string]transactionalCopy
 	// required lists the variables besides link that must be present.
 	required []string
+}
+
+// TransactionalTemplate returns the template called name.
+func TransactionalTemplate(name string) (Transactional, bool) {
+	t, ok := transactional[name]
+	return t, ok
 }
 
 // maxVariable bounds the length of one template variable.
 const maxVariable = 255
 
-// variables checks the required variables and returns them.
-func (t template) variables(v map[string]string) (map[string]string, error) {
+// Variables checks the required variables and returns only them, so the
+// link (a one-time token) never leaves the request.
+func (t Transactional) Variables(v map[string]string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, name := range t.required {
 		val := strings.TrimSpace(v[name])
@@ -40,18 +54,10 @@ func (t template) variables(v map[string]string) (map[string]string, error) {
 	return out, nil
 }
 
-// fill replaces each {name} in s with its variable.
-func fill(s string, vars map[string]string) string {
-	for k, v := range vars {
-		s = strings.ReplaceAll(s, "{"+k+"}", v)
-	}
-	return s
-}
-
 var (
-	textBody = texttemplate.Must(texttemplate.New("text").Parse(
+	transactionalText = texttemplate.Must(texttemplate.New("text").Parse(
 		"{{.Intro}}\n\n{{.Link}}\n\n{{.Expiry}}\n{{.Ignore}}\n\nFINDME\n"))
-	htmlBody = htmltemplate.Must(htmltemplate.New("html").Parse(`<!doctype html>
+	transactionalHTML = htmltemplate.Must(htmltemplate.New("html").Parse(`<!doctype html>
 <html><body style="font-family:sans-serif;line-height:1.5;color:#111">
 <p>{{.Intro}}</p>
 <p><a href="{{.Link}}" style="display:inline-block;padding:10px 16px;background:#111;color:#fff;text-decoration:none;border-radius:6px">{{.Action}}</a></p>
@@ -62,8 +68,8 @@ var (
 `))
 )
 
-var templates = map[notificationv1.Template]template{
-	notificationv1.Template_TEMPLATE_VERIFY_EMAIL: {copy: map[string]copyText{
+var transactional = map[string]Transactional{
+	TemplateVerifyEmail: {copy: map[string]transactionalCopy{
 		"id": {
 			Subject: "Verifikasi email FINDME kamu",
 			Intro:   "Terima kasih sudah mendaftar di FINDME. Klik tautan di bawah untuk memverifikasi email kamu.",
@@ -79,7 +85,7 @@ var templates = map[notificationv1.Template]template{
 			Ignore:  "If you did not sign up, ignore this email.",
 		},
 	}},
-	notificationv1.Template_TEMPLATE_RESET_PASSWORD: {copy: map[string]copyText{
+	TemplateResetPassword: {copy: map[string]transactionalCopy{
 		"id": {
 			Subject: "Reset kata sandi FINDME",
 			Intro:   "Ada permintaan untuk mengatur ulang kata sandi akun FINDME kamu. Klik tautan di bawah untuk membuat kata sandi baru.",
@@ -95,7 +101,7 @@ var templates = map[notificationv1.Template]template{
 			Ignore:  "If you did not ask for this, ignore this email; your password stays the same.",
 		},
 	}},
-	notificationv1.Template_TEMPLATE_MEMBER_INVITE: {required: []string{"organization_name"}, copy: map[string]copyText{
+	TemplateMemberInvite: {required: []string{"organization_name"}, copy: map[string]transactionalCopy{
 		"id": {
 			Subject: "Undangan bergabung dengan {organization_name} di FINDME",
 			Intro:   "Kamu diundang untuk bergabung dengan {organization_name} di FINDME. Masuk atau daftar dengan akun yang sesuai, lalu buka tautan di bawah untuk menerima undangan.",
@@ -113,18 +119,23 @@ var templates = map[notificationv1.Template]template{
 	}},
 }
 
-func (t template) render(locale, link string, vars map[string]string) (Message, error) {
+// Render renders the template in locale ("en", anything else is "id")
+// with link and the checked variables.
+func (t Transactional) Render(locale, link string, vars map[string]string) (Message, error) {
+	if locale != "en" {
+		locale = "id"
+	}
 	c := t.copy[locale]
 	c.Subject, c.Intro = fill(c.Subject, vars), fill(c.Intro, vars)
 	data := struct {
-		copyText
+		transactionalCopy
 		Link string
 	}{c, link}
 	var txt, html bytes.Buffer
-	if err := textBody.Execute(&txt, data); err != nil {
+	if err := transactionalText.Execute(&txt, data); err != nil {
 		return Message{}, err
 	}
-	if err := htmlBody.Execute(&html, data); err != nil {
+	if err := transactionalHTML.Execute(&html, data); err != nil {
 		return Message{}, err
 	}
 	return Message{Subject: c.Subject, Text: txt.String(), HTML: html.String()}, nil

@@ -1,32 +1,28 @@
 # Current State
 
-**Diperbarui:** 2026-11-09 22:30 WIB
+**Diperbarui:** 2026-11-10 02:10 WIB
 
 ## Sedang dikerjakan
-- **S3** (organizations): **completed lokal**.
-  - Branch `slice/S3-organizations` berisi 7 commit di atas `8b26f91`. S2 sudah di-merge lewat PR #13.
-  - Sudah direview (`/code-review xhigh`, 15 temuan); semua temuan diperbaiki (`c11395c`..`c282b66`).
-  - Kode final belum direview ulang. Di-push dan dibuka sebagai PR #14 (https://github.com/Skirja/findme-jobfinding/pull/14).
+- **S4** (notification core): **completed lokal**.
+  - Branch `slice/S4-notification-core` di atas `fb69695`. S3 sudah di-merge lewat PR #14.
+  - Sudah direview `/code-review xhigh` 2×: putaran 1 punya 13 temuan (12 fixed, 1 skipped), putaran 2 punya 7 temuan (semua fixed).
+  - Kode final direview xhigh penuh (7 temuan, semua diperbaiki), plus review delta (1 temuan, diperbaiki).
+  - Branch berisi satu commit (squash).
+  - PR #15 (https://github.com/Skirja/findme-jobfinding/pull/15).
 
 ## Terakhir selesai
-- **S3:** FR-221..228 ✅ di TRACEABILITY.
-  - Create dan update organisasi company/campus.
-  - Logo dan foto (presign/confirm).
-  - Culture/benefit (company) dan academic metadata (campus).
-  - Permintaan verifikasi.
-  - Undangan email, accept, remove, revoke.
-  - Profil publik berdasarkan slug, dengan badge dan JSON-LD.
-  - gRPC `OrganizationService` (summaries untuk chat, billing info untuk payment).
-  - Template invite Notification.
-  - Web: wizard onboarding, editor, galeri, anggota, halaman publik, `/invitations/accept`.
+- **S4:** FR-901..909 ✅ di TRACEABILITY.
+  - Inbox in-app: list dengan filter + page, read, read-all, delete.
+  - Preferensi.
+  - Consumer `user.registered`/`user.deleted` (kontak + welcome + erasure) dan `organization.verification_updated`.
+  - Email worker dengan retry dan `email_logs`; adapter Brevo + SMTP.
+  - Web: bell, `/notifications`, `/notifications/preferences`.
 - **Kode tersentuh:**
-  - `services/job/**`, `services/notification/internal/transport/grpc/{email,templates}.go`;
-  - `contracts/{openapi/job,proto/findme/job,events/organization}`;
-  - `apps/web/src/lib/features/organization/**`;
-  - `apps/web/src/routes/{employer,campus}/organization`, `apps/web/src/routes/(public)/{organizations/[slug],invitations/accept}`;
-  - dashboard employer/campus, `AccountMenu`, `messages/*`;
-  - `tests/e2e/{stack/organization-journey,ui/organization-guards}`;
-  - `compose.yaml`, `infra/garage/init.sh`, `ai_docs/*`.
+  - `services/notification/**`, `contracts/openapi/notification/**`;
+  - `apps/web/src/lib/features/notifications/**`, `apps/web/src/routes/(auth)/notifications/**`;
+  - web shell, perubahan minimal: `#lib/nav.ts`, `lib/api/account-cache.ts`, `routes/+layout.svelte`, `SiteHeader`, cast `LocalizedPath` di 4 file;
+  - `tests/e2e/{stack/notification-journey,ui/notification-guards}`;
+  - `compose.yaml`, `.env.example`, `ai_docs/*`.
 
 ## Keputusan yang dikunci
 
@@ -242,6 +238,60 @@
   - `#lib/forms/submit.ts` (`submitError` dengan mapper per fitur);
   - `accountCacheGuard` di root layout membersihkan cache query saat akun berganti atau logout.
 
+### Notification (S4)
+- **Preferensi (FR-907):**
+  - `email_notifications` adalah saklar master email event;
+  - toggle tipe yang mati menahan in-app **dan** email;
+  - `payment` dan `organization_verified` tanpa toggle;
+  - tanpa baris berarti semua toggle `true`.
+- **API:**
+  - list berbasis page (`page`, `per_page` ≤ 100); `meta` = PageMeta + `unread_count` (global);
+  - `POST …/read` mengembalikan notifikasi; `read-all` mengembalikan `{updated}`;
+  - `DELETE` adalah hard delete; notifikasi milik user lain → 404;
+  - PATCH preferensi dibatasi 30/menit per user.
+- **Dispatch:**
+  - consumer → preferensi → baris in-app + `email_logs` `queued`, dalam transaksi consumer (idempoten lewat `processed_events`);
+  - `notify.Service.Dispatch(ctx, tx, Request)` adalah titik masuk untuk consumer slice berikutnya;
+  - satu file consumer per event di `transport/events/`.
+- **Consumer:**
+  - `notification-contacts` di `FINDME_AUTH` (registered + deleted dalam satu durable supaya berurutan);
+  - `notification-organization-verification` di `FINDME_JOB`;
+  - start di-retry (1 s menggandakan sampai 30 s) hanya untuk stream yang belum ada, timeout, dan no-responders.
+- **Email worker:**
+  - poll 5 detik, lease 2 menit, `SKIP LOCKED`, send timeout 30 detik;
+  - backoff 30 detik / 2 menit / 10 menit, maksimal 4 attempt; error 4xx (bukan 429) permanen;
+  - penulisan status memakai context terlepas (5 detik); shutdown saat send mengembalikan email tanpa memakai attempt;
+  - error disimpan sebagai UTF-8 valid, maksimal 1000 byte; di log, alamat email dimask (`mail.MaskAddresses`).
+- **Adapter:**
+  - Brevo (`POST /v3/smtp/email`, header `api-key`) kalau `FINDME_NOTIFICATION_BREVO_API_KEY` diisi, selain itu SMTP;
+  - `SendTransactionalEmail` memakai adapter yang sama dan menulis `email_logs` tanpa link.
+- **Template:**
+  - semua di `internal/app/mail` (event: `templates.go`, bilingual; transaksional: `transactional.go`, id/en);
+  - baris yang placeholder-nya kosong dihilangkan.
+- **In-app:** title/body disimpan dalam bahasa Indonesia, plus `data.kind` (`welcome`, `organization_verified`, `organization_rejected`) yang dirender web sesuai bahasa UI.
+- **Erasure (`user.deleted`):** hapus notifikasi, kontak, dan preferensi, gagalkan email yang masih queued ke kontak itu, lalu catat tombstone `erased_users` (30 hari). `OnUserRegistered` dan `Dispatch` mengabaikan user yang ada di tombstone. `MarkEmailSent` juga menerima baris `failed`.
+- **Retensi:** purge per jam (notifikasi 180 hari, email log 90 hari).
+- **ERD:**
+  - tambahan `email_logs.attempt_count`, `next_attempt_at`;
+  - tabel `erased_users` (ERD §11.5);
+  - index `idx_email_logs_due`, `idx_notifications_created_at`.
+- **Env:**
+  - `FINDME_NOTIFICATION_BREVO_API_KEY/_BASE_URL`;
+  - notification kini wajib `FINDME_WEB_ORIGIN` dan `FINDME_JWKS_URL`.
+- **Web:**
+  - route bersama `/notifications` dan `/notifications/preferences` di grup `(auth)`;
+  - bell di `SiteHeader` dengan query key per user;
+  - polling 30 detik + saat fokus; lonceng polling 3 detik selama 30 detik pertama setelah sign-in/registrasi (tidak saat bootstrap halaman); jumlah unread diumumkan lewat `role=status`;
+  - halaman di-clamp ke `total_pages` lewat `$effect`;
+  - placeholder hanya dipakai untuk pindah halaman di filter yang sama.
+- **`#lib/nav.ts`:**
+  - `localized()` mengembalikan `LocalizedPath` (`'/(marketing)'`), karena union `Path` di atas ~24 route membuat `resolve()` gagal typecheck;
+  - path runtime pakai `as LocalizedPath`, bukan `as Path`.
+- **`account-cache`:**
+  - guard memanggil `forgetAccount(client, signedIn)`;
+  - saat sign-out: `clear()`;
+  - saat ganti akun: hapus query inaktif, reset dan refetch query aktif (observer yang tetap ter-mount tidak terlepas).
+
 ### Gateway (Traefik)
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
 - Upstream web `host` mengarah ke Vite `:5173`, yang listen di **127.0.0.1** (`::1` tidak terjangkau dari Docker). Upstream `docker` mengarah ke Caddy.
@@ -283,16 +333,12 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **Review:** kode final S3 (setelah 15 perbaikan) belum direview ulang. Begitu juga kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
+- **Review:** fix review putaran 2 S4 (`2e42088`) belum direview ulang. Kode final S3 (setelah 15 perbaikan) juga belum direview ulang, begitu pula kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
 - **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR (S3 juga memakai `nullable` di job).
 - **Pagination:** konflik cursor (TDD §4.5) vs page (API §1.6). Diputuskan saat S7/S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
 - **Draf hukum:** teks terms dan privacy masih draf; `FINDME_AUTH_TERMS_VERSION` default `2026-11-07`.
-- **Untuk S4:**
-  - consumer `user_registered.go` (proyeksi kontak);
-  - adapter Brevo dan `email_logs`;
-  - consumer `organization_verification_updated.go` (dipindah dari S3).
 - **Untuk S5:** plan campus FR-517 lewat `GetOrganizationBillingInfo` (tipe campus).
 - **Untuk S17:**
   - `AdminUserService` (allowlist Auth masih kosong); suspend/ban memakai `revokeAll` dengan reason `suspended`/`banned`;
@@ -300,11 +346,17 @@
   - dokumen verifikasi.
 - **Untuk S8/S16:** route employer/campus yang memakai `PublicProfileView` dan `GET /users/{id}`; aturan baca yang lebih ketat kalau diperlukan.
 - **Untuk S6/S7:** isi `active_jobs` di `organization.Public`; sitemap organisasi.
+- **Untuk slice producer (S7/S8/S5/S9):** tambah file consumer di `services/notification/internal/transport/events/` yang memanggil `notify.Service.Dispatch`, plus template di `app/mail/templates.go` dan `data.kind` + pesan i18n di `features/notifications/text.ts`.
 - **Belum punya slice:**
-  - consumer `findme.user.deleted.v1` di User dan Job (erasure, ERD §15.4: hapus anggota, soft-delete org yang owner-nya dihapus);
+  - consumer `findme.user.deleted.v1` di User dan Job (Notification sudah, di S4) (erasure, ERD §15.4: hapus anggota, soft-delete org yang owner-nya dihapus);
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Notification:**
+  - request unread count lonceng kadang terkirim 2× saat halaman dimuat (boros, tapi tidak salah);
+  - durable baru mulai dari awal stream (deploy pertama mengirim welcome ke akun 7 hari terakhir);
+  - email event tidak punya bahasa per user (dikirim bilingual).
+- **E2E flaky:** `TC-USER-201` sekali gagal di run stack paralel (sesi 08), lalu lulus 2× saat diulang.
 - **Parser resume:** heuristik. PDF multi-kolom bisa salah urut; pendidikan butuh jenjang yang dikenali (SMA/SMK, D3, S1, S2).
 - **Durasi video:** dari browser, tidak diperiksa ulang server-side. `thumbnail_url` selalu null.
 - **Port bentrok:** container `spendtime-platform-dev-*` memakai port 5432/6379/8025/3900 yang sama dengan infra FINDME; jalankan hanya salah satu. Stack FINDME (`docker compose --profile all`) masih menyala di akhir sesi 07.
@@ -328,7 +380,7 @@
 
 
 ## Next action
-- Owner mereview dan merge PR #14. Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner mereview dan merge PR S4. Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/07-s3-organizations.md
+- ai_docs/steps_done/08-s4-notification-core.md

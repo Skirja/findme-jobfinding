@@ -2680,12 +2680,16 @@ In-app notifications are delivered to the browser by polling: the web app refetc
 
 ### 11.1 List notifications
 
-`GET /notifications` (Bearer)
+`GET /notifications` (Bearer, every role)
 
 | Param | Type | Description |
 |---|---|---|
 | `is_read` | boolean | Read/unread |
-| `type` | string | Notification type |
+| `type` | string | Notification type (`application_status`, `job_alert`, `message`, `system`, `payment`, `organization_verified`) |
+| `page` | int | Page, default 1 (§1.6) |
+| `per_page` | int | 1–100, default 20 |
+
+Newest first. `data.kind` names the message (`welcome`, `organization_verified`, `organization_rejected`, …) so the web app renders it in the UI language; `title`/`body` are stored in Indonesian as the fallback. `meta` is the page meta of §1.6 plus `unread_count`, which counts every unread notification of the caller regardless of the filters.
 
 Response `200`:
 
@@ -2708,6 +2712,10 @@ Response `200`:
     }
   ],
   "meta": {
+    "page": 1,
+    "per_page": 20,
+    "total": 12,
+    "total_pages": 1,
     "unread_count": 5
   }
 }
@@ -2722,6 +2730,12 @@ Response `200`:
 | DELETE | `/notifications/{notification_id}` | Delete one |
 | GET | `/notifications/preferences` | Get preferences |
 | PATCH | `/notifications/preferences` | Update preferences (partial) |
+
+`POST …/read` is idempotent and returns the notification (`200`); `POST /notifications/read-all` returns `{"updated": n}`; `DELETE` is a hard delete (`200`, message envelope). A notification of another user is `404 NOT_FOUND`. The preferences `PATCH` needs at least one field (`422` otherwise) and is limited to 30 per minute per user.
+
+Preference rules (FR-907): `email_notifications` is the master switch of event emails. A type toggle that is off drops both the in-app notification and the email of that type (`application_status`, `job_alerts`, `messages`, `system`); `payment` and `organization_verified` have no toggle and are always delivered in-app. A user with no stored row has every toggle `true`. Transactional emails of §13 (verification, reset, invitation) ignore the preferences.
+
+Email delivery (FR-906, FR-908): a consumer stores the in-app row and an `email_logs` row with status `queued` in the event's transaction; an email worker sends it through Brevo (`POST /v3/smtp/email`, when `FINDME_NOTIFICATION_BREVO_API_KEY` is set) or SMTP (Mailpit in dev). A transient failure is kept `queued` with its `error_message` and retried after 30 s, 2 min and 10 min; a permanent failure (provider 4xx other than 429) or the fourth failed attempt marks it `failed`. Event emails are bilingual (Indonesian, then English). `SendTransactionalEmail` writes an `email_logs` row too, without the link. An email whose send was in flight when its recipient's account was erased is still logged `sent`. Events about an erased account (a redelivered registration, a later verification decision) create neither notifications nor emails.
 
 `GET /notifications/preferences` response `200`:
 

@@ -4,7 +4,7 @@
 	import { QueryClientProvider } from '@tanstack/svelte-query';
 	import { ModeWatcher } from 'mode-watcher';
 	import favicon from '#lib/assets/favicon.svg';
-	import { accountCacheGuard } from '#lib/api/account-cache.js';
+	import { accountCacheGuard, forgetAccount } from '#lib/api/account-cache.js';
 	import { createQueryClient } from '#lib/api/query.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import SiteFooter from '#lib/components/shell/SiteFooter.svelte';
@@ -20,7 +20,9 @@
 	const queryClient = createQueryClient();
 
 	// Cached data belongs to one account: drop it when the account changes or signs out.
-	const accountSeen = accountCacheGuard(queryClient);
+	const accountSeen = accountCacheGuard({
+		clear: () => forgetAccount(queryClient, session.status === 'authenticated')
+	});
 	$effect(() => {
 		if (session.status === 'loading') return;
 		accountSeen(session.status === 'authenticated' ? (session.user?.id ?? null) : null);

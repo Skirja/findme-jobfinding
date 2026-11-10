@@ -10,8 +10,7 @@
 	import { authErrorMessage } from '#lib/features/auth/errors.js';
 	import { mailLocaleHeaders } from '#lib/features/auth/locale.js';
 	import { afterSignIn } from '#lib/features/auth/navigation.js';
-	import type { Path } from '$app/types';
-	import { localized } from '#lib/nav.js';
+	import { localized, type LocalizedPath } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
 
@@ -66,7 +65,9 @@
 	{#if status === 'pending'}
 		<Loading rows={2} label={m.auth_verify_pending()} />
 	{:else if status === 'done'}
-		<a href={resolve(continueHref as Path)} class={buttonVariants()}>{m.auth_verify_continue()}</a>
+		<a href={resolve(continueHref as LocalizedPath)} class={buttonVariants()}
+			>{m.auth_verify_continue()}</a
+		>
 	{:else}
 		<FormAlert message={error} />
 		<FormAlert message={resent ? m.auth_verify_resent() : null} tone="success" />

@@ -1,8 +1,7 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { redirect } from '@sveltejs/kit';
-import type { Path } from '$app/types';
-import { localized } from '#lib/nav.js';
+import { localized, type LocalizedPath } from '#lib/nav.js';
 import { session, type Role } from '#lib/session.svelte.js';
 import { homeFor, safeNext } from './next';
 
@@ -23,7 +22,7 @@ export function afterSignIn(next: string | null, role: Role): string {
 }
 
 export function goAfterSignIn(next: string | null, role: Role): Promise<void> {
-	return goto(resolve(afterSignIn(next, role) as Path), { replace: true });
+	return goto(resolve(afterSignIn(next, role) as LocalizedPath), { replace: true });
 }
 
 /** Page load for login and register: a signed-in visitor goes straight to their area. */

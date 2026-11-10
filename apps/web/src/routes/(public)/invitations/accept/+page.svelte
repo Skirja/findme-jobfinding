@@ -2,14 +2,13 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import type { Path } from '$app/types';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import { Loading } from '#lib/components/state/index.js';
 	import AuthCard from '#lib/features/auth/AuthCard.svelte';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { orgErrorMessage } from '#lib/features/organization/errors.js';
 	import { createAcceptInvitation } from '#lib/features/organization/queries.js';
-	import { localized } from '#lib/nav.js';
+	import { localized, type LocalizedPath } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
 	import { toast } from 'svelte-sonner';
@@ -24,7 +23,7 @@
 
 	const here = $derived(encodeURIComponent(page.url.pathname + page.url.search));
 	// Login and register come back here through `next` (validated by safeNext there).
-	const withNext = (path: string) => `${localized(path)}?next=${here}` as Path;
+	const withNext = (path: string) => `${localized(path)}?next=${here}` as LocalizedPath;
 
 	async function join() {
 		error = null;

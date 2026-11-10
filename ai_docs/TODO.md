@@ -292,12 +292,20 @@ Delivered note (2026-11-09): owner decisions — invitations are stored in `job.
 - **Data:** `notification.notifications`, `recipient_contacts`, `notification_preferences`, `email_logs`, `processed_events`
 
 Tasks
-- [ ] Contract: list (filter `is_read`, type), mark read, mark all read, delete, and get/update preferences.
-- [ ] Email adapter interface with Brevo (`POST /v3/smtp/email`) and Mailpit/SMTP (dev) implementations. Templates are localized `id`/`en`.
-- [ ] Event dispatch framework: consumer → preference check → in-app row and/or email → `email_logs`. Delivery is idempotent on the event ID.
-- [ ] The `findme.user.registered.v1` consumer builds the contact projection (with S1). Add `GET` and `PATCH` for preferences; the bell polls every 30 s (no WebSocket push).
-- [ ] Tests: preference opt-out is respected; a duplicate event is delivered only once; a Brevo failure is logged and retried with backoff; a user cannot read another user's notifications.
-- [ ] Web: the notification bell with an unread count (poll or query refetch), the notification center page and the preferences page.
+- [x] Contract: list (filter `is_read`, type), mark read, mark all read, delete, and get/update preferences.
+- [x] Email adapter interface with Brevo (`POST /v3/smtp/email`) and Mailpit/SMTP (dev) implementations. Templates are localized `id`/`en`.
+- [x] Event dispatch framework: consumer → preference check → in-app row and/or email → `email_logs`. Delivery is idempotent on the event ID.
+- [x] The `findme.user.registered.v1` consumer builds the contact projection (with S1). Add `GET` and `PATCH` for preferences; the bell polls every 30 s (no WebSocket push).
+- [x] Tests: preference opt-out is respected; a duplicate event is delivered only once; a Brevo failure is logged and retried with backoff; a user cannot read another user's notifications.
+- [x] Web: the notification bell with an unread count (poll or query refetch), the notification center page and the preferences page.
+
+Delivered note (2026-11-10): owner delegated the open decisions to the agent ("decide with your best recommendation"); recorded here and in API §11, ERD §11 and TDD §4.3.
+- **Preferences:** `email_notifications` is the master switch of event emails; a type toggle that is off drops both the in-app notification and the email of that type; `payment` and `organization_verified` have no toggle (always in-app; email still follows the master switch). A missing row means all `true`.
+- **List:** page-based (`page`, `per_page` ≤ 100, API §1.6); `meta` is `PageMeta` plus `unread_count` (all unread of the caller, independent of filters). `POST …/read` returns the notification; `read-all` returns `{updated}`; `DELETE` is a hard delete (`MessageEnvelope`). Another user's notification is `404 NOT_FOUND`.
+- **Dispatch:** consumer → preferences → in-app row + `email_logs` row `queued` in the consumer transaction (idempotent through `processed_events`). An email worker (5 s poll) claims due rows with a 2-min lease (`FOR UPDATE SKIP LOCKED`), retries a transient failure after 30 s / 2 min / 10 min and marks `failed` after 4 attempts or a permanent (4xx) error (NFR-403). ERD additions: `email_logs.attempt_count`, `email_logs.next_attempt_at`.
+- **Email adapter:** Brevo (`POST /v3/smtp/email`, `api-key`) when `FINDME_NOTIFICATION_BREVO_API_KEY` is set, SMTP/Mailpit otherwise; the same adapter sends `SendTransactionalEmail`, which now also writes `email_logs` (template variables without the link). Event emails are bilingual (id, then en) because events carry no language; in-app rows store Indonesian text plus `data.kind`, which the web renders in the UI language.
+- **Consumers:** `notification-contacts` on `FINDME_AUTH` (`user.registered` → contact + welcome, `user.deleted` → erase notifications, contact and preferences, ERD §15.4; one durable keeps their order) and `notification-organization-verification` on `FINDME_JOB` (moved from S3). Retention purge hourly (notifications 180 d, email logs 90 d).
+- **Web:** one route for every role, `/notifications` and `/notifications/preferences` (like `/account`); the bell sits in the site header. `#lib/nav.ts` `localized()` now returns `LocalizedPath` (one route ID): `$app/types` `Path` grew past ~24 routes and TypeScript could no longer match `resolve()` against the union.
 
 ---
 

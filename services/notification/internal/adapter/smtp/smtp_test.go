@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/Skirja/findme-jobfinding/services/notification/internal/adapter/smtp"
-	grpctransport "github.com/Skirja/findme-jobfinding/services/notification/internal/transport/grpc"
+	"github.com/Skirja/findme-jobfinding/services/notification/internal/app/mail"
 )
 
 // fakeSMTP accepts one message and returns its DATA.
@@ -67,7 +67,7 @@ func fakeSMTP(t *testing.T, dropOnQuit bool) (port int, data <-chan string) {
 
 func TestSend(t *testing.T) {
 	port, data := fakeSMTP(t, false)
-	err := smtp.Sender{Host: "127.0.0.1", Port: port}.Send(t.Context(), grpctransport.Message{
+	id, err := smtp.Sender{Host: "127.0.0.1", Port: port}.Send(t.Context(), mail.Message{
 		From: "FINDME <no-reply@findme.test>", To: "budi@example.com", Subject: "Verifikasi email",
 		Text: "Klik https://findme.test/verify-email?token=abc", HTML: `<a href="https://findme.test/verify-email?token=abc">x</a>`,
 	})
@@ -75,6 +75,9 @@ func TestSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := <-data
+	if !strings.HasSuffix(id, "@findme.test>") || !strings.Contains(got, "Message-ID: "+id) {
+		t.Fatalf("message id %q missing from:\n%s", id, got)
+	}
 	for _, want := range []string{"To: budi@example.com", "multipart/alternative", "text/plain", "text/html", "token=3Dabc"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("message lacks %q:\n%s", want, got)
@@ -86,7 +89,7 @@ func TestSend(t *testing.T) {
 // delivery failure (a retry would send the email twice).
 func TestSendIgnoresQuitFailure(t *testing.T) {
 	port, data := fakeSMTP(t, true)
-	err := smtp.Sender{Host: "127.0.0.1", Port: port}.Send(t.Context(), grpctransport.Message{
+	_, err := smtp.Sender{Host: "127.0.0.1", Port: port}.Send(t.Context(), mail.Message{
 		From: "FINDME <no-reply@findme.test>", To: "budi@example.com", Subject: "x", Text: "t", HTML: "h",
 	})
 	if err != nil {
