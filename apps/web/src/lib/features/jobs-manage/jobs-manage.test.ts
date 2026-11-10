@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBody, jakartaToday, jobInitial, jobSchema, updateBody } from './schemas';
 import { listErrors } from './errors';
+import { jobKeys, sameList } from './queries';
 import { blocks } from './text';
 
 const valid = () => ({
@@ -90,5 +91,15 @@ describe('listErrors', () => {
 		expect(listErrors(['Unknown skill'])).toEqual(['Unknown skill']);
 		expect(listErrors(undefined)).toEqual([]);
 		expect(listErrors({ 0: { id: ['bad'] } })).toEqual([]);
+	});
+});
+
+describe('sameList (TC-JOB-306)', () => {
+	it('keeps the placeholder only for another page of the same status and sort', () => {
+		const key = jobKeys.list('draft', 'posted_at:desc', 1);
+		expect(sameList(key, 'draft', 'posted_at:desc')).toBe(true);
+		expect(sameList(key, 'active', 'posted_at:desc')).toBe(false);
+		expect(sameList(key, 'draft', 'application_count:desc')).toBe(false);
+		expect(sameList(jobKeys.list(null, 'posted_at:desc', 2), null, 'posted_at:desc')).toBe(true);
 	});
 });

@@ -51,10 +51,29 @@ export function createMyJobsQuery(
 				if (!res.data) throw new Error('empty job response');
 				return { items: res.data.data, meta: res.data.meta };
 			},
-			placeholderData: (prev: MyJobPage | undefined) => prev,
+			// Paging keeps the current page on screen while the next one loads; another status
+			// or sort never shows the previous list's jobs (same rule as the notification list).
+			placeholderData: (
+				prev: MyJobPage | undefined,
+				prevQuery?: { queryKey: readonly unknown[] }
+			) => (prevQuery && sameList(prevQuery.queryKey, p.status, p.sort) ? prev : undefined),
 			refetchOnWindowFocus: true
 		};
 	});
+}
+
+/** Whether a my-jobs query key has the same status and sort (any page). */
+export function sameList(
+	key: readonly unknown[],
+	status: JobStatus | null,
+	sort: MyJobsSort
+): boolean {
+	return (
+		key[0] === jobKeys.lists[0] &&
+		key[1] === jobKeys.lists[1] &&
+		key[2] === status &&
+		key[3] === sort
+	);
 }
 
 /** `GET /jobs/{job_id}` for the editor. */
