@@ -1,0 +1,79 @@
+// Job gRPC API: job reads for AI (API.md §13.2, TDD §4.2). Defined and
+// implemented in S6. GetApplications returns an empty list until S8 adds
+// applications. The admin moderation RPCs (GetAllJobs, ModerateJob) are
+// defined and implemented in S17.
+edition = "2024";
+
+package findme.job.v1;
+
+import "findme/common/v1/context.proto";
+import "google/protobuf/timestamp.proto";
+
+// JobService exposes job data to other services.
+service JobService {
+  // ListActiveJobs pages through the active, public, live jobs for
+  // recommendation matching (FR-601; caller: AI). Campus-only jobs are not
+  // listed: AI cannot check a seeker's campus affiliation.
+  rpc ListActiveJobs(ListActiveJobsRequest) returns (ListActiveJobsResponse);
+  // GetApplications returns the jobs a seeker applied to, so AI can leave
+  // them out of recommendations (FR-601; caller: AI). Empty until S8.
+  rpc GetApplications(GetApplicationsRequest) returns (GetApplicationsResponse);
+}
+
+// ActiveJob is the matching data of one active job.
+message ActiveJob {
+  string job_id = 1;
+  string organization_id = 2;
+  string slug = 3;
+  string title = 4;
+  string description = 5;
+  string requirements = 6;
+  // internship, full_time, part_time, contract or freelance.
+  string employment_type = 7;
+  // internship or entry_level.
+  string experience_level = 8;
+  string location_city = 9;
+  string location_province = 10;
+  bool is_remote = 11;
+  // Zero when not set.
+  int64 salary_min = 12;
+  int64 salary_max = 13;
+  string currency = 14;
+  int32 experience_years_min = 15;
+  // Empty when there is no category.
+  string category_id = 16;
+  repeated string required_skill_ids = 17;
+  repeated string nice_to_have_skill_ids = 18;
+  bool is_featured = 19;
+  google.protobuf.Timestamp posted_at = 20;
+  // Unset when there is no deadline.
+  google.protobuf.Timestamp application_deadline = 21;
+}
+
+message ListActiveJobsRequest {
+  // Only jobs posted at or after this time; unset means all.
+  google.protobuf.Timestamp posted_since = 1;
+  // At most 500 per page; 0 means 100.
+  findme.common.v1.PageRequest page = 2;
+}
+
+message ListActiveJobsResponse {
+  repeated ActiveJob jobs = 1;
+  findme.common.v1.PageResponse page = 2;
+}
+
+// ApplicationRef is one application of the seeker.
+message ApplicationRef {
+  string application_id = 1;
+  string job_id = 2;
+  string status = 3;
+  google.protobuf.Timestamp applied_at = 4;
+}
+
+message GetApplicationsRequest {
+  string user_id = 1;
+}
+
+message GetApplicationsResponse {
+  repeated ApplicationRef applications = 1;
+}

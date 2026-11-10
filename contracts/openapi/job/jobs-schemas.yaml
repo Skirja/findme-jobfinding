@@ -1,0 +1,628 @@
+# Schemas, parameters and responses of the job management file (API.md
+# §6.5–6.8, §6.12 categories, ERD §6.3–6.4, FR-301..FR-310). Referenced as
+# ./jobs-schemas.yaml#/components/...
+# Descriptions are plain text: line breaks are kept and lines that start
+# with "- " are shown as bullets (no HTML, no rich-text markup).
+components:
+  parameters:
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    JobStatusFilter:
+      name: status
+      in: query
+      required: false
+      description: Only jobs in this lifecycle status.
+      schema:
+        $ref: '#/components/schemas/JobStatus'
+    MyJobsSort:
+      name: sort
+      in: query
+      required: false
+      description: >-
+        `posted_at:desc` (default; drafts, which have no `posted_at`, come last,
+        newest first) or `application_count:desc`.
+      schema:
+        type: string
+        enum: ['posted_at:desc', 'application_count:desc']
+        default: 'posted_at:desc'
+
+  schemas:
+    JobEmploymentType:
+      type: string
+      enum: [internship, full_time, part_time, contract, freelance]
+
+    JobExperienceLevel:
+      type: string
+      enum: [internship, entry_level]
+
+    JobStatus:
+      type: string
+      description: >-
+        Lifecycle (FR-304, FR-305): `draft` → `active` (publish) → `closed`
+        (close). An active job whose application deadline has passed becomes
+        `expired`. Any other transition is `409 INVALID_STATE`.
+      enum: [draft, active, closed, expired]
+
+    ModerationStatus:
+      type: string
+      description: Admin moderation state, separate from the lifecycle (S17).
+      enum: [pending, approved, flagged, rejected]
+
+    JobVisibility:
+      type: string
+      description: >-
+        `public` jobs have no audience. `campus_only` jobs name the campus in
+        `audience_organization_id` (FR-802). A campus organization posts only
+        `campus_only` jobs for its own campus.
+      enum: [public, campus_only]
+
+    JobCurrency:
+      type: string
+      description: ISO 4217 code of the salary.
+      pattern: '^[A-Z]{3}$'
+
+    JobSkillIds:
+      type: array
+      description: >-
+        Skill IDs of the master list (User `GET /users/skills`). Unknown IDs are
+        `422 invalid_value`; a skill cannot be both required and nice to have.
+      maxItems: 20
+      uniqueItems: true
+      items:
+        type: string
+        format: uuid
+
+    JobSkillRef:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: [string, 'null']
+          description: Display name; null when it could not be resolved right now.
+
+    JobCategoryRef:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+
+    JobCategory:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, children]
+      description: A top-level category and its subcategories (FR-317).
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobCategoryRef'
+
+    CategoryListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobCategory'
+
+    JobCreate:
+      type: object
+      additionalProperties: false
+      required: [title, description, employment_type, experience_level]
+      description: >-
+        FR-301. Jobs are created as `draft`. FR-310: the title has at least 5
+        and the description at least 50 characters (surrounding spaces are not
+        counted) and the application deadline is not before today (Asia/Jakarta).
+        `salary_min` must not exceed `salary_max`. `is_featured` and
+        `is_sponsored` need a plan with that feature (`403 FORBIDDEN`).
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 255
+        description:
+          type: string
+          minLength: 50
+          maxLength: 20000
+        requirements:
+          type: [string, 'null']
+          maxLength: 10000
+        employment_type:
+          $ref: '#/components/schemas/JobEmploymentType'
+        experience_level:
+          $ref: '#/components/schemas/JobExperienceLevel'
+        location_city:
+          type: [string, 'null']
+          maxLength: 100
+        location_province:
+          type: [string, 'null']
+          maxLength: 100
+        is_remote:
+          type: boolean
+          default: false
+        salary_min:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+        salary_max:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+        currency:
+          allOf:
+            - $ref: '#/components/schemas/JobCurrency'
+          default: IDR
+        duration_months:
+          type: [integer, 'null']
+          format: int32
+          minimum: 1
+          maximum: 60
+        start_date:
+          type: [string, 'null']
+          format: date
+        application_deadline:
+          type: [string, 'null']
+          format: date
+        experience_years_min:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 50
+          default: 0
+        visibility:
+          allOf:
+            - $ref: '#/components/schemas/JobVisibility'
+          default: public
+        audience_organization_id:
+          type: [string, 'null']
+          format: uuid
+        category_id:
+          type: [string, 'null']
+          format: uuid
+        required_skills:
+          $ref: '#/components/schemas/JobSkillIds'
+        nice_to_have_skills:
+          $ref: '#/components/schemas/JobSkillIds'
+        is_featured:
+          type: boolean
+          default: false
+        is_sponsored:
+          type: boolean
+          default: false
+
+    JobUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        FR-302. Partial update of a `draft` or `active` job (a closed or expired
+        job is `409 INVALID_STATE`). Absent fields are unchanged; `null` clears
+        a nullable field. The same rules as create apply to the result. The
+        slug never changes.
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 255
+        description:
+          type: string
+          minLength: 50
+          maxLength: 20000
+        requirements:
+          type: [string, 'null']
+          maxLength: 10000
+        employment_type:
+          $ref: '#/components/schemas/JobEmploymentType'
+        experience_level:
+          $ref: '#/components/schemas/JobExperienceLevel'
+        location_city:
+          type: [string, 'null']
+          maxLength: 100
+        location_province:
+          type: [string, 'null']
+          maxLength: 100
+        is_remote:
+          type: boolean
+        salary_min:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+        salary_max:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+        currency:
+          $ref: '#/components/schemas/JobCurrency'
+        duration_months:
+          type: [integer, 'null']
+          format: int32
+          minimum: 1
+          maximum: 60
+        start_date:
+          type: [string, 'null']
+          format: date
+        application_deadline:
+          type: [string, 'null']
+          format: date
+        experience_years_min:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 50
+        visibility:
+          $ref: '#/components/schemas/JobVisibility'
+        audience_organization_id:
+          type: [string, 'null']
+          format: uuid
+        category_id:
+          type: [string, 'null']
+          format: uuid
+        required_skills:
+          $ref: '#/components/schemas/JobSkillIds'
+        nice_to_have_skills:
+          $ref: '#/components/schemas/JobSkillIds'
+        is_featured:
+          type: boolean
+        is_sponsored:
+          type: boolean
+
+    Job:
+      type: object
+      additionalProperties: false
+      description: A job as its organization manages it (API.md §6.5).
+      required:
+        - id
+        - organization_id
+        - slug
+        - title
+        - description
+        - requirements
+        - employment_type
+        - experience_level
+        - location_city
+        - location_province
+        - is_remote
+        - salary_min
+        - salary_max
+        - currency
+        - duration_months
+        - start_date
+        - application_deadline
+        - experience_years_min
+        - visibility
+        - audience_organization_id
+        - category
+        - required_skills
+        - nice_to_have_skills
+        - is_featured
+        - is_sponsored
+        - status
+        - moderation_status
+        - view_count
+        - application_count
+        - posted_at
+        - closed_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        requirements:
+          type: [string, 'null']
+        employment_type:
+          $ref: '#/components/schemas/JobEmploymentType'
+        experience_level:
+          $ref: '#/components/schemas/JobExperienceLevel'
+        location_city:
+          type: [string, 'null']
+        location_province:
+          type: [string, 'null']
+        is_remote:
+          type: boolean
+        salary_min:
+          type: [integer, 'null']
+          format: int64
+        salary_max:
+          type: [integer, 'null']
+          format: int64
+        currency:
+          type: string
+        duration_months:
+          type: [integer, 'null']
+          format: int32
+        start_date:
+          type: [string, 'null']
+          format: date
+        application_deadline:
+          type: [string, 'null']
+          format: date
+        experience_years_min:
+          type: integer
+          format: int32
+        visibility:
+          $ref: '#/components/schemas/JobVisibility'
+        audience_organization_id:
+          type: [string, 'null']
+          format: uuid
+        category:
+          oneOf:
+            - $ref: '#/components/schemas/JobCategoryRef'
+            - type: 'null'
+        required_skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobSkillRef'
+        nice_to_have_skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobSkillRef'
+        is_featured:
+          type: boolean
+        is_sponsored:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/JobStatus'
+        moderation_status:
+          $ref: '#/components/schemas/ModerationStatus'
+        view_count:
+          type: integer
+          format: int32
+        application_count:
+          type: integer
+          format: int32
+        posted_at:
+          type: [string, 'null']
+          format: date-time
+        closed_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    JobEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Job'
+
+    MyJob:
+      type: object
+      additionalProperties: false
+      description: A row of the my-jobs table (FR-306).
+      required:
+        - id
+        - slug
+        - title
+        - status
+        - moderation_status
+        - visibility
+        - employment_type
+        - experience_level
+        - location_city
+        - is_remote
+        - is_featured
+        - is_sponsored
+        - application_deadline
+        - view_count
+        - application_count
+        - posted_at
+        - closed_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        status:
+          $ref: '#/components/schemas/JobStatus'
+        moderation_status:
+          $ref: '#/components/schemas/ModerationStatus'
+        visibility:
+          $ref: '#/components/schemas/JobVisibility'
+        employment_type:
+          $ref: '#/components/schemas/JobEmploymentType'
+        experience_level:
+          $ref: '#/components/schemas/JobExperienceLevel'
+        location_city:
+          type: [string, 'null']
+        is_remote:
+          type: boolean
+        is_featured:
+          type: boolean
+        is_sponsored:
+          type: boolean
+        application_deadline:
+          type: [string, 'null']
+          format: date
+        view_count:
+          type: integer
+          format: int32
+        application_count:
+          type: integer
+          format: int32
+        posted_at:
+          type: [string, 'null']
+          format: date-time
+        closed_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    JobStatusCounts:
+      type: object
+      additionalProperties: false
+      description: Jobs of the organization per status, independent of the filter.
+      required: [draft, active, closed, expired]
+      properties:
+        draft:
+          type: integer
+          format: int64
+        active:
+          type: integer
+          format: int64
+        closed:
+          type: integer
+          format: int64
+        expired:
+          type: integer
+          format: int64
+
+    MyJobsMeta:
+      type: object
+      additionalProperties: false
+      required: [page, per_page, total, total_pages, status_counts]
+      properties:
+        page:
+          type: integer
+          format: int32
+        per_page:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+        total_pages:
+          type: integer
+          format: int32
+        status_counts:
+          $ref: '#/components/schemas/JobStatusCounts'
+
+    MyJobListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyJob'
+        meta:
+          $ref: '#/components/schemas/MyJobsMeta'
+
+    PublishEntitlements:
+      type: object
+      additionalProperties: false
+      description: >-
+        What the caller's organization can publish now (Payment
+        `GetOrganizationEntitlements`, cached 60 s): the remaining posts shown in
+        the publish confirmation and the premium flags the editor offers.
+      required:
+        - plan_name
+        - trial
+        - valid_until
+        - unlimited_posts
+        - subscription_posts_remaining
+        - post_credits_remaining
+        - featured
+        - sponsored
+      properties:
+        plan_name:
+          type: [string, 'null']
+          description: Null without an active subscription or trial.
+        trial:
+          type: boolean
+        valid_until:
+          type: [string, 'null']
+          format: date-time
+        unlimited_posts:
+          type: boolean
+          description: The campus partnership plan; the post count is not enforced.
+        subscription_posts_remaining:
+          type: integer
+          format: int32
+        post_credits_remaining:
+          type: integer
+          format: int32
+        featured:
+          type: boolean
+        sponsored:
+          type: boolean
+
+    PublishEntitlementsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/PublishEntitlements'
+
+  responses:
+    JobNotFound:
+      description: >-
+        `NOT_FOUND`: no such job in the caller's organization (another
+        organization's job is not revealed), or `ORGANIZATION_NOT_FOUND`.
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+    PaymentUnavailable:
+      description: >-
+        `SERVICE_UNAVAILABLE`: Payment could not be reached; nothing changed.
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'

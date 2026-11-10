@@ -44,6 +44,22 @@ paths:
     $ref: ./job/organizations.yaml#/paths/acceptInvitation
   /organizations/by-slug/{slug}:
     $ref: ./job/organizations.yaml#/paths/publicOrganization
+  /jobs:
+    $ref: ./job/jobs.yaml#/paths/jobs
+  /jobs/my:
+    $ref: ./job/jobs.yaml#/paths/myJobs
+  /jobs/entitlements:
+    $ref: ./job/jobs.yaml#/paths/publishEntitlements
+  /jobs/{job_id}:
+    $ref: ./job/jobs.yaml#/paths/job
+  /jobs/{job_id}/publish:
+    $ref: ./job/jobs.yaml#/paths/publishJob
+  /jobs/{job_id}/close:
+    $ref: ./job/jobs.yaml#/paths/closeJob
+  /jobs/{job_id}/duplicate:
+    $ref: ./job/jobs.yaml#/paths/duplicateJob
+  /categories:
+    $ref: ./job/jobs.yaml#/paths/categories
 components:
   securitySchemes:
     bearerAuth:
