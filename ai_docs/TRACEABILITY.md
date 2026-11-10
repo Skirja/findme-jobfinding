@@ -115,12 +115,12 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-339 | Should | bulk update of application status (employer, multiple applications at once) | S8 | `TC-JOB-339` | ✅ |
 | FR-340 | Should | display the candidate's ATS score and skill badges in the applicant list (employer) | S14 | `TC-JOB-340` | ⬜ |
 | FR-341 | Must | store a snapshot of resume_url at apply time (if the seeker later updates the resume, older… | S8 | `TC-JOB-341` | ✅ |
-| FR-351 | Must | save/bookmark job (seeker) | S9 | `TC-JOB-351` | ⬜ |
-| FR-352 | Must | unsave job | S9 | `TC-JOB-352` | ⬜ |
-| FR-353 | Must | list saved jobs (seeker) | S9 | `TC-JOB-353` | ⬜ |
-| FR-354 | Should | create saved search with filter_params and alert_frequency (instant, daily, weekly,… | S9 | `TC-JOB-354` | ⬜ |
-| FR-355 | Should | send job alerts via email when a new job matches a saved search (according to its frequency) | S9 | `TC-JOB-355` | ⬜ |
-| FR-356 | Should | update/delete saved search | S9 | `TC-JOB-356` | ⬜ |
+| FR-351 | Must | save/bookmark job (seeker) | S9 | `TC-JOB-351` | ✅ |
+| FR-352 | Must | unsave job | S9 | `TC-JOB-352` | ✅ |
+| FR-353 | Must | list saved jobs (seeker) | S9 | `TC-JOB-353` | ✅ |
+| FR-354 | Should | create saved search with filter_params and alert_frequency (instant, daily, weekly,… | S9 | `TC-JOB-354` | ✅ |
+| FR-355 | Should | send job alerts via email when a new job matches a saved search (according to its frequency) | S9 | `TC-JOB-355` | ✅ |
+| FR-356 | Should | update/delete saved search | S9 | `TC-JOB-356` | ✅ |
 | FR-361 | Should | talent pool search (employer searches candidates by skill, location, min_ats_score,… | S16 | `TC-JOB-361` | ⬜ |
 | FR-362 | Should | invite candidate (employer sends an invitation to apply to a specific candidate) | S16 | `TC-JOB-362` | ⬜ |
 | FR-363 | Should | restrict talent pool access to employers whose plan supports it (has_talent_pool) | S16 | `TC-JOB-363` | ⬜ |

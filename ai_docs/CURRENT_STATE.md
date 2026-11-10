@@ -1,26 +1,25 @@
 # Current State
 
-**Diperbarui:** 2026-11-10 WIB (sesi 12)
+**Diperbarui:** 2026-11-11 WIB (sesi 13)
 
 ## Sedang dikerjakan
-- **S8** (applications and applicant tracking): **completed lokal**, PR dibuat di akhir sesi.
-  - Branch `slice/S8-applications` di atas `f5a3fee` (S7 sudah di-merge lewat PR #18).
-  - `/code-review xhigh` 2×: 9 temuan (9 fixed), lalu 6 temuan (5 fixed, 1 dicatat di ADR-0020).
-  - Tes browser: demo 12/13 + 1 partial (diperbaiki), tes akhir 13/13.
+- **S9** (saved jobs, saved searches, job alerts): **completed lokal**, PR dibuat di akhir sesi.
+  - Branch `slice/S9-saved-jobs-alerts` di atas `7c67f2b` (S8 sudah di-merge lewat PR #19; status ADR-0020 setelah merge belum tercatat).
+  - `/code-review xhigh` 2×: 10 temuan (7 fixed, 3 dilewati dengan alasan), lalu 5 temuan (4 fixed, 1 dilewati).
+  - Tes browser: demo 9/9, tes akhir 10/10.
 
 ## Terakhir selesai
-- **S8:** FR-331..339 dan FR-341 ✅ di TRACEABILITY (FR-340 di S14).
-  - Job: apply/quick apply dengan snapshot resume, tracker seeker, pipeline pelamar, ubah status + bulk, analytics employer, proyeksi skill, `GetApplications` nyata.
-  - Notification: consumer `notification-applications` (in-app + email status).
-  - Web: panel apply di detail lowongan, `/seeker/applications/**`, `/employer/applicants/**`, `/employer/analytics` (LayerChart).
+- **S9:** FR-351..356 ✅ di TRACEABILITY.
+  - Job: save/unsave idempotent, daftar tersimpan, CRUD pencarian tersimpan (maks 20), `is_saved` di search/detail, matcher instant (consumer `job-alert-matcher`), digest harian/mingguan (ticker 15 menit), retensi `job_alerts` 90 hari, event `findme.job.alert_triggered.v1`.
+  - Notification: consumer `notification-job-alerts` (in-app `job_alert` + email `job_alert`).
+  - Web: bookmark di kartu/detail, "Simpan pencarian", `/seeker/saved`, `/seeker/saved/searches`.
 - **Kode tersentuh:**
-  - `services/job/internal/**/application*`, `domain/application.go`, `migrations/20261110110848_applications.sql`, `seeds/S8.sql`, `cmd/job`, `app/jobs` (Entitlements.Analytics, Applications);
-  - `services/notification/internal/transport/events/application_*`, `app/mail/templates.go`, `cmd/notification`;
-  - `packages/go-kit/{ratelimit,s3x}`;
-  - `contracts/openapi/job/{applications,analytics}.yaml`, `contracts/events/application/*`, `jobs.proto` (komentar);
-  - `apps/web/src/lib/features/applications/**`, routes seeker/employer, `JobDetailView`, `MyJobsPage`, `JobEditPage`, `AccountMenu`, `notifications/text.ts`, messages;
-  - `tests/e2e/stack/{applications,search}-journey.e2e.ts`;
-  - `ai_docs/*`, `adr/0020`.
+  - `services/job/internal/**/{saved,alert}*`, `app/saved/**`, `migrations/20261110163751_saved_jobs_searches_alerts.sql`, `seeds/S9.sql`, `search_handlers.go`, `server.go`, `cmd/job`;
+  - `services/notification/internal/transport/events/job_alert_triggered.go`, `app/mail/templates.go`, `cmd/notification`;
+  - `contracts/openapi/job/{saved,search}.yaml`, `contracts/events/job/alert_triggered.v1.schema.json`;
+  - `apps/web/src/lib/features/saved/**`, `routes/seeker/saved/**`, `JobCard`, `JobDetailView`, `JobSearchPage`, `AccountMenu`, `notifications/text.ts`, messages;
+  - `tests/e2e/stack/saved-journey.e2e.ts`;
+  - `ai_docs/*`, `adr/0021`.
 
 ## Keputusan yang dikunci
 
@@ -438,6 +437,15 @@
 - **Event:** submitted/status_changed membawa `job_title`, `organization_name` (+ `organization_owner_user_id`); Notification durable `notification-applications`; email hanya untuk perubahan status.
 - **Web:** `GET /applications?job_id=` untuk state "sudah melamar"; key idempotensi via `newIdempotencyKey()` (fallback non-secure context); panjang cover letter dihitung per code point; timeline tidak mengklaim tahap di antara submitted dan status sekarang.
 
+### Saved jobs dan alerts (S9) — agent decided 2026-11-11 (ADR-0021, Proposed)
+- `filter_params` = filter `GET /jobs` (array untuk multi-select); sort/page tidak disimpan.
+- Matching SQL mencerminkan WHERE clause S7 (`queries/alerts.sql`, dua salinan: instant dan digest) — ubah keduanya bersama search.sql.
+- Dedup lewat `job_alerts.jobs_snapshot @>` + GIN; satu lowongan tidak pernah di-alert dua kali ke pencarian yang sama. Matcher instant mengunci baris pencarian (`FOR UPDATE OF s`), digest `FOR UPDATE SKIP LOCKED`.
+- Event alert membawa `saved_search_name` dan `jobs` (`id`, `slug` berpola slug, `title`, `organization_name`).
+- `is_saved` di `JobListItem`/`JobDetail`; lookup gagal → `false`, bukan 500.
+- Save hanya untuk lowongan berhalaman publik (active/closed/expired); `201` baru, `200` sudah ada; unsave selalu `200`. Maks 20 pencarian (`422 LIMIT_REACHED`). `alert_frequency` default `off`.
+- Digest: kandidat diposting setelah pencarian dibuat dan dalam 90 hari, maks 20 per alert; pencarian tanpa match tetap due; kegagalan satu pencarian di-log dan dilewati. `campus_only` belum di-alert (S10).
+
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -480,6 +488,8 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
+- **S9:** ADR-0021 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S9 (`a322c97`) belum direview ulang. Temuan dilewati: duplikasi predikat matcher, re-query pencarian tanpa match tiap tick, `signedLogo` duplikat, transaksi per lookup `is_saved`.
+- **Untuk S10:** alert untuk lowongan `campus_only` bagi mahasiswa terverifikasi (matcher saat ini hanya `public`).
 - **S8:** ADR-0020 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S8 (`92b518b`) dan sweeper salinan yatim (ditambahkan setelah PR dibuka) belum direview ulang.
 - **Untuk S10:** halaman pipeline pelamar untuk role campus (API sudah mengizinkan); link notifikasi `application_received` untuk campus masih null.
 - **Review:** fix putaran 2 S5 hanya diperiksa inline, tanpa `/code-review` ketiga (owner: cukup 2×). Temuan S5 yang di-skip: (a) activation "last capture wins": checkout lama yang dibayar belakangan menggantikan plan yang lebih baru; (b) membership gRPC tiap request billing tanpa cache; (c) refactor loop scheduler. Fix review putaran 2 S4 (`2e42088`) belum direview ulang. Kode final S3 (setelah 15 perbaikan) juga belum direview ulang, begitu pula kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
@@ -554,10 +564,13 @@
 - **garage-init:** bisa gagal saat `apk add` (jaringan); jalankan ulang `docker compose --profile all up garage-init`.
 - **Anggota organisasi:** daftar anggota hanya punya email undangan; owner tanpa email/nama. Template invite tidak memakai `inviter_name`.
 - **Web S3:** saran autofixer (attachment ganti `use:enhance`/`bind:this`) tidak diterapkan demi konsistensi pola S2.
+- **S9 digest:** pencarian due tanpa match di-query ulang tiap 15 menit (biaya linear); >20 match baru per window bisa membuat match lama tidak terkirim; off→daily/weekly mengirim backfill maks 20. Subject email alert tidak menyebut lowongan; tombol en "View jobs" juga untuk satu lowongan.
+- **S9 a11y kecil:** tombol bookmark ringkas berlabel tetap + `aria-pressed`, target sentuh 32px.
+- **Data QA dev:** akun employer QA, lowongan `kenari58217`/`camar48213` dan pencarian QA tertinggal di stack dev.
 
 
 ## Next action
-- Owner review dan merge PR S8 (termasuk keputusan ADR-0020). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR S9 (termasuk keputusan ADR-0021; cek juga status ADR-0020). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/12-s8-applications-applicant-tracking.md
+- ai_docs/steps_done/13-s9-saved-jobs-searches-alerts.md

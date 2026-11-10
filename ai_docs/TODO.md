@@ -407,10 +407,10 @@ Delivered note (2026-11-10): owner delegated the open decisions to the agent; re
 - **Events:** `findme.job.alert_triggered.v1`
 
 Tasks
-- [ ] Contract: save, unsave, list saved jobs; saved search CRUD with `filter_params` and `alert_frequency` (`instant` | `daily` | `weekly`).
-- [ ] Alert matcher: on `findme.job.posted.v1` (instant) and on a scheduled digest (daily/weekly). Job evaluates the criteria; Notification only delivers.
-- [ ] Tests: idempotent save; frequency windows; the same job is never alerted twice to the same search.
-- [ ] Web: the bookmark toggle on cards and detail, the saved jobs page, "save this search" from the search page, and saved-search management.
+- [x] Contract: save, unsave, list saved jobs; saved search CRUD with `filter_params` and `alert_frequency` (`instant` | `daily` | `weekly` | `off`, SRS FR-354).
+- [x] Alert matcher: on `findme.job.posted.v1` (instant) and on a scheduled digest (daily/weekly). Job evaluates the criteria; Notification only delivers.
+- [x] Tests: idempotent save; frequency windows; the same job is never alerted twice to the same search.
+- [x] Web: the bookmark toggle on cards and detail, the saved jobs page, "save this search" from the search page, and saved-search management.
 
 ---
 
