@@ -107,14 +107,14 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
   - `TC-JOB` di project stack: 1/1;
   - `jobs-guards` chromium + mobile: 4/4;
   - seluruh suite `--workers=1`: 94/95. `TC-UI-1202` (S2) gagal sekali lalu lulus saat diulang; flaky dan tidak terkait S6.
-- Dites manual: ya. Enam kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, tes 8/8 pada build `936f62d`, dan tes akhir 8/8 setelah fix ADR-0014 dan label (publish tertahan di dialog karena kuota trial demo habis, perilaku yang benar), lalu tes penutup 5/5 setelah review range `936f62d^..HEAD`, dan tes final 8/8 di build final dengan akun employer baru (registrasi → organisasi → trial Starter → buat lowongan dengan skill → terbit, sisa post 3→2 → tutup → ringkasan read-only).
+- Dites manual: ya. Delapan kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, tes 8/8 pada build `936f62d`, dan tes akhir 8/8 setelah fix ADR-0014 dan label (publish tertahan di dialog karena kuota trial demo habis, perilaku yang benar), lalu tes penutup 5/5 setelah review range `936f62d^..HEAD`, dan tes final 8/8 di build final dengan akun employer baru (registrasi → organisasi → trial Starter → buat lowongan dengan skill → terbit, sisa post 3→2 → tutup → ringkasan read-only), smoke 5/5 di HEAD, dan tes penutup 5/5 setelah fix tab (list tidak pernah menampilkan lowongan dari status lain; hitungan tab tetap terlihat). Error console 401/404 berasal dari `auth/refresh` (cek sesi tanpa cookie), `organizations/me` (onboarding) dan `users/profile` (akun employer), bukan dari S6.
 
 ## Review
 Direview: `main...HEAD` dengan `/code-review xhigh` 2×.
 - Putaran 1: 13 temuan, semua fixed.
 - Putaran 2: 6 temuan, semua fixed.
 
-Setelah review putaran 2 ada satu perubahan web kecil (`936f62d`: judul "Detail lowongan" dan kategori di ringkasan). Diff-nya direview tersendiri di level xhigh tanpa temuan, lalu dites di browser. Fix terakhir (bobot ADR-0014, label "Tutup" di dialog, label "Magang" tunggal) juga direview tersendiri di level xhigh tanpa temuan, lalu e2e `TC-JOB` dan tes browser lulus. Diff `936f62d^..HEAD` lalu direview lagi lewat skill `/code-review xhigh` (4 temuan: 3 fixed — label tipe/level dibandingkan per teks, assert redundan dihapus, e2e memeriksa label "Tutup"; 1 dicatat — migrasi diubah di tempat, hanya DB dev lokal yang pernah menjalankannya dan sudah di-reset). Kode final = kode yang direview.
+Setelah review putaran 2 ada satu perubahan web kecil (`936f62d`: judul "Detail lowongan" dan kategori di ringkasan). Diff-nya direview tersendiri di level xhigh tanpa temuan, lalu dites di browser. Fix terakhir (bobot ADR-0014, label "Tutup" di dialog, label "Magang" tunggal) juga direview tersendiri di level xhigh tanpa temuan, lalu e2e `TC-JOB` dan tes browser lulus. Diff `936f62d^..HEAD` lalu direview lagi lewat skill `/code-review xhigh` (4 temuan: 3 fixed — label tipe/level dibandingkan per teks, assert redundan dihapus, e2e memeriksa label "Tutup"; 1 dicatat — migrasi diubah di tempat, hanya DB dev lokal yang pernah menjalankannya dan sudah di-reset). Fix terakhir (placeholder list per filter, hitungan tab tetap) direview lewat `/code-review xhigh` (`HEAD~1..HEAD`, 1 temuan, fixed). Kode final = kode yang direview.
 
 ## Batasan saat ini
 - **Dari tes browser:**
