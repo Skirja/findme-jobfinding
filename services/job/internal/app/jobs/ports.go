@@ -88,6 +88,8 @@ type Entitlements struct {
 	Credits           int32
 	Featured          bool
 	Sponsored         bool
+	// Analytics gates the employer analytics (API.md §6.13, ADR-0020).
+	Analytics bool
 }
 
 // EntitlementService is Payment's entitlement API (TDD §6.2). Reserve fails

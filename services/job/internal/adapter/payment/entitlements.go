@@ -98,7 +98,7 @@ func (e Entitlements) Get(ctx context.Context, orgID uuid.UUID) (jobs.Entitlemen
 	out := jobs.Entitlements{
 		Trial: res.GetTrial(), Unlimited: res.GetUnlimitedPosts(),
 		SubscriptionPosts: res.GetSubscriptionPostsRemaining(), Credits: res.GetPostCreditsRemaining(),
-		Featured: res.GetFeatured(), Sponsored: res.GetSponsored(),
+		Featured: res.GetFeatured(), Sponsored: res.GetSponsored(), Analytics: res.GetAnalytics(),
 	}
 	if n := res.GetPlanName(); n != "" {
 		out.PlanName = &n

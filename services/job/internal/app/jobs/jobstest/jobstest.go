@@ -19,6 +19,7 @@ type Plan struct {
 	// Posts are the subscription posts left; Credits the purchased ones.
 	Posts, Credits      int32
 	Featured, Sponsored bool
+	Analytics           bool
 }
 
 type reservation struct {
@@ -182,7 +183,7 @@ func (e *Entitlements) Get(_ context.Context, org uuid.UUID) (jobs.Entitlements,
 	name := p.Name
 	return jobs.Entitlements{
 		PlanName: &name, Unlimited: p.Unlimited, SubscriptionPosts: p.Posts, Credits: p.Credits,
-		Featured: p.Featured, Sponsored: p.Sponsored,
+		Featured: p.Featured, Sponsored: p.Sponsored, Analytics: p.Analytics,
 	}, nil
 }
 
