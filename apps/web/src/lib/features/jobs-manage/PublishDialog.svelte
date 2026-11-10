@@ -20,7 +20,8 @@
 		onPublished
 	}: { job: { id: string; title: string } | null; onPublished?: (job: Job) => void } = $props();
 
-	const entitlements = createEntitlementsQuery();
+	// Read only while the dialog is open: it calls Payment.
+	const entitlements = createEntitlementsQuery(() => job !== null);
 	const publish = createPublishJob();
 	let error = $state<string | null>(null);
 	let noPost = $state(false);

@@ -56,10 +56,12 @@ type Service struct {
 	skills map[uuid.UUID]cachedSkill
 
 	// pending counts background commit retries; stop is closed when Run
-	// ends, so they make their last attempt at once.
-	pending  sync.WaitGroup
-	stop     chan struct{}
-	stopOnce sync.Once
+	// ends, so they make their last attempt at once. stopMu orders
+	// pending.Add against the drain, so no retry starts after it.
+	pending sync.WaitGroup
+	stop    chan struct{}
+	stopMu  sync.Mutex
+	stopped bool
 }
 
 type cachedSkill struct {
@@ -87,7 +89,9 @@ type Actor struct {
 	Role   domain.Role
 }
 
-func (s *Service) now() time.Time { return s.d.Clock().UTC() }
+// now is the current time at the database's precision (microseconds), so
+// responses and events carry the instant that is stored.
+func (s *Service) now() time.Time { return s.d.Clock().UTC().Truncate(time.Microsecond) }
 
 func newID() uuid.UUID { return uuid.Must(uuid.NewV7()) }
 
@@ -123,14 +127,16 @@ func (s *Service) within(ctx context.Context, a Actor, fn func(ctx context.Conte
 	})
 }
 
-// skillNames resolves skill names, from the cache where possible.
-func (s *Service) skillNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+// skillNames resolves skill names, from the cache where possible unless
+// fresh (checking new skills of a posting reads User, so a skill removed
+// from the master list is refused at once).
+func (s *Service) skillNames(ctx context.Context, ids []uuid.UUID, fresh bool) (map[uuid.UUID]string, error) {
 	now := s.now()
 	out := make(map[uuid.UUID]string, len(ids))
 	var missing []uuid.UUID
 	s.mu.Lock()
 	for _, id := range ids {
-		if c, ok := s.skills[id]; ok && now.Before(c.exp) {
+		if c, ok := s.skills[id]; ok && !fresh && now.Before(c.exp) {
 			out[id] = c.name
 		} else {
 			missing = append(missing, id)

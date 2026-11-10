@@ -87,7 +87,7 @@
 	const descriptionLength = $derived($formData.description.trim().length);
 </script>
 
-<FormAlert message={formError} />
+<FormAlert message={formError ?? listErrors($errors._errors)[0] ?? null} />
 <form method="POST" use:enhance class="flex flex-col gap-6" novalidate>
 	<section class="flex flex-col gap-4" aria-labelledby="job-basics">
 		<h2 id="job-basics" class="text-lg font-semibold">{m.jobs_section_basics()}</h2>

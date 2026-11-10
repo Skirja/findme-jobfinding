@@ -80,10 +80,11 @@ export function createCategoriesQuery() {
 }
 
 /** `GET /jobs/entitlements`: posts left and premium flags (FR-304, FR-307, FR-308). */
-export function createEntitlementsQuery() {
+export function createEntitlementsQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
 		queryKey: jobKeys.entitlements,
 		queryFn: async (): Promise<PublishEntitlements> => data(await api.GET('/jobs/entitlements')),
+		enabled: enabled(),
 		staleTime: 0
 	}));
 }

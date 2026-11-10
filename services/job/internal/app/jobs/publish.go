@@ -124,7 +124,20 @@ func (s *Service) commit(ctx context.Context, orgID, jobID uuid.UUID, gen int32)
 		s.d.Logger.ErrorContext(ctx, "commit entitlement refused", "job_id", jobID, "generation", gen, "error", err)
 		return
 	}
+	s.stopMu.Lock()
+	if s.stopped {
+		// Run has returned or is draining: nothing would wait for a
+		// background retry, so make the last attempt now.
+		s.stopMu.Unlock()
+		cctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := s.d.Entitlements.Commit(cctx, orgID, jobID, gen, key); err != nil {
+			s.d.Logger.Error("commit entitlement not done before shutdown", "job_id", jobID, "generation", gen, "error", err)
+		}
+		return
+	}
 	s.pending.Add(1)
+	s.stopMu.Unlock()
 	s.d.Background(func() {
 		defer s.pending.Done()
 		delay := s.cfg.CommitRetryDelay
@@ -194,8 +207,7 @@ func (s *Service) ExpireDue(ctx context.Context) (int64, error) {
 func (s *Service) Run(ctx context.Context) error {
 	t := time.NewTicker(s.cfg.ExpiryInterval)
 	defer t.Stop()
-	defer s.pending.Wait()
-	defer s.stopOnce.Do(func() { close(s.stop) })
+	defer s.drain()
 	for {
 		if n, err := s.ExpireDue(ctx); err != nil {
 			s.d.Logger.ErrorContext(ctx, "expire jobs failed", "error", err)
@@ -208,6 +220,18 @@ func (s *Service) Run(ctx context.Context) error {
 		case <-t.C:
 		}
 	}
+}
+
+// drain stops background commit retries: each makes its last attempt at
+// once, and drain waits for them. Later commits retry inline (see commit).
+func (s *Service) drain() {
+	s.stopMu.Lock()
+	if !s.stopped {
+		s.stopped = true
+		close(s.stop)
+	}
+	s.stopMu.Unlock()
+	s.pending.Wait()
 }
 
 // MaxActivePage caps a page of ListActive.

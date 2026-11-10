@@ -654,4 +654,18 @@ func TestTC_JOB_304_CommitRetryDrainsOnShutdown(t *testing.T) {
 	if st := e.ents.State(v.Job.ID); st != "committed" {
 		t.Fatalf("after shutdown = %q", st)
 	}
+	// A publish served after the drain retries its commit inline instead of
+	// starting a retry nobody waits for.
+	e.ents.SetPlan(v.Job.OrganizationID, jobstest.Plan{Name: "Starter", Posts: 1})
+	late, err := svc.Create(context.Background(), a, jobs.CreateInput{Job: e.draftJob()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.ents.FailCommits = 1
+	if _, err := svc.Publish(context.Background(), a, late.Job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if st := e.ents.State(late.Job.ID); st != "committed" {
+		t.Fatalf("late publish = %q", st)
+	}
 }

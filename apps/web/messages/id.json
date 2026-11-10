@@ -882,5 +882,6 @@
 	"jobs_summary_title": "Ringkasan lowongan",
 	"jobs_summary_salary": "Gaji",
 	"jobs_summary_posted": "Diterbitkan",
-	"jobs_summary_closed": "Ditutup"
+	"jobs_summary_closed": "Ditutup",
+	"jobs_summary_salary_none": "Tidak dicantumkan"
 }

@@ -34,7 +34,11 @@
 		</div>
 		<div>
 			<dt class="text-muted-foreground">{m.jobs_summary_salary()}</dt>
-			<dd>{money(job.salary_min)} – {money(job.salary_max)}</dd>
+			<dd>
+				{job.salary_min === null && job.salary_max === null
+					? m.jobs_summary_salary_none()
+					: `${money(job.salary_min)} – ${money(job.salary_max)}`}
+			</dd>
 		</div>
 		<div>
 			<dt class="text-muted-foreground">{m.jobs_field_deadline()}</dt>

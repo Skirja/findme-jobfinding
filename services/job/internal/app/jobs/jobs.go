@@ -108,7 +108,7 @@ func (s *Service) checkSkills(ctx context.Context, j domain.Job, known []uuid.UU
 	if len(ids) == 0 {
 		return nil
 	}
-	names, err := s.skillNames(ctx, ids)
+	names, err := s.skillNames(ctx, ids, true)
 	if err != nil {
 		return err
 	}
@@ -515,7 +515,7 @@ func (s *Service) view(ctx context.Context, j domain.Job, cat *domain.Category) 
 		v.SkillNames = map[uuid.UUID]string{}
 		return v, nil
 	}
-	names, err := s.skillNames(ctx, ids)
+	names, err := s.skillNames(ctx, ids, false)
 	if err != nil {
 		s.d.Logger.WarnContext(ctx, "resolve skill names failed", "job_id", j.ID, "error", err)
 		return v, nil
