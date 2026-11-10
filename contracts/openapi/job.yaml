@@ -62,6 +62,14 @@ paths:
     $ref: ./job/applications.yaml#/paths/apply
   /jobs/{job_id}/quick-apply:
     $ref: ./job/applications.yaml#/paths/quickApply
+  /jobs/{job_id}/save:
+    $ref: ./job/saved.yaml#/paths/saveJob
+  /saved-jobs:
+    $ref: ./job/saved.yaml#/paths/savedJobs
+  /saved-searches:
+    $ref: ./job/saved.yaml#/paths/savedSearches
+  /saved-searches/{id}:
+    $ref: ./job/saved.yaml#/paths/savedSearch
   /jobs/{job_id}/applicants:
     $ref: ./job/applications.yaml#/paths/applicants
   /applications:

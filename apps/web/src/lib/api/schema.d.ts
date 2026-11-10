@@ -1254,6 +1254,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save (bookmark) a job
+         * @description FR-351. Idempotent: saving a job already saved changes nothing and answers `200` with the first save; a new save answers `201`. Only a job whose public page exists (active, closed or expired, public, of a live organization, not rejected) can be saved; any other job is `404 NOT_FOUND`.
+         */
+        post: operations["saveJob"];
+        /**
+         * Unsave a job
+         * @description FR-352. Idempotent: removing a job that is not saved (or does not exist) also answers `200`.
+         */
+        delete: operations["unsaveJob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my saved jobs
+         * @description FR-353. The caller's saved jobs, newest save first, page-based (API.md §1.6). A saved job stays listed while its public page exists (active, closed or expired, of a live organization, not rejected), with its status; a job that was deleted, rejected or whose organization was deleted is left out.
+         */
+        get: operations["listSavedJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my saved searches
+         * @description FR-354, FR-356. All of the caller's saved searches (at most 20), newest first.
+         */
+        get: operations["listSavedSearches"];
+        put?: never;
+        /**
+         * Create a saved search
+         * @description FR-354. Saves the search filters with an alert frequency. A seeker keeps at most 20 saved searches; the 21st is `422 LIMIT_REACHED`. Alerts look only at jobs posted after the search is saved (or, after an alert, after that alert).
+         */
+        post: operations["createSavedSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-searches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a saved search
+         * @description FR-356. Deletes the saved search and its alert history.
+         */
+        delete: operations["deleteSavedSearch"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a saved search
+         * @description FR-356. Changes the name, the filters or the alert frequency; absent fields are kept. Jobs already alerted to this search are not alerted again.
+         */
+        patch: operations["updateSavedSearch"];
+        trace?: never;
+    };
     "/jobs/{job_id}/applicants": {
         parameters: {
             query?: never;
@@ -2527,6 +2623,8 @@ export interface components {
             application_count: number;
             /** Format: date-time */
             posted_at: string;
+            /** @description FR-351 (S9). Whether the caller (a seeker with a valid token) saved this job; always false for anonymous callers and other roles. */
+            is_saved: boolean;
         };
         JobListEnvelope: {
             /** @constant */
@@ -2802,6 +2900,113 @@ export interface components {
             success: true;
             message?: string;
             data: components["schemas"]["ApplicationCreated"];
+        };
+        SavedJobRef: {
+            /** Format: uuid */
+            job_id: string;
+            /** Format: date-time */
+            saved_at: string;
+        };
+        SavedJobRefEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["SavedJobRef"];
+        };
+        /** @description A saved job with the job as its public page shows it. */
+        SavedJobItem: {
+            /**
+             * Format: uuid
+             * @description The job ID.
+             */
+            id: string;
+            slug: string;
+            title: string;
+            organization: components["schemas"]["JobOrganization"];
+            employment_type: components["schemas"]["JobEmploymentType"];
+            experience_level: components["schemas"]["JobExperienceLevel"];
+            location_city: string | null;
+            location_province: string | null;
+            is_remote: boolean;
+            /** Format: int64 */
+            salary_min: number | null;
+            /** Format: int64 */
+            salary_max: number | null;
+            currency: string;
+            /** Format: date */
+            application_deadline: string | null;
+            /** @enum {string} */
+            status: "active" | "closed" | "expired";
+            /** Format: date-time */
+            posted_at: string;
+            /** Format: date-time */
+            saved_at: string;
+        };
+        SavedJobListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["SavedJobItem"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        /** @description The filters of the job search (`GET /jobs`, FR-311..FR-314) with the same meaning and bounds; absent means no filter. Sorting and paging are not part of a saved search. */
+        SavedSearchFilter: {
+            q?: string;
+            employment_type?: components["schemas"]["JobEmploymentType"][];
+            experience_level?: components["schemas"]["JobExperienceLevel"][];
+            location_city?: string;
+            location_province?: string;
+            is_remote?: boolean;
+            /** Format: int64 */
+            salary_min?: number;
+            /** Format: int64 */
+            salary_max?: number;
+            /** Format: uuid */
+            category_id?: string;
+            /** Format: uuid */
+            organization_id?: string;
+            /** Format: int32 */
+            experience_years_min?: number;
+        };
+        /**
+         * @description FR-354, FR-355. `instant`: an alert as soon as a matching job is posted; `daily` / `weekly`: one digest of the new matches at most every 24 hours / 7 days; `off`: no alerts.
+         * @enum {string}
+         */
+        AlertFrequency: "instant" | "daily" | "weekly" | "off";
+        SavedSearch: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            filter_params: components["schemas"]["SavedSearchFilter"];
+            alert_frequency: components["schemas"]["AlertFrequency"];
+            /**
+             * Format: date-time
+             * @description When the last alert of this search was sent.
+             */
+            last_alert_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SavedSearchListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["SavedSearch"][];
+        };
+        SavedSearchCreate: {
+            name: string;
+            filter_params: components["schemas"]["SavedSearchFilter"];
+            /** @default off */
+            alert_frequency: components["schemas"]["AlertFrequency"];
+        };
+        SavedSearchEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["SavedSearch"];
+        };
+        SavedSearchUpdate: {
+            name?: string;
+            filter_params?: components["schemas"]["SavedSearchFilter"];
+            alert_frequency?: components["schemas"]["AlertFrequency"];
         };
         /** @description The applicant's profile now (User `GetUserProfile`); the fields are null for a deleted account. */
         ApplicantUser: {
@@ -3112,6 +3317,8 @@ export interface components {
             closed_at: string | null;
             /** Format: date-time */
             updated_at: string;
+            /** @description FR-351 (S9). Whether the caller (a seeker with a valid token) saved this job; always false for anonymous callers and other roles. */
+            is_saved: boolean;
             similar_jobs: components["schemas"]["SimilarJob"][];
         };
         JobDetailEnvelope: {
@@ -6012,6 +6219,189 @@ export interface operations {
             422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["UserUnavailable"];
+        };
+    };
+    saveJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Already saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedJobRefEnvelope"];
+                };
+            };
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedJobRefEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    unsaveJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSavedJobs: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of saved jobs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedJobListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listSavedSearches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved searches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchListEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createSavedSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteSavedSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateSavedSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listApplicants: {

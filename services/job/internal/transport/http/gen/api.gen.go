@@ -25,6 +25,30 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AlertFrequency.
+const (
+	Daily   AlertFrequency = "daily"
+	Instant AlertFrequency = "instant"
+	Off     AlertFrequency = "off"
+	Weekly  AlertFrequency = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the AlertFrequency enum.
+func (e AlertFrequency) Valid() bool {
+	switch e {
+	case Daily:
+		return true
+	case Instant:
+		return true
+	case Off:
+		return true
+	case Weekly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplicantListEnvelopeSuccess.
 const (
 	ApplicantListEnvelopeSuccessTrue ApplicantListEnvelopeSuccess = true
@@ -607,6 +631,87 @@ func (e ResumeDownloadEnvelopeSuccess) Valid() bool {
 	}
 }
 
+// Defines values for SavedJobItemStatus.
+const (
+	SavedJobItemStatusActive  SavedJobItemStatus = "active"
+	SavedJobItemStatusClosed  SavedJobItemStatus = "closed"
+	SavedJobItemStatusExpired SavedJobItemStatus = "expired"
+)
+
+// Valid indicates whether the value is a known member of the SavedJobItemStatus enum.
+func (e SavedJobItemStatus) Valid() bool {
+	switch e {
+	case SavedJobItemStatusActive:
+		return true
+	case SavedJobItemStatusClosed:
+		return true
+	case SavedJobItemStatusExpired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedJobListEnvelopeSuccess.
+const (
+	SavedJobListEnvelopeSuccessTrue SavedJobListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the SavedJobListEnvelopeSuccess enum.
+func (e SavedJobListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case SavedJobListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedJobRefEnvelopeSuccess.
+const (
+	SavedJobRefEnvelopeSuccessTrue SavedJobRefEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the SavedJobRefEnvelopeSuccess enum.
+func (e SavedJobRefEnvelopeSuccess) Valid() bool {
+	switch e {
+	case SavedJobRefEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSearchEnvelopeSuccess.
+const (
+	SavedSearchEnvelopeSuccessTrue SavedSearchEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchEnvelopeSuccess enum.
+func (e SavedSearchEnvelopeSuccess) Valid() bool {
+	switch e {
+	case SavedSearchEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSearchListEnvelopeSuccess.
+const (
+	SavedSearchListEnvelopeSuccessTrue SavedSearchListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchListEnvelopeSuccess enum.
+func (e SavedSearchListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case SavedSearchListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TargetStatus.
 const (
 	TargetStatusInterview   TargetStatus = "interview"
@@ -911,6 +1016,9 @@ type AcademicMetadata struct {
 type AcceptInviteRequest struct {
 	Token string `json:"token"`
 }
+
+// AlertFrequency FR-354, FR-355. `instant`: an alert as soon as a matching job is posted; `daily` / `weekly`: one digest of the new matches at most every 24 hours / 7 days; `off`: no alerts.
+type AlertFrequency string
 
 // Applicant defines model for Applicant.
 type Applicant struct {
@@ -1240,19 +1348,22 @@ type JobDetail struct {
 	Id                     openapi_types.UUID                    `json:"id"`
 	IsFeatured             bool                                  `json:"is_featured"`
 	IsRemote               bool                                  `json:"is_remote"`
-	IsSponsored            bool                                  `json:"is_sponsored"`
-	LocationCity           nullable.Nullable[string]             `json:"location_city"`
-	LocationProvince       nullable.Nullable[string]             `json:"location_province"`
-	NiceToHaveSkills       []JobSkillRef                         `json:"nice_to_have_skills"`
-	Organization           JobOrganization                       `json:"organization"`
-	PostedAt               time.Time                             `json:"posted_at"`
-	RequiredSkills         []JobSkillRef                         `json:"required_skills"`
-	Requirements           nullable.Nullable[string]             `json:"requirements"`
-	SalaryMax              nullable.Nullable[int64]              `json:"salary_max"`
-	SalaryMin              nullable.Nullable[int64]              `json:"salary_min"`
-	SimilarJobs            []SimilarJob                          `json:"similar_jobs"`
-	Slug                   string                                `json:"slug"`
-	StartDate              nullable.Nullable[openapi_types.Date] `json:"start_date"`
+
+	// IsSaved FR-351 (S9). Whether the caller (a seeker with a valid token) saved this job; always false for anonymous callers and other roles.
+	IsSaved          bool                                  `json:"is_saved"`
+	IsSponsored      bool                                  `json:"is_sponsored"`
+	LocationCity     nullable.Nullable[string]             `json:"location_city"`
+	LocationProvince nullable.Nullable[string]             `json:"location_province"`
+	NiceToHaveSkills []JobSkillRef                         `json:"nice_to_have_skills"`
+	Organization     JobOrganization                       `json:"organization"`
+	PostedAt         time.Time                             `json:"posted_at"`
+	RequiredSkills   []JobSkillRef                         `json:"required_skills"`
+	Requirements     nullable.Nullable[string]             `json:"requirements"`
+	SalaryMax        nullable.Nullable[int64]              `json:"salary_max"`
+	SalaryMin        nullable.Nullable[int64]              `json:"salary_min"`
+	SimilarJobs      []SimilarJob                          `json:"similar_jobs"`
+	Slug             string                                `json:"slug"`
+	StartDate        nullable.Nullable[openapi_types.Date] `json:"start_date"`
 
 	// Status Only these lifecycle states are public.
 	Status    JobDetailStatus `json:"status"`
@@ -1317,16 +1428,19 @@ type JobListItem struct {
 	Id                  openapi_types.UUID                    `json:"id"`
 	IsFeatured          bool                                  `json:"is_featured"`
 	IsRemote            bool                                  `json:"is_remote"`
-	IsSponsored         bool                                  `json:"is_sponsored"`
-	LocationCity        nullable.Nullable[string]             `json:"location_city"`
-	LocationProvince    nullable.Nullable[string]             `json:"location_province"`
-	Organization        JobOrganization                       `json:"organization"`
-	PostedAt            time.Time                             `json:"posted_at"`
-	SalaryMax           nullable.Nullable[int64]              `json:"salary_max"`
-	SalaryMin           nullable.Nullable[int64]              `json:"salary_min"`
-	Slug                string                                `json:"slug"`
-	Title               string                                `json:"title"`
-	ViewCount           int32                                 `json:"view_count"`
+
+	// IsSaved FR-351 (S9). Whether the caller (a seeker with a valid token) saved this job; always false for anonymous callers and other roles.
+	IsSaved          bool                      `json:"is_saved"`
+	IsSponsored      bool                      `json:"is_sponsored"`
+	LocationCity     nullable.Nullable[string] `json:"location_city"`
+	LocationProvince nullable.Nullable[string] `json:"location_province"`
+	Organization     JobOrganization           `json:"organization"`
+	PostedAt         time.Time                 `json:"posted_at"`
+	SalaryMax        nullable.Nullable[int64]  `json:"salary_max"`
+	SalaryMin        nullable.Nullable[int64]  `json:"salary_min"`
+	Slug             string                    `json:"slug"`
+	Title            string                    `json:"title"`
+	ViewCount        int32                     `json:"view_count"`
 }
 
 // JobOrganization defines model for JobOrganization.
@@ -1769,6 +1883,127 @@ type ResumeSnapshot struct {
 	Url string `json:"url"`
 }
 
+// SavedJobItem A saved job with the job as its public page shows it.
+type SavedJobItem struct {
+	ApplicationDeadline nullable.Nullable[openapi_types.Date] `json:"application_deadline"`
+	Currency            string                                `json:"currency"`
+	EmploymentType      JobEmploymentType                     `json:"employment_type"`
+	ExperienceLevel     JobExperienceLevel                    `json:"experience_level"`
+
+	// Id The job ID.
+	Id               openapi_types.UUID        `json:"id"`
+	IsRemote         bool                      `json:"is_remote"`
+	LocationCity     nullable.Nullable[string] `json:"location_city"`
+	LocationProvince nullable.Nullable[string] `json:"location_province"`
+	Organization     JobOrganization           `json:"organization"`
+	PostedAt         time.Time                 `json:"posted_at"`
+	SalaryMax        nullable.Nullable[int64]  `json:"salary_max"`
+	SalaryMin        nullable.Nullable[int64]  `json:"salary_min"`
+	SavedAt          time.Time                 `json:"saved_at"`
+	Slug             string                    `json:"slug"`
+	Status           SavedJobItemStatus        `json:"status"`
+	Title            string                    `json:"title"`
+}
+
+// SavedJobItemStatus defines model for SavedJobItem.Status.
+type SavedJobItemStatus string
+
+// SavedJobListEnvelope defines model for SavedJobListEnvelope.
+type SavedJobListEnvelope struct {
+	Data []SavedJobItem `json:"data"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta                    `json:"meta"`
+	Success SavedJobListEnvelopeSuccess `json:"success"`
+}
+
+// SavedJobListEnvelopeSuccess defines model for SavedJobListEnvelope.Success.
+type SavedJobListEnvelopeSuccess bool
+
+// SavedJobRef defines model for SavedJobRef.
+type SavedJobRef struct {
+	JobId   openapi_types.UUID `json:"job_id"`
+	SavedAt time.Time          `json:"saved_at"`
+}
+
+// SavedJobRefEnvelope defines model for SavedJobRefEnvelope.
+type SavedJobRefEnvelope struct {
+	Data    SavedJobRef                `json:"data"`
+	Success SavedJobRefEnvelopeSuccess `json:"success"`
+}
+
+// SavedJobRefEnvelopeSuccess defines model for SavedJobRefEnvelope.Success.
+type SavedJobRefEnvelopeSuccess bool
+
+// SavedSearch defines model for SavedSearch.
+type SavedSearch struct {
+	// AlertFrequency FR-354, FR-355. `instant`: an alert as soon as a matching job is posted; `daily` / `weekly`: one digest of the new matches at most every 24 hours / 7 days; `off`: no alerts.
+	AlertFrequency AlertFrequency `json:"alert_frequency"`
+	CreatedAt      time.Time      `json:"created_at"`
+
+	// FilterParams The filters of the job search (`GET /jobs`, FR-311..FR-314) with the same meaning and bounds; absent means no filter. Sorting and paging are not part of a saved search.
+	FilterParams SavedSearchFilter  `json:"filter_params"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// LastAlertAt When the last alert of this search was sent.
+	LastAlertAt nullable.Nullable[time.Time] `json:"last_alert_at"`
+	Name        string                       `json:"name"`
+	UpdatedAt   time.Time                    `json:"updated_at"`
+}
+
+// SavedSearchCreate defines model for SavedSearchCreate.
+type SavedSearchCreate struct {
+	// AlertFrequency FR-354, FR-355. `instant`: an alert as soon as a matching job is posted; `daily` / `weekly`: one digest of the new matches at most every 24 hours / 7 days; `off`: no alerts.
+	AlertFrequency *AlertFrequency `json:"alert_frequency,omitempty"`
+
+	// FilterParams The filters of the job search (`GET /jobs`, FR-311..FR-314) with the same meaning and bounds; absent means no filter. Sorting and paging are not part of a saved search.
+	FilterParams SavedSearchFilter `json:"filter_params"`
+	Name         string            `json:"name"`
+}
+
+// SavedSearchEnvelope defines model for SavedSearchEnvelope.
+type SavedSearchEnvelope struct {
+	Data    SavedSearch                `json:"data"`
+	Success SavedSearchEnvelopeSuccess `json:"success"`
+}
+
+// SavedSearchEnvelopeSuccess defines model for SavedSearchEnvelope.Success.
+type SavedSearchEnvelopeSuccess bool
+
+// SavedSearchFilter The filters of the job search (`GET /jobs`, FR-311..FR-314) with the same meaning and bounds; absent means no filter. Sorting and paging are not part of a saved search.
+type SavedSearchFilter struct {
+	CategoryId         *openapi_types.UUID   `json:"category_id,omitempty"`
+	EmploymentType     *[]JobEmploymentType  `json:"employment_type,omitempty"`
+	ExperienceLevel    *[]JobExperienceLevel `json:"experience_level,omitempty"`
+	ExperienceYearsMin *int32                `json:"experience_years_min,omitempty"`
+	IsRemote           *bool                 `json:"is_remote,omitempty"`
+	LocationCity       *string               `json:"location_city,omitempty"`
+	LocationProvince   *string               `json:"location_province,omitempty"`
+	OrganizationId     *openapi_types.UUID   `json:"organization_id,omitempty"`
+	Q                  *string               `json:"q,omitempty"`
+	SalaryMax          *int64                `json:"salary_max,omitempty"`
+	SalaryMin          *int64                `json:"salary_min,omitempty"`
+}
+
+// SavedSearchListEnvelope defines model for SavedSearchListEnvelope.
+type SavedSearchListEnvelope struct {
+	Data    []SavedSearch                  `json:"data"`
+	Success SavedSearchListEnvelopeSuccess `json:"success"`
+}
+
+// SavedSearchListEnvelopeSuccess defines model for SavedSearchListEnvelope.Success.
+type SavedSearchListEnvelopeSuccess bool
+
+// SavedSearchUpdate defines model for SavedSearchUpdate.
+type SavedSearchUpdate struct {
+	// AlertFrequency FR-354, FR-355. `instant`: an alert as soon as a matching job is posted; `daily` / `weekly`: one digest of the new matches at most every 24 hours / 7 days; `off`: no alerts.
+	AlertFrequency *AlertFrequency `json:"alert_frequency,omitempty"`
+
+	// FilterParams The filters of the job search (`GET /jobs`, FR-311..FR-314) with the same meaning and bounds; absent means no filter. Sorting and paging are not part of a saved search.
+	FilterParams *SavedSearchFilter `json:"filter_params,omitempty"`
+	Name         *string            `json:"name,omitempty"`
+}
+
 // SimilarJob defines model for SimilarJob.
 type SimilarJob struct {
 	EmploymentType   JobEmploymentType         `json:"employment_type"`
@@ -2120,6 +2355,12 @@ type ListOrganizationMembers200JSONResponseBodySuccess bool
 // InviteOrganizationMember201JSONResponseBodySuccess defines parameters for InviteOrganizationMember.
 type InviteOrganizationMember201JSONResponseBodySuccess bool
 
+// ListSavedJobsParams defines parameters for ListSavedJobs.
+type ListSavedJobsParams struct {
+	Page    *Page    `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
 // BulkUpdateApplicationStatusJSONRequestBody defines body for BulkUpdateApplicationStatus for application/json ContentType.
 type BulkUpdateApplicationStatusJSONRequestBody = BulkStatusUpdate
 
@@ -2164,6 +2405,12 @@ type ConfirmOrganizationPhotoJSONRequestBody = ObjectKeyRequest
 
 // CreateOrganizationPhotoUploadJSONRequestBody defines body for CreateOrganizationPhotoUpload for application/json ContentType.
 type CreateOrganizationPhotoUploadJSONRequestBody = UploadRequest
+
+// CreateSavedSearchJSONRequestBody defines body for CreateSavedSearch for application/json ContentType.
+type CreateSavedSearchJSONRequestBody = SavedSearchCreate
+
+// UpdateSavedSearchJSONRequestBody defines body for UpdateSavedSearch for application/json ContentType.
+type UpdateSavedSearchJSONRequestBody = SavedSearchUpdate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -2233,6 +2480,12 @@ type ServerInterface interface {
 	// QuickApplyToJob Quick apply with the primary resume
 	// (POST /jobs/{job_id}/quick-apply)
 	QuickApplyToJob(w http.ResponseWriter, r *http.Request, jobId JobId, params QuickApplyToJobParams)
+	// UnsaveJob Unsave a job
+	// (DELETE /jobs/{job_id}/save)
+	UnsaveJob(w http.ResponseWriter, r *http.Request, jobId JobId)
+	// SaveJob Save (bookmark) a job
+	// (POST /jobs/{job_id}/save)
+	SaveJob(w http.ResponseWriter, r *http.Request, jobId JobId)
 	// GetPublicOrganization Public organization profile
 	// (GET /organizations/by-slug/{slug})
 	GetPublicOrganization(w http.ResponseWriter, r *http.Request, slug Slug)
@@ -2293,6 +2546,21 @@ type ServerInterface interface {
 	// GetRobots Crawl rules
 	// (GET /robots.txt)
 	GetRobots(w http.ResponseWriter, r *http.Request)
+	// ListSavedJobs List my saved jobs
+	// (GET /saved-jobs)
+	ListSavedJobs(w http.ResponseWriter, r *http.Request, params ListSavedJobsParams)
+	// ListSavedSearches List my saved searches
+	// (GET /saved-searches)
+	ListSavedSearches(w http.ResponseWriter, r *http.Request)
+	// CreateSavedSearch Create a saved search
+	// (POST /saved-searches)
+	CreateSavedSearch(w http.ResponseWriter, r *http.Request)
+	// DeleteSavedSearch Delete a saved search
+	// (DELETE /saved-searches/{id})
+	DeleteSavedSearch(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateSavedSearch Update a saved search
+	// (PATCH /saved-searches/{id})
+	UpdateSavedSearch(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetSitemapIndex Sitemap index
 	// (GET /sitemap.xml)
 	GetSitemapIndex(w http.ResponseWriter, r *http.Request)
@@ -2440,6 +2708,18 @@ func (_ Unimplemented) QuickApplyToJob(w http.ResponseWriter, r *http.Request, j
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// UnsaveJob Unsave a job
+// (DELETE /jobs/{job_id}/save)
+func (_ Unimplemented) UnsaveJob(w http.ResponseWriter, r *http.Request, jobId JobId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveJob Save (bookmark) a job
+// (POST /jobs/{job_id}/save)
+func (_ Unimplemented) SaveJob(w http.ResponseWriter, r *http.Request, jobId JobId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetPublicOrganization Public organization profile
 // (GET /organizations/by-slug/{slug})
 func (_ Unimplemented) GetPublicOrganization(w http.ResponseWriter, r *http.Request, slug Slug) {
@@ -2557,6 +2837,36 @@ func (_ Unimplemented) GetPublicJob(w http.ResponseWriter, r *http.Request, slug
 // GetRobots Crawl rules
 // (GET /robots.txt)
 func (_ Unimplemented) GetRobots(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSavedJobs List my saved jobs
+// (GET /saved-jobs)
+func (_ Unimplemented) ListSavedJobs(w http.ResponseWriter, r *http.Request, params ListSavedJobsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSavedSearches List my saved searches
+// (GET /saved-searches)
+func (_ Unimplemented) ListSavedSearches(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateSavedSearch Create a saved search
+// (POST /saved-searches)
+func (_ Unimplemented) CreateSavedSearch(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteSavedSearch Delete a saved search
+// (DELETE /saved-searches/{id})
+func (_ Unimplemented) DeleteSavedSearch(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateSavedSearch Update a saved search
+// (PATCH /saved-searches/{id})
+func (_ Unimplemented) UpdateSavedSearch(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3562,6 +3872,58 @@ func (siw *ServerInterfaceWrapper) QuickApplyToJob(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// UnsaveJob operation middleware
+func (siw *ServerInterfaceWrapper) UnsaveJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "job_id" -------------
+	var jobId JobId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "job_id", chi.URLParam(r, "job_id"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "job_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnsaveJob(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveJob operation middleware
+func (siw *ServerInterfaceWrapper) SaveJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "job_id" -------------
+	var jobId JobId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "job_id", chi.URLParam(r, "job_id"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "job_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveJob(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPublicOrganization operation middleware
 func (siw *ServerInterfaceWrapper) GetPublicOrganization(w http.ResponseWriter, r *http.Request) {
 
@@ -3902,6 +4264,132 @@ func (siw *ServerInterfaceWrapper) GetRobots(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListSavedJobs operation middleware
+func (siw *ServerInterfaceWrapper) ListSavedJobs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSavedJobsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSavedJobs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSavedSearches operation middleware
+func (siw *ServerInterfaceWrapper) ListSavedSearches(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSavedSearches(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSavedSearch operation middleware
+func (siw *ServerInterfaceWrapper) CreateSavedSearch(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSavedSearch(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSavedSearch operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSavedSearch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSavedSearch(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSavedSearch operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSavedSearch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSavedSearch(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSitemapIndex operation middleware
 func (siw *ServerInterfaceWrapper) GetSitemapIndex(w http.ResponseWriter, r *http.Request) {
 
@@ -4146,6 +4634,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/jobs/{job_id}/quick-apply", wrapper.QuickApplyToJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/jobs/{job_id}/save", wrapper.UnsaveJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/jobs/{job_id}/save", wrapper.SaveJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/saved-jobs", wrapper.ListSavedJobs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/saved-searches", wrapper.ListSavedSearches)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/saved-searches", wrapper.CreateSavedSearch)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/saved-searches/{id}", wrapper.DeleteSavedSearch)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/saved-searches/{id}", wrapper.UpdateSavedSearch)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/jobs/{job_id}/applicants", wrapper.ListApplicants)
@@ -6377,6 +6886,192 @@ func (response QuickApplyToJob503JSONResponse) VisitQuickApplyToJobResponse(w ht
 	return err
 }
 
+type UnsaveJobRequestObject struct {
+	JobId JobId `json:"job_id"`
+}
+
+type UnsaveJobResponseObject interface {
+	VisitUnsaveJobResponse(w http.ResponseWriter) error
+}
+
+type UnsaveJob200JSONResponse struct{ DeletedJSONResponse }
+
+func (response UnsaveJob200JSONResponse) VisitUnsaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnsaveJob400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UnsaveJob400JSONResponse) VisitUnsaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnsaveJob401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UnsaveJob401JSONResponse) VisitUnsaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnsaveJob403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UnsaveJob403JSONResponse) VisitUnsaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnsaveJob429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response UnsaveJob429JSONResponse) VisitUnsaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveJobRequestObject struct {
+	JobId JobId `json:"job_id"`
+}
+
+type SaveJobResponseObject interface {
+	VisitSaveJobResponse(w http.ResponseWriter) error
+}
+
+type SaveJob200JSONResponse SavedJobRefEnvelope
+
+func (response SaveJob200JSONResponse) VisitSaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveJob201JSONResponse SavedJobRefEnvelope
+
+func (response SaveJob201JSONResponse) VisitSaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveJob400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SaveJob400JSONResponse) VisitSaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveJob401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SaveJob401JSONResponse) VisitSaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveJob403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SaveJob403JSONResponse) VisitSaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveJob404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SaveJob404JSONResponse) VisitSaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveJob429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response SaveJob429JSONResponse) VisitSaveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPublicOrganizationRequestObject struct {
 	Slug Slug `json:"slug"`
 }
@@ -8093,6 +8788,433 @@ func (response GetRobots200TextResponse) VisitGetRobotsResponse(w http.ResponseW
 	return err
 }
 
+type ListSavedJobsRequestObject struct {
+	Params ListSavedJobsParams
+}
+
+type ListSavedJobsResponseObject interface {
+	VisitListSavedJobsResponse(w http.ResponseWriter) error
+}
+
+type ListSavedJobs200JSONResponse SavedJobListEnvelope
+
+func (response ListSavedJobs200JSONResponse) VisitListSavedJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSavedJobs400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListSavedJobs400JSONResponse) VisitListSavedJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSavedJobs401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListSavedJobs401JSONResponse) VisitListSavedJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSavedJobs403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListSavedJobs403JSONResponse) VisitListSavedJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSavedJobs422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ListSavedJobs422JSONResponse) VisitListSavedJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSavedSearchesRequestObject struct {
+}
+
+type ListSavedSearchesResponseObject interface {
+	VisitListSavedSearchesResponse(w http.ResponseWriter) error
+}
+
+type ListSavedSearches200JSONResponse SavedSearchListEnvelope
+
+func (response ListSavedSearches200JSONResponse) VisitListSavedSearchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSavedSearches401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListSavedSearches401JSONResponse) VisitListSavedSearchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSavedSearches403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListSavedSearches403JSONResponse) VisitListSavedSearchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSavedSearchRequestObject struct {
+	Body *CreateSavedSearchJSONRequestBody
+}
+
+type CreateSavedSearchResponseObject interface {
+	VisitCreateSavedSearchResponse(w http.ResponseWriter) error
+}
+
+type CreateSavedSearch201JSONResponse SavedSearchEnvelope
+
+func (response CreateSavedSearch201JSONResponse) VisitCreateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSavedSearch400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateSavedSearch400JSONResponse) VisitCreateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSavedSearch401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateSavedSearch401JSONResponse) VisitCreateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSavedSearch403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateSavedSearch403JSONResponse) VisitCreateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSavedSearch422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateSavedSearch422JSONResponse) VisitCreateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSavedSearch429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateSavedSearch429JSONResponse) VisitCreateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSavedSearchRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteSavedSearchResponseObject interface {
+	VisitDeleteSavedSearchResponse(w http.ResponseWriter) error
+}
+
+type DeleteSavedSearch200JSONResponse struct{ DeletedJSONResponse }
+
+func (response DeleteSavedSearch200JSONResponse) VisitDeleteSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSavedSearch400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeleteSavedSearch400JSONResponse) VisitDeleteSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSavedSearch401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteSavedSearch401JSONResponse) VisitDeleteSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSavedSearch403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteSavedSearch403JSONResponse) VisitDeleteSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSavedSearch404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteSavedSearch404JSONResponse) VisitDeleteSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSavedSearch429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response DeleteSavedSearch429JSONResponse) VisitDeleteSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSavedSearchRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateSavedSearchJSONRequestBody
+}
+
+type UpdateSavedSearchResponseObject interface {
+	VisitUpdateSavedSearchResponse(w http.ResponseWriter) error
+}
+
+type UpdateSavedSearch200JSONResponse SavedSearchEnvelope
+
+func (response UpdateSavedSearch200JSONResponse) VisitUpdateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSavedSearch400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateSavedSearch400JSONResponse) VisitUpdateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSavedSearch401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateSavedSearch401JSONResponse) VisitUpdateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSavedSearch403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateSavedSearch403JSONResponse) VisitUpdateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSavedSearch404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateSavedSearch404JSONResponse) VisitUpdateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSavedSearch422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdateSavedSearch422JSONResponse) VisitUpdateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSavedSearch429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response UpdateSavedSearch429JSONResponse) VisitUpdateSavedSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSitemapIndexRequestObject struct {
 }
 
@@ -8242,6 +9364,12 @@ type StrictServerInterface interface {
 	// QuickApplyToJob Quick apply with the primary resume
 	// (POST /jobs/{job_id}/quick-apply)
 	QuickApplyToJob(ctx context.Context, request QuickApplyToJobRequestObject) (QuickApplyToJobResponseObject, error)
+	// UnsaveJob Unsave a job
+	// (DELETE /jobs/{job_id}/save)
+	UnsaveJob(ctx context.Context, request UnsaveJobRequestObject) (UnsaveJobResponseObject, error)
+	// SaveJob Save (bookmark) a job
+	// (POST /jobs/{job_id}/save)
+	SaveJob(ctx context.Context, request SaveJobRequestObject) (SaveJobResponseObject, error)
 	// GetPublicOrganization Public organization profile
 	// (GET /organizations/by-slug/{slug})
 	GetPublicOrganization(ctx context.Context, request GetPublicOrganizationRequestObject) (GetPublicOrganizationResponseObject, error)
@@ -8302,6 +9430,21 @@ type StrictServerInterface interface {
 	// GetRobots Crawl rules
 	// (GET /robots.txt)
 	GetRobots(ctx context.Context, request GetRobotsRequestObject) (GetRobotsResponseObject, error)
+	// ListSavedJobs List my saved jobs
+	// (GET /saved-jobs)
+	ListSavedJobs(ctx context.Context, request ListSavedJobsRequestObject) (ListSavedJobsResponseObject, error)
+	// ListSavedSearches List my saved searches
+	// (GET /saved-searches)
+	ListSavedSearches(ctx context.Context, request ListSavedSearchesRequestObject) (ListSavedSearchesResponseObject, error)
+	// CreateSavedSearch Create a saved search
+	// (POST /saved-searches)
+	CreateSavedSearch(ctx context.Context, request CreateSavedSearchRequestObject) (CreateSavedSearchResponseObject, error)
+	// DeleteSavedSearch Delete a saved search
+	// (DELETE /saved-searches/{id})
+	DeleteSavedSearch(ctx context.Context, request DeleteSavedSearchRequestObject) (DeleteSavedSearchResponseObject, error)
+	// UpdateSavedSearch Update a saved search
+	// (PATCH /saved-searches/{id})
+	UpdateSavedSearch(ctx context.Context, request UpdateSavedSearchRequestObject) (UpdateSavedSearchResponseObject, error)
 	// GetSitemapIndex Sitemap index
 	// (GET /sitemap.xml)
 	GetSitemapIndex(ctx context.Context, request GetSitemapIndexRequestObject) (GetSitemapIndexResponseObject, error)
@@ -8952,6 +10095,58 @@ func (sh *strictHandler) QuickApplyToJob(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// UnsaveJob operation middleware
+func (sh *strictHandler) UnsaveJob(w http.ResponseWriter, r *http.Request, jobId JobId) {
+	var request UnsaveJobRequestObject
+
+	request.JobId = jobId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UnsaveJob(ctx, request.(UnsaveJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnsaveJob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnsaveJobResponseObject); ok {
+		if err := validResponse.VisitUnsaveJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveJob operation middleware
+func (sh *strictHandler) SaveJob(w http.ResponseWriter, r *http.Request, jobId JobId) {
+	var request SaveJobRequestObject
+
+	request.JobId = jobId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SaveJob(ctx, request.(SaveJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveJob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveJobResponseObject); ok {
+		if err := validResponse.VisitSaveJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetPublicOrganization operation middleware
 func (sh *strictHandler) GetPublicOrganization(w http.ResponseWriter, r *http.Request, slug Slug) {
 	var request GetPublicOrganizationRequestObject
@@ -9512,6 +10707,146 @@ func (sh *strictHandler) GetRobots(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListSavedJobs operation middleware
+func (sh *strictHandler) ListSavedJobs(w http.ResponseWriter, r *http.Request, params ListSavedJobsParams) {
+	var request ListSavedJobsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSavedJobs(ctx, request.(ListSavedJobsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSavedJobs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSavedJobsResponseObject); ok {
+		if err := validResponse.VisitListSavedJobsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSavedSearches operation middleware
+func (sh *strictHandler) ListSavedSearches(w http.ResponseWriter, r *http.Request) {
+	var request ListSavedSearchesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSavedSearches(ctx, request.(ListSavedSearchesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSavedSearches")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSavedSearchesResponseObject); ok {
+		if err := validResponse.VisitListSavedSearchesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSavedSearch operation middleware
+func (sh *strictHandler) CreateSavedSearch(w http.ResponseWriter, r *http.Request) {
+	var request CreateSavedSearchRequestObject
+
+	var body CreateSavedSearchJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateSavedSearch(ctx, request.(CreateSavedSearchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSavedSearch")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSavedSearchResponseObject); ok {
+		if err := validResponse.VisitCreateSavedSearchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSavedSearch operation middleware
+func (sh *strictHandler) DeleteSavedSearch(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteSavedSearchRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteSavedSearch(ctx, request.(DeleteSavedSearchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSavedSearch")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSavedSearchResponseObject); ok {
+		if err := validResponse.VisitDeleteSavedSearchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateSavedSearch operation middleware
+func (sh *strictHandler) UpdateSavedSearch(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateSavedSearchRequestObject
+
+	request.Id = id
+
+	var body UpdateSavedSearchJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateSavedSearch(ctx, request.(UpdateSavedSearchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateSavedSearch")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateSavedSearchResponseObject); ok {
+		if err := validResponse.VisitUpdateSavedSearchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSitemapIndex operation middleware
 func (sh *strictHandler) GetSitemapIndex(w http.ResponseWriter, r *http.Request) {
 	var request GetSitemapIndexRequestObject
@@ -9589,235 +10924,258 @@ func (sh *strictHandler) GetOrganizationsSitemap(w http.ResponseWriter, r *http.
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

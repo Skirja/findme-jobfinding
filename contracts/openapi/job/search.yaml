@@ -298,6 +298,7 @@ components:
         - view_count
         - application_count
         - posted_at
+        - is_saved
       properties:
         id:
           type: string
@@ -345,6 +346,11 @@ components:
         posted_at:
           type: string
           format: date-time
+        is_saved:
+          type: boolean
+          description: >-
+            FR-351 (S9). Whether the caller (a seeker with a valid token) saved
+            this job; always false for anonymous callers and other roles.
 
     JobListEnvelope:
       type: object
@@ -422,6 +428,7 @@ components:
         - view_count
         - application_count
         - posted_at
+        - is_saved
         - closed_at
         - updated_at
         - similar_jobs
@@ -509,6 +516,11 @@ components:
         updated_at:
           type: string
           format: date-time
+        is_saved:
+          type: boolean
+          description: >-
+            FR-351 (S9). Whether the caller (a seeker with a valid token) saved
+            this job; always false for anonymous callers and other roles.
         similar_jobs:
           type: array
           maxItems: 4

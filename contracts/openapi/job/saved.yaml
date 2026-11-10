@@ -1,0 +1,464 @@
+# Saved jobs, saved searches and job alerts (API.md §6.12, ERD §6.8–6.10,
+# FR-351..FR-356; decisions in ADR-0021). Seeker only: any other role is
+# `403 ROLE_NOT_ALLOWED`. Another seeker's saved search is `404 NOT_FOUND`.
+# The Job service evaluates the saved searches and publishes
+# `findme.job.alert_triggered.v1`; Notification only delivers it.
+paths:
+  savedJobs:
+    get:
+      operationId: listSavedJobs
+      tags: [saved]
+      summary: List my saved jobs
+      description: >-
+        FR-353. The caller's saved jobs, newest save first, page-based (API.md
+        §1.6). A saved job stays listed while its public page exists (active,
+        closed or expired, of a live organization, not rejected), with its
+        status; a job that was deleted, rejected or whose organization was
+        deleted is left out.
+      parameters:
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of saved jobs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedJobListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  saveJob:
+    parameters:
+      - $ref: './jobs-schemas.yaml#/components/parameters/JobId'
+    post:
+      operationId: saveJob
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [saved]
+      summary: Save (bookmark) a job
+      description: >-
+        FR-351. Idempotent: saving a job already saved changes nothing and
+        answers `200` with the first save; a new save answers `201`. Only a
+        job whose public page exists (active, closed or expired, public, of a
+        live organization, not rejected) can be saved; any other job is
+        `404 NOT_FOUND`.
+      responses:
+        '200':
+          description: Already saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedJobRefEnvelope'
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedJobRefEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+    delete:
+      operationId: unsaveJob
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [saved]
+      summary: Unsave a job
+      description: >-
+        FR-352. Idempotent: removing a job that is not saved (or does not
+        exist) also answers `200`.
+      responses:
+        '200':
+          $ref: './organizations-schemas.yaml#/components/responses/Deleted'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  savedSearches:
+    get:
+      operationId: listSavedSearches
+      tags: [saved]
+      summary: List my saved searches
+      description: >-
+        FR-354, FR-356. All of the caller's saved searches (at most 20),
+        newest first.
+      responses:
+        '200':
+          description: The saved searches.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedSearchListEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+    post:
+      operationId: createSavedSearch
+      x-rate-limit:
+        per: user
+        limit: 30
+        window: 60
+      tags: [saved]
+      summary: Create a saved search
+      description: >-
+        FR-354. Saves the search filters with an alert frequency. A seeker
+        keeps at most 20 saved searches; the 21st is `422 LIMIT_REACHED`.
+        Alerts look only at jobs posted after the search is saved (or, after
+        an alert, after that alert).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedSearchCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedSearchEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  savedSearch:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateSavedSearch
+      x-rate-limit:
+        per: user
+        limit: 30
+        window: 60
+      tags: [saved]
+      summary: Update a saved search
+      description: >-
+        FR-356. Changes the name, the filters or the alert frequency; absent
+        fields are kept. Jobs already alerted to this search are not alerted
+        again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedSearchUpdate'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedSearchEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteSavedSearch
+      x-rate-limit:
+        per: user
+        limit: 30
+        window: 60
+      tags: [saved]
+      summary: Delete a saved search
+      description: FR-356. Deletes the saved search and its alert history.
+      responses:
+        '200':
+          $ref: './organizations-schemas.yaml#/components/responses/Deleted'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    SavedJobRef:
+      type: object
+      additionalProperties: false
+      required: [job_id, saved_at]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        saved_at:
+          type: string
+          format: date-time
+
+    SavedJobRefEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/SavedJobRef'
+
+    SavedJobItem:
+      type: object
+      additionalProperties: false
+      description: A saved job with the job as its public page shows it.
+      required:
+        - id
+        - slug
+        - title
+        - organization
+        - employment_type
+        - experience_level
+        - location_city
+        - location_province
+        - is_remote
+        - salary_min
+        - salary_max
+        - currency
+        - application_deadline
+        - status
+        - posted_at
+        - saved_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The job ID.
+        slug:
+          type: string
+        title:
+          type: string
+        organization:
+          $ref: './search.yaml#/components/schemas/JobOrganization'
+        employment_type:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobEmploymentType'
+        experience_level:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobExperienceLevel'
+        location_city:
+          type: [string, 'null']
+        location_province:
+          type: [string, 'null']
+        is_remote:
+          type: boolean
+        salary_min:
+          type: [integer, 'null']
+          format: int64
+        salary_max:
+          type: [integer, 'null']
+          format: int64
+        currency:
+          type: string
+        application_deadline:
+          type: [string, 'null']
+          format: date
+        status:
+          type: string
+          enum: [active, closed, expired]
+        posted_at:
+          type: string
+          format: date-time
+        saved_at:
+          type: string
+          format: date-time
+
+    SavedJobListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedJobItem'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    AlertFrequency:
+      type: string
+      enum: [instant, daily, weekly, 'off']
+      description: >-
+        FR-354, FR-355. `instant`: an alert as soon as a matching job is
+        posted; `daily` / `weekly`: one digest of the new matches at most
+        every 24 hours / 7 days; `off`: no alerts.
+
+    SavedSearchFilter:
+      type: object
+      additionalProperties: false
+      description: >-
+        The filters of the job search (`GET /jobs`, FR-311..FR-314) with the
+        same meaning and bounds; absent means no filter. Sorting and paging
+        are not part of a saved search.
+      properties:
+        q:
+          type: string
+          maxLength: 200
+        employment_type:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: './jobs-schemas.yaml#/components/schemas/JobEmploymentType'
+        experience_level:
+          type: array
+          maxItems: 2
+          uniqueItems: true
+          items:
+            $ref: './jobs-schemas.yaml#/components/schemas/JobExperienceLevel'
+        location_city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        location_province:
+          type: string
+          minLength: 1
+          maxLength: 100
+        is_remote:
+          type: boolean
+        salary_min:
+          type: integer
+          format: int64
+          minimum: 0
+        salary_max:
+          type: integer
+          format: int64
+          minimum: 0
+        category_id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        experience_years_min:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 50
+
+    SavedSearch:
+      type: object
+      additionalProperties: false
+      required: [id, name, filter_params, alert_frequency, last_alert_at, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        filter_params:
+          $ref: '#/components/schemas/SavedSearchFilter'
+        alert_frequency:
+          $ref: '#/components/schemas/AlertFrequency'
+        last_alert_at:
+          type: [string, 'null']
+          format: date-time
+          description: When the last alert of this search was sent.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SavedSearchCreate:
+      type: object
+      additionalProperties: false
+      required: [name, filter_params]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        filter_params:
+          $ref: '#/components/schemas/SavedSearchFilter'
+        alert_frequency:
+          $ref: '#/components/schemas/AlertFrequency'
+          default: 'off'
+
+    SavedSearchUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        filter_params:
+          $ref: '#/components/schemas/SavedSearchFilter'
+        alert_frequency:
+          $ref: '#/components/schemas/AlertFrequency'
+
+    SavedSearchEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/SavedSearch'
+
+    SavedSearchListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedSearch'
