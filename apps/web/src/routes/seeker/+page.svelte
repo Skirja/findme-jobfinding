@@ -16,6 +16,15 @@
 		<a href={resolve(localized('/seeker/applications'))} class={buttonVariants()}>
 			{m.apps_nav_my()}
 		</a>
+		<a href={resolve(localized('/seeker/saved'))} class={buttonVariants({ variant: 'outline' })}>
+			{m.saved_nav_jobs()}
+		</a>
+		<a
+			href={resolve(localized('/seeker/saved/searches'))}
+			class={buttonVariants({ variant: 'outline' })}
+		>
+			{m.saved_nav_searches()}
+		</a>
 		<a href={resolve(localized('/jobs'))} class={buttonVariants({ variant: 'outline' })}>
 			{m.apps_find_jobs()}
 		</a>

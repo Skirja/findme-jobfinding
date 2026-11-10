@@ -136,6 +136,7 @@ const detail = (over: Partial<JobDetail> = {}): JobDetail => ({
 	closed_at: null,
 	updated_at: '2026-11-01T02:00:00Z',
 	similar_jobs: [],
+	is_saved: false,
 	...over
 });
 

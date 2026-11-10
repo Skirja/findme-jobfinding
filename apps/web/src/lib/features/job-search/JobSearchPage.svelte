@@ -11,6 +11,7 @@
 	import { selectClass } from '#lib/features/profile/form.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import SaveSearchButton from '#lib/features/saved/SaveSearchButton.svelte';
 	import JobCard from './JobCard.svelte';
 	import {
 		filtersSchema,
@@ -127,9 +128,12 @@
 
 		<section class="flex min-w-0 flex-col gap-4" aria-label={m.search_results()}>
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				<p class="text-sm text-muted-foreground" aria-live="polite">
-					{#if meta}{m.search_count({ count: meta.total })}{/if}
-				</p>
+				<div class="flex flex-wrap items-center gap-3">
+					<p class="text-sm text-muted-foreground" aria-live="polite">
+						{#if meta}{m.search_count({ count: meta.total })}{/if}
+					</p>
+					<SaveSearchButton {filters} />
+				</div>
 				<label class="flex items-center gap-2 text-sm">
 					<span class="shrink-0 text-muted-foreground">{m.jobs_sort()}</span>
 					<select
