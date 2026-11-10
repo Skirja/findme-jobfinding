@@ -120,7 +120,7 @@ func (r *txRepo) SeekerApplications(ctx context.Context, userID uuid.UUID, f app
 		status = &s
 	}
 	rows, err := r.q.SeekerApplications(ctx, sqlc.SeekerApplicationsParams{
-		UserID: userID, Status: status, ByStatusUpdate: f.ByStatusUpdate, PageLimit: toInt32(f.Limit), PageOffset: toInt32(f.Offset),
+		UserID: userID, Status: status, JobID: f.JobID, ByStatusUpdate: f.ByStatusUpdate, PageLimit: toInt32(f.Limit), PageOffset: toInt32(f.Offset),
 	})
 	if err != nil {
 		return nil, 0, err
@@ -140,7 +140,7 @@ func (r *txRepo) SeekerApplications(ctx context.Context, userID uuid.UUID, f app
 	}
 	if len(rows) == 0 && f.Offset > 0 {
 		// A page past the end still reports the total.
-		total, err = r.countSeekerApplications(ctx, userID, status)
+		total, err = r.countSeekerApplications(ctx, userID, status, f.JobID)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -148,8 +148,8 @@ func (r *txRepo) SeekerApplications(ctx context.Context, userID uuid.UUID, f app
 	return out, total, nil
 }
 
-func (r *txRepo) countSeekerApplications(ctx context.Context, userID uuid.UUID, status *string) (int64, error) {
-	rows, err := r.q.SeekerApplications(ctx, sqlc.SeekerApplicationsParams{UserID: userID, Status: status, PageLimit: 1})
+func (r *txRepo) countSeekerApplications(ctx context.Context, userID uuid.UUID, status *string, jobID *uuid.UUID) (int64, error) {
+	rows, err := r.q.SeekerApplications(ctx, sqlc.SeekerApplicationsParams{UserID: userID, Status: status, JobID: jobID, PageLimit: 1})
 	if err != nil || len(rows) == 0 {
 		return 0, err
 	}

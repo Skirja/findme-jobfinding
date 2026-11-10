@@ -1536,7 +1536,7 @@ Response `200`:
 }
 ```
 
-Paged by `page` / `per_page` (API §1.6, default 20, max 100).
+Paged by `page` / `per_page` (API §1.6, default 20, max 100). `job_id` (uuid) narrows the list to the caller's application to that job, so the job page can show "already applied" (ADR-0020).
 
 `GET /applications/{application_id}` (Bearer: seeker, owner): application detail. It adds `cover_letter`, `answers` and `resume` (`url`, `file_name`, `content_type`) to the list item. Another seeker's application is `404 NOT_FOUND`.
 

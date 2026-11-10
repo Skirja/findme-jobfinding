@@ -712,15 +712,17 @@ JOIN jobs j ON j.id = a.job_id
 JOIN organizations o ON o.id = j.organization_id
 WHERE a.user_id = $1
   AND ($2::text IS NULL OR a.status = $2::text)
+  AND ($3::uuid IS NULL OR a.job_id = $3::uuid)
 ORDER BY
-    CASE WHEN $3::boolean THEN a.status_updated_at END DESC,
+    CASE WHEN $4::boolean THEN a.status_updated_at END DESC,
     a.applied_at DESC, a.id DESC
-LIMIT $5 OFFSET $4
+LIMIT $6 OFFSET $5
 `
 
 type SeekerApplicationsParams struct {
 	UserID         uuid.UUID
 	Status         *string
+	JobID          *uuid.UUID
 	ByStatusUpdate bool
 	PageOffset     int32
 	PageLimit      int32
@@ -758,6 +760,7 @@ func (q *Queries) SeekerApplications(ctx context.Context, arg SeekerApplications
 	rows, err := q.db.Query(ctx, seekerApplications,
 		arg.UserID,
 		arg.Status,
+		arg.JobID,
 		arg.ByStatusUpdate,
 		arg.PageOffset,
 		arg.PageLimit,

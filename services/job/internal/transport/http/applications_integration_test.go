@@ -396,6 +396,13 @@ func TestTC_JOB_334_SeekerApplications(t *testing.T) {
 		t.Fatalf("meta = %v", r.Body["meta"])
 	}
 	want(t, e.do(t, http.MethodGet, "/api/v1/applications?status=hired", seeker, nil), 422, "VALIDATION_FAILED")
+	// job_id narrows to the application to one job (the job page's applied state).
+	if items := list(e.do(t, http.MethodGet, "/api/v1/applications?job_id="+job2, seeker, nil)); len(items) != 1 || items[0]["id"] != a2 {
+		t.Fatalf("by job = %v", items)
+	}
+	if items := list(e.do(t, http.MethodGet, "/api/v1/applications?job_id="+uuid.NewString(), seeker, nil)); len(items) != 0 {
+		t.Fatalf("other job = %v", items)
+	}
 
 	// Detail (FR-335).
 	r = e.do(t, http.MethodGet, "/api/v1/applications/"+a1, seeker, nil)

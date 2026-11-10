@@ -12,7 +12,7 @@
 	import { session } from '#lib/session.svelte.js';
 	import ApplyForm from './ApplyForm.svelte';
 	import { applyErrorMessage, isAlreadyApplied, isNoResume } from './errors';
-	import { createApply } from './queries';
+	import { createApplicationForJobQuery, createApply } from './queries';
 	import type { ApplicationCreated } from './types';
 
 	/**
@@ -24,28 +24,36 @@
 
 	const apply = createApply();
 	let dialogOpen = $state(false);
-	/** Set once applied; `id` is null when the server only said "already applied". */
-	let applied = $state<{ id: string | null } | null>(null);
+	/** Set once applied here; `id` is null when the server only said "already applied". */
+	let appliedNow = $state<{ id: string | null } | null>(null);
 	let quickError = $state<string | null>(null);
 	let quickNoResume = $state(false);
 
 	const loginHref = $derived(
 		`${localized('/login')}?next=${encodeURIComponent(page.url.pathname + page.url.search)}` as LocalizedPath
 	);
+	const isSeeker = $derived(session.status === 'authenticated' && session.role === 'seeker');
+	// An earlier application to this job (after a reload) shows the applied state too.
+	const existing = createApplicationForJobQuery(
+		() => jobId,
+		() => isSeeker
+	);
+	const applied = $derived(existing.data ? { id: existing.data.id } : appliedNow);
+
 	const appliedHref = $derived(
 		resolve(localized(applied?.id ? `/seeker/applications/${applied.id}` : '/seeker/applications'))
 	);
-	const isSeeker = $derived(session.status === 'authenticated' && session.role === 'seeker');
 
 	function done(app: ApplicationCreated) {
-		applied = { id: app.id };
+		appliedNow = { id: app.id };
 		dialogOpen = false;
 		quickError = null;
 		toast.success(m.apps_applied_toast({ title: jobTitle }));
 	}
 
 	function already() {
-		applied = { id: null };
+		appliedNow = { id: null };
+		void existing.refetch();
 		dialogOpen = false;
 		quickError = null;
 		toast.info(m.apps_err_already_applied());

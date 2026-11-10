@@ -112,8 +112,16 @@ paths:
       summary: List my applications
       description: >-
         FR-334. The caller's applications (seeker only), page-based (API.md §1.6).
+        `job_id` narrows the list to the caller's application to one job (at most
+        one, FR-333), so a job page can show that the seeker already applied.
       parameters:
         - $ref: '#/components/parameters/ApplicationStatusFilter'
+        - name: job_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
         - $ref: '#/components/parameters/MyApplicationsSort'
         - $ref: '../shared/components.yaml#/components/parameters/Page'
         - $ref: '../shared/components.yaml#/components/parameters/PerPage'

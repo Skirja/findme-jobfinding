@@ -131,6 +131,7 @@ func (s *Server) ListMyApplications(ctx context.Context, req gen.ListMyApplicati
 	page, perPage := orDefault(req.Params.Page, 1), orDefault(req.Params.PerPage, 20)
 	f := applications.SeekerFilter{
 		ByStatusUpdate: req.Params.Sort != nil && *req.Params.Sort == gen.ListMyApplicationsParamsSortStatusUpdatedAtDesc,
+		JobID:          req.Params.JobId,
 		Limit:          int(perPage), Offset: (int(page) - 1) * int(perPage),
 	}
 	if req.Params.Status != nil {

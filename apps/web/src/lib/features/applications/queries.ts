@@ -75,6 +75,28 @@ export function createMyApplicationsQuery(filter: () => MyApplicationsFilter) {
 	});
 }
 
+/**
+ * `GET /applications?job_id=` (FR-333): the seeker's application to one job, or null, so the
+ * job page shows "already applied" after a reload.
+ */
+export function createApplicationForJobQuery(jobId: () => string, enabled: () => boolean) {
+	return createQuery(() => {
+		const id = jobId();
+		return {
+			queryKey: [...appKeys.mine, 'job', id] as const,
+			queryFn: async (): Promise<{ id: string } | null> => {
+				const res = await api.GET('/applications', {
+					params: { query: { job_id: id, per_page: 1 } }
+				});
+				if (!res.data) throw new Error('empty application response');
+				const first = res.data.data[0];
+				return first ? { id: first.id } : null;
+			},
+			enabled: enabled() && id !== ''
+		};
+	});
+}
+
 /** `GET /applications/{application_id}` (FR-335). */
 export function createMyApplicationQuery(id: () => string) {
 	return createQuery(() => {

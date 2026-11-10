@@ -47,6 +47,8 @@ type SeekerApplication struct {
 // SeekerFilter selects a page of the seeker's applications (FR-334).
 type SeekerFilter struct {
 	Status *domain.ApplicationStatus
+	// JobID narrows the list to the application to one job.
+	JobID *uuid.UUID
 	// ByStatusUpdate sorts by the last status change instead of apply time.
 	ByStatusUpdate bool
 	Limit, Offset  int

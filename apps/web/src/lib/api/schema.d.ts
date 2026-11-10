@@ -1285,7 +1285,7 @@ export interface paths {
         };
         /**
          * List my applications
-         * @description FR-334. The caller's applications (seeker only), page-based (API.md §1.6).
+         * @description FR-334. The caller's applications (seeker only), page-based (API.md §1.6). `job_id` narrows the list to the caller's application to one job (at most one, FR-333), so a job page can show that the seeker already applied.
          */
         get: operations["listMyApplications"];
         put?: never;
@@ -6055,6 +6055,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: components["parameters"]["ApplicationStatusFilter"];
+                job_id?: string;
                 sort?: components["parameters"]["MyApplicationsSort"];
                 page?: components["parameters"]["Page"];
                 per_page?: components["parameters"]["PerPage"];

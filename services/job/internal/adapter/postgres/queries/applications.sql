@@ -41,6 +41,7 @@ JOIN jobs j ON j.id = a.job_id
 JOIN organizations o ON o.id = j.organization_id
 WHERE a.user_id = sqlc.arg(user_id)
   AND (sqlc.narg(status)::text IS NULL OR a.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(job_id)::uuid IS NULL OR a.job_id = sqlc.narg(job_id)::uuid)
 ORDER BY
     CASE WHEN sqlc.arg(by_status_update)::boolean THEN a.status_updated_at END DESC,
     a.applied_at DESC, a.id DESC
