@@ -65,6 +65,9 @@ type Tx interface {
 	// the organization.
 	ClearPremium(ctx context.Context, orgID uuid.UUID, featured, sponsored bool, at time.Time) (int64, error)
 
+	// SeekerApplicationRefs lists every application of a seeker (S8).
+	SeekerApplicationRefs(ctx context.Context, userID uuid.UUID) ([]Application, error)
+
 	// AddEvent writes an event to the transactional outbox.
 	AddEvent(ctx context.Context, e outbox.Event) error
 }
@@ -88,6 +91,8 @@ type Entitlements struct {
 	Credits           int32
 	Featured          bool
 	Sponsored         bool
+	// Analytics gates the employer analytics (API.md §6.13, ADR-0020).
+	Analytics bool
 }
 
 // EntitlementService is Payment's entitlement API (TDD §6.2). Reserve fails

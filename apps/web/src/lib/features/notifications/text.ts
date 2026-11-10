@@ -1,3 +1,5 @@
+import { STATUSES, statusLabel } from '#lib/features/applications/status.js';
+import type { ApplicationStatus } from '#lib/features/applications/types.js';
 import { formatDate, lastValidDay } from '#lib/features/billing/format.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import type { Role } from '#lib/session.svelte.js';
@@ -12,6 +14,17 @@ export interface NotificationText {
 
 function str(v: unknown): string | null {
 	return typeof v === 'string' && v.trim() !== '' ? v : null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** An id of the notification data, only when it is a uuid (it becomes part of a path). */
+function uuid(v: unknown): string | null {
+	return typeof v === 'string' && UUID.test(v) ? v : null;
+}
+
+function applicationStatus(v: unknown): ApplicationStatus | null {
+	return STATUSES.find((s) => s === v) ?? null;
 }
 
 /**
@@ -56,6 +69,32 @@ export function notificationText(n: Notification): NotificationText {
 				title: m.notif_sub_expired_title(),
 				body: m.notif_sub_expired_body({ plan: str(n.data.plan_name) ?? '-' })
 			};
+		case 'application_submitted':
+			return {
+				title: m.notif_app_submitted_title(),
+				body: m.notif_app_submitted_body({
+					job: str(n.data.job_title) ?? '-',
+					organization: str(n.data.organization_name) ?? '-'
+				})
+			};
+		case 'application_received':
+			return {
+				title: m.notif_app_received_title(),
+				body: m.notif_app_received_body({ job: str(n.data.job_title) ?? '-' })
+			};
+		case 'application_status_changed': {
+			const status = applicationStatus(n.data.status);
+			return {
+				title: m.notif_app_status_title(),
+				body: status
+					? m.notif_app_status_body({
+							job: str(n.data.job_title) ?? '-',
+							organization: str(n.data.organization_name) ?? '-',
+							status: statusLabel(status)
+						})
+					: n.body
+			};
+		}
 		default:
 			return { title: n.title, body: n.body };
 	}
@@ -77,7 +116,8 @@ export function typeLabel(t: NotificationType): string {
 
 /**
  * Where a notification leads, as an unlocalized app path, or null when it has no target.
- * Organization decisions open the organization page of the reader's area.
+ * Organization decisions open the organization page of the reader's area; application notices
+ * open the seeker's application or the employer's applicant pipeline.
  */
 export function notificationTarget(n: Notification, role: Role): string | null {
 	switch (str(n.data.kind)) {
@@ -90,6 +130,15 @@ export function notificationTarget(n: Notification, role: Role): string | null {
 		case 'subscription_expiring':
 		case 'subscription_expired':
 			return role === 'employer' ? '/employer/billing' : null;
+		case 'application_submitted':
+		case 'application_status_changed': {
+			const id = uuid(n.data.application_id);
+			return role === 'seeker' && id ? `/seeker/applications/${id}` : null;
+		}
+		case 'application_received': {
+			const id = uuid(n.data.job_id);
+			return role === 'employer' && id ? `/employer/applicants/${id}` : null;
+		}
 		default:
 			return null;
 	}

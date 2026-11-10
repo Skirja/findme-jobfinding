@@ -266,7 +266,7 @@ Content-Type: application/json
 | `POST /auth/resend-verification`, `POST /auth/change-password` | 10 requests/minute each | User (`sub`) |
 | `POST /jobs/{job_id}/apply`, `POST /jobs/{job_id}/quick-apply` | 10 requests/minute | User (`sub`) |
 
-Anonymous and per-IP limits are enforced by Traefik rate-limit middleware, except the Auth credential endpoints above, which Auth limits itself (TDD §5.3). Service-level limits are declared in the OpenAPI contract with the operation extension `x-rate-limit: {per: ip|user, limit, window}`; every operation has its own counter. Per-user limits are enforced in the owning service with Redis-backed counters keyed by the verified `sub`, because the gateway does not verify JWTs. Every rejection is HTTP `429`. A service-level rejection always carries `Retry-After` in seconds and the JSON envelope with `RATE_LIMITED`; a Traefik per-IP (coarse) rejection is not guaranteed to carry either `Retry-After` or the envelope. Clients must rely on the status code and back off when `Retry-After` is absent.
+Anonymous and per-IP limits are enforced by Traefik rate-limit middleware, except the Auth credential endpoints above, which Auth limits itself (TDD §5.3). Service-level limits are declared in the OpenAPI contract with the operation extension `x-rate-limit: {per: ip|user, limit, window, code?}`; every operation has its own counter, and `code` replaces `RATE_LIMITED` in its 429 (ADR-0020). Per-user limits are enforced in the owning service with Redis-backed counters keyed by the verified `sub`, because the gateway does not verify JWTs. Every rejection is HTTP `429`. A service-level rejection always carries `Retry-After` in seconds and the JSON envelope with `RATE_LIMITED`; a Traefik per-IP (coarse) rejection is not guaranteed to carry either `Retry-After` or the envelope. Clients must rely on the status code and back off when `Retry-After` is absent.
 
 ---
 
@@ -369,6 +369,7 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | POST | `/jobs/{job_id}/quick-apply` | Job | Bearer (seeker) | FR-332, FR-341, FR-209 |
 | GET | `/applications` | Job | Bearer (seeker) | |
 | GET | `/applications/{application_id}` | Job | Bearer (seeker; owner) | |
+| GET | `/applications/{application_id}/resume` | Job | Bearer (seeker owner; member of the job's organization) | FR-341 |
 | GET | `/jobs/{job_id}/applicants` | Job | Bearer (employer, campus; job owner) | FR-340, FR-638 |
 | PATCH | `/applications/{application_id}/status` | Job | Bearer (employer, campus; job owner) | |
 | PATCH | `/applications/bulk-status` | Job | Bearer (employer, campus; job owner) | |
@@ -1494,6 +1495,14 @@ Response `201`:
 
 Errors: `409 ALREADY_APPLIED`, `429 APPLICATION_LIMIT_REACHED`.
 
+S8 rules (ADR-0020):
+- Only a `seeker` applies (`403 ROLE_NOT_ALLOWED` otherwise), and only to a job in the S7 public set (active, `public`, live, not rejected, deadline not passed); anything else is `404 NOT_FOUND`.
+- `Idempotency-Key` is optional (1–255 chars). Repeating the first request's key and body replays its `201`. The same key with another body is `409 IDEMPOTENCY_KEY_REUSED`.
+- Apply and quick apply each allow 10 requests per minute per user; the 429 code is `APPLICATION_LIMIT_REACHED`.
+- `cover_letter` is at most 5,000 characters. `answers` holds at most 20 entries (key ≤ 64, value ≤ 2,000 characters); jobs have no custom questions yet.
+- Another user's `resume_id` is `422 VALIDATION_FAILED` (`resume_id`, `not_found`). A quick apply without any resume is `422` (`resume_id`, `required`). A file that is not a PDF or DOCX is `422 INVALID_FILE`. A User or storage outage is `503 SERVICE_UNAVAILABLE`.
+- The snapshot is a copy in `findme-resumes` under `job/applications/<application_id>`. `resume_url` is the API path `/api/v1/applications/{application_id}/resume`.
+
 ### 6.10 Applications (seeker)
 
 `GET /applications` (Bearer: seeker)
@@ -1527,7 +1536,11 @@ Response `200`:
 }
 ```
 
-`GET /applications/{application_id}` (Bearer: seeker, owner): application detail.
+Paged by `page` / `per_page` (API §1.6, default 20, max 100). `job_id` (uuid) narrows the list to the caller's application to that job, so the job page can show "already applied" (ADR-0020).
+
+`GET /applications/{application_id}` (Bearer: seeker, owner): application detail. It adds `cover_letter`, `answers` and `resume` (`url`, `file_name`, `content_type`) to the list item. Another seeker's application is `404 NOT_FOUND`.
+
+`GET /applications/{application_id}/resume` (Bearer: the applicant, or a member of the job's organization): `{url, expires_at}`, a 5-minute presigned download URL of the resume snapshot (FR-341). The response is JSON rather than a redirect, because a plain link cannot carry the bearer token. Anyone else gets `404 NOT_FOUND`.
 
 ### 6.11 Applicants (employer)
 
@@ -1538,7 +1551,8 @@ Response `200`:
 | `status` | string | Application status |
 | `sort` | string | `applied_at:desc`, `ats_score:desc` |
 | `skill_id` | uuid | Skill filter |
-| `min_ats_score` | int | Minimum ATS score |
+| `min_ats_score` | int | Minimum ATS score (0–100); applicants without a score are left out |
+| `page`, `per_page` | int | Page-based; `per_page` default 20, max 50 |
 
 Filtering and sorting happen before pagination on Job's own applicant search projection. Job keeps that projection current idempotently from `findme.user.skill_profile_updated.v1`, `findme.resume.analysis_completed.v1`, and `findme.skill.badge_issued.v1`; there are no cross-schema queries.
 
@@ -1560,7 +1574,7 @@ Response `200`:
       },
       "status": "submitted",
       "cover_letter": "I am interested...",
-      "resume_url": "https://...",
+      "resume": { "url": "/api/v1/applications/0192a3b4-.../resume", "file_name": "cv.pdf", "content_type": "application/pdf" },
       "ats_score": 78,
       "skill_badges": [
         {
@@ -1576,14 +1590,23 @@ Response `200`:
 }
 ```
 
+Any member of the job's organization (`employer` or `campus`) may read and change applicants (ADR-0020). Another organization's job is `404 NOT_FOUND`. The profile fields come from User `GetUserProfile`; they are `null` for a deleted account. `ats_score` and `skill_badges` stay empty until the AI slices feed the projection.
+
 `PATCH /applications/{application_id}/status` (Bearer: member of the job's organization). Emits `findme.application.status_changed.v1`.
 
 ```json
 {
-  "status": "shortlisted",
-  "note": "Strong candidate, schedule interview"
+  "status": "shortlisted"
 }
 ```
+
+Transitions (ADR-0020):
+- the order is `submitted → reviewed → shortlisted → interview → offered`; a change moves forward and may skip stages;
+- `rejected` is reachable from any open status;
+- `offered` and `rejected` are final;
+- anything else is `409 INVALID_STATE`.
+
+The `note` field was dropped (no column, no consumer).
 
 Response `200`:
 
@@ -1607,6 +1630,13 @@ Response `200`:
   "status": "rejected"
 }
 ```
+
+Bulk update takes 1–100 distinct ids and is all or nothing (ADR-0020):
+- an id outside the caller's organization makes the whole request `404 NOT_FOUND`;
+- an invalid transition makes it `409 INVALID_STATE`, with `errors[].field` = `application_ids[<index>]`;
+- each changed application emits its own event.
+
+The response `data` lists `{id, status, status_updated_at}` in request order.
 
 ### 6.12 Saved jobs, saved searches, categories
 
@@ -1702,6 +1732,14 @@ Response `200`:
   "message": "We think you'd be a great fit for this role..."
 }
 ```
+
+Analytics (S8, ADR-0020):
+- only the `employer` role reads analytics (`403 ROLE_NOT_ALLOWED` otherwise), with the plan feature `analytics`;
+- `start_date`/`end_date` (inclusive, UTC) filter applications by `applied_at`; an end before the start is `422`;
+- `views` is the lifetime `jobs.view_count`;
+- `conversion_rate` is applications ÷ views × 100, or `null` without views;
+- time to hire is the mean days from apply to `offered`, or `null`;
+- `clicks`, `source_breakdown`, `profile_views` and `followers` are always `null` (not tracked yet).
 
 `GET /analytics/listings` (Bearer: employer)
 
@@ -2994,7 +3032,10 @@ Envelope example:
     "job_id": "0192a3b4-...",
     "organization_id": "0192a3b4-...",
     "user_id": "0192a3b4-...",
-    "applied_at": "2026-07-24T10:00:00Z"
+    "applied_at": "2026-07-24T10:00:00Z",
+    "job_title": "Frontend Intern",
+    "organization_name": "Tokopedia",
+    "organization_owner_user_id": "0192a3b4-..."
   }
 }
 ```
@@ -3009,8 +3050,8 @@ Payload columns summarize the `data` fields; the JSON Schema is authoritative.
 | `findme.user.skill_profile_updated.v1` | User | Job (applicant projection) | User skills or verification changed (add, level change, remove, resume parse) | `user_id`, `profile_version`, `skill_ids`, `verified_skill_ids` (full current set) | |
 | `findme.job.posted.v1` | Job | AI (recommendation refresh), Job alert matcher (internal) | Job published | `job_id`, `organization_id`, `visibility`, `audience_organization_id`, `posted_at` | FR-304 |
 | `findme.job.alert_triggered.v1` | Job | Notification | Saved search matched per its frequency | `saved_search_id`, `user_id`, matching `job_ids`, `alert_frequency` | |
-| `findme.application.submitted.v1` | Job | Notification | Seeker applied | `application_id`, `job_id`, `organization_id`, `user_id`, `applied_at` | |
-| `findme.application.status_changed.v1` | Job | Notification | Organization updated application status | `application_id`, `job_id`, `user_id`, `status`, `status_updated_at` | |
+| `findme.application.submitted.v1` | Job | Notification (in-app to the seeker and the organization owner) | Seeker applied | `application_id`, `job_id`, `organization_id`, `user_id`, `applied_at`, `job_title`, `organization_name`, `organization_owner_user_id` (ADR-0020) | FR-331, FR-332 |
+| `findme.application.status_changed.v1` | Job | Notification (in-app and email to the seeker) | Organization updated application status | `application_id`, `job_id`, `user_id`, `status`, `status_updated_at`, `job_title`, `organization_name` (ADR-0020) | FR-337, FR-338 |
 | `findme.organization.verification_updated.v1` | Job | Notification | Admin verification decision on an organization | `organization_id`, `type` (`company` or `campus`), `owner_user_id`, `status` (`verified` or `rejected`), `reason`, `reviewed_at` | FR-709, FR-710 |
 | `findme.resume.analysis_completed.v1` | AI | Job (applicant projection) | ATS analysis finished | `user_id`, `resume_id`, `analysis_id`, `ats_score`, `analyzed_at` | |
 | `findme.skill.badge_issued.v1` | AI | Job (applicant projection) | Assessment passed, badge issued | `user_id`, `skill_id`, `badge_id`, `score`, `issued_at` | FR-340, FR-638 |

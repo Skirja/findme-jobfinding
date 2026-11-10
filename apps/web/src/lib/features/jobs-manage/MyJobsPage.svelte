@@ -179,6 +179,15 @@
 								<dd class="font-medium">{j.application_count}</dd>
 							</div>
 						</dl>
+						{#if j.status !== 'draft'}
+							<a
+								class={buttonVariants({ variant: 'outline', size: 'sm' })}
+								href={resolve(localized(`/employer/applicants/${j.id}`))}
+								data-testid="applicants-link"
+							>
+								{m.apps_applicants_link({ count: j.application_count })}
+							</a>
+						{/if}
 						<JobActions job={j} onPublish={() => (publishing = { id: j.id, title: j.title })} />
 					</li>
 				{/each}

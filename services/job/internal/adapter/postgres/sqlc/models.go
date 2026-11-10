@@ -10,6 +10,42 @@ import (
 	"github.com/google/uuid"
 )
 
+type ApplicantSearchProjection struct {
+	UserID                uuid.UUID
+	SkillIds              []byte
+	VerifiedSkillIds      []byte
+	ProfileVersion        int64
+	LatestResumeID        *uuid.UUID
+	AtsScore              *int16
+	SkillBadges           []byte
+	ProfileSourceEventID  *uuid.UUID
+	AnalysisSourceEventID *uuid.UUID
+	BadgeSourceEventID    *uuid.UUID
+	UpdatedAt             time.Time
+}
+
+type Application struct {
+	ID                     uuid.UUID
+	JobID                  uuid.UUID
+	UserID                 uuid.UUID
+	Status                 string
+	CoverLetter            *string
+	ResumeID               uuid.UUID
+	ResumeObjectKey        string
+	ResumeObjectVersion    *string
+	ResumeFileName         string
+	ResumeContentType      string
+	ResumeChecksumSha256   string
+	ResumeUrl              string
+	Answers                []byte
+	IdempotencyKey         *string
+	IdempotencyRequestHash *string
+	AppliedAt              time.Time
+	StatusUpdatedAt        time.Time
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+}
+
 type Job struct {
 	ID                     uuid.UUID
 	OrganizationID         uuid.UUID

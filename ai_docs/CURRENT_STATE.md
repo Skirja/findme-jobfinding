@@ -1,25 +1,26 @@
 # Current State
 
-**Diperbarui:** 2026-11-10 WIB (sesi 11)
+**Diperbarui:** 2026-11-10 WIB (sesi 12)
 
 ## Sedang dikerjakan
-- **S7** (job search, detail and SEO): **completed lokal**, PR dibuat di akhir sesi.
-  - Branch `slice/S7-job-search` di atas `22c67c5` (S6 sudah di-merge lewat PR #17).
-  - `/code-review xhigh` 2×: 15 temuan (11 fixed), lalu 9 temuan (7 fixed). Review akhir atas rentang setelah putaran 2: 2 temuan, keduanya fixed.
-  - Tes browser: demo 13/14 (3 fix), tes akhir 18/18 (login), tes anonim final 16/16.
+- **S8** (applications and applicant tracking): **completed lokal**, PR dibuat di akhir sesi.
+  - Branch `slice/S8-applications` di atas `f5a3fee` (S7 sudah di-merge lewat PR #18).
+  - `/code-review xhigh` 2×: 9 temuan (9 fixed), lalu 6 temuan (5 fixed, 1 dicatat di ADR-0020).
+  - Tes browser: demo 12/13 + 1 partial (diperbaiki), tes akhir 13/13.
 
 ## Terakhir selesai
-- **S7:** FR-311..320 ✅ di TRACEABILITY.
-  - Job: `GET /jobs` (search, filter, sort, page), `GET /public/jobs/{slug}` (detail, similar, view dedup), sitemap index, sitemap jobs/organizations, robots.
-  - go-kit: auth opsional `Verifier.Optional`.
-  - Web: `(public)/jobs`, `(public)/jobs/[slug]` (JSON-LD, canonical, share), nav "Lowongan".
+- **S8:** FR-331..339 dan FR-341 ✅ di TRACEABILITY (FR-340 di S14).
+  - Job: apply/quick apply dengan snapshot resume, tracker seeker, pipeline pelamar, ubah status + bulk, analytics employer, proyeksi skill, `GetApplications` nyata.
+  - Notification: consumer `notification-applications` (in-app + email status).
+  - Web: panel apply di detail lowongan, `/seeker/applications/**`, `/employer/applicants/**`, `/employer/analytics` (LayerChart).
 - **Kode tersentuh:**
-  - `services/job/internal/**/search*`, `**/seo*`, `adapter/valkey`, `jobstest/search.go`, main/service/server/config, `seeds/S7.sql`;
-  - `packages/go-kit/authjwt`;
-  - `contracts/openapi/job/{search.yaml,jobs.yaml}`, `job.yaml`;
-  - `apps/web/src/lib/features/job-search/**`, `routes/(public)/jobs/**`, `jobs-manage/labels.ts`, `SiteHeader.svelte`, messages;
-  - `tests/e2e/stack/search-journey.e2e.ts`;
-  - `ai_docs/*`, `adr/0011`.
+  - `services/job/internal/**/application*`, `domain/application.go`, `migrations/20261110110848_applications.sql`, `seeds/S8.sql`, `cmd/job`, `app/jobs` (Entitlements.Analytics, Applications);
+  - `services/notification/internal/transport/events/application_*`, `app/mail/templates.go`, `cmd/notification`;
+  - `packages/go-kit/{ratelimit,s3x}`;
+  - `contracts/openapi/job/{applications,analytics}.yaml`, `contracts/events/application/*`, `jobs.proto` (komentar);
+  - `apps/web/src/lib/features/applications/**`, routes seeker/employer, `JobDetailView`, `MyJobsPage`, `JobEditPage`, `AccountMenu`, `notifications/text.ts`, messages;
+  - `tests/e2e/stack/{applications,search}-journey.e2e.ts`;
+  - `ai_docs/*`, `adr/0020`.
 
 ## Keputusan yang dikunci
 
@@ -424,6 +425,19 @@
 - **View:** dedup Valkey `job:view:*` (25 jam, viewer di-hash); kalau AddView gagal → `Forget`.
 - **Web:** filter di URL (zod mirror, nilai invalid dibuang). Canonical `/jobs` untuk pencarian terfilter; `/jobs?page=n` untuk listing polos.
 
+### Applications (S8) — agent decided 2026-11-10 (ADR-0020, Proposed)
+- **Snapshot:** salinan milik Job di `findme-resumes/job/applications/<application_id>` (unduh `download_url` User, cek SHA-256 + magic byte, `s3x.Put`). `resume_url` = `/api/v1/applications/{id}/resume` → JSON `{url, expires_at}`.
+- **Apply:** hanya seeker, ke lowongan di public set S7; `campus_only` menyusul S10. Cek lamaran lama dulu (replay/409), baru status lowongan. Baris job dikunci `FOR NO KEY UPDATE` (bukan FOR SHARE: deadlock saat increment `application_count`).
+- **Idempotency-Key** opsional: kolom `idempotency_key` + `idempotency_request_hash`; key + body sama → replay 201, body beda → 409 `IDEMPOTENCY_KEY_REUSED`.
+- **Rate limit:** apply dan quick apply 10/menit masing-masing; `x-rate-limit.code` → 429 `APPLICATION_LIMIT_REACHED`.
+- **Status:** maju (boleh lompat), `rejected` dari status terbuka, `offered`/`rejected` final, lainnya 409 `INVALID_STATE`; tanpa `note`. Bulk all-or-nothing 1–100 (`application_ids[i]` di errors).
+- **Siapa:** semua anggota organisasi (employer/campus) melihat dan mengubah pelamar; analytics hanya role employer + fitur plan `analytics` (izin di-cache 60 s, penolakan tidak).
+- **Pelamar:** data tampilan dari `GetUserProfile` per baris (maks 50/halaman, 10 paralel); filter/sort di SQL pada `applicant_search_projection` (LEFT JOIN).
+- **Sweeper:** `applications.Service.Run` tiap jam menghapus salinan `job/applications/` > 1 jam yang tidak dirujuk lamaran.
+- **Proyeksi:** durable `job-applicant-projection` di `FINDME_USER`, ditulis di transaksi consumer (`ApplicationStore.Bind`).
+- **Event:** submitted/status_changed membawa `job_title`, `organization_name` (+ `organization_owner_user_id`); Notification durable `notification-applications`; email hanya untuk perubahan status.
+- **Web:** `GET /applications?job_id=` untuk state "sudah melamar"; key idempotensi via `newIdempotencyKey()` (fallback non-secure context); panjang cover letter dihitung per code point; timeline tidak mengklaim tahap di antara submitted dan status sekarang.
+
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -466,6 +480,8 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
+- **S8:** ADR-0020 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S8 (`92b518b`) dan sweeper salinan yatim (ditambahkan setelah PR dibuka) belum direview ulang.
+- **Untuk S10:** halaman pipeline pelamar untuk role campus (API sudah mengizinkan); link notifikasi `application_received` untuk campus masih null.
 - **Review:** fix putaran 2 S5 hanya diperiksa inline, tanpa `/code-review` ketiga (owner: cukup 2×). Temuan S5 yang di-skip: (a) activation "last capture wins": checkout lama yang dibayar belakangan menggantikan plan yang lebih baru; (b) membership gRPC tiap request billing tanpa cache; (c) refactor loop scheduler. Fix review putaran 2 S4 (`2e42088`) belum direview ulang. Kode final S3 (setelah 15 perbaikan) juga belum direview ulang, begitu pula kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
 - **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR (S3 juga memakai `nullable` di job).
 - **Pagination:** search S7 memakai page (API §6.4.1). Konflik cursor (TDD §4.5) vs page (API §1.6) untuk list lain masih diputuskan saat S11.
@@ -486,6 +502,12 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Applications (S8):**
+  - lamaran seed `S8.sql` tanpa objek salinan resume (unduhannya 404 di storage);
+  - `ats_score`/`skill_badges` kosong sampai slice AI; filter skill tanpa data di stack dev (skill seed tanpa id stabil);
+  - timeline seeker tidak menampilkan tahap yang benar dilewati (tidak ada riwayat status);
+  - analytics: clicks/sources/profile views/followers belum dilacak (`null`); `views` lifetime, tidak terfilter tanggal.
+- **Docker Desktop gRPC:** setelah rebuild stack, gRPC Job→User sempat menggantung (DeadlineExceeded, log User kosong); pulih dengan `docker compose restart user`.
 - **Search (S7):**
   - pengunjung anonim selalu memicu 401 `POST /auth/refresh` di konsol (bootstrap sesi S1, bukan bug S7);
   - sitemap index mencantumkan `/sitemaps/blog.xml` yang masih 404 sampai S19;
@@ -535,7 +557,7 @@
 
 
 ## Next action
-- Owner review dan merge PR S7. Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR S8 (termasuk keputusan ADR-0020). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/11-s7-job-search-detail-seo.md
+- ai_docs/steps_done/12-s8-applications-applicant-tracking.md

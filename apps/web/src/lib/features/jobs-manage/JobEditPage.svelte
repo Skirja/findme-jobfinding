@@ -83,7 +83,16 @@
 					{#if j.is_sponsored}<Badge variant="outline">{m.jobs_badge_sponsored()}</Badge>{/if}
 				</div>
 			</div>
-			<div class="flex items-center gap-2">
+			<div class="flex flex-wrap items-center gap-2">
+				{#if j.status !== 'draft'}
+					<a
+						class={buttonVariants({ variant: 'outline' })}
+						href={resolve(localized(`/employer/applicants/${j.id}`))}
+						data-testid="applicants-link"
+					>
+						{m.apps_applicants_link({ count: j.application_count })}
+					</a>
+				{/if}
 				{#if j.status === 'draft'}
 					<Button onclick={() => (publishing = { id: j.id, title: j.title })}>
 						{m.jobs_publish()}

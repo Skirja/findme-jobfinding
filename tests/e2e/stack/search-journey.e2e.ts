@@ -98,7 +98,11 @@ test("TC-JOB-311 anonymous search → detail with JSON-LD → sitemap", async ({
   await expect(visitor.getByTestId("job-views")).toContainText(
     "1 kali dilihat",
   );
-  await expect(visitor.getByTestId("apply-button")).toBeDisabled();
+  // S8: an anonymous visitor is sent to the login page to apply (FR-331).
+  await expect(visitor.getByTestId("apply-button")).toHaveAttribute(
+    "href",
+    /\/login\?next=/,
+  );
   await expect(visitor.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
     new RegExp(`/jobs/${slug}$`),

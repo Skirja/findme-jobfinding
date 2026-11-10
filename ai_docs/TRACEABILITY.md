@@ -104,17 +104,17 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-318 | Must | implement full-text search using PostgreSQL tsvector + pg_trgm (typo-tolerant) | S7 | `TC-JOB-318` | ✅ |
 | FR-319 | Must | produce SEO-friendly URLs `/jobs/{slug}` with JobPosting schema structured data | S7 | `TC-JOB-319` | ✅ |
 | FR-320 | Must | make job listing and job detail pages indexable without server-side rendering: public pages… | S7 | `TC-JOB-320` | ✅ |
-| FR-331 | Must | apply to job with a custom cover letter and resume selection | S8 | `TC-JOB-331` | ⬜ |
-| FR-332 | Must | quick apply (1 click, primary resume, no cover letter) | S8 | `TC-JOB-332` | ⬜ |
-| FR-333 | Must | prevent a user from applying to the same job more than once (unique constraint job_id + use… | S8 | `TC-JOB-333` | ⬜ |
-| FR-334 | Must | list applications (seeker, filter by status, sort) | S8 | `TC-JOB-334` | ⬜ |
-| FR-335 | Must | application detail (seeker, view status and application details) | S8 | `TC-JOB-335` | ⬜ |
-| FR-336 | Must | list applicants (employer, filter by status, sort, filter by skill, min_ats_score) | S8 | `TC-JOB-336` | ⬜ |
-| FR-337 | Must | update application status (employer): submitted → reviewed → shortlisted → in… | S8 | `TC-JOB-337` | ⬜ |
-| FR-338 | Must | send an email notification to the seeker when the application status changes | S8 | `TC-JOB-338` | ⬜ |
-| FR-339 | Should | bulk update of application status (employer, multiple applications at once) | S8 | `TC-JOB-339` | ⬜ |
+| FR-331 | Must | apply to job with a custom cover letter and resume selection | S8 | `TC-JOB-331` | ✅ |
+| FR-332 | Must | quick apply (1 click, primary resume, no cover letter) | S8 | `TC-JOB-332` | ✅ |
+| FR-333 | Must | prevent a user from applying to the same job more than once (unique constraint job_id + use… | S8 | `TC-JOB-333` | ✅ |
+| FR-334 | Must | list applications (seeker, filter by status, sort) | S8 | `TC-JOB-334` | ✅ |
+| FR-335 | Must | application detail (seeker, view status and application details) | S8 | `TC-JOB-335` | ✅ |
+| FR-336 | Must | list applicants (employer, filter by status, sort, filter by skill, min_ats_score) | S8 | `TC-JOB-336` | ✅ |
+| FR-337 | Must | update application status (employer): submitted → reviewed → shortlisted → in… | S8 | `TC-JOB-337` | ✅ |
+| FR-338 | Must | send an email notification to the seeker when the application status changes | S8 | `TC-JOB-338` | ✅ |
+| FR-339 | Should | bulk update of application status (employer, multiple applications at once) | S8 | `TC-JOB-339` | ✅ |
 | FR-340 | Should | display the candidate's ATS score and skill badges in the applicant list (employer) | S14 | `TC-JOB-340` | ⬜ |
-| FR-341 | Must | store a snapshot of resume_url at apply time (if the seeker later updates the resume, older… | S8 | `TC-JOB-341` | ⬜ |
+| FR-341 | Must | store a snapshot of resume_url at apply time (if the seeker later updates the resume, older… | S8 | `TC-JOB-341` | ✅ |
 | FR-351 | Must | save/bookmark job (seeker) | S9 | `TC-JOB-351` | ⬜ |
 | FR-352 | Must | unsave job | S9 | `TC-JOB-352` | ⬜ |
 | FR-353 | Must | list saved jobs (seeker) | S9 | `TC-JOB-353` | ⬜ |

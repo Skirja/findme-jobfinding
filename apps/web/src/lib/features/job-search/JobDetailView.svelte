@@ -19,12 +19,13 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { typeAndLevel } from '#lib/features/jobs-manage/labels.js';
 	import { ago, placeLabel, salaryRange } from './format';
+	import ApplyPanel from '#lib/features/applications/ApplyPanel.svelte';
 	import OrgLogo from './OrgLogo.svelte';
 	import type { JobDetail } from './types';
 
 	/**
 	 * The public job detail (FR-315, FR-316): description, requirements, organization, apply
-	 * (applications arrive in S8), share, view and application counts and similar jobs.
+	 * (FR-331, FR-332), share, view and application counts and similar jobs.
 	 */
 	let { job, url }: { job: JobDetail; url: string } = $props();
 	const locale = getLocale();
@@ -191,13 +192,7 @@
 
 	<aside class="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
 		<div class="flex flex-col gap-3 rounded-xl border p-4">
-			<!-- Applications arrive in S8; until then the button is a disabled placeholder. -->
-			<Button disabled aria-describedby="apply-note" data-testid="apply-button">
-				{m.search_apply_cta()}
-			</Button>
-			<p id="apply-note" class="text-xs text-muted-foreground">
-				{open ? m.search_apply_soon() : m.search_closed_title()}
-			</p>
+			<ApplyPanel jobId={job.id} jobTitle={job.title} {open} />
 			<Button variant="outline" onclick={share}>
 				<Share2Icon aria-hidden="true" />
 				{m.search_share()}

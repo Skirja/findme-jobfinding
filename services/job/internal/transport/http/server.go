@@ -18,6 +18,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/applications"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
@@ -26,11 +27,13 @@ import (
 
 // Options wires the transport.
 type Options struct {
-	Service  *organization.Service
-	Jobs     *jobs.Service
-	Verifier *authjwt.Verifier
-	Limiter  ratelimit.Limiter
-	Logger   *slog.Logger
+	Service *organization.Service
+	Jobs    *jobs.Service
+	// Applications serves apply, tracking and analytics (S8).
+	Applications *applications.Service
+	Verifier     *authjwt.Verifier
+	Limiter      ratelimit.Limiter
+	Logger       *slog.Logger
 	// WebOrigin is the public web origin of the sitemap and robots URLs
 	// (S7).
 	WebOrigin string
@@ -40,6 +43,7 @@ type Options struct {
 type Server struct {
 	org    *organization.Service
 	jobs   *jobs.Service
+	apps   *applications.Service
 	origin string
 }
 
@@ -62,7 +66,7 @@ func Mount(api chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
-	srv := &Server{org: o.Service, jobs: o.Jobs, origin: strings.TrimRight(o.WebOrigin, "/")}
+	srv := &Server{org: o.Service, jobs: o.Jobs, apps: o.Applications, origin: strings.TrimRight(o.WebOrigin, "/")}
 	strict := gen.NewStrictHandlerWithOptions(srv, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,

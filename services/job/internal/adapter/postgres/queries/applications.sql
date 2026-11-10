@@ -1,0 +1,166 @@
+-- Application queries (ERD §6.5, §6.6; slice S8, ADR-0020). Applications
+-- are read by their applicant or through the organization of their job;
+-- the applicant projection is joined, never another schema.
+
+-- name: ApplyTarget :one
+-- A job that accepts applications on today: the S7 public set (ADR-0019).
+-- FOR NO KEY UPDATE keeps it from closing or being deleted until the apply
+-- commits and serializes the applies of one job: the transaction then updates
+-- application_count, and two FOR SHARE holders upgrading to an update would
+-- deadlock.
+SELECT j.id, j.organization_id, j.title, o.name AS organization_name, o.owner_user_id
+FROM jobs j
+JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
+WHERE j.id = sqlc.arg(id) AND j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL
+  AND j.moderation_status <> 'rejected'
+  AND (j.application_deadline IS NULL OR j.application_deadline >= sqlc.arg(today)::date)
+FOR NO KEY UPDATE OF j;
+
+-- name: InsertApplication :exec
+INSERT INTO applications (
+    id, job_id, user_id, status, cover_letter, resume_id, resume_object_key, resume_file_name,
+    resume_content_type, resume_checksum_sha256, resume_url, answers, idempotency_key,
+    idempotency_request_hash, applied_at, status_updated_at, created_at, updated_at
+) VALUES (
+    $1, $2, $3, 'submitted', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14, $14, $14
+);
+
+-- name: ApplicationOf :one
+SELECT id, job_id, user_id, status, cover_letter, resume_id, resume_object_key, resume_file_name, resume_content_type, resume_checksum_sha256, answers, idempotency_key, idempotency_request_hash, applied_at, status_updated_at
+FROM applications WHERE job_id = $1 AND user_id = $2;
+
+-- name: CountApplication :exec
+UPDATE jobs SET application_count = application_count + 1 WHERE id = $1;
+
+-- name: SeekerApplications :many
+-- FR-334: the seeker's applications with their job, newest first by the
+-- chosen time.
+SELECT a.id, a.job_id, a.user_id, a.status, a.cover_letter, a.resume_id, a.resume_object_key, a.resume_file_name, a.resume_content_type, a.resume_checksum_sha256, a.answers, a.idempotency_key, a.idempotency_request_hash, a.applied_at, a.status_updated_at,
+       j.slug AS job_slug, j.title AS job_title, j.status AS job_status,
+       o.id AS org_id, o.name AS org_name, o.slug AS org_slug, o.logo_url AS org_logo_key,
+       count(*) OVER () AS total
+FROM applications a
+JOIN jobs j ON j.id = a.job_id
+JOIN organizations o ON o.id = j.organization_id
+WHERE a.user_id = sqlc.arg(user_id)
+  AND (sqlc.narg(status)::text IS NULL OR a.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(job_id)::uuid IS NULL OR a.job_id = sqlc.narg(job_id)::uuid)
+ORDER BY
+    CASE WHEN sqlc.arg(by_status_update)::boolean THEN a.status_updated_at END DESC,
+    a.applied_at DESC, a.id DESC
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
+-- name: SeekerApplication :one
+SELECT a.id, a.job_id, a.user_id, a.status, a.cover_letter, a.resume_id, a.resume_object_key, a.resume_file_name, a.resume_content_type, a.resume_checksum_sha256, a.answers, a.idempotency_key, a.idempotency_request_hash, a.applied_at, a.status_updated_at,
+       j.slug AS job_slug, j.title AS job_title, j.status AS job_status,
+       o.id AS org_id, o.name AS org_name, o.slug AS org_slug, o.logo_url AS org_logo_key
+FROM applications a
+JOIN jobs j ON j.id = a.job_id
+JOIN organizations o ON o.id = j.organization_id
+WHERE a.id = $1 AND a.user_id = $2;
+
+-- name: ApplicationResumeAccess :one
+SELECT a.id, a.job_id, a.user_id, a.status, a.cover_letter, a.resume_id, a.resume_object_key, a.resume_file_name, a.resume_content_type, a.resume_checksum_sha256, a.answers, a.idempotency_key, a.idempotency_request_hash, a.applied_at, a.status_updated_at,
+       j.organization_id
+FROM applications a
+JOIN jobs j ON j.id = a.job_id
+WHERE a.id = $1;
+
+-- name: JobOfOrganization :one
+SELECT id FROM jobs WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL;
+
+-- name: Applicants :many
+-- FR-336: filtering and sorting run on the projection before the page is
+-- cut; applicants without a projection row have no skills and no score.
+SELECT a.id, a.job_id, a.user_id, a.status, a.cover_letter, a.resume_id, a.resume_object_key, a.resume_file_name, a.resume_content_type, a.resume_checksum_sha256, a.answers, a.idempotency_key, a.idempotency_request_hash, a.applied_at, a.status_updated_at,
+       p.ats_score, coalesce(p.skill_badges, '[]'::jsonb)::jsonb AS skill_badges,
+       count(*) OVER () AS total
+FROM applications a
+LEFT JOIN applicant_search_projection p ON p.user_id = a.user_id
+WHERE a.job_id = sqlc.arg(job_id)
+  AND (sqlc.narg(status)::text IS NULL OR a.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(skill_id)::text IS NULL OR p.skill_ids @> jsonb_build_array(sqlc.narg(skill_id)::text))
+  AND (sqlc.narg(min_ats_score)::int IS NULL OR p.ats_score >= sqlc.narg(min_ats_score)::int)
+ORDER BY
+    CASE WHEN sqlc.arg(by_ats_score)::boolean THEN p.ats_score END DESC NULLS LAST,
+    a.applied_at DESC, a.id DESC
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
+-- name: LockOrgApplications :many
+-- The applications among ids whose job belongs to the organization, locked
+-- in id order so concurrent bulk changes cannot deadlock.
+SELECT a.id, a.job_id, a.user_id, a.status, a.cover_letter, a.resume_id, a.resume_object_key, a.resume_file_name, a.resume_content_type, a.resume_checksum_sha256, a.answers, a.idempotency_key, a.idempotency_request_hash, a.applied_at, a.status_updated_at,
+       j.title AS job_title, o.name AS org_name
+FROM applications a
+JOIN jobs j ON j.id = a.job_id
+JOIN organizations o ON o.id = j.organization_id
+WHERE a.id = ANY (sqlc.arg(ids)::uuid[]) AND j.organization_id = sqlc.arg(organization_id) AND j.deleted_at IS NULL
+ORDER BY a.id
+FOR UPDATE OF a;
+
+-- name: SetApplicationStatus :exec
+UPDATE applications SET status = $2, status_updated_at = $3, updated_at = $3 WHERE id = $1;
+
+-- name: ApplySkillProfile :execrows
+-- ERD §12.3: applied only when the event's profile_version is newer.
+INSERT INTO applicant_search_projection (user_id, skill_ids, verified_skill_ids, profile_version, profile_source_event_id, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (user_id) DO UPDATE SET
+    skill_ids = EXCLUDED.skill_ids,
+    verified_skill_ids = EXCLUDED.verified_skill_ids,
+    profile_version = EXCLUDED.profile_version,
+    profile_source_event_id = EXCLUDED.profile_source_event_id,
+    updated_at = EXCLUDED.updated_at
+WHERE applicant_search_projection.profile_version < EXCLUDED.profile_version;
+
+-- name: ListingStats :many
+-- Listing analytics: one row per published job of the organization, with
+-- its applications in the date range, its offers and their summed days
+-- from apply to offer (the mean is computed by the caller).
+SELECT j.id, j.title, j.view_count,
+       count(a.id) AS applications,
+       count(a.id) FILTER (WHERE a.status = 'offered') AS offers,
+       coalesce(sum(EXTRACT(EPOCH FROM (a.status_updated_at - a.applied_at)) / 86400.0)
+           FILTER (WHERE a.status = 'offered'), 0)::float8 AS offer_days
+FROM jobs j
+LEFT JOIN applications a ON a.job_id = j.id
+    AND (sqlc.narg(from_date)::date IS NULL OR a.applied_at >= sqlc.narg(from_date)::date)
+    AND (sqlc.narg(to_date)::date IS NULL OR a.applied_at < sqlc.narg(to_date)::date + 1)
+WHERE j.organization_id = sqlc.arg(organization_id) AND j.deleted_at IS NULL AND j.status <> 'draft'
+  AND (sqlc.narg(job_id)::uuid IS NULL OR j.id = sqlc.narg(job_id)::uuid)
+GROUP BY j.id
+ORDER BY j.posted_at DESC NULLS LAST, j.id DESC;
+
+-- name: FunnelByStatus :many
+SELECT a.status, count(*) AS n
+FROM applications a
+JOIN jobs j ON j.id = a.job_id
+WHERE j.organization_id = sqlc.arg(organization_id) AND j.deleted_at IS NULL
+  AND (sqlc.narg(from_date)::date IS NULL OR a.applied_at >= sqlc.narg(from_date)::date)
+  AND (sqlc.narg(to_date)::date IS NULL OR a.applied_at < sqlc.narg(to_date)::date + 1)
+GROUP BY a.status;
+
+-- name: FunnelOffers :one
+-- The offers in the range and their summed days from apply to offer.
+SELECT count(*) AS offers,
+       coalesce(sum(EXTRACT(EPOCH FROM (a.status_updated_at - a.applied_at)) / 86400.0), 0)::float8 AS offer_days
+FROM applications a
+JOIN jobs j ON j.id = a.job_id
+WHERE j.organization_id = sqlc.arg(organization_id) AND j.deleted_at IS NULL AND a.status = 'offered'
+  AND (sqlc.narg(from_date)::date IS NULL OR a.applied_at >= sqlc.narg(from_date)::date)
+  AND (sqlc.narg(to_date)::date IS NULL OR a.applied_at < sqlc.narg(to_date)::date + 1);
+
+-- name: OrganizationTotals :one
+SELECT
+    (SELECT count(*) FROM jobs j WHERE j.organization_id = sqlc.arg(organization_id) AND j.deleted_at IS NULL) AS total_jobs,
+    (SELECT count(*) FROM jobs j WHERE j.organization_id = sqlc.arg(organization_id) AND j.deleted_at IS NULL AND j.status = 'active') AS active_jobs,
+    (SELECT count(*) FROM applications a JOIN jobs j ON j.id = a.job_id
+     WHERE j.organization_id = sqlc.arg(organization_id) AND j.deleted_at IS NULL) AS total_applications;
+
+-- name: ReferencedSnapshotKeys :many
+-- The resume copies among keys an application refers to (orphan sweep).
+SELECT resume_object_key FROM applications WHERE resume_object_key = ANY (sqlc.arg(keys)::text[]);
+
+-- name: SeekerApplicationRefs :many
+-- GetApplications for AI (FR-601): every job the seeker applied to.
+SELECT id, job_id, status, applied_at FROM applications WHERE user_id = $1 ORDER BY applied_at DESC;

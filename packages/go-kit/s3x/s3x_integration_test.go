@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/testkit"
 )
@@ -77,6 +79,20 @@ func TestPresignedUploadAndConfirm(t *testing.T) {
 	}
 	if body, err := c.Get(ctx, BucketResumes, copied, MaxResumeBytes); err != nil || len(body) != 14 {
 		t.Fatalf("copied object: %q %v", body, err)
+	}
+
+	put := Key("job", "applications")
+	if err := c.Put(ctx, BucketResumes, put, "application/pdf", []byte("%PDF-1.7\nput")); err != nil {
+		t.Fatal(err)
+	}
+	if obj, err := c.Confirm(ctx, BucketResumes, put, MaxResumeBytes, ResumeKinds); err != nil || obj.Size != 12 || obj.ContentType != "application/pdf" {
+		t.Fatalf("put object: %+v %v", obj, err)
+	}
+	if keys, err := c.List(ctx, BucketResumes, "job/applications/", time.Now().Add(time.Minute)); err != nil || !slices.Contains(keys, put) {
+		t.Fatalf("list = %v %v", keys, err)
+	}
+	if keys, err := c.List(ctx, BucketResumes, "job/applications/", time.Now().Add(-time.Hour)); err != nil || slices.Contains(keys, put) {
+		t.Fatalf("list before = %v %v", keys, err)
 	}
 
 	g, err := c.PresignGet(ctx, BucketResumes, good, 0)

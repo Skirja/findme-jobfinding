@@ -16,13 +16,14 @@ import (
 
 // Extension is the OpenAPI operation extension that declares a
 // service-level limit: `x-rate-limit: {per: ip|user, limit: <n>, window:
-// <seconds>}`.
+// <seconds>, code?: <error code>}`; code replaces RATE_LIMITED in the 429.
 const Extension = "x-rate-limit"
 
 type specLimit struct {
 	Per    string `json:"per"`
 	Limit  int    `json:"limit"`
 	Window int    `json:"window"`
+	Code   string `json:"code"`
 }
 
 // SpecMiddleware enforces the `x-rate-limit` of each operation in spec. Every
@@ -100,6 +101,6 @@ func operationLimit(op *openapi3.Operation, raw any, l Limiter, logger *slog.Log
 	default:
 		return nil, fmt.Errorf("ratelimit: %s of %s: per must be ip or user, got %q", Extension, op.OperationID, sl.Per)
 	}
-	rule := Rule{Name: op.OperationID, Limit: sl.Limit, Window: time.Duration(sl.Window) * time.Second}
+	rule := Rule{Name: op.OperationID, Limit: sl.Limit, Window: time.Duration(sl.Window) * time.Second, Code: sl.Code}
 	return Middleware(l, rule, key, logger), nil
 }

@@ -63,3 +63,24 @@ func TestRenderBillingEmails(t *testing.T) {
 		}
 	}
 }
+
+// TC-JOB-338: the application status email names the job, the
+// organization and the status in both languages and opens the application.
+func TestTC_JOB_338_RenderApplicationStatus(t *testing.T) {
+	m, err := mail.Render(mail.TemplateApplicationStatus, map[string]string{
+		"job_title": "Frontend Intern", "organization_name": "Tech Startup", "status_id": "masuk daftar pendek",
+		"status_en": "shortlisted", "application_id": "0192a3b4-0000-7000-8000-000000000001",
+	}, "https://findme.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Frontend Intern", "Tech Startup", "masuk daftar pendek", "shortlisted",
+		"https://findme.test/seeker/applications/0192a3b4-0000-7000-8000-000000000001"} {
+		if !strings.Contains(m.Text, want) || !strings.Contains(m.HTML, want) {
+			t.Fatalf("missing %q in %q", want, m.Text)
+		}
+	}
+	if !strings.Contains(m.Subject, " / ") {
+		t.Fatalf("subject = %q", m.Subject)
+	}
+}

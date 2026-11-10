@@ -5,6 +5,7 @@
 package s3x
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -223,6 +224,38 @@ func (c *Client) Get(ctx context.Context, bucket, key string, maxBytes int64) ([
 		return nil, ErrInvalidFile
 	}
 	return b, nil
+}
+
+// Put stores body under key, for a file the service received from another
+// service (for example the resume snapshot of an application, ADR-0020).
+func (c *Client) Put(ctx context.Context, bucket, key, contentType string, body []byte) error {
+	_, err := c.s3.PutObject(ctx, &s3.PutObjectInput{
+		Bucket: aws.String(bucket), Key: aws.String(key), ContentType: aws.String(contentType),
+		ContentLength: aws.Int64(int64(len(body))), Body: bytes.NewReader(body),
+	})
+	if err != nil {
+		return fmt.Errorf("s3x: put: %w", err)
+	}
+	return nil
+}
+
+// List returns the keys under prefix last modified before cutoff, for
+// example copies a sweeper may remove once nothing refers to them.
+func (c *Client) List(ctx context.Context, bucket, prefix string, before time.Time) ([]string, error) {
+	var out []string
+	p := s3.NewListObjectsV2Paginator(c.s3, &s3.ListObjectsV2Input{Bucket: aws.String(bucket), Prefix: aws.String(prefix)})
+	for p.HasMorePages() {
+		page, err := p.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("s3x: list: %w", err)
+		}
+		for _, o := range page.Contents {
+			if o.LastModified != nil && o.LastModified.Before(before) {
+				out = append(out, aws.ToString(o.Key))
+			}
+		}
+	}
+	return out, nil
 }
 
 // Copy copies an object within a bucket on the server (no download).

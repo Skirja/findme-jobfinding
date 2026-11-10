@@ -1,7 +1,7 @@
 // Job gRPC API: job reads for AI (API.md §13.2, TDD §4.2). Defined and
-// implemented in S6. GetApplications returns an empty list until S8 adds
-// applications. The admin moderation RPCs (GetAllJobs, ModerateJob) are
-// defined and implemented in S17.
+// implemented in S6; GetApplications reads the applications of S8. The
+// admin moderation RPCs (GetAllJobs, ModerateJob) are defined and
+// implemented in S17.
 edition = "2024";
 
 package findme.job.v1;
@@ -16,7 +16,7 @@ service JobService {
   // listed: AI cannot check a seeker's campus affiliation.
   rpc ListActiveJobs(ListActiveJobsRequest) returns (ListActiveJobsResponse);
   // GetApplications returns the jobs a seeker applied to, so AI can leave
-  // them out of recommendations (FR-601; caller: AI). Empty until S8.
+  // them out of recommendations (FR-601; caller: AI).
   rpc GetApplications(GetApplicationsRequest) returns (GetApplicationsResponse);
 }
 

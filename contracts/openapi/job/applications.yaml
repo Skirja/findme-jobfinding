@@ -1,0 +1,775 @@
+# Applications and applicant tracking (API.md §6.9–6.11, ERD §6.5–6.6,
+# FR-331..FR-339, FR-341; decisions in ADR-0020). A seeker applies to an
+# active public job and tracks their own applications; every member of the
+# job's organization lists its applicants and changes their status. Another
+# seeker's application, or another organization's job or application, is
+# `404 NOT_FOUND`.
+# Descriptions are plain text: line breaks are kept and lines that start
+# with "- " are shown as bullets (no HTML, no rich-text markup).
+paths:
+  apply:
+    parameters:
+      - $ref: './jobs-schemas.yaml#/components/parameters/JobId'
+    post:
+      operationId: applyToJob
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+        code: APPLICATION_LIMIT_REACHED
+      tags: [applications]
+      summary: Apply to a job
+      description: >-
+        FR-331, FR-333, FR-341. A seeker applies with a chosen resume and an
+        optional cover letter. Job reads the resume through User
+        `GetApplicationResume` and stores its own immutable copy.
+        - Only an active, public, live job whose deadline has not passed accepts
+        applications; any other job is `404 NOT_FOUND`.
+        - A second application to the same job is `409 ALREADY_APPLIED`, unless it
+        repeats the first request's `Idempotency-Key` and body, which replays the
+        original `201`; the same key with another body is `409 IDEMPOTENCY_KEY_REUSED`.
+        - A resume that is not the caller's is `422 VALIDATION_FAILED` on `resume_id`.
+        - Apply is limited to 10 per minute per user, and so is quick apply
+        (`429 APPLICATION_LIMIT_REACHED`, TDD §5.3).
+      parameters:
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyRequest'
+      responses:
+        '201':
+          description: Submitted (or replayed).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationCreatedEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/UserUnavailable'
+
+  quickApply:
+    parameters:
+      - $ref: './jobs-schemas.yaml#/components/parameters/JobId'
+    post:
+      operationId: quickApplyToJob
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+        code: APPLICATION_LIMIT_REACHED
+      tags: [applications]
+      summary: Quick apply with the primary resume
+      description: >-
+        FR-332, FR-333, FR-341. One click: the primary resume, no cover letter. The
+        same rules as apply. A seeker without a resume is `422 VALIDATION_FAILED`
+        on `resume_id` (code `required`).
+      parameters:
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
+      responses:
+        '201':
+          description: Submitted (or replayed).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationCreatedEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/UserUnavailable'
+
+  myApplications:
+    get:
+      operationId: listMyApplications
+      tags: [applications]
+      summary: List my applications
+      description: >-
+        FR-334. The caller's applications (seeker only), page-based (API.md §1.6).
+        `job_id` narrows the list to the caller's application to one job (at most
+        one, FR-333), so a job page can show that the seeker already applied.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationStatusFilter'
+        - name: job_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/MyApplicationsSort'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of applications.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyApplicationListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  myApplication:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      operationId: getMyApplication
+      tags: [applications]
+      summary: Get one of my applications
+      description: FR-335. The applicant only; anyone else's application is `404 NOT_FOUND`.
+      responses:
+        '200':
+          description: The application.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyApplicationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+
+  applicationResume:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      operationId: getApplicationResume
+      tags: [applications]
+      summary: Download URL of the resume snapshot
+      description: >-
+        FR-341 (ADR-0020). The `resume_url` of an application: a 5-minute presigned
+        download URL of the copy stored at apply time. The applicant or a member of
+        the job's organization; anyone else is `404 NOT_FOUND`.
+      responses:
+        '200':
+          description: The download URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumeDownloadEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+
+  applicants:
+    parameters:
+      - $ref: './jobs-schemas.yaml#/components/parameters/JobId'
+    get:
+      operationId: listApplicants
+      tags: [applications]
+      summary: List a job's applicants
+      description: >-
+        FR-336. Members of the job's organization. Filtering and sorting run on
+        Job's applicant projection before pagination; `ats_score` sorts nulls last.
+        Page-based, `per_page` at most 50.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationStatusFilter'
+        - $ref: '#/components/parameters/ApplicantsSort'
+        - $ref: '#/components/parameters/SkillIdFilter'
+        - $ref: '#/components/parameters/MinAtsScore'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '#/components/parameters/ApplicantsPerPage'
+      responses:
+        '200':
+          description: A page of applicants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicantListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: '#/components/responses/UserUnavailable'
+
+  applicationStatus:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    patch:
+      operationId: updateApplicationStatus
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [applications]
+      summary: Change an application's status
+      description: >-
+        FR-337, FR-338. Members of the job's organization. The order is
+        submitted → reviewed → shortlisted → interview → offered; a change moves
+        forward and may skip stages, `rejected` is reachable from any open status,
+        and `offered` and `rejected` are final. Anything else is
+        `409 INVALID_STATE`. Emits `findme.application.status_changed.v1`, which
+        emails the seeker.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusUpdate'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationStatusEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  bulkStatus:
+    patch:
+      operationId: bulkUpdateApplicationStatus
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      tags: [applications]
+      summary: Change the status of several applications
+      description: >-
+        FR-339. 1–100 distinct applications of the caller's organization, all or
+        nothing. An id outside the organization makes the whole request
+        `404 NOT_FOUND`; an invalid transition makes it `409 INVALID_STATE`, with
+        the offending ids in `errors` (field `application_ids[<index>]`). Each
+        changed application emits its own `status_changed` event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkStatusUpdate'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationStatusListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+components:
+  parameters:
+    ApplicationId:
+      name: application_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    OptionalIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Makes a retry replay the original response (ADR-0020).
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    ApplicationStatusFilter:
+      name: status
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/ApplicationStatus'
+    MyApplicationsSort:
+      name: sort
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: ['applied_at:desc', 'status_updated_at:desc']
+        default: 'applied_at:desc'
+    ApplicantsSort:
+      name: sort
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: ['applied_at:desc', 'ats_score:desc']
+        default: 'applied_at:desc'
+    SkillIdFilter:
+      name: skill_id
+      in: query
+      required: false
+      description: Applicants who list this skill.
+      schema:
+        type: string
+        format: uuid
+    MinAtsScore:
+      name: min_ats_score
+      in: query
+      required: false
+      description: Applicants whose latest ATS score is at least this; applicants without a score are left out.
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 100
+    ApplicantsPerPage:
+      name: per_page
+      in: query
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 50
+        default: 20
+
+  responses:
+    UserUnavailable:
+      description: >-
+        `SERVICE_UNAVAILABLE`: the User service could not be reached; nothing changed.
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    ApplicationStatus:
+      type: string
+      enum: [submitted, reviewed, shortlisted, interview, offered, rejected]
+
+    TargetStatus:
+      type: string
+      description: A status an employer can set; `submitted` is only the initial one.
+      enum: [reviewed, shortlisted, interview, offered, rejected]
+
+    ApplyRequest:
+      type: object
+      additionalProperties: false
+      required: [resume_id]
+      properties:
+        resume_id:
+          type: string
+          format: uuid
+        cover_letter:
+          type: [string, 'null']
+          maxLength: 5000
+        answers:
+          type: [object, 'null']
+          description: Answers to custom questions, keyed by question id (at most 20).
+          maxProperties: 20
+          propertyNames:
+            minLength: 1
+            maxLength: 64
+          additionalProperties:
+            type: string
+            maxLength: 2000
+
+    ApplicationCreated:
+      type: object
+      additionalProperties: false
+      required: [id, job_id, status, resume_url, applied_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        job_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        resume_url:
+          type: string
+          description: API path of the snapshot download (`getApplicationResume`).
+        applied_at:
+          type: string
+          format: date-time
+
+    ApplicationCreatedEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationCreated'
+
+    ApplicationOrganization:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, logo_url]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        logo_url:
+          type: [string, 'null']
+          description: Presigned for 5 minutes (TDD §5.5).
+
+    ApplicationJob:
+      type: object
+      additionalProperties: false
+      required: [id, slug, title, status, organization]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          description: The job's lifecycle status now.
+          enum: [draft, active, closed, expired]
+        organization:
+          $ref: '#/components/schemas/ApplicationOrganization'
+
+    MyApplication:
+      type: object
+      additionalProperties: false
+      required: [id, job, status, applied_at, status_updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        job:
+          $ref: '#/components/schemas/ApplicationJob'
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        applied_at:
+          type: string
+          format: date-time
+        status_updated_at:
+          type: string
+          format: date-time
+
+    MyApplicationListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyApplication'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    ResumeSnapshot:
+      type: object
+      additionalProperties: false
+      required: [url, file_name, content_type]
+      properties:
+        url:
+          type: string
+          description: API path of the snapshot download (`getApplicationResume`).
+        file_name:
+          type: string
+        content_type:
+          type: string
+
+    MyApplicationDetail:
+      type: object
+      additionalProperties: false
+      required: [id, job, status, cover_letter, resume, answers, applied_at, status_updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        job:
+          $ref: '#/components/schemas/ApplicationJob'
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        cover_letter:
+          type: [string, 'null']
+        resume:
+          $ref: '#/components/schemas/ResumeSnapshot'
+        answers:
+          type: [object, 'null']
+          additionalProperties:
+            type: string
+        applied_at:
+          type: string
+          format: date-time
+        status_updated_at:
+          type: string
+          format: date-time
+
+    MyApplicationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/MyApplicationDetail'
+
+    ResumeDownload:
+      type: object
+      additionalProperties: false
+      required: [url, expires_at]
+      properties:
+        url:
+          type: string
+          description: Presigned GET URL of the snapshot.
+        expires_at:
+          type: string
+          format: date-time
+
+    ResumeDownloadEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/ResumeDownload'
+
+    ApplicantUser:
+      type: object
+      additionalProperties: false
+      description: The applicant's profile now (User `GetUserProfile`); the fields are null for a deleted account.
+      required: [id, full_name, avatar_url, headline, location_city, profile_completeness]
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: [string, 'null']
+        avatar_url:
+          type: [string, 'null']
+          description: Presigned for 5 minutes (TDD §5.5).
+        headline:
+          type: [string, 'null']
+        location_city:
+          type: [string, 'null']
+        profile_completeness:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          maximum: 100
+
+    BadgeSkill:
+      type: object
+      additionalProperties: false
+      required: [id, name, category]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+
+    SkillBadge:
+      type: object
+      additionalProperties: false
+      required: [id, skill, score, issued_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        skill:
+          $ref: '#/components/schemas/BadgeSkill'
+        score:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+        issued_at:
+          type: string
+          format: date-time
+
+    Applicant:
+      type: object
+      additionalProperties: false
+      required: [id, user, status, cover_letter, resume, ats_score, skill_badges, applied_at, status_updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user:
+          $ref: '#/components/schemas/ApplicantUser'
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        cover_letter:
+          type: [string, 'null']
+        resume:
+          $ref: '#/components/schemas/ResumeSnapshot'
+        ats_score:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          maximum: 100
+        skill_badges:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillBadge'
+        applied_at:
+          type: string
+          format: date-time
+        status_updated_at:
+          type: string
+          format: date-time
+
+    ApplicantListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Applicant'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    StatusUpdate:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/TargetStatus'
+
+    BulkStatusUpdate:
+      type: object
+      additionalProperties: false
+      required: [application_ids, status]
+      properties:
+        application_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        status:
+          $ref: '#/components/schemas/TargetStatus'
+
+    ApplicationStatusChange:
+      type: object
+      additionalProperties: false
+      required: [id, status, status_updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        status_updated_at:
+          type: string
+          format: date-time
+
+    ApplicationStatusEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApplicationStatusChange'
+
+    ApplicationStatusListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationStatusChange'

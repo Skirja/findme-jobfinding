@@ -636,15 +636,23 @@ func TestTC_ORG_221_ServiceReads(t *testing.T) {
 	mustErr(t, err, domain.ErrNotFound)
 }
 
-// TC-ORG-221, TC-JOB-301: the jobs migration and then the organization
-// migration run down, and both run up again.
+// TC-ORG-221, TC-JOB-301, TC-JOB-333: the applications migration, the jobs
+// migration and then the organization
+// migration run down, and all run up again.
 func TestTC_ORG_221_MigrationDownUp(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
+	var n int
+	// S8: applications and the applicant projection go first.
 	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	var n int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'job' AND table_name IN ('applications', 'applicant_search_projection')`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("application tables after down = %d %v", n, err)
+	}
+	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'job' AND table_name IN ('jobs', 'job_categories')`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("job tables after down = %d %v", n, err)
 	}
@@ -687,6 +695,15 @@ func TestS3SeedIdempotent(t *testing.T) {
 	}
 	if jobs != 9 || active != 7 || len(p.ActiveJobs) != 7 {
 		t.Fatalf("seeded jobs = %d active = %d public = %v", jobs, active, p.ActiveJobs)
+	}
+	// S8: one shortlisted application, counted on its job, seeded once.
+	var apps, counted int
+	if err := e.pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM job.applications WHERE status = 'shortlisted'),
+		(SELECT application_count FROM job.jobs WHERE id = '01990000-0000-7000-8000-000000000711')`).Scan(&apps, &counted); err != nil {
+		t.Fatal(err)
+	}
+	if apps != 1 || counted != 1 {
+		t.Fatalf("seeded applications = %d counted = %d", apps, counted)
 	}
 }
 

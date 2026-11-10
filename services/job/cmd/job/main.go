@@ -35,6 +35,7 @@ import (
 	s3adapter "github.com/Skirja/findme-jobfinding/services/job/internal/adapter/s3"
 	useradapter "github.com/Skirja/findme-jobfinding/services/job/internal/adapter/user"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/valkey"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/applications"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/config"
@@ -109,10 +110,11 @@ func serve(ctx context.Context) error {
 		once    sync.Once
 		svc     *organization.Service
 		jobsSvc *jobs.Service
+		appsSvc *applications.Service
 	)
 	// build creates the use cases once, so HTTP, gRPC and the consumers
 	// share them.
-	build := func(d *service.Deps) (*organization.Service, *jobs.Service) {
+	build := func(d *service.Deps) (*organization.Service, *jobs.Service, *applications.Service) {
 		once.Do(func() {
 			svc = organization.New(orgCfg, organization.Deps{
 				Store: postgres.NewStore(d.Pool), Objects: objects, Tickets: uploadticket.Redis[organization.Ticket]{Client: d.Redis, Prefix: "job:upload:", NotFound: domain.ErrUploadNotFound},
@@ -128,8 +130,16 @@ func serve(ctx context.Context) error {
 				Skills:       useradapter.Skills{Client: userv1.NewProfileServiceClient(userConn)},
 				Logger:       d.Logger,
 			})
+			userClient := useradapter.Applications{Client: userv1.NewProfileServiceClient(userConn)}
+			snapshots := s3adapter.Snapshots{Client: objects.Client}
+			appsSvc = applications.New(applications.DefaultConfig(), applications.Deps{
+				Store: postgres.NewApplicationStore(d.Pool), Resumes: userClient, Profiles: userClient,
+				Files: snapshots, Media: snapshots,
+				Plans:  paymentadapter.Entitlements{Client: paymentv1.NewEntitlementServiceClient(paymentConn)},
+				Logger: d.Logger,
+			})
 		})
-		return svc, jobsSvc
+		return svc, jobsSvc, appsSvc
 	}
 	return service.Run(ctx, service.Spec{
 		Name:        config.Name,
@@ -140,14 +150,15 @@ func serve(ctx context.Context) error {
 		OpenAPI:     gen.GetSpec,
 		MountAPI: func(api chi.Router, d *service.Deps) error {
 			marks := authjwt.RedisRevocations{Client: d.Redis}
-			org, js := build(d)
+			org, js, apps := build(d)
 			return httptransport.Mount(api, httptransport.Options{
-				Service:   org,
-				Jobs:      js,
-				Verifier:  authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
-				Limiter:   ratelimit.NewRedis(d.Redis, "job"),
-				Logger:    d.Logger,
-				WebOrigin: cfg.WebOrigin,
+				Service:      org,
+				Jobs:         js,
+				Applications: apps,
+				Verifier:     authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
+				Limiter:      ratelimit.NewRedis(d.Redis, "job"),
+				Logger:       d.Logger,
+				WebOrigin:    cfg.WebOrigin,
 			})
 		},
 		Events: func(p *pgxpool.Pool) service.EventStore { return postgres.NewEventStore(p) },
@@ -159,7 +170,7 @@ func serve(ctx context.Context) error {
 		},
 		GRPC: &service.GRPCSpec{Port: cfg.GRPCPort, CallerTokens: callers, Allowlist: grpcAllowlist},
 		Setup: func(_ context.Context, d *service.Deps) error {
-			org, js := build(d)
+			org, js, apps := build(d)
 			jobv1.RegisterOrganizationServiceServer(d.GRPC, grpctransport.NewOrganizationServer(org))
 			jobv1.RegisterJobServiceServer(d.GRPC, grpctransport.NewJobServer(js))
 			consumer, err := natsx.NewConsumer(d.JS, eventstransport.PlanConsumer, pgtx.Pool{DB: d.Pool}, d.Events, eventstransport.PlanHandler(js), d.Logger)
@@ -167,6 +178,13 @@ func serve(ctx context.Context) error {
 				return err
 			}
 			d.Group.Go(func(ctx context.Context) error { return consumer.StartWithRetry(ctx, d.Logger) })
+			projection, err := natsx.NewConsumer(d.JS, eventstransport.ApplicantProjectionConsumer, pgtx.Pool{DB: d.Pool}, d.Events,
+				eventstransport.ApplicantProjectionHandler(apps, postgres.NewApplicationStore(d.Pool)), d.Logger)
+			if err != nil {
+				return err
+			}
+			d.Group.Go(func(ctx context.Context) error { return projection.StartWithRetry(ctx, d.Logger) })
+			d.Group.Go(apps.Run)
 			d.Group.Go(js.Run)
 			return nil
 		},

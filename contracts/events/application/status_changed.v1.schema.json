@@ -1,0 +1,18 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:application:status_changed.v1",
+	"title": "findme.application.status_changed.v1",
+	"description": "An organization changed an application's status (API.md §14, FR-337, FR-339). Producer: Job, in the status-change transaction, one event per application. Consumer: Notification (in-app notice and email to the seeker, FR-338). job_title and organization_name let Notification write the message without reading Job (ADR-0020).",
+	"type": "object",
+	"required": ["application_id", "job_id", "user_id", "status", "status_updated_at", "job_title", "organization_name"],
+	"properties": {
+		"application_id": { "type": "string", "format": "uuid" },
+		"job_id": { "type": "string", "format": "uuid" },
+		"user_id": { "type": "string", "format": "uuid" },
+		"status": { "type": "string", "enum": ["reviewed", "shortlisted", "interview", "offered", "rejected"] },
+		"status_updated_at": { "type": "string", "format": "date-time" },
+		"job_title": { "type": "string", "minLength": 1, "maxLength": 255 },
+		"organization_name": { "type": "string", "minLength": 1, "maxLength": 255 }
+	},
+	"additionalProperties": false
+}

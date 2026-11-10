@@ -101,8 +101,8 @@ func draft(title string) jobs.CreateInput {
 }
 
 // TC-JOB-304, FR-601: AI pages through the active public jobs; drafts,
-// closed and campus-only jobs are left out; GetApplications is empty until
-// S8; only AI may call.
+// closed and campus-only jobs are left out; GetApplications lists the
+// seeker's applications (S8); only AI may call.
 func TestTC_JOB_304_ListActiveJobsRPC(t *testing.T) {
 	s := newJobStack(t)
 	c := dialJobs(t, s.jobs)
@@ -182,6 +182,18 @@ func TestTC_JOB_304_ListActiveJobsRPC(t *testing.T) {
 	areq.SetUserId(uuid.NewString())
 	if res, err := c["ai"].GetApplications(ctx, areq); err != nil || len(res.GetApplications()) != 0 {
 		t.Fatalf("applications = %v %v", res, err)
+	}
+	// A seeker's applications (S8) are listed for AI.
+	seeker := uuid.Must(uuid.NewV7())
+	if _, err := s.pool.Exec(ctx, `INSERT INTO applications (job_id, user_id, resume_id, resume_object_key, resume_file_name,
+		resume_content_type, resume_checksum_sha256, resume_url) VALUES ($1, $2, $3, 'k', 'cv.pdf', 'application/pdf', repeat('a', 64), '/x')`,
+		active[0], seeker, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	areq.SetUserId(seeker.String())
+	if res, err := c["ai"].GetApplications(ctx, areq); err != nil || len(res.GetApplications()) != 1 ||
+		res.GetApplications()[0].GetJobId() != active[0].String() || res.GetApplications()[0].GetStatus() != "submitted" {
+		t.Fatalf("seeker applications = %v %v", res, err)
 	}
 	areq.SetUserId("nope")
 	if _, err := c["ai"].GetApplications(ctx, areq); status.Code(err) != codes.InvalidArgument {
