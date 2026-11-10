@@ -485,6 +485,7 @@
 
 ## Batasan yang diketahui
 - **Job (S6):**
+  - migrasi `20261110045354_jobs` diubah di tempat (bobot ADR-0014); DB yang menjalankan versi lama branch ini harus `job migrate down` lalu `up`;
   - seed S6 tanpa skill;
   - nama kategori berbahasa Inggris;
   - lowongan tanpa lokasi boleh terbit;

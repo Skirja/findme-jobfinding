@@ -690,7 +690,7 @@ func TestTC_JOB_301_SearchVectorWeights(t *testing.T) {
 			t.Fatalf("vector %s lacks %s", v, want)
 		}
 	}
-	if !strings.Contains(v, "B") || !regexp.MustCompile(`'flutterskill':\d+B`).MatchString(v) || !regexp.MustCompile(`'unikdeskripsi':\d+C`).MatchString(v) {
+	if !regexp.MustCompile(`'flutterskill':\d+B`).MatchString(v) || !regexp.MustCompile(`'unikdeskripsi':\d+C`).MatchString(v) {
 		t.Fatalf("weights = %s", v)
 	}
 }

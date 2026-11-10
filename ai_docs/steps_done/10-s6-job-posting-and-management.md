@@ -90,7 +90,7 @@ Direview: `main...HEAD` dengan `/code-review xhigh` 2×.
 - Putaran 1: 13 temuan, semua fixed.
 - Putaran 2: 6 temuan, semua fixed.
 
-Setelah review putaran 2 ada satu perubahan web kecil (`936f62d`: judul "Detail lowongan" dan kategori di ringkasan). Diff-nya direview tersendiri di level xhigh tanpa temuan, lalu dites di browser. Fix terakhir (bobot ADR-0014, label "Tutup" di dialog, label "Magang" tunggal) juga direview tersendiri di level xhigh tanpa temuan, lalu e2e `TC-JOB` dan tes browser lulus. Kode final = kode yang direview.
+Setelah review putaran 2 ada satu perubahan web kecil (`936f62d`: judul "Detail lowongan" dan kategori di ringkasan). Diff-nya direview tersendiri di level xhigh tanpa temuan, lalu dites di browser. Fix terakhir (bobot ADR-0014, label "Tutup" di dialog, label "Magang" tunggal) juga direview tersendiri di level xhigh tanpa temuan, lalu e2e `TC-JOB` dan tes browser lulus. Diff `936f62d^..HEAD` lalu direview lagi lewat skill `/code-review xhigh` (4 temuan: 3 fixed — label tipe/level dibandingkan per teks, assert redundan dihapus, e2e memeriksa label "Tutup"; 1 dicatat — migrasi diubah di tempat, hanya DB dev lokal yang pernah menjalankannya dan sudah di-reset). Kode final = kode yang direview.
 
 ## Batasan saat ini
 - **Dari tes browser:**

@@ -15,6 +15,13 @@
 		return job.currency === 'IDR' ? formatIDR(v, locale) : `${job.currency} ${v}`;
 	}
 
+	/** Type and level, once when both read the same (an internship is both). */
+	function typeAndLevel(j: Job): string {
+		const type = employmentLabel(j.employment_type);
+		const level = levelLabel(j.experience_level);
+		return type === level ? type : `${type} · ${level}`;
+	}
+
 	const skills = (list: Job['required_skills']) =>
 		list.map((s) => s.name ?? m.jobs_skill_unknown()).join(', ') || '-';
 </script>
@@ -24,9 +31,7 @@
 		<div>
 			<dt class="text-muted-foreground">{m.jobs_field_employment_type()}</dt>
 			<dd>
-				{job.employment_type === 'internship' && job.experience_level === 'internship'
-					? employmentLabel(job.employment_type)
-					: `${employmentLabel(job.employment_type)} · ${levelLabel(job.experience_level)}`}
+				{typeAndLevel(job)}
 			</dd>
 		</div>
 		<div>
