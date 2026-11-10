@@ -24,6 +24,21 @@ type SkillView struct {
 	IconURL *string
 }
 
+// MaxSkillLookup caps the ids of one SkillsByIDs call (GetSkills).
+const MaxSkillLookup = 100
+
+// SkillsByIDs resolves master skills for another service (Job GetSkills,
+// FR-301); unknown ids are left out.
+func (s *Service) SkillsByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.Skill, error) {
+	var out []domain.Skill
+	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		var err error
+		out, err = tx.SkillsByIDs(ctx, ids)
+		return err
+	})
+	return out, err
+}
+
 // SearchSkills searches the skills master; any authenticated role may.
 func (s *Service) SearchSkills(ctx context.Context, q SkillQuery) ([]SkillView, int64, error) {
 	q.Q = strings.TrimSpace(q.Q)

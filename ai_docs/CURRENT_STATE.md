@@ -1,29 +1,33 @@
 # Current State
 
-**Diperbarui:** 2026-11-10 10:57 WIB
+**Diperbarui:** 2026-11-10 WIB (sesi 10)
 
 ## Sedang dikerjakan
-- **S5** (plans, subscriptions, payments, entitlements): **completed lokal**.
-  - Branch `slice/S5-payments` di atas `5e6486d`; S4 sudah di-merge lewat PR #15.
-  - Sudah direview `/code-review xhigh` 2×:
-    - putaran 1: 13 temuan, semua fixed;
-    - putaran 2: 8 temuan, 5 fixed dan 3 skipped.
-  - Diff fix putaran 2 diperiksa inline: 1 fix tambahan (`lastValidDay`).
-  - Tes browser akhir 9/9.
-  - Branch berisi satu commit (squash); PR #16 (https://github.com/Skirja/findme-jobfinding/pull/16).
+- **S6** (job posting and management): **completed lokal**.
+  - Branch `slice/S6-job-posting` di atas `06ae3cf` (S5 sudah di-merge lewat PR #16).
+  - Sudah direview `/code-review xhigh` 2×: putaran 1 berisi 13 temuan dan putaran 2 berisi 6 temuan; semuanya fixed.
+  - Commit `936f62d` direview tersendiri (xhigh, tanpa temuan).
+  - Fix ADR-0014 (bobot pencarian) dan label dialog/magang direview tersendiri (xhigh, tanpa temuan).
+  - Tes browser: demo 9/9, tes setelah review 10/10, 8/8, dan tes akhir 8/8 pada build final.
+  - PR dibuat di akhir sesi.
 
 ## Terakhir selesai
-- **S5:** FR-501..522 ✅ di TRACEABILITY.
-  - Payment: plan, subscribe, trial, cancel, invoice, kredit, webhook Xendit v3, entitlement gRPC, campus plan, dan scheduler.
-  - Job: RPC `GetMemberOrganization`.
-  - Notification: consumer `notification-payment`.
-  - Web: billing dashboard, halaman hasil, detail invoice, kartu plan di `/pricing`.
+- **S6:** FR-301..310 ✅ di TRACEABILITY.
+  - Job: CRUD lowongan, publish dengan entitlement, close, duplicate, list, kategori, `/jobs/entitlements`.
+  - gRPC `ListActiveJobs`/`GetApplications`.
+  - Consumer `subscription.expired` dan sweep expiry.
+  - `active_jobs` di profil publik.
+  - User: RPC `GetSkills`.
+  - go-kit: `natsx.StartWithRetry`.
+  - Web: `/employer/jobs` (list, editor, dialog publish, ringkasan read-only).
 - **Kode tersentuh:**
-  - `services/payment/**`, `contracts/{openapi/payment,proto/findme/payment,events/payment,events/subscription}/**`;
-  - perubahan minimal: `contracts/proto/findme/job/v1/organization.proto`, `services/job` (reads, grpc), `services/notification` (main, `mail/templates.go`, `transport/events/{payment_completed,subscription_*}.go`), `packages/go-kit/httpx/validate.go`;
-  - `apps/web/src/lib/features/billing/**`, `routes/employer/billing/**`, `routes/(marketing)/pricing`, `AccountMenu`, `notifications/text.ts`;
-  - `tests/e2e/{stack/billing-journey,ui/billing-guards}`;
-  - `compose.yaml`, `.env.example`, `ai_docs/*`.
+  - `services/job/**` (jobs*, `adapter/{payment,user}`, `transport/events`, main, config, store, organization reads);
+  - `services/user` (skills query/port/service/grpc);
+  - `services/notification/cmd`, `packages/go-kit/natsx`;
+  - `contracts/{openapi/job/jobs*,proto/findme/job/v1/jobs.proto,proto/findme/user/v1/profile.proto,events/job}`;
+  - `apps/web/src/lib/features/jobs-manage/**`, `routes/employer/jobs/**`, `AccountMenu`;
+  - `tests/e2e/{stack/jobs-journey,ui/jobs-guards}`;
+  - `compose.yaml`, `ai_docs/*`.
 
 ## Keputusan yang dikunci
 
@@ -377,6 +381,45 @@
   - trial perlu dialog konfirmasi.
 - **go-kit:** `httpx.DeferredValidator` dan extension `x-defer-validation`.
 
+### Job posting (S6) — owner delegated 2026-11-10 (API §6.8.1)
+- **Siapa yang boleh:**
+  - semua anggota organisasi mengelola lowongan;
+  - admin hanya boleh `GET /jobs/{id}`;
+  - lowongan org lain → 404.
+- **Error:**
+  - `403 ENTITLEMENT_REQUIRED` (kode baru, kuota habis);
+  - Payment/User tak terjangkau → `503 SERVICE_UNAVAILABLE` (tidak ada yang berubah);
+  - flag premium tanpa fitur plan → `403 FORBIDDEN`.
+- **Publish:**
+  - kunci baris job selama Reserve;
+  - commit di-retry di background 6× dengan delay berlipat;
+  - `Service.Run` men-drain retry saat shutdown; commit setelah drain dijalankan inline.
+- **Entitlement:** dibaca fresh saat flag premium dinyalakan/di-publish dan untuk `/jobs/entitlements`; tidak ada cache 60 detik.
+- **Skill:**
+  - ID dicek fresh lewat User `GetSkills` (≤100 ID, caller Job);
+  - nama di-cache 10 menit untuk tampilan;
+  - yang tak ter-resolve tampil `name: null`, ID tetap disimpan.
+- **FR-310:** trim lalu judul ≥5 dan deskripsi ≥50; deadline tidak boleh sebelum hari ini (Asia/Jakarta), dicek saat diisi dan saat publish. Kode field `too_short`, `past_date`.
+- **Lifecycle:**
+  - draft/active bisa diedit; closed/expired read-only (409);
+  - soft delete di status apa pun;
+  - slug `<judul>-<slug org>[-n]` tidak berubah setelah dibuat;
+  - sweep per jam: active yang lewat deadline → expired.
+- **Visibility:** org campus hanya `campus_only` untuk dirinya sendiri; company boleh ke kampus mana pun yang hidup. Editor employer hanya publik; UI campus menyusul di S10.
+- **Pencarian (ADR-0014):** `search_vector` A judul, B requirements, C deskripsi; ERD §14.3 sudah dikoreksi.
+- **Data:**
+  - kategori = master data di migrasi (nama Inggris);
+  - skill disimpan sebagai JSONB ID;
+  - `posted.v1` + `audience_organization_id`;
+  - timestamp dipotong ke µs.
+- **Bacaan active:** `ListActiveJobs` dan `active_jobs` publik mengecualikan org yang sudah dihapus dan job yang `rejected`.
+- **Consumer:** durable `job-plan-changes` (FINDME_PAYMENT, `subscription.expired`) → `ApplyPlanChange` membaca ulang entitlement.
+- **Env:** Job sekarang wajib `FINDME_PAYMENT_GRPC_ADDR` dan `FINDME_USER_GRPC_ADDR`; timeout RPC 2 detik.
+- **Web:**
+  - deskripsi berupa plain text (paragraf + bullet `- `), dirender sebagai teks;
+  - `listErrors()` dipakai untuk error array superforms (server menaruh `string[]`, klien menaruh `_errors`);
+  - query entitlements hanya jalan saat dialog terbuka.
+
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -425,7 +468,8 @@
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
 - **Draf hukum:** teks terms dan privacy masih draf; `FINDME_AUTH_TERMS_VERSION` default `2026-11-07`.
-- **Untuk S6:** Job memanggil Reserve, Commit, dan Release dengan `request_key` sendiri; `GetOrganizationEntitlements` di-cache 60 detik; consumer `subscription.expired` (unfeature, cek `reason` + entitlement baru); visibilitas `campus_only` untuk campus plan ditegakkan Job.
+- **Untuk S7:** ADR-0014 sisi query: input pencarian lewat `websearch_to_tsquery`, feed pakai keyset pagination; pakai `JobDescription.svelte`/`text.ts` untuk detail publik; skill names lewat `GetSkills`; listing harus mengecualikan org yang dihapus dan job yang `rejected`.
+- **Untuk S10:** editor campus memakai `JobEditor` dengan `visibility` tetap `campus_only` + audience = org sendiri (backend sudah menegakkan); targeting kampus oleh company butuh UI pemilih kampus.
 - **Untuk S18:** RPC admin Payment (`GetAllSubscriptions`, `GetAllTransactions`, `CreatePlan`/`UpdatePlan`/`DeletePlan`, `GetDailyStats`) belum didefinisikan di proto.
 - **Proses S5:** tes ditulis setelah implementasi (bukan red-first, AGENTS §3); disebutkan di PR.
 - **Untuk S17:**
@@ -433,13 +477,19 @@
   - `ListOrganizationsForAdmin`/`ReviewOrganization` (emit `organization.verification_updated` lewat outbox; Store job belum punya `AddEvent`);
   - dokumen verifikasi.
 - **Untuk S8/S16:** route employer/campus yang memakai `PublicProfileView` dan `GET /users/{id}`; aturan baca yang lebih ketat kalau diperlukan.
-- **Untuk S6/S7:** isi `active_jobs` di `organization.Public`; sitemap organisasi.
+- **Untuk S7:** sitemap organisasi.
 - **Untuk slice producer (S7/S8/S5/S9):** tambah file consumer di `services/notification/internal/transport/events/` yang memanggil `notify.Service.Dispatch`, plus template di `app/mail/templates.go` dan `data.kind` + pesan i18n di `features/notifications/text.ts`.
 - **Belum punya slice:**
   - consumer `findme.user.deleted.v1` di User dan Job (Notification sudah, di S4) (erasure, ERD §15.4: hapus anggota, soft-delete org yang owner-nya dihapus);
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Job (S6):**
+  - migrasi `20261110045354_jobs` diubah di tempat (bobot ADR-0014); DB yang menjalankan versi lama branch ini harus `job migrate down` lalu `up`;
+  - seed S6 tanpa skill;
+  - nama kategori berbahasa Inggris;
+  - lowongan tanpa lokasi boleh terbit;
+  - commit yang masih gagal saat drain → Payment meng-expire reservasi (post kembali).
 - **Payment (S5):**
   - Xendit belum diuji dengan kunci asli;
   - label "Close" dialog shadcn masih bahasa Inggris.
@@ -477,7 +527,7 @@
 
 
 ## Next action
-- Owner review dan merge PR #16. Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR S6. Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/09-s5-plans-subscriptions-payments.md
+- ai_docs/steps_done/10-s6-job-posting-and-management.md

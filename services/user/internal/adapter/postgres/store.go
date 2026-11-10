@@ -375,6 +375,18 @@ func toSkill(s sqlc.Skill) domain.Skill {
 	return domain.Skill{ID: s.ID, Name: s.Name, Category: s.Category, IconKey: s.IconUrl}
 }
 
+func (r *txRepo) SkillsByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.Skill, error) {
+	rows, err := r.q.SkillsByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Skill, len(rows))
+	for i, s := range rows {
+		out[i] = toSkill(s)
+	}
+	return out, nil
+}
+
 func (r *txRepo) Skill(ctx context.Context, id uuid.UUID) (domain.Skill, error) {
 	s, err := r.q.SkillByID(ctx, id)
 	return toSkill(s), notFound(err)

@@ -18,6 +18,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/transport/http/gen"
@@ -26,6 +27,7 @@ import (
 // Options wires the transport.
 type Options struct {
 	Service  *organization.Service
+	Jobs     *jobs.Service
 	Verifier *authjwt.Verifier
 	Limiter  ratelimit.Limiter
 	Logger   *slog.Logger
@@ -33,7 +35,8 @@ type Options struct {
 
 // Server implements gen.StrictServerInterface.
 type Server struct {
-	org *organization.Service
+	org  *organization.Service
+	jobs *jobs.Service
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
@@ -55,7 +58,7 @@ func Mount(api chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
-	strict := gen.NewStrictHandlerWithOptions(&Server{org: o.Service}, nil, gen.StrictHTTPServerOptions{
+	strict := gen.NewStrictHandlerWithOptions(&Server{org: o.Service, jobs: o.Jobs}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
 	})
@@ -109,6 +112,7 @@ const (
 	codeInvalidFile          = "INVALID_FILE"
 	codeUploadNotFound       = "UPLOAD_NOT_FOUND"
 	codeLimitReached         = "LIMIT_REACHED"
+	codeEntitlementRequired  = "ENTITLEMENT_REQUIRED"
 
 	msgValidationFailed      = "validation failed"
 	msgRoleNotAllowed        = "your role cannot use this endpoint"
@@ -121,6 +125,8 @@ const (
 	msgInvalidFile           = "the file type, size or content is not allowed"
 	msgUploadNotFound        = "upload not found or expired"
 	msgLimitReached          = "the gallery is full"
+	msgEntitlementRequired   = "no job post left: subscribe to a plan or buy post credits"
+	msgUnavailable           = "a dependent service is unavailable, try again later"
 	fieldMessageInvalidValue = "invalid value"
 )
 
@@ -155,6 +161,10 @@ func mapErr(err error) error {
 	case errors.Is(err, domain.ErrUploadNotFound):
 		return httpx.NewError(http.StatusUnprocessableEntity, codeUploadNotFound, msgUploadNotFound,
 			httpx.FieldError{Field: "object_key", Code: "not_found", Message: msgUploadNotFound})
+	case errors.Is(err, domain.ErrEntitlementRequired):
+		return httpx.NewError(http.StatusForbidden, codeEntitlementRequired, msgEntitlementRequired)
+	case errors.Is(err, domain.ErrUnavailable):
+		return httpx.NewError(http.StatusServiceUnavailable, httpx.CodeUnavailable, msgUnavailable)
 	case errors.Is(err, domain.ErrLimitReached):
 		return httpx.NewError(http.StatusUnprocessableEntity, codeLimitReached, msgLimitReached)
 	}

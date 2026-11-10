@@ -636,7 +636,8 @@ func TestTC_ORG_221_ServiceReads(t *testing.T) {
 	mustErr(t, err, domain.ErrNotFound)
 }
 
-// TC-ORG-221: the organization migration runs down and up again.
+// TC-ORG-221, TC-JOB-301: the jobs migration and then the organization
+// migration run down, and both run up again.
 func TestTC_ORG_221_MigrationDownUp(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
@@ -644,6 +645,12 @@ func TestTC_ORG_221_MigrationDownUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	var n int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'job' AND table_name IN ('jobs', 'job_categories')`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("job tables after down = %d %v", n, err)
+	}
+	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'job' AND table_name LIKE 'organization%'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("tables after down = %d %v", n, err)
 	}
@@ -671,6 +678,14 @@ func TestS3SeedIdempotent(t *testing.T) {
 	p, err := e.svc.Public(ctx, "findme-demo-tech")
 	if err != nil || !p.Verified {
 		t.Fatalf("seeded public = %+v %v", p, err)
+	}
+	// S6: one job per lifecycle status, the active one on the public profile.
+	var jobs, active int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE status = 'active') FROM job.jobs`).Scan(&jobs, &active); err != nil {
+		t.Fatal(err)
+	}
+	if jobs != 3 || active != 1 || len(p.ActiveJobs) != 1 {
+		t.Fatalf("seeded jobs = %d active = %d public = %v", jobs, active, p.ActiveJobs)
 	}
 }
 

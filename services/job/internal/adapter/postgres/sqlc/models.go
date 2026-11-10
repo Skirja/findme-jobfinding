@@ -10,6 +10,52 @@ import (
 	"github.com/google/uuid"
 )
 
+type Job struct {
+	ID                     uuid.UUID
+	OrganizationID         uuid.UUID
+	CategoryID             *uuid.UUID
+	Title                  string
+	Slug                   string
+	Description            string
+	Requirements           *string
+	EmploymentType         string
+	ExperienceLevel        string
+	LocationCity           *string
+	LocationProvince       *string
+	IsRemote               bool
+	SalaryMin              *int64
+	SalaryMax              *int64
+	Currency               string
+	DurationMonths         *int32
+	StartDate              *time.Time
+	ApplicationDeadline    *time.Time
+	ExperienceYearsMin     int32
+	RequiredSkills         []byte
+	NiceToHaveSkills       []byte
+	IsFeatured             bool
+	IsSponsored            bool
+	Status                 string
+	ModerationStatus       string
+	Visibility             string
+	AudienceOrganizationID *uuid.UUID
+	ViewCount              int32
+	ApplicationCount       int32
+	SearchVector           interface{}
+	PostedAt               *time.Time
+	ClosedAt               *time.Time
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+	DeletedAt              *time.Time
+}
+
+type JobCategory struct {
+	ID        uuid.UUID
+	Name      string
+	Slug      string
+	ParentID  *uuid.UUID
+	CreatedAt time.Time
+}
+
 type Organization struct {
 	ID                 uuid.UUID
 	OwnerUserID        uuid.UUID

@@ -1,0 +1,16 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:job:posted.v1",
+	"title": "findme.job.posted.v1",
+	"description": "A job was published (API.md §14, FR-304). Producer: Job, in the publish transaction. Consumers: AI (recommendation refresh, S13), the Job alert matcher (S9).",
+	"type": "object",
+	"required": ["job_id", "organization_id", "visibility", "audience_organization_id", "posted_at"],
+	"properties": {
+		"job_id": { "type": "string", "format": "uuid" },
+		"organization_id": { "type": "string", "format": "uuid" },
+		"visibility": { "type": "string", "enum": ["public", "campus_only"] },
+		"audience_organization_id": { "type": ["string", "null"], "format": "uuid" },
+		"posted_at": { "type": "string", "format": "date-time" }
+	},
+	"additionalProperties": false
+}

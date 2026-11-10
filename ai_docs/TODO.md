@@ -352,12 +352,14 @@ Tasks
 - **Events:** `findme.job.posted.v1`
 
 Tasks
-- [ ] Contract: create (draft), update (PATCH), soft delete, publish, close, duplicate, list my jobs (status filter and sort), and categories.
-- [ ] Proto (implemented here): `ListActiveJobs` (for S13) and `GetApplications` (for S13/S12; may return empty until S8). Proto for admin moderation is implemented in S17.
-- [ ] Publish flow: Reserve → persist active + `posted_at` + outbox → Commit, with Release on failure ([TDD §6.2](TDD.md#62-publish-a-job-entitlement)). Featured and sponsored flags only with an entitled plan (FR-307, FR-308).
-- [ ] Validation rules (FR-310) in both the contract and the domain.
-- [ ] Tests: the state machine (`draft→active→closed`, invalid transitions return `409`); entitlement failure leaves the job as a draft; a duplicate is created as a draft without counts; only organization members can manage the organization's jobs.
-- [ ] Web: the job editor (rich text description, skills, salary range, location/remote, type/level, deadline, visibility), the my-jobs table (filters, actions) and the publish confirmation showing remaining quota.
+- [x] Contract: create (draft), update (PATCH), soft delete, publish, close, duplicate, list my jobs (status filter and sort), and categories.
+- [x] Proto (implemented here): `ListActiveJobs` (for S13) and `GetApplications` (for S13/S12; may return empty until S8). Proto for admin moderation is implemented in S17.
+- [x] Publish flow: Reserve → persist active + `posted_at` + outbox → Commit, with Release on failure ([TDD §6.2](TDD.md#62-publish-a-job-entitlement)). Featured and sponsored flags only with an entitled plan (FR-307, FR-308).
+- [x] Validation rules (FR-310) in both the contract and the domain.
+- [x] Tests: the state machine (`draft→active→closed`, invalid transitions return `409`); entitlement failure leaves the job as a draft; a duplicate is created as a draft without counts; only organization members can manage the organization's jobs.
+- [x] Web: the job editor (rich text description, skills, salary range, location/remote, type/level, deadline, visibility), the my-jobs table (filters, actions) and the publish confirmation showing remaining quota.
+
+Delivered note (2026-11-10): owner delegated the open decisions to the agent; recorded in API §6.8.1, §13.2, §14, §15, TDD §4.2 and ERD §6.4. Additions outside *Owns*, kept minimal: User `GetSkills` RPC (proto, query, gRPC handler; skills are user_profile data), `GET /jobs/entitlements` (publish confirmation), the Job consumer of `findme.subscription.expired.v1` (FR-514, announced in S5), `active_jobs` on the public organization profile (S3 left it for S6), the category tree shipped in the migration (master data), the hourly expiry of jobs past their deadline, nav links (account menu, employer dashboard) and the `jobs`/`posted` adapters (`adapter/payment`, `adapter/user`, `transport/events`). The description is plain text with paragraphs and `- ` bullets instead of a rich-text editor (no new dependency); the employer editor posts public jobs, campus targeting UI comes with S10. The demo seed has no skills (skill ids differ per environment). The decisions were checked against ADR-0006/0007/0008/0011/0014/0015 (API §6.8.1); ERD §14.3 had the job search weights B=description, against ADR-0014, and was corrected (A title, B requirements as skills/keywords, C description).
 
 ---
 

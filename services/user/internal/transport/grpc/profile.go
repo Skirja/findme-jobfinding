@@ -25,6 +25,7 @@ var Allowlist = grpcx.Allowlist{
 	userv1.ProfileService_GetUserProfile_FullMethodName:       {"job", "ai"},
 	userv1.ProfileService_GetApplicationResume_FullMethodName: {"job"},
 	userv1.ProfileService_GetResumeForAnalysis_FullMethodName: {"ai"},
+	userv1.ProfileService_GetSkills_FullMethodName:            {"job"},
 }
 
 // Server implements userv1.ProfileServiceServer.
@@ -195,4 +196,36 @@ func (s *Server) GetResumeForAnalysis(ctx context.Context, req *userv1.GetResume
 	out := &userv1.GetResumeForAnalysisResponse{}
 	out.SetResume(f)
 	return out, nil
+}
+
+// GetSkills resolves at most 100 master skills by id (FR-301; caller: Job);
+// unknown ids are omitted.
+func (s *Server) GetSkills(ctx context.Context, req *userv1.GetSkillsRequest) (*userv1.GetSkillsResponse, error) {
+	raw := req.GetSkillIds()
+	if len(raw) > profile.MaxSkillLookup {
+		return nil, grpcx.ToStatus(grpcx.ErrInvalidArgument)
+	}
+	ids := make([]uuid.UUID, len(raw))
+	for i, r := range raw {
+		id, err := parseID(r)
+		if err != nil {
+			return nil, err
+		}
+		ids[i] = id
+	}
+	list, err := s.svc.SkillsByIDs(ctx, ids)
+	if err != nil {
+		return nil, grpcx.ToStatus(err)
+	}
+	out := make([]*userv1.Skill, len(list))
+	for i, sk := range list {
+		m := &userv1.Skill{}
+		m.SetSkillId(sk.ID.String())
+		m.SetName(sk.Name)
+		m.SetCategory(sk.Category)
+		out[i] = m
+	}
+	res := &userv1.GetSkillsResponse{}
+	res.SetSkills(out)
+	return res, nil
 }

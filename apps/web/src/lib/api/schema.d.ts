@@ -1050,6 +1050,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a draft job
+         * @description FR-301, FR-310. Creates a `draft` of the caller's organization. A seeker or admin is `403 ROLE_NOT_ALLOWED`; a caller without an organization is `404 ORGANIZATION_NOT_FOUND`.
+         */
+        post: operations["createJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/my": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my organization's jobs
+         * @description FR-306. Page-based (API.md §1.6); deleted jobs are not listed.
+         */
+        get: operations["listMyJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Posts and premium features available to my organization
+         * @description FR-304, FR-307, FR-308, FR-522. Shown in the publish confirmation and used by the editor to offer the featured and sponsored flags.
+         */
+        get: operations["getPublishEntitlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a job for management
+         * @description API.md §6.5. Members of the owning organization, or an admin.
+         */
+        get: operations["getJob"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a job
+         * @description FR-303. Soft delete in any status; the job is then gone for every reader.
+         */
+        delete: operations["deleteJob"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a job
+         * @description FR-302, FR-310. Partial update of a draft or active job.
+         */
+        patch: operations["updateJob"];
+        trace?: never;
+    };
+    "/jobs/{job_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a draft
+         * @description FR-304, FR-522, TDD §6.2. `draft` → `active` and sets `posted_at`. Reserves a post (subscription quota first, then credits), stores the publish with `findme.job.posted.v1`, then commits the reservation; a failed store releases it. The job is validated again (FR-310: a deadline in the past is `422`). No post left is `403 ENTITLEMENT_REQUIRED`; a featured or sponsored flag the plan no longer allows is `403 FORBIDDEN`; a job that is not a draft is `409 INVALID_STATE`. On any failure the job stays a draft.
+         */
+        post: operations["publishJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close an active job
+         * @description FR-305. `active` → `closed` and sets `closed_at`; any other status is `409 INVALID_STATE`.
+         */
+        post: operations["closeJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Duplicate a job into a new draft
+         * @description FR-309. Copies the content into a new `draft` with a new slug. Applications, counters, moderation state, `posted_at`, `closed_at` and the featured and sponsored flags are not copied; a deadline already in the past is cleared.
+         */
+        post: operations["duplicateJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Category tree
+         * @description Top-level categories with their subcategories, by name (FR-301, FR-317).
+         */
+        get: operations["listCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/payment/plans": {
         parameters: {
             query?: never;
@@ -1968,6 +2144,264 @@ export interface components {
             verified: boolean;
             active_jobs: components["schemas"]["PublicJobSummary"][];
         };
+        /** @enum {string} */
+        JobEmploymentType: "internship" | "full_time" | "part_time" | "contract" | "freelance";
+        /** @enum {string} */
+        JobExperienceLevel: "internship" | "entry_level";
+        /** @description ISO 4217 code of the salary. */
+        JobCurrency: string;
+        /**
+         * @description `public` jobs have no audience. `campus_only` jobs name the campus in `audience_organization_id` (FR-802). A campus organization posts only `campus_only` jobs for its own campus.
+         * @enum {string}
+         */
+        JobVisibility: "public" | "campus_only";
+        /** @description Skill IDs of the master list (User `GET /users/skills`). Unknown IDs are `422 invalid_value`; a skill cannot be both required and nice to have. */
+        JobSkillIds: string[];
+        /** @description FR-301. Jobs are created as `draft`. FR-310: the title has at least 5 and the description at least 50 characters (surrounding spaces are not counted) and the application deadline is not before today (Asia/Jakarta). `salary_min` must not exceed `salary_max`. `is_featured` and `is_sponsored` need a plan with that feature (`403 FORBIDDEN`). */
+        JobCreate: {
+            title: string;
+            description: string;
+            requirements?: string | null;
+            employment_type: components["schemas"]["JobEmploymentType"];
+            experience_level: components["schemas"]["JobExperienceLevel"];
+            location_city?: string | null;
+            location_province?: string | null;
+            /** @default false */
+            is_remote: boolean;
+            /** Format: int64 */
+            salary_min?: number | null;
+            /** Format: int64 */
+            salary_max?: number | null;
+            /** @default IDR */
+            currency: components["schemas"]["JobCurrency"];
+            /** Format: int32 */
+            duration_months?: number | null;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            application_deadline?: string | null;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            experience_years_min: number;
+            /** @default public */
+            visibility: components["schemas"]["JobVisibility"];
+            /** Format: uuid */
+            audience_organization_id?: string | null;
+            /** Format: uuid */
+            category_id?: string | null;
+            required_skills?: components["schemas"]["JobSkillIds"];
+            nice_to_have_skills?: components["schemas"]["JobSkillIds"];
+            /** @default false */
+            is_featured: boolean;
+            /** @default false */
+            is_sponsored: boolean;
+        };
+        JobCategoryRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+        };
+        JobSkillRef: {
+            /** Format: uuid */
+            id: string;
+            /** @description Display name; null when it could not be resolved right now. */
+            name: string | null;
+        };
+        /**
+         * @description Lifecycle (FR-304, FR-305): `draft` → `active` (publish) → `closed` (close). An active job whose application deadline has passed becomes `expired`. Any other transition is `409 INVALID_STATE`.
+         * @enum {string}
+         */
+        JobStatus: "draft" | "active" | "closed" | "expired";
+        /**
+         * @description Admin moderation state, separate from the lifecycle (S17).
+         * @enum {string}
+         */
+        ModerationStatus: "pending" | "approved" | "flagged" | "rejected";
+        /** @description A job as its organization manages it (API.md §6.5). */
+        Job: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organization_id: string;
+            slug: string;
+            title: string;
+            description: string;
+            requirements: string | null;
+            employment_type: components["schemas"]["JobEmploymentType"];
+            experience_level: components["schemas"]["JobExperienceLevel"];
+            location_city: string | null;
+            location_province: string | null;
+            is_remote: boolean;
+            /** Format: int64 */
+            salary_min: number | null;
+            /** Format: int64 */
+            salary_max: number | null;
+            currency: string;
+            /** Format: int32 */
+            duration_months: number | null;
+            /** Format: date */
+            start_date: string | null;
+            /** Format: date */
+            application_deadline: string | null;
+            /** Format: int32 */
+            experience_years_min: number;
+            visibility: components["schemas"]["JobVisibility"];
+            /** Format: uuid */
+            audience_organization_id: string | null;
+            category: components["schemas"]["JobCategoryRef"] | null;
+            required_skills: components["schemas"]["JobSkillRef"][];
+            nice_to_have_skills: components["schemas"]["JobSkillRef"][];
+            is_featured: boolean;
+            is_sponsored: boolean;
+            status: components["schemas"]["JobStatus"];
+            moderation_status: components["schemas"]["ModerationStatus"];
+            /** Format: int32 */
+            view_count: number;
+            /** Format: int32 */
+            application_count: number;
+            /** Format: date-time */
+            posted_at: string | null;
+            /** Format: date-time */
+            closed_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        JobEnvelope: {
+            /** @constant */
+            success: true;
+            message?: string;
+            data: components["schemas"]["Job"];
+        };
+        /** @description A row of the my-jobs table (FR-306). */
+        MyJob: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            status: components["schemas"]["JobStatus"];
+            moderation_status: components["schemas"]["ModerationStatus"];
+            visibility: components["schemas"]["JobVisibility"];
+            employment_type: components["schemas"]["JobEmploymentType"];
+            experience_level: components["schemas"]["JobExperienceLevel"];
+            location_city: string | null;
+            is_remote: boolean;
+            is_featured: boolean;
+            is_sponsored: boolean;
+            /** Format: date */
+            application_deadline: string | null;
+            /** Format: int32 */
+            view_count: number;
+            /** Format: int32 */
+            application_count: number;
+            /** Format: date-time */
+            posted_at: string | null;
+            /** Format: date-time */
+            closed_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description Jobs of the organization per status, independent of the filter. */
+        JobStatusCounts: {
+            /** Format: int64 */
+            draft: number;
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            closed: number;
+            /** Format: int64 */
+            expired: number;
+        };
+        MyJobsMeta: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            per_page: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            total_pages: number;
+            status_counts: components["schemas"]["JobStatusCounts"];
+        };
+        MyJobListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["MyJob"][];
+            meta: components["schemas"]["MyJobsMeta"];
+        };
+        /** @description What the caller's organization can publish now (Payment `GetOrganizationEntitlements`, cached 60 s): the remaining posts shown in the publish confirmation and the premium flags the editor offers. */
+        PublishEntitlements: {
+            /** @description Null without an active subscription or trial. */
+            plan_name: string | null;
+            trial: boolean;
+            /** Format: date-time */
+            valid_until: string | null;
+            /** @description The campus partnership plan; the post count is not enforced. */
+            unlimited_posts: boolean;
+            /** Format: int32 */
+            subscription_posts_remaining: number;
+            /** Format: int32 */
+            post_credits_remaining: number;
+            featured: boolean;
+            sponsored: boolean;
+        };
+        PublishEntitlementsEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["PublishEntitlements"];
+        };
+        /** @description FR-302. Partial update of a `draft` or `active` job (a closed or expired job is `409 INVALID_STATE`). Absent fields are unchanged; `null` clears a nullable field. The same rules as create apply to the result. The slug never changes. */
+        JobUpdate: {
+            title?: string;
+            description?: string;
+            requirements?: string | null;
+            employment_type?: components["schemas"]["JobEmploymentType"];
+            experience_level?: components["schemas"]["JobExperienceLevel"];
+            location_city?: string | null;
+            location_province?: string | null;
+            is_remote?: boolean;
+            /** Format: int64 */
+            salary_min?: number | null;
+            /** Format: int64 */
+            salary_max?: number | null;
+            currency?: components["schemas"]["JobCurrency"];
+            /** Format: int32 */
+            duration_months?: number | null;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            application_deadline?: string | null;
+            /** Format: int32 */
+            experience_years_min?: number;
+            visibility?: components["schemas"]["JobVisibility"];
+            /** Format: uuid */
+            audience_organization_id?: string | null;
+            /** Format: uuid */
+            category_id?: string | null;
+            required_skills?: components["schemas"]["JobSkillIds"];
+            nice_to_have_skills?: components["schemas"]["JobSkillIds"];
+            is_featured?: boolean;
+            is_sponsored?: boolean;
+        };
+        /** @description A top-level category and its subcategories (FR-317). */
+        JobCategory: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            children: components["schemas"]["JobCategoryRef"][];
+        };
+        CategoryListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["JobCategory"][];
+        };
         /** @description A subscription plan offered on the pricing page (FR-501, ERD §8.1). */
         Plan: {
             /** Format: uuid */
@@ -2446,6 +2880,24 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description `SERVICE_UNAVAILABLE`: Payment could not be reached; nothing changed. */
+        PaymentUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description `NOT_FOUND`: no such job in the caller's organization (another organization's job is not revealed), or `ORGANIZATION_NOT_FOUND`. */
+        JobNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
         /** @description The payment provider failed or did not answer (`PAYMENT_GATEWAY_ERROR`). */
         BadGateway: {
             headers: {
@@ -2468,6 +2920,11 @@ export interface components {
         MemberId: string;
         InvitationId: string;
         Slug: string;
+        /** @description Only jobs in this lifecycle status. */
+        JobStatusFilter: components["schemas"]["JobStatus"];
+        /** @description `posted_at:desc` (default; drafts, which have no `posted_at`, come last, newest first) or `application_count:desc`. */
+        MyJobsSort: "posted_at:desc" | "application_count:desc";
+        JobId: string;
         /** @description Client-generated key that makes a mutation safe to retry (API.md §1.5, error `IDEMPOTENCY_KEY_REUSED`). */
         IdempotencyKey: string;
         InvoiceId: string;
@@ -4414,6 +4871,273 @@ export interface operations {
             };
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    createJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["PaymentUnavailable"];
+        };
+    };
+    listMyJobs: {
+        parameters: {
+            query?: {
+                /** @description Only jobs in this lifecycle status. */
+                status?: components["parameters"]["JobStatusFilter"];
+                /** @description `posted_at:desc` (default; drafts, which have no `posted_at`, come last, newest first) or `application_count:desc`. */
+                sort?: components["parameters"]["MyJobsSort"];
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of jobs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyJobListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+        };
+    };
+    getPublishEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entitlements. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishEntitlementsEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OrganizationNotFound"];
+            503: components["responses"]["PaymentUnavailable"];
+        };
+    };
+    getJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["JobNotFound"];
+        };
+    };
+    deleteJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Deleted"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["JobNotFound"];
+        };
+    };
+    updateJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["JobNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            503: components["responses"]["PaymentUnavailable"];
+        };
+    };
+    publishJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["JobNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["PaymentUnavailable"];
+        };
+    };
+    closeJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["JobNotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    duplicateJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new draft. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["JobNotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tree. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryListEnvelope"];
+                };
+            };
         };
     };
     listPlans: {

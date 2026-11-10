@@ -9,13 +9,15 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 )
 
-// JobSummary is an active job shown on the public profile; jobs arrive
-// with S6, so the list is empty until then.
+// JobSummary is an active public job shown on the public profile.
 type JobSummary struct {
 	ID    uuid.UUID
 	Slug  string
 	Title string
 }
+
+// MaxPublicJobs caps the active jobs listed on a public profile.
+const MaxPublicJobs = 20
 
 // PublicView is the public organization profile (FR-225, FR-228).
 type PublicView struct {
@@ -28,10 +30,16 @@ type PublicView struct {
 
 // Public returns the public profile by slug; anyone may read it.
 func (s *Service) Public(ctx context.Context, slug string) (PublicView, error) {
-	var o domain.Organization
+	var (
+		o    domain.Organization
+		jobs []JobSummary
+	)
 	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
 		var err error
-		o, err = tx.OrganizationBySlug(ctx, slug)
+		if o, err = tx.OrganizationBySlug(ctx, slug); err != nil {
+			return err
+		}
+		jobs, err = tx.PublicActiveJobs(ctx, o.ID, MaxPublicJobs)
 		return err
 	})
 	if err != nil {
@@ -41,7 +49,7 @@ func (s *Service) Public(ctx context.Context, slug string) (PublicView, error) {
 	if err != nil {
 		return PublicView{}, err
 	}
-	return PublicView{Org: o, LogoURL: logo, Photos: photos, Verified: o.Verified(), ActiveJobs: []JobSummary{}}, nil
+	return PublicView{Org: o, LogoURL: logo, Photos: photos, Verified: o.Verified(), ActiveJobs: jobs}, nil
 }
 
 // MaxSummaries caps one GetOrganizationSummaries batch.

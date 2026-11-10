@@ -53,18 +53,21 @@ type httpEnv struct {
 
 // newHTTPEnv mounts the transport over svc with a local verifier and an
 // in-memory limiter.
-func newHTTPEnv(t *testing.T, svc *organization.Service) *httpEnv {
+func newHTTPEnv(t *testing.T, svc *organization.Service, opts ...func(*httptransport.Options)) *httpEnv {
 	t.Helper()
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	key := testkit.RSAKey(t)
-	opts := httptransport.Options{
+	opts0 := httptransport.Options{
 		Service:  svc,
 		Verifier: authjwt.NewVerifier(keySource{key}),
 		Limiter:  &memLimiter{n: map[string]int{}},
 		Logger:   logger,
 	}
+	for _, f := range opts {
+		f(&opts0)
+	}
 	h, err := service.NewHTTPHandler(logger, gen.GetSpec, nil, func(api chi.Router) {
-		if err := httptransport.Mount(api, opts); err != nil {
+		if err := httptransport.Mount(api, opts0); err != nil {
 			t.Fatal(err)
 		}
 	})

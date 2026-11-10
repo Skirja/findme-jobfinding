@@ -1,0 +1,288 @@
+# Job posting and management (API.md §6.5–6.8, §6.12 categories,
+# FR-301..FR-310). Every member of the owning organization manages its jobs
+# (company owner, hr, recruiter; campus owner, campus_admin, staff); an
+# admin may read one. A job of another organization is `404 NOT_FOUND`.
+# Publishing consumes a post entitlement through Payment (TDD §6.2).
+paths:
+  jobs:
+    post:
+      operationId: createJob
+      x-rate-limit:
+        per: user
+        limit: 30
+        window: 60
+      tags: [jobs]
+      summary: Create a draft job
+      description: >-
+        FR-301, FR-310. Creates a `draft` of the caller's organization. A seeker or
+        admin is `403 ROLE_NOT_ALLOWED`; a caller without an organization is
+        `404 ORGANIZATION_NOT_FOUND`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './jobs-schemas.yaml#/components/schemas/JobCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: './jobs-schemas.yaml#/components/schemas/JobEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './jobs-schemas.yaml#/components/responses/PaymentUnavailable'
+
+  myJobs:
+    get:
+      operationId: listMyJobs
+      tags: [jobs]
+      summary: List my organization's jobs
+      description: FR-306. Page-based (API.md §1.6); deleted jobs are not listed.
+      parameters:
+        - $ref: './jobs-schemas.yaml#/components/parameters/JobStatusFilter'
+        - $ref: './jobs-schemas.yaml#/components/parameters/MyJobsSort'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of jobs.
+          content:
+            application/json:
+              schema:
+                $ref: './jobs-schemas.yaml#/components/schemas/MyJobListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+
+  publishEntitlements:
+    get:
+      operationId: getPublishEntitlements
+      tags: [jobs]
+      summary: Posts and premium features available to my organization
+      description: >-
+        FR-304, FR-307, FR-308, FR-522. Shown in the publish confirmation and
+        used by the editor to offer the featured and sponsored flags.
+      responses:
+        '200':
+          description: The entitlements.
+          content:
+            application/json:
+              schema:
+                $ref: './jobs-schemas.yaml#/components/schemas/PublishEntitlementsEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '503':
+          $ref: './jobs-schemas.yaml#/components/responses/PaymentUnavailable'
+
+  job:
+    parameters:
+      - $ref: './jobs-schemas.yaml#/components/parameters/JobId'
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get a job for management
+      description: API.md §6.5. Members of the owning organization, or an admin.
+      responses:
+        '200':
+          description: The job.
+          content:
+            application/json:
+              schema:
+                $ref: './jobs-schemas.yaml#/components/schemas/JobEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+    patch:
+      operationId: updateJob
+      tags: [jobs]
+      summary: Update a job
+      description: FR-302, FR-310. Partial update of a draft or active job.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './jobs-schemas.yaml#/components/schemas/JobUpdate'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: './jobs-schemas.yaml#/components/schemas/JobEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: './jobs-schemas.yaml#/components/responses/PaymentUnavailable'
+    delete:
+      operationId: deleteJob
+      tags: [jobs]
+      summary: Delete a job
+      description: FR-303. Soft delete in any status; the job is then gone for every reader.
+      responses:
+        '200':
+          $ref: './organizations-schemas.yaml#/components/responses/Deleted'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+
+  publishJob:
+    parameters:
+      - $ref: './jobs-schemas.yaml#/components/parameters/JobId'
+    post:
+      operationId: publishJob
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+      tags: [jobs]
+      summary: Publish a draft
+      description: >-
+        FR-304, FR-522, TDD §6.2. `draft` → `active` and sets `posted_at`.
+        Reserves a post (subscription quota first, then credits), stores the
+        publish with `findme.job.posted.v1`, then commits the reservation; a
+        failed store releases it. The job is validated again (FR-310: a deadline
+        in the past is `422`). No post left is `403 ENTITLEMENT_REQUIRED`; a
+        featured or sponsored flag the plan no longer allows is `403 FORBIDDEN`;
+        a job that is not a draft is `409 INVALID_STATE`. On any failure the job
+        stays a draft.
+      responses:
+        '200':
+          description: Published.
+          content:
+            application/json:
+              schema:
+                $ref: './jobs-schemas.yaml#/components/schemas/JobEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './jobs-schemas.yaml#/components/responses/PaymentUnavailable'
+
+  closeJob:
+    parameters:
+      - $ref: './jobs-schemas.yaml#/components/parameters/JobId'
+    post:
+      operationId: closeJob
+      tags: [jobs]
+      summary: Close an active job
+      description: FR-305. `active` → `closed` and sets `closed_at`; any other status is `409 INVALID_STATE`.
+      responses:
+        '200':
+          description: Closed.
+          content:
+            application/json:
+              schema:
+                $ref: './jobs-schemas.yaml#/components/schemas/JobEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+
+  duplicateJob:
+    parameters:
+      - $ref: './jobs-schemas.yaml#/components/parameters/JobId'
+    post:
+      operationId: duplicateJob
+      x-rate-limit:
+        per: user
+        limit: 30
+        window: 60
+      tags: [jobs]
+      summary: Duplicate a job into a new draft
+      description: >-
+        FR-309. Copies the content into a new `draft` with a new slug.
+        Applications, counters, moderation state, `posted_at`, `closed_at` and
+        the featured and sponsored flags are not copied; a deadline already in
+        the past is cleared.
+      responses:
+        '201':
+          description: The new draft.
+          content:
+            application/json:
+              schema:
+                $ref: './jobs-schemas.yaml#/components/schemas/JobEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  categories:
+    get:
+      operationId: listCategories
+      security: []
+      tags: [jobs]
+      summary: Category tree
+      description: Top-level categories with their subcategories, by name (FR-301, FR-317).
+      responses:
+        '200':
+          description: The tree.
+          content:
+            application/json:
+              schema:
+                $ref: './jobs-schemas.yaml#/components/schemas/CategoryListEnvelope'

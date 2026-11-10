@@ -257,6 +257,37 @@ func (q *Queries) SkillSet(ctx context.Context, profileID uuid.UUID) ([]SkillSet
 	return items, nil
 }
 
+const skillsByIDs = `-- name: SkillsByIDs :many
+SELECT id, name, category, icon_url, created_at FROM skills WHERE id = ANY($1::uuid[]) ORDER BY name
+`
+
+// Master skills by id for Job (GetSkills, S6); unknown ids are absent.
+func (q *Queries) SkillsByIDs(ctx context.Context, ids []uuid.UUID) ([]Skill, error) {
+	rows, err := q.db.Query(ctx, skillsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Skill
+	for rows.Next() {
+		var i Skill
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Category,
+			&i.IconUrl,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const skillsByLowerNames = `-- name: SkillsByLowerNames :many
 SELECT id, name, category, icon_url, created_at FROM skills WHERE lower(name) = ANY($1::text[])
 `

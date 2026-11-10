@@ -59,6 +59,9 @@ type Tx interface {
 	// SearchSkills returns one page of the master list and the total.
 	SearchSkills(ctx context.Context, q SkillQuery) ([]domain.Skill, int64, error)
 	Skill(ctx context.Context, id uuid.UUID) (domain.Skill, error)
+	// SkillsByIDs returns the master skills among ids; unknown ids are
+	// absent.
+	SkillsByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.Skill, error)
 	// SkillsByNames matches master skills case-insensitively.
 	SkillsByNames(ctx context.Context, names []string) ([]domain.Skill, error)
 	ListUserSkills(ctx context.Context, profileID uuid.UUID) ([]domain.UserSkill, error)
