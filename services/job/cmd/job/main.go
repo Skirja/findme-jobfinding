@@ -34,6 +34,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/postgres"
 	s3adapter "github.com/Skirja/findme-jobfinding/services/job/internal/adapter/s3"
 	useradapter "github.com/Skirja/findme-jobfinding/services/job/internal/adapter/user"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/valkey"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/config"
@@ -117,8 +118,12 @@ func serve(ctx context.Context) error {
 				Store: postgres.NewStore(d.Pool), Objects: objects, Tickets: uploadticket.Redis[organization.Ticket]{Client: d.Redis, Prefix: "job:upload:", NotFound: domain.ErrUploadNotFound},
 				Mailer: mailer, Logger: d.Logger,
 			})
+			jobStore := postgres.NewJobStore(d.Pool)
 			jobsSvc = jobs.New(jobs.DefaultConfig(), jobs.Deps{
-				Store:        postgres.NewJobStore(d.Pool),
+				Store:        jobStore,
+				Search:       jobStore,
+				Views:        valkey.SearchViews{Client: d.Redis},
+				Logos:        s3adapter.SearchLogos{Objects: objects},
 				Entitlements: paymentadapter.Entitlements{Client: paymentv1.NewEntitlementServiceClient(paymentConn)},
 				Skills:       useradapter.Skills{Client: userv1.NewProfileServiceClient(userConn)},
 				Logger:       d.Logger,
@@ -137,11 +142,12 @@ func serve(ctx context.Context) error {
 			marks := authjwt.RedisRevocations{Client: d.Redis}
 			org, js := build(d)
 			return httptransport.Mount(api, httptransport.Options{
-				Service:  org,
-				Jobs:     js,
-				Verifier: authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
-				Limiter:  ratelimit.NewRedis(d.Redis, "job"),
-				Logger:   d.Logger,
+				Service:   org,
+				Jobs:      js,
+				Verifier:  authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
+				Limiter:   ratelimit.NewRedis(d.Redis, "job"),
+				Logger:    d.Logger,
+				WebOrigin: cfg.WebOrigin,
 			})
 		},
 		Events: func(p *pgxpool.Pool) service.EventStore { return postgres.NewEventStore(p) },

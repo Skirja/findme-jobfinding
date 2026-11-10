@@ -1216,21 +1216,21 @@ Moderation: `GET /admin/company-reviews` and `POST /admin/company-reviews/{revie
 
 `GET /jobs` (Optional)
 
-Anonymous callers see only `visibility=public`. An authenticated seeker also sees `campus_only` jobs when they have a `verified` student affiliation with the campus in `audience_organization_id` (checked through User `CheckCampusAudienceAccess`). Ineligible jobs are omitted from results.
+Anonymous callers see only `visibility=public`. An authenticated seeker also sees `campus_only` jobs when they have a `verified` student affiliation with the campus in `audience_organization_id` (checked through User `CheckCampusAudienceAccess`). Ineligible jobs are omitted from results. S7 delivers the public part; `campus_only` jobs join in S10, where `CheckCampusAudienceAccess` is implemented (see 6.4.1).
 
 | Param | Type | Description |
 |---|---|---|
-| `q` | string | Keyword search (title, description) |
-| `employment_type` | string | `internship`, `full_time`, `part_time`, `contract`, `freelance` |
-| `experience_level` | string | `internship`, `entry_level` |
-| `location_city` | string | City |
-| `location_province` | string | Province |
-| `is_remote` | boolean | Remote only |
-| `salary_min` | int | Minimum salary |
-| `salary_max` | int | Maximum salary |
-| `category_id` | uuid | Category |
+| `q` | string | Keyword search (title, requirements, description; typo tolerant on title and organization name), max 200 |
+| `employment_type` | string, repeatable | `internship`, `full_time`, `part_time`, `contract`, `freelance` (multi-select: any matches) |
+| `experience_level` | string, repeatable | `internship`, `entry_level` (multi-select) |
+| `location_city` | string | City, case-insensitive exact |
+| `location_province` | string | Province, case-insensitive exact |
+| `is_remote` | boolean | `true` remote only, `false` on-site only |
+| `salary_min` | int | The salary range reaches at least this (`salary_max`, else `salary_min`); jobs without salary are excluded |
+| `salary_max` | int | The salary range starts at most at this (`salary_min`, else `salary_max`); `salary_min > salary_max` is `422` |
+| `category_id` | uuid | Category, or a top-level category with its subcategories |
 | `organization_id` | uuid | Organization |
-| `experience_years_min` | int | Minimum experience |
+| `experience_years_min` | int | The seeker's years of experience: jobs asking for at most this many years |
 | `sort` | string | `posted_at:desc`, `salary:desc`, `relevance` |
 | `page` | int | Page number |
 | `per_page` | int | Items per page (max 100) |
@@ -1326,6 +1326,21 @@ Response `200` (fields defined by the OpenAPI `JobDetail` schema):
 ```
 
 SEO: the job detail page renders a `JobPosting` JSON-LD block client-side from this response and sets the canonical URL `/jobs/{slug}`. See 6.14 for sitemap and robots.
+
+S7 additions to the example (OpenAPI `JobDetail` is authoritative): `is_sponsored`, `closed_at`, `updated_at` and `similar_jobs` (up to 4 `{id, slug, title, organization_name, employment_type, location_city, is_remote, posted_at}`); `moderation_status`, `organization_id` and `created_at` are not public. The list items of 6.3 also carry `slug`, `location_province`, `is_sponsored` and the organization's `type` and `slug`.
+
+### 6.4.1 Search and SEO decisions (S7, owner delegated 2026-11-10; ADR-0019)
+
+- **Searchable job:** `active`, `public`, not deleted, not `rejected`, of a live organization and not past its deadline (the hourly expiry sweep may lag). The same rule feeds `/sitemaps/jobs.xml`.
+- **Detail:** `active`, `closed` and `expired` public jobs stay readable (a closed posting keeps its page, a "closed" banner, `noindex` and JSON-LD `validThrough`); drafts, deleted, rejected and `campus_only` jobs and jobs of deleted organizations are `404 NOT_FOUND`.
+- **Auth:** both reads are "Optional" (`security: [{}, bearerAuth]`, `go-kit/authjwt` `Verifier.Optional`): a valid token adds the caller; an expired token is `401 TOKEN_EXPIRED` so the client refreshes and retries; a missing, invalid or revoked token is served as anonymous, so a stale session never breaks a public page. `campus_only` jobs join for verified students in S10.
+- **Keyword:** `websearch_to_tsquery('simple', q)` over `search_vector` (ADR-0014) OR trigram word similarity (`<%`, threshold 0.5 set per transaction; the pg_trgm default 0.6 misses one dropped letter) on the title and the organization name. The three matches are a union of index scans.
+- **Order:** sponsored, then featured first (FR-307, FR-308), then the chosen sort: `posted_at:desc`; `salary:desc` by the higher end of the range, jobs without salary or not in IDR last (salary filters also match IDR jobs only, the UI amounts are rupiah); `relevance` = `ts_rank_cd` + title word similarity (without `q` it falls back to `posted_at:desc`).
+- **Pagination:** page-based (FR-314, §1.6): default 20, `per_page` above 100 is `422 VALIDATION_FAILED` like every schema violation. ADR-0014's keyset pagination applies to feeds (recommendations, alerts), not to this numbered result list. The total comes from the same query (`count(*) OVER ()`).
+- **View count (FR-316):** a read of an active job counts once per viewer per day (Asia/Jakarta): the viewer is the token's user, else the client IP. The marker `job:view:<job_id>:<yyyymmdd>:<sha256(viewer) prefix>` lives in Redis for 25 hours (ADR-0011 ephemeral data; the IP is never stored in clear); the count itself is `job.jobs.view_count`. A Redis failure skips the count, never the read. Views do not touch `updated_at`.
+- **Similar jobs:** up to 4 searchable jobs, same category first, then the same employment type, newest first. A failed similar-jobs read leaves the list empty instead of failing the detail.
+- **Logos:** presigned (5 minutes) once per distinct organization of a page; a signing failure leaves `logo_url` null.
+- **Performance (NFR-109):** p95 of `GET /jobs`, measured around the handler over 10,000 seeded jobs, stays under 100 ms (`TC-JOB-318` perf test).
 
 ### 6.5 Get job for management
 
@@ -1765,6 +1780,8 @@ Served by the Job Service at the origin root through the gateway (not under `/ap
 | GET | `/sitemaps/jobs.xml` | `application/xml` | Canonical URLs of active `public` job detail pages (`/jobs/{slug}`). `campus_only`, draft, closed, expired, and removed jobs are excluded |
 | GET | `/sitemaps/organizations.xml` | `application/xml` | Canonical URLs of public organization profiles |
 | GET | `/robots.txt` | `text/plain` | Crawl rules; references `/sitemap.xml`; disallows `/api/` and authenticated app routes |
+
+URLs are absolute on `FINDME_WEB_ORIGIN`; `lastmod` is the job's or organization's `updated_at` (RFC 3339). Each file holds at most 50,000 URLs, newest first, and is sent with `Cache-Control: public, max-age=3600`. The organization sitemap lists every live organization (all have a public profile, FR-225). robots.txt disallows `/api/`, `/seeker/`, `/employer/`, `/campus/`, `/admin/`, `/account/`, `/notifications/`, `/invitations/` and the auth pages, also under `/en`.
 
 Job detail pages render `JobPosting` JSON-LD client-side (see 6.4).
 

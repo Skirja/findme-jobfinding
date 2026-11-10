@@ -41,7 +41,8 @@ type Config struct {
 	PaymentGRPCAddr string `env:"FINDME_PAYMENT_GRPC_ADDR" required:"true"`
 	// UserGRPCAddr is the User gRPC address (skills of a job, FR-301).
 	UserGRPCAddr string `env:"FINDME_USER_GRPC_ADDR" required:"true"`
-	// WebOrigin is the public origin, used for invitation links.
+	// WebOrigin is the public origin, used for invitation links and the
+	// sitemap and robots URLs (S7).
 	WebOrigin string `env:"FINDME_WEB_ORIGIN" required:"true"`
 }
 

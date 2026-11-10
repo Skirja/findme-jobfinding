@@ -369,7 +369,8 @@ Campus organizations automatically hold the campus partnership plan (FR-517: unl
 
 ### 6.5 Search and SEO
 
-- Search uses PostgreSQL full-text search (a stored generated `tsvector` with weights title > skills > description, using the language-neutral `simple` config because postings mix Indonesian and English) plus `pg_trgm` for fuzzy title/company matching. Both use GIN indexes ([ADR-0014](adr/0014-postgres-search.md)).
+- Search uses PostgreSQL full-text search (a stored generated `tsvector` with weights title > skills > description, using the language-neutral `simple` config because postings mix Indonesian and English) plus `pg_trgm` for fuzzy title/company matching. Both use GIN indexes ([ADR-0014](adr/0014-postgres-search.md)). S7 rules are in [ADR-0019](adr/0019-public-job-search-and-seo.md) and API.md §6.4.1.
+- The job search page keeps every filter in the URL query (shareable, back button), reads it with a Zod schema mirroring the `GET /jobs` parameters and drops values the contract would refuse. Filters apply on "Apply"; the keyword, sort and paging apply at once. Paging uses crawlable links.
 - SEO with a static frontend ([ADR-0004](adr/0004-sveltekit-adapter-static.md)):
   - Marketing pages (landing, about, pricing copy, FAQ/help, legal) are **prerendered** at build time.
   - Job detail, organization profile and blog pages are SPA routes. They set `<title>`, meta description, canonical URL, Open Graph and **JSON-LD** (`JobPosting`, `Organization`, `Article`) client-side through `<svelte:head>`.
@@ -774,3 +775,4 @@ All configuration comes from env vars, parsed and validated at startup (the serv
 | [0016](adr/0016-docker-and-coolify-deployment.md) | Docker images + Coolify on a VPS |
 | [0017](adr/0017-github-actions-ci-cd.md) | GitHub Actions CI, GHCR release, manual deploy |
 | [0018](adr/0018-test-first-strategy.md) | Test-first with stable test IDs |
+| [0019](adr/0019-public-job-search-and-seo.md) | Public job search, detail and SEO rules (S7) |

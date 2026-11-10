@@ -371,10 +371,12 @@ Delivered note (2026-11-10): owner delegated the open decisions to the agent; re
 - **Data:** the `job.jobs` tsvector column + GIN, `pg_trgm` indexes, view counter
 
 Tasks
-- [ ] Contract: list/search jobs (keyword, filters, sort, cursor/page pagination, audience-aware), job detail by slug (increments `view_count`, dedup per viewer/IP per day), `GET /sitemap.xml`, `GET /sitemaps/jobs.xml`, `GET /sitemaps/organizations.xml` and `GET /robots.txt`.
-- [ ] Migration: generated weighted `tsvector`, GIN index, and trigram indexes on title and organization name.
-- [ ] Tests: relevance order; typo tolerance ("enginer" finds "engineer"); every filter and combination; the page size cap of 100; closed or expired jobs are excluded from search and from the sitemap; the sitemap XML validates against the schema; p95 < NFR target on the seeded 10k jobs (perf test).
-- [ ] Web: the search page (filters in the URL query, infinite or paged results, empty state), the job detail (organization card, apply CTA placeholder until S8, share), JSON-LD `JobPosting` with `validThrough`, a canonical URL and Open Graph tags through `<svelte:head>`.
+- [x] Contract: list/search jobs (keyword, filters, sort, cursor/page pagination, audience-aware), job detail by slug (increments `view_count`, dedup per viewer/IP per day), `GET /sitemap.xml`, `GET /sitemaps/jobs.xml`, `GET /sitemaps/organizations.xml` and `GET /robots.txt`.
+- [x] Migration: generated weighted `tsvector`, GIN index, and trigram indexes on title and organization name.
+- [x] Tests: relevance order; typo tolerance ("enginer" finds "engineer"); every filter and combination; the page size cap of 100; closed or expired jobs are excluded from search and from the sitemap; the sitemap XML validates against the schema; p95 < NFR target on the seeded 10k jobs (perf test).
+- [x] Web: the search page (filters in the URL query, infinite or paged results, empty state), the job detail (organization card, apply CTA placeholder until S8, share), JSON-LD `JobPosting` with `validThrough`, a canonical URL and Open Graph tags through `<svelte:head>`.
+
+Delivered note (2026-11-10): owner delegated the open decisions to the agent; recorded in API §6.3, §6.4, §6.4.1, §6.14 and TDD §6.5. No new migration was needed: the weighted `search_vector`, its GIN index and the trigram indexes on `jobs.title` and `organizations.name` shipped with S3/S6; view dedup markers live in Redis and the counter in `jobs.view_count`. Pagination is page-based (FR-314; ADR-0014 keyset is for feeds). `campus_only` jobs are omitted until S10 implements `CheckCampusAudienceAccess`. Additions outside *Owns*, kept minimal: optional bearer auth in `go-kit/authjwt` (`security: [{}, bearerAuth]`), the search operation on the shared `/jobs` path item in `jobs.yaml`, the `Deps.Search/Views/Logos` and `Options.WebOrigin` wiring (`service.go`, `server.go`, `main.go`, `config.go` comment), `adapter/valkey` and `adapter/s3/search_logos.go`, `jobstest/search.go`, the header "Jobs" nav link and seed `S7.sql`. The apply button is a placeholder until S8. Query parameters outside the schema are `422 VALIDATION_FAILED` (API §1).
 
 ---
 

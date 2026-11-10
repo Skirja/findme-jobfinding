@@ -181,6 +181,32 @@ func (v *Verifier) Middleware(next http.Handler) http.Handler {
 	})
 }
 
+// Optional serves anonymous callers too: a valid token adds its claims, an
+// expired one is 401 TOKEN_EXPIRED (the client refreshes and retries), and a
+// missing, invalid or revoked token is served without claims, so a stale
+// session never breaks a public page.
+func (v *Verifier) Optional(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tok := BearerToken(r)
+		if tok == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		claims, err := v.Verify(r.Context(), tok)
+		switch {
+		case err == nil:
+			ctx := kitlog.WithUserID(WithClaims(r.Context(), claims), claims.Subject)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		case errors.Is(err, ErrExpiredToken):
+			httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeTokenExpired, "access token expired")
+		case errors.Is(err, ErrMissingToken), errors.Is(err, ErrInvalidToken), errors.Is(err, ErrRevoked):
+			next.ServeHTTP(w, r)
+		default:
+			httpx.WriteErr(w, r, err)
+		}
+	})
+}
+
 // HasRole reports whether ctx holds claims with one of roles.
 func HasRole(ctx context.Context, roles ...string) bool {
 	c, ok := FromContext(ctx)

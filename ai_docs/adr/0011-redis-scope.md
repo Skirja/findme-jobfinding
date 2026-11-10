@@ -10,7 +10,7 @@ The proposal names Redis for caching, presence and sessions. Redis 8 is licensed
 - Run **Valkey 9** as the Redis-protocol server. Code uses a standard Redis client (`redis/go-redis/v9`), and the docs say "Redis" for the protocol and role.
 - Use it **only** for ephemeral data:
   - read caches with a TTL (for example public job lists and recommendation results);
-  - rate-limit counters;
+  - rate-limit counters and short-lived dedup markers (the per-day job view marker `job:view:*`, 25 h, S7; the count itself is in Postgres);
   - one-time tokens: WebSocket tickets and OAuth `state`;
   - presence and typing state, and Chat fan-out between instances (Pub/Sub);
   - revoked-session markers (`auth:revoked_sid:<sid>`, with TTL equal to the access-token lifetime).

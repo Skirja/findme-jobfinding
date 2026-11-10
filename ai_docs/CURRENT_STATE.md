@@ -1,33 +1,25 @@
 # Current State
 
-**Diperbarui:** 2026-11-10 WIB (sesi 10)
+**Diperbarui:** 2026-11-10 WIB (sesi 11)
 
 ## Sedang dikerjakan
-- **S6** (job posting and management): **completed lokal**.
-  - Branch `slice/S6-job-posting` di atas `06ae3cf` (S5 sudah di-merge lewat PR #16).
-  - Sudah direview `/code-review xhigh` 2×: putaran 1 berisi 13 temuan dan putaran 2 berisi 6 temuan; semuanya fixed.
-  - Commit `936f62d` direview tersendiri (xhigh, tanpa temuan).
-  - Fix ADR-0014 (bobot pencarian) dan label dialog/magang direview tersendiri (xhigh, tanpa temuan).
-  - Tes browser: demo 9/9, tes setelah review 10/10, 8/8, dan tes akhir 8/8 pada build final.
-  - PR dibuat di akhir sesi.
+- **S7** (job search, detail and SEO): **completed lokal**, PR dibuat di akhir sesi.
+  - Branch `slice/S7-job-search` di atas `22c67c5` (S6 sudah di-merge lewat PR #17).
+  - `/code-review xhigh` 2×: 15 temuan (11 fixed), lalu 9 temuan (7 fixed). Review akhir atas rentang setelah putaran 2: 2 temuan, keduanya fixed.
+  - Tes browser: demo 13/14 (3 fix), tes akhir 18/18 (login), tes anonim final 16/16.
 
 ## Terakhir selesai
-- **S6:** FR-301..310 ✅ di TRACEABILITY.
-  - Job: CRUD lowongan, publish dengan entitlement, close, duplicate, list, kategori, `/jobs/entitlements`.
-  - gRPC `ListActiveJobs`/`GetApplications`.
-  - Consumer `subscription.expired` dan sweep expiry.
-  - `active_jobs` di profil publik.
-  - User: RPC `GetSkills`.
-  - go-kit: `natsx.StartWithRetry`.
-  - Web: `/employer/jobs` (list, editor, dialog publish, ringkasan read-only).
+- **S7:** FR-311..320 ✅ di TRACEABILITY.
+  - Job: `GET /jobs` (search, filter, sort, page), `GET /public/jobs/{slug}` (detail, similar, view dedup), sitemap index, sitemap jobs/organizations, robots.
+  - go-kit: auth opsional `Verifier.Optional`.
+  - Web: `(public)/jobs`, `(public)/jobs/[slug]` (JSON-LD, canonical, share), nav "Lowongan".
 - **Kode tersentuh:**
-  - `services/job/**` (jobs*, `adapter/{payment,user}`, `transport/events`, main, config, store, organization reads);
-  - `services/user` (skills query/port/service/grpc);
-  - `services/notification/cmd`, `packages/go-kit/natsx`;
-  - `contracts/{openapi/job/jobs*,proto/findme/job/v1/jobs.proto,proto/findme/user/v1/profile.proto,events/job}`;
-  - `apps/web/src/lib/features/jobs-manage/**`, `routes/employer/jobs/**`, `AccountMenu`;
-  - `tests/e2e/{stack/jobs-journey,ui/jobs-guards}`;
-  - `compose.yaml`, `ai_docs/*`.
+  - `services/job/internal/**/search*`, `**/seo*`, `adapter/valkey`, `jobstest/search.go`, main/service/server/config, `seeds/S7.sql`;
+  - `packages/go-kit/authjwt`;
+  - `contracts/openapi/job/{search.yaml,jobs.yaml}`, `job.yaml`;
+  - `apps/web/src/lib/features/job-search/**`, `routes/(public)/jobs/**`, `jobs-manage/labels.ts`, `SiteHeader.svelte`, messages;
+  - `tests/e2e/stack/search-journey.e2e.ts`;
+  - `ai_docs/*`, `adr/0011`.
 
 ## Keputusan yang dikunci
 
@@ -420,6 +412,18 @@
   - `listErrors()` dipakai untuk error array superforms (server menaruh `string[]`, klien menaruh `_errors`);
   - query entitlements hanya jalan saat dialog terbuka.
 
+### Job search dan SEO (S7) — owner delegated 2026-11-10 (ADR-0019, API §6.4.1)
+- **Searchable** = active, public, tidak deleted/rejected, org hidup, deadline belum lewat. Aturan yang sama dipakai sitemap jobs.
+- **Detail:** closed/expired tetap 200 (banner, noindex, `validThrough`). Lainnya 404.
+- **campus_only:** dilisting dan dibuka mulai S10.
+- **Auth opsional** (`security: [{}, bearerAuth]`): token tidak valid/dicabut → anonim; kedaluwarsa → `401 TOKEN_EXPIRED`.
+- **Keyword:** union FTS + trigram (judul, nama org), threshold 0.5 via `SetSearchThreshold` per transaksi.
+- **Urutan:** sponsored, featured, lalu sort (relevance tanpa `q` → posted).
+- **Paginasi:** page-based, maksimal 100; skema dilanggar → 422. Total dari `count(*) OVER ()`.
+- **Gaji:** filter dan sort hanya untuk IDR.
+- **View:** dedup Valkey `job:view:*` (25 jam, viewer di-hash); kalau AddView gagal → `Forget`.
+- **Web:** filter di URL (zod mirror, nilai invalid dibuang). Canonical `/jobs` untuk pencarian terfilter; `/jobs?page=n` untuk listing polos.
+
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -464,12 +468,11 @@
 ## Temuan / blocker terbuka
 - **Review:** fix putaran 2 S5 hanya diperiksa inline, tanpa `/code-review` ketiga (owner: cukup 2×). Temuan S5 yang di-skip: (a) activation "last capture wins": checkout lama yang dibayar belakangan menggantikan plan yang lebih baru; (b) membership gRPC tiap request billing tanpa cache; (c) refactor loop scheduler. Fix review putaran 2 S4 (`2e42088`) belum direview ulang. Kode final S3 (setelah 15 perbaikan) juga belum direview ulang, begitu pula kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
 - **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR (S3 juga memakai `nullable` di job).
-- **Pagination:** konflik cursor (TDD §4.5) vs page (API §1.6). Diputuskan saat S7/S11.
+- **Pagination:** search S7 memakai page (API §6.4.1). Konflik cursor (TDD §4.5) vs page (API §1.6) untuk list lain masih diputuskan saat S11.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
 - **Draf hukum:** teks terms dan privacy masih draf; `FINDME_AUTH_TERMS_VERSION` default `2026-11-07`.
-- **Untuk S7:** ADR-0014 sisi query: input pencarian lewat `websearch_to_tsquery`, feed pakai keyset pagination; pakai `JobDescription.svelte`/`text.ts` untuk detail publik; skill names lewat `GetSkills`; listing harus mengecualikan org yang dihapus dan job yang `rejected`.
-- **Untuk S10:** editor campus memakai `JobEditor` dengan `visibility` tetap `campus_only` + audience = org sendiri (backend sudah menegakkan); targeting kampus oleh company butuh UI pemilih kampus.
+- **Untuk S10:** listing/detail `campus_only` untuk mahasiswa terverifikasi (search S7 hanya public; auth opsional sudah ada). Editor campus memakai `JobEditor` dengan `visibility` tetap `campus_only` + audience = org sendiri (backend sudah menegakkan); targeting kampus oleh company butuh UI pemilih kampus.
 - **Untuk S18:** RPC admin Payment (`GetAllSubscriptions`, `GetAllTransactions`, `CreatePlan`/`UpdatePlan`/`DeletePlan`, `GetDailyStats`) belum didefinisikan di proto.
 - **Proses S5:** tes ditulis setelah implementasi (bukan red-first, AGENTS §3); disebutkan di PR.
 - **Untuk S17:**
@@ -477,13 +480,18 @@
   - `ListOrganizationsForAdmin`/`ReviewOrganization` (emit `organization.verification_updated` lewat outbox; Store job belum punya `AddEvent`);
   - dokumen verifikasi.
 - **Untuk S8/S16:** route employer/campus yang memakai `PublicProfileView` dan `GET /users/{id}`; aturan baca yang lebih ketat kalau diperlukan.
-- **Untuk S7:** sitemap organisasi.
 - **Untuk slice producer (S7/S8/S5/S9):** tambah file consumer di `services/notification/internal/transport/events/` yang memanggil `notify.Service.Dispatch`, plus template di `app/mail/templates.go` dan `data.kind` + pesan i18n di `features/notifications/text.ts`.
 - **Belum punya slice:**
   - consumer `findme.user.deleted.v1` di User dan Job (Notification sudah, di S4) (erasure, ERD §15.4: hapus anggota, soft-delete org yang owner-nya dihapus);
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Search (S7):**
+  - pengunjung anonim selalu memicu 401 `POST /auth/refresh` di konsol (bootstrap sesi S1, bukan bug S7);
+  - sitemap index mencantumkan `/sitemaps/blog.xml` yang masih 404 sampai S19;
+  - tes perf `TC-JOB-318` berbasis waktu (p95 ~55 ms vs 100 ms);
+  - dedup view anonim per IP (NAT dihitung satu);
+  - seed S7 menambah 6 job aktif (tes seed menghitung 9/7).
 - **Job (S6):**
   - migrasi `20261110045354_jobs` diubah di tempat (bobot ADR-0014); DB yang menjalankan versi lama branch ini harus `job migrate down` lalu `up`;
   - seed S6 tanpa skill;
@@ -527,7 +535,7 @@
 
 
 ## Next action
-- Owner review dan merge PR S6. Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR S7. Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/10-s6-job-posting-and-management.md
+- ai_docs/steps_done/11-s7-job-search-detail-seo.md

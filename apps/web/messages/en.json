@@ -885,5 +885,95 @@
 	"jobs_summary_closed": "Closed",
 	"jobs_summary_salary_none": "Not stated",
 	"jobs_view_title": "Job details",
-	"common_close": "Close"
+	"common_close": "Close",
+	"search_title": "Find jobs",
+	"search_subtitle": "Internships and entry-level jobs from companies and campuses across Indonesia.",
+	"search_placeholder": "Role, skill or company",
+	"search_keyword": "Keywords",
+	"search_submit": "Search",
+	"search_filters": "Job filters",
+	"search_show_filters": "Show filters",
+	"search_hide_filters": "Hide filters",
+	"search_results": "Search results",
+	"search_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} job",
+				"countPlural=*": "{count} jobs"
+			}
+		}
+	],
+	"search_sort_newest": "Newest",
+	"search_sort_salary": "Highest salary",
+	"search_sort_relevance": "Most relevant",
+	"search_empty_title": "No jobs yet",
+	"search_empty_body": "New jobs show up here as soon as they are published.",
+	"search_empty_filtered_title": "No matching jobs",
+	"search_empty_filtered_body": "Try other keywords or loosen the filters.",
+	"search_clear_all": "Clear all filters",
+	"search_pages": "Result pages",
+	"search_any": "Any",
+	"search_category_all": "All of {name}",
+	"search_city": "City",
+	"search_province": "Province",
+	"search_work_mode": "Work mode",
+	"search_work_mode_any": "On-site or remote",
+	"search_work_mode_remote": "Remote only",
+	"search_work_mode_onsite": "On-site only",
+	"search_salary": "Monthly salary (IDR)",
+	"search_salary_min": "Minimum",
+	"search_salary_max": "Maximum",
+	"search_salary_error": "The minimum salary cannot exceed the maximum.",
+	"search_experience": "My experience (years)",
+	"search_experience_hint": "For example 0",
+	"search_apply": "Apply",
+	"search_reset": "Reset",
+	"search_badge_sponsored": "Sponsored",
+	"search_badge_featured": "Featured",
+	"search_posted": "Posted {when}",
+	"search_salary_from": "From {amount}",
+	"search_salary_up_to": "Up to {amount}",
+	"search_meta_title": "Find internships and entry-level jobs | FINDME",
+	"search_meta_description": "Discover the latest internships and entry-level jobs from companies and campuses in Indonesia.",
+	"search_not_found_title": "Job not found",
+	"search_not_found_body": "This job does not exist or is no longer published.",
+	"search_closed_title": "This job is closed",
+	"search_closed_body": "New applications are no longer accepted. See similar jobs alongside.",
+	"search_deadline": "Apply by {date}",
+	"search_views": [
+		{
+			"declarations": ["input count", "input n", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{n} view",
+				"countPlural=*": "{n} views"
+			}
+		}
+	],
+	"search_applicants": [
+		{
+			"declarations": ["input count", "input n", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{n} applicant",
+				"countPlural=*": "{n} applicants"
+			}
+		}
+	],
+	"search_skills": "Skills",
+	"search_details": "More details",
+	"search_apply_cta": "Apply now",
+	"search_apply_soon": "Applying through FINDME is coming soon.",
+	"search_share": "Share",
+	"search_link_copied": "Link copied",
+	"search_link_copy_failed": "Could not copy the link",
+	"search_view_organization": "View profile",
+	"search_similar": "Similar jobs",
+	"search_back_to_search": "Back to search",
+	"shell_nav_jobs": "Jobs",
+	"search_page_out_title": "This page has no results",
+	"search_page_out_body": "The results are shorter than this page number.",
+	"search_first_page": "Go to the first page"
 }

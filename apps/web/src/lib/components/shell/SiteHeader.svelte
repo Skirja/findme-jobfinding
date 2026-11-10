@@ -8,6 +8,7 @@
 	import ThemeToggle from './ThemeToggle.svelte';
 
 	const links = [
+		{ path: '/jobs', label: m.shell_nav_jobs },
 		{ path: '/about', label: m.shell_nav_about },
 		{ path: '/pricing', label: m.shell_nav_pricing },
 		{ path: '/help', label: m.shell_nav_help }

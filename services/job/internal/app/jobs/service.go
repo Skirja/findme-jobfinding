@@ -40,8 +40,12 @@ type Deps struct {
 	Store        Store
 	Entitlements EntitlementService
 	Skills       SkillDirectory
-	Clock        func() time.Time
-	Logger       *slog.Logger
+	// Search, Views and Logos serve the public search and detail (S7).
+	Search SearchStore
+	Views  ViewDedup
+	Logos  LogoSigner
+	Clock  func() time.Time
+	Logger *slog.Logger
 	// Background runs f after the response (commit retries); it defaults
 	// to a goroutine.
 	Background func(f func())

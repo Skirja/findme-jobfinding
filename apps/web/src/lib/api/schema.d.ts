@@ -1057,7 +1057,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Search jobs
+         * @description FR-311..FR-314, FR-318 (S7; parameters and schemas in search.yaml). Active public jobs of live organizations whose deadline has not passed; rejected jobs are left out. Readable without a token; an expired token is `401 TOKEN_EXPIRED`, an invalid or revoked one is served as anonymous. Page-based (API.md §1.6): `per_page` defaults to 20 and is at most 100 (above is `422 VALIDATION_FAILED`, like any parameter outside the schema).
+         */
+        get: operations["searchJobs"];
         put?: never;
         /**
          * Create a draft job
@@ -1218,6 +1222,108 @@ export interface paths {
          * @description Top-level categories with their subcategories, by name (FR-301, FR-317).
          */
         get: operations["listCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/jobs/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Public job detail by slug
+         * @description FR-315, FR-316, FR-319. Readable without a token; an expired token is `401 TOKEN_EXPIRED` (refresh and retry), an invalid or revoked one is served as anonymous. An `active`, `closed` or `expired` public job of a live organization is returned, so a closed posting keeps its page and its JSON-LD `validThrough`; a draft, a deleted or `rejected` job, a job of a deleted organization and a `campus_only` job are `404 NOT_FOUND`. A read of an active job counts one view per viewer per day (Asia/Jakarta): the viewer is the user of a valid token, otherwise the client IP. The response carries the count after this view.
+         */
+        get: operations["getPublicJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sitemap.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sitemap index
+         * @description FR-320, NFR-803. Lists `/sitemaps/jobs.xml`, `/sitemaps/organizations.xml` (Job) and `/sitemaps/blog.xml` (Admin) as absolute URLs of the web origin. No envelope.
+         */
+        get: operations["getSitemapIndex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sitemaps/jobs.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sitemap of job detail pages
+         * @description FR-320. Canonical `/jobs/{slug}` URLs of active public jobs whose deadline has not passed, of live organizations, not rejected; `lastmod` is the job's last update. Drafts, closed, expired, deleted and `campus_only` jobs are left out. At most 50,000 URLs, newest first.
+         */
+        get: operations["getJobsSitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sitemaps/organizations.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sitemap of organization profiles
+         * @description FR-320. Canonical `/organizations/{slug}` URLs of every live organization (the public profile, FR-225); `lastmod` is the profile's last update. At most 50,000 URLs.
+         */
+        get: operations["getOrganizationsSitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/robots.txt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Crawl rules
+         * @description NFR-804. Allows the public site, disallows `/api/` and the authenticated app areas (both locales) and points to `/sitemap.xml`.
+         */
+        get: operations["getRobots"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2148,6 +2254,54 @@ export interface components {
         JobEmploymentType: "internship" | "full_time" | "part_time" | "contract" | "freelance";
         /** @enum {string} */
         JobExperienceLevel: "internship" | "entry_level";
+        JobOrganization: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "company" | "campus";
+            name: string;
+            slug: string;
+            /** @description Presigned for 5 minutes (TDD §5.5). */
+            logo_url: string | null;
+            /** @enum {string} */
+            verification_status: "unverified" | "pending" | "verified" | "rejected";
+        };
+        /** @description A search result (API.md §6.3). */
+        JobListItem: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            organization: components["schemas"]["JobOrganization"];
+            employment_type: components["schemas"]["JobEmploymentType"];
+            experience_level: components["schemas"]["JobExperienceLevel"];
+            location_city: string | null;
+            location_province: string | null;
+            is_remote: boolean;
+            /** Format: int64 */
+            salary_min: number | null;
+            /** Format: int64 */
+            salary_max: number | null;
+            currency: string;
+            /** Format: int32 */
+            duration_months: number | null;
+            /** Format: date */
+            application_deadline: string | null;
+            is_featured: boolean;
+            is_sponsored: boolean;
+            /** Format: int32 */
+            view_count: number;
+            /** Format: int32 */
+            application_count: number;
+            /** Format: date-time */
+            posted_at: string;
+        };
+        JobListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["JobListItem"][];
+            meta: components["schemas"]["PageMeta"];
+        };
         /** @description ISO 4217 code of the salary. */
         JobCurrency: string;
         /**
@@ -2401,6 +2555,75 @@ export interface components {
             /** @constant */
             success: true;
             data: components["schemas"]["JobCategory"][];
+        };
+        SimilarJob: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            organization_name: string;
+            employment_type: components["schemas"]["JobEmploymentType"];
+            location_city: string | null;
+            is_remote: boolean;
+            /** Format: date-time */
+            posted_at: string;
+        };
+        /** @description The public job (API.md §6.4). `similar_jobs` (FR-315) holds up to 4 other active public jobs: same category first, then the same employment type, newest first. */
+        JobDetail: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            organization: components["schemas"]["JobOrganization"];
+            description: string;
+            requirements: string | null;
+            employment_type: components["schemas"]["JobEmploymentType"];
+            experience_level: components["schemas"]["JobExperienceLevel"];
+            location_city: string | null;
+            location_province: string | null;
+            is_remote: boolean;
+            /** Format: int64 */
+            salary_min: number | null;
+            /** Format: int64 */
+            salary_max: number | null;
+            currency: string;
+            /** Format: int32 */
+            duration_months: number | null;
+            /** Format: date */
+            start_date: string | null;
+            /** Format: date */
+            application_deadline: string | null;
+            /** Format: int32 */
+            experience_years_min: number;
+            visibility: components["schemas"]["JobVisibility"];
+            /** Format: uuid */
+            audience_organization_id: string | null;
+            category: components["schemas"]["JobCategoryRef"] | null;
+            required_skills: components["schemas"]["JobSkillRef"][];
+            nice_to_have_skills: components["schemas"]["JobSkillRef"][];
+            is_featured: boolean;
+            is_sponsored: boolean;
+            /**
+             * @description Only these lifecycle states are public.
+             * @enum {string}
+             */
+            status: "active" | "closed" | "expired";
+            /** Format: int32 */
+            view_count: number;
+            /** Format: int32 */
+            application_count: number;
+            /** Format: date-time */
+            posted_at: string;
+            /** Format: date-time */
+            closed_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            similar_jobs: components["schemas"]["SimilarJob"][];
+        };
+        JobDetailEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["JobDetail"];
         };
         /** @description A subscription plan offered on the pricing page (FR-501, ERD §8.1). */
         Plan: {
@@ -2898,6 +3121,17 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description An XML sitemap (sitemaps.org 0.9). No envelope. */
+        Xml: {
+            headers: {
+                /** @description `public, max-age=3600`. */
+                "Cache-Control"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/xml": string;
+            };
+        };
         /** @description The payment provider failed or did not answer (`PAYMENT_GATEWAY_ERROR`). */
         BadGateway: {
             headers: {
@@ -2920,6 +3154,29 @@ export interface components {
         MemberId: string;
         InvitationId: string;
         Slug: string;
+        /** @description FR-311, FR-318. Keywords over the title, requirements (skills and keywords) and description (`websearch_to_tsquery`, `simple` config: quotes, `or` and `-word` work), plus typo-tolerant trigram matching on the title and the organization name. Blank is ignored. */
+        SearchQ: string;
+        /** @description FR-312, multi-select (repeat the parameter); any of the values matches. */
+        SearchEmploymentTypes: components["schemas"]["JobEmploymentType"][];
+        /** @description FR-312, multi-select (repeat the parameter); any of the values matches. */
+        SearchExperienceLevels: components["schemas"]["JobExperienceLevel"][];
+        /** @description City, case-insensitive exact match. */
+        SearchLocationCity: string;
+        /** @description Province, case-insensitive exact match. */
+        SearchLocationProvince: string;
+        /** @description `true`: remote jobs only; `false`: on-site jobs only. */
+        SearchIsRemote: boolean;
+        /** @description IDR jobs whose salary can reach this amount (the maximum, or the minimum when no maximum is set, is at least this). Jobs without a salary or in another currency are left out. */
+        SearchSalaryMin: number;
+        /** @description IDR jobs whose salary starts at or below this amount (the minimum, or the maximum when no minimum is set). Jobs without a salary or in another currency are left out. */
+        SearchSalaryMax: number;
+        /** @description The category or, for a top-level category, any of its subcategories (FR-317). */
+        SearchCategoryId: string;
+        SearchOrganizationId: string;
+        /** @description The seeker's years of experience: jobs that ask for at most this many years (`experience_years_min` of the job ≤ the value). */
+        SearchExperienceYearsMin: number;
+        /** @description FR-313. `posted_at:desc` (default), `salary:desc` (the higher of the range; jobs without a salary or not in IDR last) or `relevance` (text rank plus title similarity; without `q` it is `posted_at:desc`). Sponsored, then featured jobs come first in every order (FR-307, FR-308). */
+        SearchSort: "posted_at:desc" | "salary:desc" | "relevance";
         /** @description Only jobs in this lifecycle status. */
         JobStatusFilter: components["schemas"]["JobStatus"];
         /** @description `posted_at:desc` (default; drafts, which have no `posted_at`, come last, newest first) or `application_count:desc`. */
@@ -4873,6 +5130,55 @@ export interface operations {
             422: components["responses"]["UnprocessableEntity"];
         };
     };
+    searchJobs: {
+        parameters: {
+            query?: {
+                /** @description FR-311, FR-318. Keywords over the title, requirements (skills and keywords) and description (`websearch_to_tsquery`, `simple` config: quotes, `or` and `-word` work), plus typo-tolerant trigram matching on the title and the organization name. Blank is ignored. */
+                q?: components["parameters"]["SearchQ"];
+                /** @description FR-312, multi-select (repeat the parameter); any of the values matches. */
+                employment_type?: components["parameters"]["SearchEmploymentTypes"];
+                /** @description FR-312, multi-select (repeat the parameter); any of the values matches. */
+                experience_level?: components["parameters"]["SearchExperienceLevels"];
+                /** @description City, case-insensitive exact match. */
+                location_city?: components["parameters"]["SearchLocationCity"];
+                /** @description Province, case-insensitive exact match. */
+                location_province?: components["parameters"]["SearchLocationProvince"];
+                /** @description `true`: remote jobs only; `false`: on-site jobs only. */
+                is_remote?: components["parameters"]["SearchIsRemote"];
+                /** @description IDR jobs whose salary can reach this amount (the maximum, or the minimum when no maximum is set, is at least this). Jobs without a salary or in another currency are left out. */
+                salary_min?: components["parameters"]["SearchSalaryMin"];
+                /** @description IDR jobs whose salary starts at or below this amount (the minimum, or the maximum when no minimum is set). Jobs without a salary or in another currency are left out. */
+                salary_max?: components["parameters"]["SearchSalaryMax"];
+                /** @description The category or, for a top-level category, any of its subcategories (FR-317). */
+                category_id?: components["parameters"]["SearchCategoryId"];
+                organization_id?: components["parameters"]["SearchOrganizationId"];
+                /** @description The seeker's years of experience: jobs that ask for at most this many years (`experience_years_min` of the job ≤ the value). */
+                experience_years_min?: components["parameters"]["SearchExperienceYearsMin"];
+                /** @description FR-313. `posted_at:desc` (default), `salary:desc` (the higher of the range; jobs without a salary or not in IDR last) or `relevance` (text rank plus title similarity; without `q` it is `posted_at:desc`). Sponsored, then featured jobs come first in every order (FR-307, FR-308). */
+                sort?: components["parameters"]["SearchSort"];
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of jobs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
     createJob: {
         parameters: {
             query?: never;
@@ -5136,6 +5442,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryListEnvelope"];
+                };
+            };
+        };
+    };
+    getPublicJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetailEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSitemapIndex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Xml"];
+        };
+    };
+    getJobsSitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Xml"];
+        };
+    };
+    getOrganizationsSitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Xml"];
+        };
+    };
+    getRobots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description robots.txt. */
+            200: {
+                headers: {
+                    /** @description `public, max-age=3600`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
         };

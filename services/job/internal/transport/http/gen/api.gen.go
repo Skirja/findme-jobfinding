@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -78,6 +79,42 @@ func (e InviteRole) Valid() bool {
 	}
 }
 
+// Defines values for JobDetailStatus.
+const (
+	JobDetailStatusActive  JobDetailStatus = "active"
+	JobDetailStatusClosed  JobDetailStatus = "closed"
+	JobDetailStatusExpired JobDetailStatus = "expired"
+)
+
+// Valid indicates whether the value is a known member of the JobDetailStatus enum.
+func (e JobDetailStatus) Valid() bool {
+	switch e {
+	case JobDetailStatusActive:
+		return true
+	case JobDetailStatusClosed:
+		return true
+	case JobDetailStatusExpired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobDetailEnvelopeSuccess.
+const (
+	JobDetailEnvelopeSuccessTrue JobDetailEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the JobDetailEnvelopeSuccess enum.
+func (e JobDetailEnvelopeSuccess) Valid() bool {
+	switch e {
+	case JobDetailEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobEmploymentType.
 const (
 	JobEmploymentTypeContract   JobEmploymentType = "contract"
@@ -138,24 +175,81 @@ func (e JobExperienceLevel) Valid() bool {
 	}
 }
 
+// Defines values for JobListEnvelopeSuccess.
+const (
+	JobListEnvelopeSuccessTrue JobListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the JobListEnvelopeSuccess enum.
+func (e JobListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case JobListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobOrganizationType.
+const (
+	JobOrganizationTypeCampus  JobOrganizationType = "campus"
+	JobOrganizationTypeCompany JobOrganizationType = "company"
+)
+
+// Valid indicates whether the value is a known member of the JobOrganizationType enum.
+func (e JobOrganizationType) Valid() bool {
+	switch e {
+	case JobOrganizationTypeCampus:
+		return true
+	case JobOrganizationTypeCompany:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobOrganizationVerificationStatus.
+const (
+	JobOrganizationVerificationStatusPending    JobOrganizationVerificationStatus = "pending"
+	JobOrganizationVerificationStatusRejected   JobOrganizationVerificationStatus = "rejected"
+	JobOrganizationVerificationStatusUnverified JobOrganizationVerificationStatus = "unverified"
+	JobOrganizationVerificationStatusVerified   JobOrganizationVerificationStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the JobOrganizationVerificationStatus enum.
+func (e JobOrganizationVerificationStatus) Valid() bool {
+	switch e {
+	case JobOrganizationVerificationStatusPending:
+		return true
+	case JobOrganizationVerificationStatusRejected:
+		return true
+	case JobOrganizationVerificationStatusUnverified:
+		return true
+	case JobOrganizationVerificationStatusVerified:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobStatus.
 const (
-	Active  JobStatus = "active"
-	Closed  JobStatus = "closed"
-	Draft   JobStatus = "draft"
-	Expired JobStatus = "expired"
+	JobStatusActive  JobStatus = "active"
+	JobStatusClosed  JobStatus = "closed"
+	JobStatusDraft   JobStatus = "draft"
+	JobStatusExpired JobStatus = "expired"
 )
 
 // Valid indicates whether the value is a known member of the JobStatus enum.
 func (e JobStatus) Valid() bool {
 	switch e {
-	case Active:
+	case JobStatusActive:
 		return true
-	case Closed:
+	case JobStatusClosed:
 		return true
-	case Draft:
+	case JobStatusDraft:
 		return true
-	case Expired:
+	case JobStatusExpired:
 		return true
 	default:
 		return false
@@ -278,16 +372,16 @@ func (e OrganizationEnvelopeSuccess) Valid() bool {
 
 // Defines values for OrganizationType.
 const (
-	Campus  OrganizationType = "campus"
-	Company OrganizationType = "company"
+	OrganizationTypeCampus  OrganizationType = "campus"
+	OrganizationTypeCompany OrganizationType = "company"
 )
 
 // Valid indicates whether the value is a known member of the OrganizationType enum.
 func (e OrganizationType) Valid() bool {
 	switch e {
-	case Campus:
+	case OrganizationTypeCampus:
 		return true
-	case Company:
+	case OrganizationTypeCompany:
 		return true
 	default:
 		return false
@@ -375,6 +469,48 @@ func (e MyJobsSort) Valid() bool {
 	case MyJobsSortApplicationCountDesc:
 		return true
 	case MyJobsSortPostedAtDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchSort.
+const (
+	SearchSortPostedAtDesc SearchSort = "posted_at:desc"
+	SearchSortRelevance    SearchSort = "relevance"
+	SearchSortSalaryDesc   SearchSort = "salary:desc"
+)
+
+// Valid indicates whether the value is a known member of the SearchSort enum.
+func (e SearchSort) Valid() bool {
+	switch e {
+	case SearchSortPostedAtDesc:
+		return true
+	case SearchSortRelevance:
+		return true
+	case SearchSortSalaryDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchJobsParamsSort.
+const (
+	SearchJobsParamsSortPostedAtDesc SearchJobsParamsSort = "posted_at:desc"
+	SearchJobsParamsSortRelevance    SearchJobsParamsSort = "relevance"
+	SearchJobsParamsSortSalaryDesc   SearchJobsParamsSort = "salary:desc"
+)
+
+// Valid indicates whether the value is a known member of the SearchJobsParamsSort enum.
+func (e SearchJobsParamsSort) Valid() bool {
+	switch e {
+	case SearchJobsParamsSortPostedAtDesc:
+		return true
+	case SearchJobsParamsSortRelevance:
+		return true
+	case SearchJobsParamsSortSalaryDesc:
 		return true
 	default:
 		return false
@@ -630,6 +766,59 @@ type JobCreate struct {
 // JobCurrency ISO 4217 code of the salary.
 type JobCurrency = string
 
+// JobDetail The public job (API.md §6.4). `similar_jobs` (FR-315) holds up to 4 other active public jobs: same category first, then the same employment type, newest first.
+type JobDetail struct {
+	ApplicationCount       int32                                 `json:"application_count"`
+	ApplicationDeadline    nullable.Nullable[openapi_types.Date] `json:"application_deadline"`
+	AudienceOrganizationId nullable.Nullable[openapi_types.UUID] `json:"audience_organization_id"`
+	Category               nullable.Nullable[JobCategoryRef]     `json:"category"`
+	ClosedAt               nullable.Nullable[time.Time]          `json:"closed_at"`
+	Currency               string                                `json:"currency"`
+	Description            string                                `json:"description"`
+	DurationMonths         nullable.Nullable[int32]              `json:"duration_months"`
+	EmploymentType         JobEmploymentType                     `json:"employment_type"`
+	ExperienceLevel        JobExperienceLevel                    `json:"experience_level"`
+	ExperienceYearsMin     int32                                 `json:"experience_years_min"`
+	Id                     openapi_types.UUID                    `json:"id"`
+	IsFeatured             bool                                  `json:"is_featured"`
+	IsRemote               bool                                  `json:"is_remote"`
+	IsSponsored            bool                                  `json:"is_sponsored"`
+	LocationCity           nullable.Nullable[string]             `json:"location_city"`
+	LocationProvince       nullable.Nullable[string]             `json:"location_province"`
+	NiceToHaveSkills       []JobSkillRef                         `json:"nice_to_have_skills"`
+	Organization           JobOrganization                       `json:"organization"`
+	PostedAt               time.Time                             `json:"posted_at"`
+	RequiredSkills         []JobSkillRef                         `json:"required_skills"`
+	Requirements           nullable.Nullable[string]             `json:"requirements"`
+	SalaryMax              nullable.Nullable[int64]              `json:"salary_max"`
+	SalaryMin              nullable.Nullable[int64]              `json:"salary_min"`
+	SimilarJobs            []SimilarJob                          `json:"similar_jobs"`
+	Slug                   string                                `json:"slug"`
+	StartDate              nullable.Nullable[openapi_types.Date] `json:"start_date"`
+
+	// Status Only these lifecycle states are public.
+	Status    JobDetailStatus `json:"status"`
+	Title     string          `json:"title"`
+	UpdatedAt time.Time       `json:"updated_at"`
+	ViewCount int32           `json:"view_count"`
+
+	// Visibility `public` jobs have no audience. `campus_only` jobs name the campus in `audience_organization_id` (FR-802). A campus organization posts only `campus_only` jobs for its own campus.
+	Visibility JobVisibility `json:"visibility"`
+}
+
+// JobDetailStatus Only these lifecycle states are public.
+type JobDetailStatus string
+
+// JobDetailEnvelope defines model for JobDetailEnvelope.
+type JobDetailEnvelope struct {
+	// Data The public job (API.md §6.4). `similar_jobs` (FR-315) holds up to 4 other active public jobs: same category first, then the same employment type, newest first.
+	Data    JobDetail                `json:"data"`
+	Success JobDetailEnvelopeSuccess `json:"success"`
+}
+
+// JobDetailEnvelopeSuccess defines model for JobDetailEnvelope.Success.
+type JobDetailEnvelopeSuccess bool
+
 // JobEmploymentType defines model for JobEmploymentType.
 type JobEmploymentType string
 
@@ -646,6 +835,59 @@ type JobEnvelopeSuccess bool
 
 // JobExperienceLevel defines model for JobExperienceLevel.
 type JobExperienceLevel string
+
+// JobListEnvelope defines model for JobListEnvelope.
+type JobListEnvelope struct {
+	Data []JobListItem `json:"data"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta               `json:"meta"`
+	Success JobListEnvelopeSuccess `json:"success"`
+}
+
+// JobListEnvelopeSuccess defines model for JobListEnvelope.Success.
+type JobListEnvelopeSuccess bool
+
+// JobListItem A search result (API.md §6.3).
+type JobListItem struct {
+	ApplicationCount    int32                                 `json:"application_count"`
+	ApplicationDeadline nullable.Nullable[openapi_types.Date] `json:"application_deadline"`
+	Currency            string                                `json:"currency"`
+	DurationMonths      nullable.Nullable[int32]              `json:"duration_months"`
+	EmploymentType      JobEmploymentType                     `json:"employment_type"`
+	ExperienceLevel     JobExperienceLevel                    `json:"experience_level"`
+	Id                  openapi_types.UUID                    `json:"id"`
+	IsFeatured          bool                                  `json:"is_featured"`
+	IsRemote            bool                                  `json:"is_remote"`
+	IsSponsored         bool                                  `json:"is_sponsored"`
+	LocationCity        nullable.Nullable[string]             `json:"location_city"`
+	LocationProvince    nullable.Nullable[string]             `json:"location_province"`
+	Organization        JobOrganization                       `json:"organization"`
+	PostedAt            time.Time                             `json:"posted_at"`
+	SalaryMax           nullable.Nullable[int64]              `json:"salary_max"`
+	SalaryMin           nullable.Nullable[int64]              `json:"salary_min"`
+	Slug                string                                `json:"slug"`
+	Title               string                                `json:"title"`
+	ViewCount           int32                                 `json:"view_count"`
+}
+
+// JobOrganization defines model for JobOrganization.
+type JobOrganization struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// LogoUrl Presigned for 5 minutes (TDD §5.5).
+	LogoUrl            nullable.Nullable[string]         `json:"logo_url"`
+	Name               string                            `json:"name"`
+	Slug               string                            `json:"slug"`
+	Type               JobOrganizationType               `json:"type"`
+	VerificationStatus JobOrganizationVerificationStatus `json:"verification_status"`
+}
+
+// JobOrganizationType defines model for JobOrganization.Type.
+type JobOrganizationType string
+
+// JobOrganizationVerificationStatus defines model for JobOrganization.VerificationStatus.
+type JobOrganizationVerificationStatus string
 
 // JobSkillIds Skill IDs of the master list (User `GET /users/skills`). Unknown IDs are `422 invalid_value`; a skill cannot be both required and nice to have.
 type JobSkillIds = []openapi_types.UUID
@@ -880,6 +1122,14 @@ type OrganizationUpdate struct {
 	Website          nullable.Nullable[string] `json:"website,omitempty"`
 }
 
+// PageMeta Meta of a page-based list (API.md §1.6).
+type PageMeta struct {
+	Page       int32 `json:"page"`
+	PerPage    int32 `json:"per_page"`
+	Total      int64 `json:"total"`
+	TotalPages int32 `json:"total_pages"`
+}
+
 // Photo defines model for Photo.
 type Photo struct {
 	Id openapi_types.UUID `json:"id"`
@@ -948,6 +1198,18 @@ type PublishEntitlementsEnvelope struct {
 
 // PublishEntitlementsEnvelopeSuccess defines model for PublishEntitlementsEnvelope.Success.
 type PublishEntitlementsEnvelopeSuccess bool
+
+// SimilarJob defines model for SimilarJob.
+type SimilarJob struct {
+	EmploymentType   JobEmploymentType         `json:"employment_type"`
+	Id               openapi_types.UUID        `json:"id"`
+	IsRemote         bool                      `json:"is_remote"`
+	LocationCity     nullable.Nullable[string] `json:"location_city"`
+	OrganizationName string                    `json:"organization_name"`
+	PostedAt         time.Time                 `json:"posted_at"`
+	Slug             string                    `json:"slug"`
+	Title            string                    `json:"title"`
+}
 
 // UploadRequest defines model for UploadRequest.
 type UploadRequest struct {
@@ -1020,6 +1282,42 @@ type PerPage = int32
 // PhotoId defines model for PhotoId.
 type PhotoId = openapi_types.UUID
 
+// SearchCategoryId defines model for SearchCategoryId.
+type SearchCategoryId = openapi_types.UUID
+
+// SearchEmploymentTypes defines model for SearchEmploymentTypes.
+type SearchEmploymentTypes = []JobEmploymentType
+
+// SearchExperienceLevels defines model for SearchExperienceLevels.
+type SearchExperienceLevels = []JobExperienceLevel
+
+// SearchExperienceYearsMin defines model for SearchExperienceYearsMin.
+type SearchExperienceYearsMin = int32
+
+// SearchIsRemote defines model for SearchIsRemote.
+type SearchIsRemote = bool
+
+// SearchLocationCity defines model for SearchLocationCity.
+type SearchLocationCity = string
+
+// SearchLocationProvince defines model for SearchLocationProvince.
+type SearchLocationProvince = string
+
+// SearchOrganizationId defines model for SearchOrganizationId.
+type SearchOrganizationId = openapi_types.UUID
+
+// SearchQ defines model for SearchQ.
+type SearchQ = string
+
+// SearchSalaryMax defines model for SearchSalaryMax.
+type SearchSalaryMax = int64
+
+// SearchSalaryMin defines model for SearchSalaryMin.
+type SearchSalaryMin = int64
+
+// SearchSort defines model for SearchSort.
+type SearchSort string
+
 // Slug defines model for Slug.
 type Slug = string
 
@@ -1055,6 +1353,48 @@ type Unauthorized = ErrorEnvelope
 
 // UnprocessableEntity Body of every non-2xx response.
 type UnprocessableEntity = ErrorEnvelope
+
+// SearchJobsParams defines parameters for SearchJobs.
+type SearchJobsParams struct {
+	// Q FR-311, FR-318. Keywords over the title, requirements (skills and keywords) and description (`websearch_to_tsquery`, `simple` config: quotes, `or` and `-word` work), plus typo-tolerant trigram matching on the title and the organization name. Blank is ignored.
+	Q *SearchQ `form:"q,omitempty" json:"q,omitempty"`
+
+	// EmploymentType FR-312, multi-select (repeat the parameter); any of the values matches.
+	EmploymentType *SearchEmploymentTypes `form:"employment_type,omitempty" json:"employment_type,omitempty"`
+
+	// ExperienceLevel FR-312, multi-select (repeat the parameter); any of the values matches.
+	ExperienceLevel *SearchExperienceLevels `form:"experience_level,omitempty" json:"experience_level,omitempty"`
+
+	// LocationCity City, case-insensitive exact match.
+	LocationCity *SearchLocationCity `form:"location_city,omitempty" json:"location_city,omitempty"`
+
+	// LocationProvince Province, case-insensitive exact match.
+	LocationProvince *SearchLocationProvince `form:"location_province,omitempty" json:"location_province,omitempty"`
+
+	// IsRemote `true`: remote jobs only; `false`: on-site jobs only.
+	IsRemote *SearchIsRemote `form:"is_remote,omitempty" json:"is_remote,omitempty"`
+
+	// SalaryMin IDR jobs whose salary can reach this amount (the maximum, or the minimum when no maximum is set, is at least this). Jobs without a salary or in another currency are left out.
+	SalaryMin *SearchSalaryMin `form:"salary_min,omitempty" json:"salary_min,omitempty"`
+
+	// SalaryMax IDR jobs whose salary starts at or below this amount (the minimum, or the maximum when no minimum is set). Jobs without a salary or in another currency are left out.
+	SalaryMax *SearchSalaryMax `form:"salary_max,omitempty" json:"salary_max,omitempty"`
+
+	// CategoryId The category or, for a top-level category, any of its subcategories (FR-317).
+	CategoryId     *SearchCategoryId     `form:"category_id,omitempty" json:"category_id,omitempty"`
+	OrganizationId *SearchOrganizationId `form:"organization_id,omitempty" json:"organization_id,omitempty"`
+
+	// ExperienceYearsMin The seeker's years of experience: jobs that ask for at most this many years (`experience_years_min` of the job ≤ the value).
+	ExperienceYearsMin *SearchExperienceYearsMin `form:"experience_years_min,omitempty" json:"experience_years_min,omitempty"`
+
+	// Sort FR-313. `posted_at:desc` (default), `salary:desc` (the higher of the range; jobs without a salary or not in IDR last) or `relevance` (text rank plus title similarity; without `q` it is `posted_at:desc`). Sponsored, then featured jobs come first in every order (FR-307, FR-308).
+	Sort    *SearchJobsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+	Page    *Page                 `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage              `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// SearchJobsParamsSort defines parameters for SearchJobs.
+type SearchJobsParamsSort string
 
 // ListMyJobsParams defines parameters for ListMyJobs.
 type ListMyJobsParams struct {
@@ -1123,6 +1463,9 @@ type ServerInterface interface {
 	// ListCategories Category tree
 	// (GET /categories)
 	ListCategories(w http.ResponseWriter, r *http.Request)
+	// SearchJobs Search jobs
+	// (GET /jobs)
+	SearchJobs(w http.ResponseWriter, r *http.Request, params SearchJobsParams)
 	// CreateJob Create a draft job
 	// (POST /jobs)
 	CreateJob(w http.ResponseWriter, r *http.Request)
@@ -1204,6 +1547,21 @@ type ServerInterface interface {
 	// RequestOrganizationVerification Request admin verification
 	// (POST /organizations/me/verification-request)
 	RequestOrganizationVerification(w http.ResponseWriter, r *http.Request)
+	// GetPublicJob Public job detail by slug
+	// (GET /public/jobs/{slug})
+	GetPublicJob(w http.ResponseWriter, r *http.Request, slug string)
+	// GetRobots Crawl rules
+	// (GET /robots.txt)
+	GetRobots(w http.ResponseWriter, r *http.Request)
+	// GetSitemapIndex Sitemap index
+	// (GET /sitemap.xml)
+	GetSitemapIndex(w http.ResponseWriter, r *http.Request)
+	// GetJobsSitemap Sitemap of job detail pages
+	// (GET /sitemaps/jobs.xml)
+	GetJobsSitemap(w http.ResponseWriter, r *http.Request)
+	// GetOrganizationsSitemap Sitemap of organization profiles
+	// (GET /sitemaps/organizations.xml)
+	GetOrganizationsSitemap(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -1213,6 +1571,12 @@ type Unimplemented struct{}
 // ListCategories Category tree
 // (GET /categories)
 func (_ Unimplemented) ListCategories(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchJobs Search jobs
+// (GET /jobs)
+func (_ Unimplemented) SearchJobs(w http.ResponseWriter, r *http.Request, params SearchJobsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1378,6 +1742,36 @@ func (_ Unimplemented) RequestOrganizationVerification(w http.ResponseWriter, r 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetPublicJob Public job detail by slug
+// (GET /public/jobs/{slug})
+func (_ Unimplemented) GetPublicJob(w http.ResponseWriter, r *http.Request, slug string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetRobots Crawl rules
+// (GET /robots.txt)
+func (_ Unimplemented) GetRobots(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSitemapIndex Sitemap index
+// (GET /sitemap.xml)
+func (_ Unimplemented) GetSitemapIndex(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetJobsSitemap Sitemap of job detail pages
+// (GET /sitemaps/jobs.xml)
+func (_ Unimplemented) GetJobsSitemap(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOrganizationsSitemap Sitemap of organization profiles
+// (GET /sitemaps/organizations.xml)
+func (_ Unimplemented) GetOrganizationsSitemap(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
 	Handler            ServerInterface
@@ -1392,6 +1786,208 @@ func (siw *ServerInterfaceWrapper) ListCategories(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCategories(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchJobs operation middleware
+func (siw *ServerInterfaceWrapper) SearchJobs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchJobsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "employment_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "employment_type", r.URL.Query(), &params.EmploymentType, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "employment_type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employment_type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "experience_level" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "experience_level", r.URL.Query(), &params.ExperienceLevel, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "experience_level"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "experience_level", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "location_city" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "location_city", r.URL.Query(), &params.LocationCity, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "location_city"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "location_city", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "location_province" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "location_province", r.URL.Query(), &params.LocationProvince, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "location_province"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "location_province", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "is_remote" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "is_remote", r.URL.Query(), &params.IsRemote, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "is_remote"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "is_remote", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "salary_min" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "salary_min", r.URL.Query(), &params.SalaryMin, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "salary_min"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "salary_min", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "salary_max" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "salary_max", r.URL.Query(), &params.SalaryMax, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "salary_max"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "salary_max", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "organization_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "organization_id", r.URL.Query(), &params.OrganizationId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "organization_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organization_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "experience_years_min" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "experience_years_min", r.URL.Query(), &params.ExperienceYearsMin, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "experience_years_min"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "experience_years_min", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchJobs(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1957,6 +2553,88 @@ func (siw *ServerInterfaceWrapper) RequestOrganizationVerification(w http.Respon
 	handler.ServeHTTP(w, r)
 }
 
+// GetPublicJob operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", chi.URLParam(r, "slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicJob(w, r, slug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRobots operation middleware
+func (siw *ServerInterfaceWrapper) GetRobots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRobots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSitemapIndex operation middleware
+func (siw *ServerInterfaceWrapper) GetSitemapIndex(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSitemapIndex(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetJobsSitemap operation middleware
+func (siw *ServerInterfaceWrapper) GetJobsSitemap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetJobsSitemap(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOrganizationsSitemap operation middleware
+func (siw *ServerInterfaceWrapper) GetOrganizationsSitemap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrganizationsSitemap(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -2125,6 +2803,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/organizations/by-slug/{slug}", wrapper.GetPublicOrganization)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/jobs", wrapper.SearchJobs)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/jobs", wrapper.CreateJob)
 	})
 	r.Group(func(r chi.Router) {
@@ -2153,6 +2834,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/categories", wrapper.ListCategories)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/public/jobs/{slug}", wrapper.GetPublicJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/sitemap.xml", wrapper.GetSitemapIndex)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/sitemaps/jobs.xml", wrapper.GetJobsSitemap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/sitemaps/organizations.xml", wrapper.GetOrganizationsSitemap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/robots.txt", wrapper.GetRobots)
 	})
 
 	return r
@@ -2187,6 +2883,16 @@ type UnauthorizedJSONResponse ErrorEnvelope
 
 type UnprocessableEntityJSONResponse ErrorEnvelope
 
+type XmlResponseHeaders struct {
+	CacheControl *string
+}
+type XmlApplicationxmlResponse struct {
+	Body io.Reader
+
+	Headers       XmlResponseHeaders
+	ContentLength int64
+}
+
 type ListCategoriesRequestObject struct {
 }
 
@@ -2204,6 +2910,72 @@ func (response ListCategories200JSONResponse) VisitListCategoriesResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchJobsRequestObject struct {
+	Params SearchJobsParams
+}
+
+type SearchJobsResponseObject interface {
+	VisitSearchJobsResponse(w http.ResponseWriter) error
+}
+
+type SearchJobs200JSONResponse JobListEnvelope
+
+func (response SearchJobs200JSONResponse) VisitSearchJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchJobs400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SearchJobs400JSONResponse) VisitSearchJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchJobs401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SearchJobs401JSONResponse) VisitSearchJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchJobs422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response SearchJobs422JSONResponse) VisitSearchJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4717,11 +5489,187 @@ func (response RequestOrganizationVerification409JSONResponse) VisitRequestOrgan
 	return err
 }
 
+type GetPublicJobRequestObject struct {
+	Slug string `json:"slug"`
+}
+
+type GetPublicJobResponseObject interface {
+	VisitGetPublicJobResponse(w http.ResponseWriter) error
+}
+
+type GetPublicJob200JSONResponse JobDetailEnvelope
+
+func (response GetPublicJob200JSONResponse) VisitGetPublicJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicJob400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetPublicJob400JSONResponse) VisitGetPublicJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicJob401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetPublicJob401JSONResponse) VisitGetPublicJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicJob404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPublicJob404JSONResponse) VisitGetPublicJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRobotsRequestObject struct {
+}
+
+type GetRobotsResponseObject interface {
+	VisitGetRobotsResponse(w http.ResponseWriter) error
+}
+
+type GetRobots200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetRobots200TextResponse struct {
+	Body    string
+	Headers GetRobots200ResponseHeaders
+}
+
+func (response GetRobots200TextResponse) VisitGetRobotsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+
+	_, err := w.Write([]byte(fmt.Sprint(response.Body)))
+	return err
+}
+
+type GetSitemapIndexRequestObject struct {
+}
+
+type GetSitemapIndexResponseObject interface {
+	VisitGetSitemapIndexResponse(w http.ResponseWriter) error
+}
+
+type GetSitemapIndex200ApplicationxmlResponse struct{ XmlApplicationxmlResponse }
+
+func (response GetSitemapIndex200ApplicationxmlResponse) VisitGetSitemapIndexResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/xml")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetJobsSitemapRequestObject struct {
+}
+
+type GetJobsSitemapResponseObject interface {
+	VisitGetJobsSitemapResponse(w http.ResponseWriter) error
+}
+
+type GetJobsSitemap200ApplicationxmlResponse struct{ XmlApplicationxmlResponse }
+
+func (response GetJobsSitemap200ApplicationxmlResponse) VisitGetJobsSitemapResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/xml")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetOrganizationsSitemapRequestObject struct {
+}
+
+type GetOrganizationsSitemapResponseObject interface {
+	VisitGetOrganizationsSitemapResponse(w http.ResponseWriter) error
+}
+
+type GetOrganizationsSitemap200ApplicationxmlResponse struct{ XmlApplicationxmlResponse }
+
+func (response GetOrganizationsSitemap200ApplicationxmlResponse) VisitGetOrganizationsSitemapResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/xml")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListCategories Category tree
 	// (GET /categories)
 	ListCategories(ctx context.Context, request ListCategoriesRequestObject) (ListCategoriesResponseObject, error)
+	// SearchJobs Search jobs
+	// (GET /jobs)
+	SearchJobs(ctx context.Context, request SearchJobsRequestObject) (SearchJobsResponseObject, error)
 	// CreateJob Create a draft job
 	// (POST /jobs)
 	CreateJob(ctx context.Context, request CreateJobRequestObject) (CreateJobResponseObject, error)
@@ -4803,6 +5751,21 @@ type StrictServerInterface interface {
 	// RequestOrganizationVerification Request admin verification
 	// (POST /organizations/me/verification-request)
 	RequestOrganizationVerification(ctx context.Context, request RequestOrganizationVerificationRequestObject) (RequestOrganizationVerificationResponseObject, error)
+	// GetPublicJob Public job detail by slug
+	// (GET /public/jobs/{slug})
+	GetPublicJob(ctx context.Context, request GetPublicJobRequestObject) (GetPublicJobResponseObject, error)
+	// GetRobots Crawl rules
+	// (GET /robots.txt)
+	GetRobots(ctx context.Context, request GetRobotsRequestObject) (GetRobotsResponseObject, error)
+	// GetSitemapIndex Sitemap index
+	// (GET /sitemap.xml)
+	GetSitemapIndex(ctx context.Context, request GetSitemapIndexRequestObject) (GetSitemapIndexResponseObject, error)
+	// GetJobsSitemap Sitemap of job detail pages
+	// (GET /sitemaps/jobs.xml)
+	GetJobsSitemap(ctx context.Context, request GetJobsSitemapRequestObject) (GetJobsSitemapResponseObject, error)
+	// GetOrganizationsSitemap Sitemap of organization profiles
+	// (GET /sitemaps/organizations.xml)
+	GetOrganizationsSitemap(ctx context.Context, request GetOrganizationsSitemapRequestObject) (GetOrganizationsSitemapResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -4861,6 +5824,32 @@ func (sh *strictHandler) ListCategories(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListCategoriesResponseObject); ok {
 		if err := validResponse.VisitListCategoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchJobs operation middleware
+func (sh *strictHandler) SearchJobs(w http.ResponseWriter, r *http.Request, params SearchJobsParams) {
+	var request SearchJobsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchJobs(ctx, request.(SearchJobsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchJobs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchJobsResponseObject); ok {
+		if err := validResponse.VisitSearchJobsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5622,144 +6611,305 @@ func (sh *strictHandler) RequestOrganizationVerification(w http.ResponseWriter, 
 	}
 }
 
+// GetPublicJob operation middleware
+func (sh *strictHandler) GetPublicJob(w http.ResponseWriter, r *http.Request, slug string) {
+	var request GetPublicJobRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPublicJob(ctx, request.(GetPublicJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicJob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicJobResponseObject); ok {
+		if err := validResponse.VisitGetPublicJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRobots operation middleware
+func (sh *strictHandler) GetRobots(w http.ResponseWriter, r *http.Request) {
+	var request GetRobotsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRobots(ctx, request.(GetRobotsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRobots")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRobotsResponseObject); ok {
+		if err := validResponse.VisitGetRobotsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSitemapIndex operation middleware
+func (sh *strictHandler) GetSitemapIndex(w http.ResponseWriter, r *http.Request) {
+	var request GetSitemapIndexRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSitemapIndex(ctx, request.(GetSitemapIndexRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSitemapIndex")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSitemapIndexResponseObject); ok {
+		if err := validResponse.VisitGetSitemapIndexResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetJobsSitemap operation middleware
+func (sh *strictHandler) GetJobsSitemap(w http.ResponseWriter, r *http.Request) {
+	var request GetJobsSitemapRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetJobsSitemap(ctx, request.(GetJobsSitemapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetJobsSitemap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetJobsSitemapResponseObject); ok {
+		if err := validResponse.VisitGetJobsSitemapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOrganizationsSitemap operation middleware
+func (sh *strictHandler) GetOrganizationsSitemap(w http.ResponseWriter, r *http.Request) {
+	var request GetOrganizationsSitemapRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetOrganizationsSitemap(ctx, request.(GetOrganizationsSitemapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOrganizationsSitemap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOrganizationsSitemapResponseObject); ok {
+		if err := validResponse.VisitGetOrganizationsSitemapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"rij/pffMVxVghY2ryA0+oWG+oblMB5r/zwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
