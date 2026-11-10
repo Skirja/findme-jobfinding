@@ -130,12 +130,12 @@ var eventTemplates = map[string]eventTemplate{
 	TemplateJobAlert: {
 		id: copyText{
 			Subject: "Lowongan baru untuk pencarian kamu",
-			Lines:   []string{"Ada {count} lowongan baru yang cocok dengan pencarian tersimpan \"{saved_search_name}\":", "{job_list}"},
+			Lines:   []string{"Lowongan baru yang cocok dengan pencarian tersimpan \"{saved_search_name}\" ({count}):", "{job_list}"},
 			Action:  "Lihat lowongan",
 		},
 		en: copyText{
 			Subject: "New jobs for your saved search",
-			Lines:   []string{"{count} new jobs match your saved search \"{saved_search_name}\":", "{job_list}"},
+			Lines:   []string{"New jobs match your saved search \"{saved_search_name}\" ({count}):", "{job_list}"},
 			Action:  "View jobs",
 		},
 		path: jobAlertPath,
