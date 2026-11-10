@@ -70,6 +70,7 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
 - **Kategori** adalah master data di migrasi. Nama kategori berbahasa Inggris; tidak ada i18n untuk data.
 - **Event `posted.v1`** sekarang juga membawa `audience_organization_id`.
 - **Timestamp** dipotong ke mikrodetik, sama dengan presisi Postgres.
+- **Cek ADR:** keputusan dicocokkan ke ADR-0006/0007/0008/0011/0014/0015 (API §6.8.1). ERD §14.3 bertentangan dengan ADR-0014, jadi `search_vector` dikoreksi menjadi A judul, B requirements (skill/keyword), C deskripsi. Migrasi diubah di tempat karena belum dirilis; DB dev di-down/up lalu di-seed ulang.
 
 ## Verifikasi
 - `pnpm gen`: bersih, tanpa drift.
@@ -82,19 +83,17 @@ Owner mendelegasikan keputusan ke agent. Semuanya dicatat di API §6.8.1, §13.2
   - `TC-JOB` di project stack: 1/1;
   - `jobs-guards` chromium + mobile: 4/4;
   - seluruh suite `--workers=1`: 94/95. `TC-UI-1202` (S2) gagal sekali lalu lulus saat diulang; flaky dan tidak terkait S6.
-- Dites manual: ya. Tiga kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, dan tes akhir 8/8 pada build yang memuat `936f62d`; semuanya lulus.
+- Dites manual: ya. Tiga kali lewat subagent browser (Opus, effort low): demo awal 9/9, tes setelah review 10/10, tes 8/8 pada build `936f62d`, dan tes akhir 8/8 setelah fix ADR-0014 dan label (publish tertahan di dialog karena kuota trial demo habis, perilaku yang benar).
 
 ## Review
 Direview: `main...HEAD` dengan `/code-review xhigh` 2×.
 - Putaran 1: 13 temuan, semua fixed.
 - Putaran 2: 6 temuan, semua fixed.
 
-Setelah review putaran 2 ada satu perubahan web kecil (`936f62d`: judul "Detail lowongan" dan kategori di ringkasan). Diff-nya direview tersendiri di level xhigh tanpa temuan, lalu dites di browser. Kode final = kode yang direview.
+Setelah review putaran 2 ada satu perubahan web kecil (`936f62d`: judul "Detail lowongan" dan kategori di ringkasan). Diff-nya direview tersendiri di level xhigh tanpa temuan, lalu dites di browser. Fix terakhir (bobot ADR-0014, label "Tutup" di dialog, label "Magang" tunggal) juga direview tersendiri di level xhigh tanpa temuan, lalu e2e `TC-JOB` dan tes browser lulus. Kode final = kode yang direview.
 
 ## Batasan saat ini
 - **Dari tes browser:**
-  - label "Close" di dialog shadcn masih bahasa Inggris;
-  - ringkasan menampilkan "Magang · Magang" untuk jenis dan level internship;
   - lowongan tanpa lokasi tetap boleh diterbitkan (spec tidak mewajibkan lokasi).
 - **Seed S6** tidak berisi skill, karena ID skill berbeda per environment.
 - **Commit entitlement** yang masih gagal saat drain di shutdown dicatat di log; reservasinya lalu di-expire oleh Payment (post kembali).

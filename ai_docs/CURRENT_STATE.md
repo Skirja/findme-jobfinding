@@ -7,7 +7,8 @@
   - Branch `slice/S6-job-posting` di atas `06ae3cf` (S5 sudah di-merge lewat PR #16).
   - Sudah direview `/code-review xhigh` 2×: putaran 1 berisi 13 temuan dan putaran 2 berisi 6 temuan; semuanya fixed.
   - Commit `936f62d` direview tersendiri (xhigh, tanpa temuan).
-  - Tes browser: demo 9/9, tes setelah review 10/10, dan tes akhir 8/8 pada build final.
+  - Fix ADR-0014 (bobot pencarian) dan label dialog/magang direview tersendiri (xhigh, tanpa temuan).
+  - Tes browser: demo 9/9, tes setelah review 10/10, 8/8, dan tes akhir 8/8 pada build final.
   - PR dibuat di akhir sesi.
 
 ## Terakhir selesai
@@ -405,6 +406,7 @@
   - slug `<judul>-<slug org>[-n]` tidak berubah setelah dibuat;
   - sweep per jam: active yang lewat deadline → expired.
 - **Visibility:** org campus hanya `campus_only` untuk dirinya sendiri; company boleh ke kampus mana pun yang hidup. Editor employer hanya publik; UI campus menyusul di S10.
+- **Pencarian (ADR-0014):** `search_vector` A judul, B requirements, C deskripsi; ERD §14.3 sudah dikoreksi.
 - **Data:**
   - kategori = master data di migrasi (nama Inggris);
   - skill disimpan sebagai JSONB ID;
@@ -485,7 +487,6 @@
 - **Job (S6):**
   - seed S6 tanpa skill;
   - nama kategori berbahasa Inggris;
-  - ringkasan "Magang · Magang" untuk internship;
   - lowongan tanpa lokasi boleh terbit;
   - commit yang masih gagal saat drain → Payment meng-expire reservasi (post kembali).
 - **Payment (S5):**
