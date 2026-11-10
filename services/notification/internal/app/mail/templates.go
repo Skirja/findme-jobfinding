@@ -17,6 +17,7 @@ const (
 	TemplatePaymentCompleted     = "payment_completed"
 	TemplateSubscriptionExpiring = "subscription_expiring"
 	TemplateSubscriptionExpired  = "subscription_expired"
+	TemplateApplicationStatus    = "application_status"
 )
 
 // copyText is the wording of one template in one language. Lines may hold
@@ -111,6 +112,19 @@ var eventTemplates = map[string]eventTemplate{
 			Action:  "Choose a plan",
 		},
 		path: billingPath,
+	},
+	TemplateApplicationStatus: {
+		id: copyText{
+			Subject: "Status lamaran kamu diperbarui",
+			Lines:   []string{"Lamaran kamu untuk {job_title} di {organization_name} sekarang berstatus: {status_id}."},
+			Action:  "Lihat lamaran",
+		},
+		en: copyText{
+			Subject: "Your application status changed",
+			Lines:   []string{"Your application for {job_title} at {organization_name} is now: {status_en}."},
+			Action:  "View application",
+		},
+		path: func(data map[string]string) string { return "/seeker/applications/" + data["application_id"] },
 	},
 }
 

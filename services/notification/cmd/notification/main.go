@@ -130,6 +130,7 @@ func serve(ctx context.Context) error {
 				{eventstransport.ContactsConsumer, eventstransport.ContactsHandler(s, store)},
 				{eventstransport.OrganizationVerificationConsumer, eventstransport.OrganizationVerificationHandler(s, store)},
 				{eventstransport.PaymentConsumer, eventstransport.PaymentHandler(s, store)},
+				{eventstransport.ApplicationsConsumer, eventstransport.ApplicationsHandler(s, store)},
 			} {
 				consumer, err := natsx.NewConsumer(d.JS, c.cfg, pgtx.Pool{DB: d.Pool}, d.Events, c.h, d.Logger)
 				if err != nil {
