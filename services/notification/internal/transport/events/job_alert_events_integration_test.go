@@ -82,6 +82,7 @@ func TestTC_JOB_355_JobAlertConsumer(t *testing.T) {
 		strings.Replace(ev, `"daily"`, `"hourly"`, 1),
 		strings.Replace(ev, `"Frontend Jakarta"`, `""`, 1),
 		strings.Replace(ev, `"title":"UI Intern"`, `"title":""`, 1),
+		strings.Replace(ev, `"slug":"ui-intern-tech"`, `"slug":"../seeker/settings"`, 1),
 	} {
 		if err := e.deliver(t, consumer, h, uuid.Must(uuid.NewV7()), eventstransport.SubjectJobAlertTriggered, bad); !errors.Is(err, natsx.ErrPermanent) {
 			t.Fatalf("malformed %q = %v", bad, err)

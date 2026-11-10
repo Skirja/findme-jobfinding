@@ -88,10 +88,7 @@ func (s *Server) SearchJobs(ctx context.Context, req gen.SearchJobsRequestObject
 	for i, h := range res.Items {
 		ids[i] = h.Job.ID
 	}
-	flags, err := s.savedFlags(ctx, ids)
-	if err != nil {
-		return nil, mapErr(err)
-	}
+	flags := s.savedFlags(ctx, ids)
 	items := make([]gen.JobListItem, len(res.Items))
 	for i, h := range res.Items {
 		j := h.Job
@@ -119,10 +116,7 @@ func (s *Server) GetPublicJob(ctx context.Context, req gen.GetPublicJobRequestOb
 		return nil, mapErr(err)
 	}
 	j := v.Job
-	flags, err := s.savedFlags(ctx, []uuid.UUID{j.ID})
-	if err != nil {
-		return nil, mapErr(err)
-	}
+	flags := s.savedFlags(ctx, []uuid.UUID{j.ID})
 	cat := nullable.NewNullNullable[gen.JobCategoryRef]()
 	if v.Category != nil {
 		cat = nullable.NewNullableWithValue(gen.JobCategoryRef{Id: v.Category.ID, Name: v.Category.Name, Slug: v.Category.Slug})

@@ -77,9 +77,17 @@ export function createToggleSaved() {
 			await api.DELETE('/jobs/{job_id}/save', { params });
 			return null;
 		},
-		onMutate: (v) => markSaved(client, v.jobId, v.save),
+		onMutate: async (v) => {
+			// A search or detail fetch already in flight must not land over the new state.
+			await client.cancelQueries({ queryKey: searchKeys.all });
+			markSaved(client, v.jobId, v.save);
+		},
 		onError: (_err, v) => markSaved(client, v.jobId, !v.save),
-		onSettled: () => client.invalidateQueries({ queryKey: savedKeys.jobs })
+		onSettled: () =>
+			Promise.all([
+				client.invalidateQueries({ queryKey: savedKeys.jobs }),
+				client.invalidateQueries({ queryKey: [...searchKeys.all, 'list'] })
+			])
 	}));
 }
 

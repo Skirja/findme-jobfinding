@@ -161,6 +161,9 @@ func (s *Service) Run(ctx context.Context) error {
 	defer t.Stop()
 	for {
 		if n, err := s.RunDigest(ctx); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
 			s.d.Logger.ErrorContext(ctx, "job alert digest failed", "error", err.Error())
 		} else if n > 0 {
 			s.d.Logger.InfoContext(ctx, "job alert digests sent", "count", n)

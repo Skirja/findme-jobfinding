@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -28,6 +29,10 @@ var JobAlertConsumer = natsx.ConsumerConfig{
 	Durable:  "notification-job-alerts",
 	Subjects: []string{SubjectJobAlertTriggered},
 }
+
+// jobSlug is the shape of a job slug (contracts/openapi/job/search.yaml); the
+// email link is built from it.
+var jobSlug = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 // Schema bounds of the alert event.
 const (
@@ -62,7 +67,7 @@ func (d alertData) valid() bool {
 		return false
 	}
 	for i, j := range d.Jobs {
-		if j.ID == uuid.Nil || j.ID != d.JobIDs[i] || !validName(j.Slug) || !validName(j.Title) || !validName(j.OrganizationName) {
+		if j.ID == uuid.Nil || j.ID != d.JobIDs[i] || !validName(j.Slug) || !jobSlug.MatchString(j.Slug) || !validName(j.Title) || !validName(j.OrganizationName) {
 			return false
 		}
 	}

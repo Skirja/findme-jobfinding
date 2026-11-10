@@ -28,13 +28,20 @@ func savedActor(ctx context.Context) (saved.Actor, error) {
 }
 
 // savedFlags is the is_saved of jobs for the caller: all false without a
-// token, for other roles, or when saved jobs are not wired.
-func (s *Server) savedFlags(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+// token, for other roles, or when saved jobs are not wired. is_saved is not
+// essential to a search or a job page, so a failed lookup is logged and
+// shows the jobs as not saved instead of failing the request.
+func (s *Server) savedFlags(ctx context.Context, ids []uuid.UUID) map[uuid.UUID]bool {
 	a, ok := optionalActor(ctx)
 	if !ok || s.saved == nil {
-		return map[uuid.UUID]bool{}, nil
+		return map[uuid.UUID]bool{}
 	}
-	return s.saved.SavedAmong(ctx, a, ids)
+	flags, err := s.saved.SavedAmong(ctx, a, ids)
+	if err != nil {
+		s.log.WarnContext(ctx, "saved flags unavailable", "error", err.Error())
+		return map[uuid.UUID]bool{}
+	}
+	return flags
 }
 
 // optionalActor is the caller of an operation that also serves anonymous

@@ -48,6 +48,7 @@ type Server struct {
 	jobs   *jobs.Service
 	apps   *applications.Service
 	saved  *saved.Service
+	log    *slog.Logger
 	origin string
 }
 
@@ -70,7 +71,11 @@ func Mount(api chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
-	srv := &Server{org: o.Service, jobs: o.Jobs, apps: o.Applications, saved: o.Saved, origin: strings.TrimRight(o.WebOrigin, "/")}
+	logger := o.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	srv := &Server{org: o.Service, jobs: o.Jobs, apps: o.Applications, saved: o.Saved, log: logger, origin: strings.TrimRight(o.WebOrigin, "/")}
 	strict := gen.NewStrictHandlerWithOptions(srv, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
