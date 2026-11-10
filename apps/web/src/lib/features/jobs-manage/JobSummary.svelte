@@ -3,7 +3,7 @@
 	import { formatDate, formatIDR } from '#lib/features/billing/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import JobDescription from './JobDescription.svelte';
-	import { employmentLabel, formatLocalDate, levelLabel } from './labels';
+	import { formatLocalDate, typeAndLevel } from './labels';
 	import type { Job } from './types';
 
 	/** A read-only view of a closed or expired job (FR-305): its content and key facts. */
@@ -15,13 +15,6 @@
 		return job.currency === 'IDR' ? formatIDR(v, locale) : `${job.currency} ${v}`;
 	}
 
-	/** Type and level, once when both read the same (an internship is both). */
-	function typeAndLevel(j: Job): string {
-		const type = employmentLabel(j.employment_type);
-		const level = levelLabel(j.experience_level);
-		return type === level ? type : `${type} · ${level}`;
-	}
-
 	const skills = (list: Job['required_skills']) =>
 		list.map((s) => s.name ?? m.jobs_skill_unknown()).join(', ') || '-';
 </script>
@@ -31,7 +24,7 @@
 		<div>
 			<dt class="text-muted-foreground">{m.jobs_field_employment_type()}</dt>
 			<dd>
-				{typeAndLevel(job)}
+				{typeAndLevel(job.employment_type, job.experience_level)}
 			</dd>
 		</div>
 		<div>

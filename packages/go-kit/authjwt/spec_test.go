@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 
@@ -23,6 +24,10 @@ paths:
       responses: {'200': {description: ok}}
   /private:
     get:
+      responses: {'200': {description: ok}}
+  /optional:
+    get:
+      security: [{}, {bearerAuth: []}]
       responses: {'200': {description: ok}}
   /.well-known/keys:
     servers: [{url: /}]
@@ -51,6 +56,7 @@ func TestSpecMiddleware(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	token := testkit.MintJWT(t, k, testkit.TokenOptions{})
+	expired := testkit.MintJWT(t, k, testkit.TokenOptions{IssuedAt: time.Now().Add(-time.Hour), TTL: time.Minute})
 	tests := []struct {
 		name, method, path, token string
 		want                      int
@@ -60,6 +66,10 @@ func TestSpecMiddleware(t *testing.T) {
 		{"absolute public path", http.MethodGet, "/.well-known/keys", "", http.StatusOK, false},
 		{"protected without token", http.MethodGet, "/api/v1/private", "", http.StatusUnauthorized, false},
 		{"protected with token", http.MethodGet, "/api/v1/private", token, http.StatusOK, true},
+		{"optional without token", http.MethodGet, "/api/v1/optional", "", http.StatusOK, false},
+		{"optional with token", http.MethodGet, "/api/v1/optional", token, http.StatusOK, true},
+		{"optional with a bad token is anonymous", http.MethodGet, "/api/v1/optional", "garbage", http.StatusOK, false},
+		{"optional with an expired token", http.MethodGet, "/api/v1/optional", expired, http.StatusUnauthorized, false},
 		{"unknown path passes to router", http.MethodGet, "/api/v1/nope", "", http.StatusOK, false},
 	}
 	for _, tt := range tests {

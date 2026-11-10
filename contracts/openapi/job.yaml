@@ -60,6 +60,16 @@ paths:
     $ref: ./job/jobs.yaml#/paths/duplicateJob
   /categories:
     $ref: ./job/jobs.yaml#/paths/categories
+  /public/jobs/{slug}:
+    $ref: ./job/search.yaml#/paths/publicJob
+  /sitemap.xml:
+    $ref: ./job/search.yaml#/paths/sitemapIndex
+  /sitemaps/jobs.xml:
+    $ref: ./job/search.yaml#/paths/jobsSitemap
+  /sitemaps/organizations.xml:
+    $ref: ./job/search.yaml#/paths/organizationsSitemap
+  /robots.txt:
+    $ref: ./job/search.yaml#/paths/robots
 components:
   securitySchemes:
     bearerAuth:

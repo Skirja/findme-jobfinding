@@ -5,6 +5,48 @@
 # Publishing consumes a post entitlement through Payment (TDD §6.2).
 paths:
   jobs:
+    get:
+      operationId: searchJobs
+      security:
+        - {}
+        - bearerAuth: []
+      tags: [search]
+      summary: Search jobs
+      description: >-
+        FR-311..FR-314, FR-318 (S7; parameters and schemas in search.yaml).
+        Active public jobs of live organizations whose deadline has not passed;
+        rejected jobs are left out. Readable without a token; an expired token is
+        `401 TOKEN_EXPIRED`, an invalid or revoked one is served as anonymous. Page-based (API.md §1.6): `per_page` defaults to 20 and
+        is at most 100 (above is `422 VALIDATION_FAILED`, like any parameter
+        outside the schema).
+      parameters:
+        - $ref: './search.yaml#/components/parameters/SearchQ'
+        - $ref: './search.yaml#/components/parameters/SearchEmploymentTypes'
+        - $ref: './search.yaml#/components/parameters/SearchExperienceLevels'
+        - $ref: './search.yaml#/components/parameters/SearchLocationCity'
+        - $ref: './search.yaml#/components/parameters/SearchLocationProvince'
+        - $ref: './search.yaml#/components/parameters/SearchIsRemote'
+        - $ref: './search.yaml#/components/parameters/SearchSalaryMin'
+        - $ref: './search.yaml#/components/parameters/SearchSalaryMax'
+        - $ref: './search.yaml#/components/parameters/SearchCategoryId'
+        - $ref: './search.yaml#/components/parameters/SearchOrganizationId'
+        - $ref: './search.yaml#/components/parameters/SearchExperienceYearsMin'
+        - $ref: './search.yaml#/components/parameters/SearchSort'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of jobs.
+          content:
+            application/json:
+              schema:
+                $ref: './search.yaml#/components/schemas/JobListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
     post:
       operationId: createJob
       x-rate-limit:

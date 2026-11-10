@@ -94,16 +94,16 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-308 | Could | sponsored listings (shown at the top of search with a "Sponsored" badge) | S6 | `TC-JOB-308` | ✅ |
 | FR-309 | Should | duplicate job (copy an existing job into a new draft) | S6 | `TC-JOB-309` | ✅ |
 | FR-310 | Must | validate job postings: title min 5 characters, description min 50 characters, deadline not … | S6 | `TC-JOB-310` | ✅ |
-| FR-311 | Must | job search by keyword (full-text search over title + description) | S7 | `TC-JOB-311` | ⬜ |
-| FR-312 | Must | filters: employment_type (multi-select), experience_level (multi-select), location_… | S7 | `TC-JOB-312` | ⬜ |
-| FR-313 | Must | sorting: posted_at:desc (default), salary:desc, relevance | S7 | `TC-JOB-313` | ⬜ |
-| FR-314 | Must | pagination (default 20 per page, max 100) | S7 | `TC-JOB-314` | ⬜ |
-| FR-315 | Must | a job detail page with: description, requirements, organization info, apply button,… | S7 | `TC-JOB-315` | ⬜ |
-| FR-316 | Must | display view_count and application_count on the job detail | S7 | `TC-JOB-316` | ⬜ |
-| FR-317 | Must | a list of job categories (hierarchical, parent-child) | S7 | `TC-JOB-317` | ⬜ |
-| FR-318 | Must | implement full-text search using PostgreSQL tsvector + pg_trgm (typo-tolerant) | S7 | `TC-JOB-318` | ⬜ |
-| FR-319 | Must | produce SEO-friendly URLs `/jobs/{slug}` with JobPosting schema structured data | S7 | `TC-JOB-319` | ⬜ |
-| FR-320 | Must | make job listing and job detail pages indexable without server-side rendering: public pages… | S7 | `TC-JOB-320` | ⬜ |
+| FR-311 | Must | job search by keyword (full-text search over title + description) | S7 | `TC-JOB-311` | ✅ |
+| FR-312 | Must | filters: employment_type (multi-select), experience_level (multi-select), location_… | S7 | `TC-JOB-312` | ✅ |
+| FR-313 | Must | sorting: posted_at:desc (default), salary:desc, relevance | S7 | `TC-JOB-313` | ✅ |
+| FR-314 | Must | pagination (default 20 per page, max 100) | S7 | `TC-JOB-314` | ✅ |
+| FR-315 | Must | a job detail page with: description, requirements, organization info, apply button,… | S7 | `TC-JOB-315` | ✅ |
+| FR-316 | Must | display view_count and application_count on the job detail | S7 | `TC-JOB-316` | ✅ |
+| FR-317 | Must | a list of job categories (hierarchical, parent-child) | S7 | `TC-JOB-317` | ✅ |
+| FR-318 | Must | implement full-text search using PostgreSQL tsvector + pg_trgm (typo-tolerant) | S7 | `TC-JOB-318` | ✅ |
+| FR-319 | Must | produce SEO-friendly URLs `/jobs/{slug}` with JobPosting schema structured data | S7 | `TC-JOB-319` | ✅ |
+| FR-320 | Must | make job listing and job detail pages indexable without server-side rendering: public pages… | S7 | `TC-JOB-320` | ✅ |
 | FR-331 | Must | apply to job with a custom cover letter and resume selection | S8 | `TC-JOB-331` | ⬜ |
 | FR-332 | Must | quick apply (1 click, primary resume, no cover letter) | S8 | `TC-JOB-332` | ⬜ |
 | FR-333 | Must | prevent a user from applying to the same job more than once (unique constraint job_id + use… | S8 | `TC-JOB-333` | ⬜ |

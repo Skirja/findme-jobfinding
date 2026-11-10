@@ -1,6 +1,13 @@
 import { m } from '#lib/paraglide/messages.js';
 import type { EmploymentType, ExperienceLevel, JobStatus } from './types';
 
+/** Type and level, once when both read the same (an internship is both). */
+export function typeAndLevel(t: EmploymentType, l: ExperienceLevel): string {
+	const type = employmentLabel(t);
+	const level = levelLabel(l);
+	return type === level ? type : `${type} · ${level}`;
+}
+
 export function statusLabel(s: JobStatus): string {
 	switch (s) {
 		case 'draft':

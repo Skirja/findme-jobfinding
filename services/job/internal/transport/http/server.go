@@ -31,12 +31,16 @@ type Options struct {
 	Verifier *authjwt.Verifier
 	Limiter  ratelimit.Limiter
 	Logger   *slog.Logger
+	// WebOrigin is the public web origin of the sitemap and robots URLs
+	// (S7).
+	WebOrigin string
 }
 
 // Server implements gen.StrictServerInterface.
 type Server struct {
-	org  *organization.Service
-	jobs *jobs.Service
+	org    *organization.Service
+	jobs   *jobs.Service
+	origin string
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
@@ -58,15 +62,23 @@ func Mount(api chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
-	strict := gen.NewStrictHandlerWithOptions(&Server{org: o.Service, jobs: o.Jobs}, nil, gen.StrictHTTPServerOptions{
+	srv := &Server{org: o.Service, jobs: o.Jobs, origin: strings.TrimRight(o.WebOrigin, "/")}
+	strict := gen.NewStrictHandlerWithOptions(srv, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
 	})
+	r := api.With(requestLocale, requestClientIP, authenticate, limit)
 	gen.HandlerWithOptions(strict, gen.ChiServerOptions{
 		BaseURL:          "/api/v1",
-		BaseRouter:       api.With(requestLocale, authenticate, limit),
+		BaseRouter:       r,
 		ErrorHandlerFunc: httpx.RequestErrorHandler,
 	})
+	// The SEO files live at the origin root (API.md §6.14).
+	wrapper := gen.ServerInterfaceWrapper{Handler: strict, ErrorHandlerFunc: httpx.RequestErrorHandler}
+	r.Get("/sitemap.xml", wrapper.GetSitemapIndex)
+	r.Get("/sitemaps/jobs.xml", wrapper.GetJobsSitemap)
+	r.Get("/sitemaps/organizations.xml", wrapper.GetOrganizationsSitemap)
+	r.Get("/robots.txt", wrapper.GetRobots)
 	return nil
 }
 

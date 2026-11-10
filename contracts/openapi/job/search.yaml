@@ -1,0 +1,540 @@
+# Job search, public job detail and SEO (API.md §6.3, §6.4, §6.14;
+# FR-311..FR-320, ADR-0014). The search operation shares the `/jobs` path
+# with job creation, so its operation lives in jobs.yaml#/paths/jobs and
+# references the parameters and schemas of this file.
+#
+# Visibility: only `public` jobs are listed and readable here. `campus_only`
+# jobs are added for verified students in S10 (User CheckCampusAudienceAccess
+# is implemented there); until then they are omitted and their detail is 404.
+paths:
+  publicJob:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+    get:
+      operationId: getPublicJob
+      security:
+        - {}
+        - bearerAuth: []
+      tags: [search]
+      summary: Public job detail by slug
+      description: >-
+        FR-315, FR-316, FR-319. Readable without a token; an expired token is
+        `401 TOKEN_EXPIRED` (refresh and retry), an invalid or revoked one is
+        served as anonymous. An `active`, `closed` or `expired` public job of a live
+        organization is returned, so a closed posting keeps its page and its
+        JSON-LD `validThrough`; a draft, a deleted or `rejected` job, a job of a
+        deleted organization and a `campus_only` job are `404 NOT_FOUND`. A read
+        of an active job counts one view per viewer per day (Asia/Jakarta): the
+        viewer is the user of a valid token, otherwise the client IP. The
+        response carries the count after this view.
+      responses:
+        '200':
+          description: The job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDetailEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+
+  sitemapIndex:
+    servers:
+      - url: /
+    get:
+      operationId: getSitemapIndex
+      security: []
+      tags: [seo]
+      summary: Sitemap index
+      description: >-
+        FR-320, NFR-803. Lists `/sitemaps/jobs.xml`, `/sitemaps/organizations.xml`
+        (Job) and `/sitemaps/blog.xml` (Admin) as absolute URLs of the web origin.
+        No envelope.
+      responses:
+        '200':
+          $ref: '#/components/responses/Xml'
+
+  jobsSitemap:
+    servers:
+      - url: /
+    get:
+      operationId: getJobsSitemap
+      security: []
+      tags: [seo]
+      summary: Sitemap of job detail pages
+      description: >-
+        FR-320. Canonical `/jobs/{slug}` URLs of active public jobs whose
+        deadline has not passed, of live organizations, not rejected; `lastmod`
+        is the job's last update. Drafts, closed, expired, deleted and
+        `campus_only` jobs are left out. At most 50,000 URLs, newest first.
+      responses:
+        '200':
+          $ref: '#/components/responses/Xml'
+
+  organizationsSitemap:
+    servers:
+      - url: /
+    get:
+      operationId: getOrganizationsSitemap
+      security: []
+      tags: [seo]
+      summary: Sitemap of organization profiles
+      description: >-
+        FR-320. Canonical `/organizations/{slug}` URLs of every live
+        organization (the public profile, FR-225); `lastmod` is the profile's
+        last update. At most 50,000 URLs.
+      responses:
+        '200':
+          $ref: '#/components/responses/Xml'
+
+  robots:
+    servers:
+      - url: /
+    get:
+      operationId: getRobots
+      security: []
+      tags: [seo]
+      summary: Crawl rules
+      description: >-
+        NFR-804. Allows the public site, disallows `/api/` and the
+        authenticated app areas (both locales) and points to `/sitemap.xml`.
+      responses:
+        '200':
+          description: robots.txt.
+          headers:
+            Cache-Control:
+              description: '`public, max-age=3600`.'
+              schema:
+                type: string
+          content:
+            text/plain:
+              schema:
+                type: string
+
+components:
+  parameters:
+    SearchQ:
+      name: q
+      in: query
+      required: false
+      description: >-
+        FR-311, FR-318. Keywords over the title, requirements (skills and
+        keywords) and description (`websearch_to_tsquery`, `simple` config:
+        quotes, `or` and `-word` work), plus typo-tolerant trigram matching on
+        the title and the organization name. Blank is ignored.
+      schema:
+        type: string
+        maxLength: 200
+    SearchEmploymentTypes:
+      name: employment_type
+      in: query
+      required: false
+      description: FR-312, multi-select (repeat the parameter); any of the values matches.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 5
+        uniqueItems: true
+        items:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobEmploymentType'
+    SearchExperienceLevels:
+      name: experience_level
+      in: query
+      required: false
+      description: FR-312, multi-select (repeat the parameter); any of the values matches.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 2
+        uniqueItems: true
+        items:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobExperienceLevel'
+    SearchLocationCity:
+      name: location_city
+      in: query
+      required: false
+      description: City, case-insensitive exact match.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+    SearchLocationProvince:
+      name: location_province
+      in: query
+      required: false
+      description: Province, case-insensitive exact match.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+    SearchIsRemote:
+      name: is_remote
+      in: query
+      required: false
+      description: '`true`: remote jobs only; `false`: on-site jobs only.'
+      schema:
+        type: boolean
+    SearchSalaryMin:
+      name: salary_min
+      in: query
+      required: false
+      description: >-
+        IDR jobs whose salary can reach this amount (the maximum, or the
+        minimum when no maximum is set, is at least this). Jobs without a
+        salary or in another currency are left out.
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+    SearchSalaryMax:
+      name: salary_max
+      in: query
+      required: false
+      description: >-
+        IDR jobs whose salary starts at or below this amount (the minimum, or
+        the maximum when no minimum is set). Jobs without a salary or in
+        another currency are left out.
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+    SearchCategoryId:
+      name: category_id
+      in: query
+      required: false
+      description: The category or, for a top-level category, any of its subcategories (FR-317).
+      schema:
+        type: string
+        format: uuid
+    SearchOrganizationId:
+      name: organization_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    SearchExperienceYearsMin:
+      name: experience_years_min
+      in: query
+      required: false
+      description: >-
+        The seeker's years of experience: jobs that ask for at most this many
+        years (`experience_years_min` of the job ≤ the value).
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 50
+    SearchSort:
+      name: sort
+      in: query
+      required: false
+      description: >-
+        FR-313. `posted_at:desc` (default), `salary:desc` (the higher of the
+        range; jobs without a salary or not in IDR last) or `relevance` (text rank plus title
+        similarity; without `q` it is `posted_at:desc`). Sponsored, then
+        featured jobs come first in every order (FR-307, FR-308).
+      schema:
+        type: string
+        enum: ['posted_at:desc', 'salary:desc', 'relevance']
+        default: 'posted_at:desc'
+
+  schemas:
+    JobOrganization:
+      type: object
+      additionalProperties: false
+      required: [id, type, name, slug, logo_url, verification_status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [company, campus]
+        name:
+          type: string
+        slug:
+          type: string
+        logo_url:
+          type: [string, 'null']
+          description: Presigned for 5 minutes (TDD §5.5).
+        verification_status:
+          type: string
+          enum: [unverified, pending, verified, rejected]
+
+    JobListItem:
+      type: object
+      additionalProperties: false
+      description: A search result (API.md §6.3).
+      required:
+        - id
+        - slug
+        - title
+        - organization
+        - employment_type
+        - experience_level
+        - location_city
+        - location_province
+        - is_remote
+        - salary_min
+        - salary_max
+        - currency
+        - duration_months
+        - application_deadline
+        - is_featured
+        - is_sponsored
+        - view_count
+        - application_count
+        - posted_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        organization:
+          $ref: '#/components/schemas/JobOrganization'
+        employment_type:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobEmploymentType'
+        experience_level:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobExperienceLevel'
+        location_city:
+          type: [string, 'null']
+        location_province:
+          type: [string, 'null']
+        is_remote:
+          type: boolean
+        salary_min:
+          type: [integer, 'null']
+          format: int64
+        salary_max:
+          type: [integer, 'null']
+          format: int64
+        currency:
+          type: string
+        duration_months:
+          type: [integer, 'null']
+          format: int32
+        application_deadline:
+          type: [string, 'null']
+          format: date
+        is_featured:
+          type: boolean
+        is_sponsored:
+          type: boolean
+        view_count:
+          type: integer
+          format: int32
+        application_count:
+          type: integer
+          format: int32
+        posted_at:
+          type: string
+          format: date-time
+
+    JobListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobListItem'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    SimilarJob:
+      type: object
+      additionalProperties: false
+      required: [id, slug, title, organization_name, employment_type, location_city, is_remote, posted_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        organization_name:
+          type: string
+        employment_type:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobEmploymentType'
+        location_city:
+          type: [string, 'null']
+        is_remote:
+          type: boolean
+        posted_at:
+          type: string
+          format: date-time
+
+    JobDetail:
+      type: object
+      additionalProperties: false
+      description: >-
+        The public job (API.md §6.4). `similar_jobs` (FR-315) holds up to 4
+        other active public jobs: same category first, then the same
+        employment type, newest first.
+      required:
+        - id
+        - slug
+        - title
+        - organization
+        - description
+        - requirements
+        - employment_type
+        - experience_level
+        - location_city
+        - location_province
+        - is_remote
+        - salary_min
+        - salary_max
+        - currency
+        - duration_months
+        - start_date
+        - application_deadline
+        - experience_years_min
+        - visibility
+        - audience_organization_id
+        - category
+        - required_skills
+        - nice_to_have_skills
+        - is_featured
+        - is_sponsored
+        - status
+        - view_count
+        - application_count
+        - posted_at
+        - closed_at
+        - updated_at
+        - similar_jobs
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        organization:
+          $ref: '#/components/schemas/JobOrganization'
+        description:
+          type: string
+        requirements:
+          type: [string, 'null']
+        employment_type:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobEmploymentType'
+        experience_level:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobExperienceLevel'
+        location_city:
+          type: [string, 'null']
+        location_province:
+          type: [string, 'null']
+        is_remote:
+          type: boolean
+        salary_min:
+          type: [integer, 'null']
+          format: int64
+        salary_max:
+          type: [integer, 'null']
+          format: int64
+        currency:
+          type: string
+        duration_months:
+          type: [integer, 'null']
+          format: int32
+        start_date:
+          type: [string, 'null']
+          format: date
+        application_deadline:
+          type: [string, 'null']
+          format: date
+        experience_years_min:
+          type: integer
+          format: int32
+        visibility:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobVisibility'
+        audience_organization_id:
+          type: [string, 'null']
+          format: uuid
+        category:
+          oneOf:
+            - $ref: './jobs-schemas.yaml#/components/schemas/JobCategoryRef'
+            - type: 'null'
+        required_skills:
+          type: array
+          items:
+            $ref: './jobs-schemas.yaml#/components/schemas/JobSkillRef'
+        nice_to_have_skills:
+          type: array
+          items:
+            $ref: './jobs-schemas.yaml#/components/schemas/JobSkillRef'
+        is_featured:
+          type: boolean
+        is_sponsored:
+          type: boolean
+        status:
+          type: string
+          description: Only these lifecycle states are public.
+          enum: [active, closed, expired]
+        view_count:
+          type: integer
+          format: int32
+        application_count:
+          type: integer
+          format: int32
+        posted_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: [string, 'null']
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        similar_jobs:
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/SimilarJob'
+
+    JobDetailEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/JobDetail'
+
+  responses:
+    Xml:
+      description: An XML sitemap (sitemaps.org 0.9). No envelope.
+      headers:
+        Cache-Control:
+          description: '`public, max-age=3600`.'
+          schema:
+            type: string
+      content:
+        application/xml:
+          schema:
+            type: string
