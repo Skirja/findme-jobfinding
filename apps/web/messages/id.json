@@ -1501,5 +1501,6 @@
 	"rec_err_gone": "Rekomendasi ini sudah tidak ada.",
 	"rec_err_role": "Rekomendasi lowongan hanya untuk pencari kerja.",
 	"rec_err_network": "Tidak bisa terhubung ke server. Periksa koneksimu.",
-	"rec_err_generic": "Terjadi kesalahan. Coba lagi."
+	"rec_err_generic": "Terjadi kesalahan. Coba lagi.",
+	"rec_empty_filtered_title": "Tidak ada yang lolos skor ini"
 }

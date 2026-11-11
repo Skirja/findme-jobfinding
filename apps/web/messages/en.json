@@ -1528,5 +1528,6 @@
 	"rec_err_gone": "This recommendation no longer exists.",
 	"rec_err_role": "Only job seekers get job recommendations.",
 	"rec_err_network": "Can't reach the server. Check your connection.",
-	"rec_err_generic": "Something went wrong. Try again."
+	"rec_err_generic": "Something went wrong. Try again.",
+	"rec_empty_filtered_title": "No matches at this score"
 }
