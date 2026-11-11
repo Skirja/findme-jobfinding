@@ -22,7 +22,10 @@ test('TC-CHAT-401 employer and seeker chat live', async ({ browser }) => {
 	const employer = await (await browser.newContext()).newPage();
 	await login(employer, 'employer@findme.local', /\/employer/);
 	await employer.goto(`/employer/applicants/${JOB_ID}`);
-	await employer.getByTestId('start-chat').first().click();
+	await employer
+		.getByRole('row', { name: /Budi Santoso/ })
+		.getByTestId('start-chat')
+		.click();
 	await expect(employer).toHaveURL(/\/messages\/[0-9a-f-]{36}$/);
 	const conversationUrl = employer.url();
 	await expect(employer.getByTestId('chat-connection')).toHaveText('Terhubung langsung');

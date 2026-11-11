@@ -102,6 +102,10 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer func() { _ = jobConn.Close() }()
+	// Connect now rather than on the first RPC, so the first conversation
+	// created after a start does not spend its 2 s deadline on the dial.
+	userConn.Connect()
+	jobConn.Connect()
 	objects := s3adapter.Objects{Client: s3x.New(s3x.Config{
 		Endpoint: cfg.S3Endpoint, PublicEndpoint: cfg.S3PublicEndpoint, Region: cfg.S3Region,
 		AccessKeyID: cfg.S3AccessKeyID, SecretAccessKey: cfg.S3SecretAccessKey,
