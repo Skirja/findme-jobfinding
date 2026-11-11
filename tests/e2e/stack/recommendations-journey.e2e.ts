@@ -1,0 +1,80 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// S13 (ADR-0025): recommendations are generated on read from the active seed jobs; the stack
+// runs AI_PROVIDER=stub, so the semantic assist is deterministic.
+const PASSWORD = "SecurePass123!";
+
+function uniqueEmail(tag: string): string {
+  return `e2e-${tag}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`;
+}
+
+async function registerSeeker(page: Page, email: string) {
+  await page.goto("/register");
+  await page.getByLabel(/Pencari kerja/).check();
+  await page.getByLabel("Nama lengkap").fill("E2E Rekomendasi");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Kata sandi", { exact: true }).fill(PASSWORD);
+  await page.getByLabel(/17 tahun/).check();
+  await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
+  await page.getByRole("button", { name: "Buat akun" }).click();
+  await expect(page).toHaveURL(/\/seeker$/);
+}
+
+// TC-AI-601, TC-AI-602, TC-AI-603, TC-AI-604, TC-AI-605, TC-AI-606: a new seeker sees
+// recommendations with a score and reasons, filters them by score and dismisses one, which
+// does not come back.
+test("TC-AI-601 recommendations: list, explain, filter and dismiss", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await registerSeeker(page, uniqueEmail("rec"));
+
+  await expect(page.getByTestId("rec-widget")).toBeVisible();
+
+  await page.goto("/seeker/recommendations?min_score=0");
+  const cards = page.getByTestId("rec-card");
+  await expect(cards.first()).toBeVisible({ timeout: 20_000 });
+  const count = await cards.count();
+  expect(count).toBeGreaterThan(0);
+  await expect(cards.first().getByTestId("rec-score")).toHaveText(
+    /^Cocok \d{1,3}%$/,
+  );
+
+  await cards.first().getByTestId("rec-why").click();
+  await expect(page.getByTestId("rec-reasons").locator("li").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const title = await cards.first().getByTestId("rec-title").innerText();
+  await cards.first().getByTestId("rec-dismiss").click();
+  await expect(page.getByText("Rekomendasi disembunyikan")).toBeVisible();
+  await expect(
+    page.getByTestId("rec-title").filter({ hasText: title }),
+  ).toHaveCount(0);
+
+  // A reload asks the server again: the dismissed job stays hidden.
+  await page.reload();
+  await expect(cards.first()).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByTestId("rec-title").filter({ hasText: title }),
+  ).toHaveCount(0);
+
+  // The strictest filter leaves a profile without skills with nothing to show.
+  await page.getByTestId("rec-min-score").getByRole("button", { name: "70 ke atas" }).click();
+  await expect(page).toHaveURL(/min_score=70/);
+  await expect(page.getByText("Tidak ada rekomendasi dengan skor 70 ke atas")).toBeVisible();
+  await page.getByRole("button", { name: "Tampilkan semua skor" }).click();
+  await expect(cards.first()).toBeVisible();
+});
+
+// Recommendations are for seekers only: the employer area guard refuses the page.
+test("TC-AI-601 the recommendations page is refused to an employer", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("employer@findme.local");
+  await page.getByLabel("Kata sandi").fill("DemoPass123!");
+  await page.getByRole("button", { name: "Masuk" }).last().click();
+  await expect(page).toHaveURL(/\/employer/);
+  await page.goto("/seeker/recommendations");
+  await expect(page.getByText("Akses ditolak")).toBeVisible();
+});

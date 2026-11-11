@@ -1737,9 +1737,17 @@ erDiagram
         jsonb match_reasons
         jsonb matched_skills
         jsonb gap_skills
+        jsonb job_snapshot
         boolean is_dismissed
         timestamptz generated_at
         timestamptz created_at
+    }
+
+    recommendation_runs {
+        uuid user_id PK "logical ref auth.users.id"
+        char profile_hash
+        timestamptz generated_at
+        timestamptz invalidated_at
     }
 
     skill_assessments ||--o| skill_badges : "assessment_id"
@@ -1832,11 +1840,29 @@ When an assessment passes, AI Service calls `UserService.MarkUserSkillVerified` 
 | `match_reasons` | JSONB | NULL | Reasons for the match |
 | `matched_skills` | JSONB | NULL | Matched skills |
 | `gap_skills` | JSONB | NULL | Missing skills |
+| `job_snapshot` | JSONB | NOT NULL | Display data of the job at generation time: slug, title, type, level, city, province, remote, salary range, organization `{id, type, name, logo_key, verified}` (S13, ADR-0025 §7) |
 | `is_dismissed` | BOOLEAN | NOT NULL DEFAULT false | Dismissed by the user |
 | `generated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Generation time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 
+`match_reasons` holds structured items `{kind, values}` (`skills`, `location`, `remote`, `experience_level`, `experience_years`, `employment_type`, `salary`, `education`, `semantic`), rendered in the request language at read time (ADR-0025 §4).
+
+**Constraints**: `uq_job_recommendations_user_job` UNIQUE (`user_id`, `job_id`).
+
 **Indexes**: `idx_job_recommendations_user_score` (`user_id`, `match_score DESC`); `idx_job_recommendations_job` (`job_id`).
+
+### 9.6 `ai.recommendation_runs`
+
+One row per seeker: the last regeneration of the recommendation list (S13, ADR-0025 §5). The list is regenerated on read when there is no run, the run is older than 24 hours, `profile_hash` differs from the current profile, or `invalidated_at` is set by `findme.job.posted.v1`.
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| `user_id` | UUID | PK, logical ref → `auth.users.id` | Seeker |
+| `profile_hash` | CHAR(64) | NOT NULL | SHA-256 of the matching inputs (skills, educations, experiences, preferences, location, headline) |
+| `generated_at` | TIMESTAMPTZ | NOT NULL | Regeneration time |
+| `invalidated_at` | TIMESTAMPTZ | NULL | Set when a public job was posted after `generated_at` |
+
+**Indexes**: `idx_recommendation_runs_generated` (`generated_at`).
 
 Plus `ai.outbox_events` and `ai.processed_events` (Section 13).
 
@@ -2483,7 +2509,8 @@ FINDME processes personal data of Indonesian data subjects and follows Law No. 2
 | `notification.notifications` | 180 days | Hard delete |
 | `notification.email_logs` | 90 days | Hard delete |
 | `ai.resume_analyses.ai_raw_response`, `ai.career_paths.ai_raw_response` | 90 days | Set NULL; structured results stay |
-| `ai.job_recommendations` | 90 days after `generated_at` | Hard delete |
+| `ai.job_recommendations` | 90 days after `generated_at` (dismissed rows: until the job leaves `ListActiveJobs`, removed at the next regeneration; ADR-0025 §10) | Hard delete |
+| `ai.recommendation_runs` | 90 days after `generated_at` | Hard delete |
 | `payment.invoices`, `payment.transactions`, `payment.subscriptions`, `payment.post_purchases`, `payment.free_trials` | 10 years (company documents and tax record-keeping) | Hard delete |
 | `payment.webhook_receipts` | 2 years | Hard delete |
 | `payment.idempotency_records` | Until `expires_at` | Hard delete |
@@ -2502,7 +2529,7 @@ Each service runs its own retention worker against its own schema only.
    - User: deletes the profile and all child rows and objects.
    - Job: deletes saved jobs, saved searches, alerts, invitations and the applicant projection row; deletes the user's applications and snapshot objects; deletes the user's company reviews; removes the user from `organization_members`. An organization whose only owner is erased is soft-deleted.
    - Chat: deletes messages sent by the user and the presence row; conversations remain for the other participant.
-   - AI: deletes analyses, career paths, assessments, badges and recommendations.
+   - AI: deletes analyses, career paths, assessments, badges, recommendations and the recommendation run.
    - Notification: deletes notifications, the recipient contact and preferences; email logs expire by schedule.
    - Admin: keeps reports and moderation logs for their retention period; `reporter_id` remains a bare UUID with no linked personal data.
    - Payment: keeps organization financial records for the legal retention period; they reference organizations, not people.
