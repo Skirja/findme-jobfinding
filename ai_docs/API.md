@@ -1074,13 +1074,18 @@ A campus is an `organization` with `type=campus` (owned by the Job Service). Stu
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
+| POST | `/users/student-affiliations/evidence/uploads` | seeker | Presign the evidence upload (JPG, PNG, WebP or PDF, max 5 MB; S10) |
+| GET | `/users/student-affiliations` | seeker | The caller's affiliation requests with status (S10) |
 | POST | `/users/student-affiliations` | seeker | Submit an affiliation for verification. Body: `campus_organization_id`, `student_number`, academic email, evidence file reference |
+| GET | `/campus/student-affiliations/{affiliation_id}/evidence` | campus | Presigned download of the evidence (5 minutes; S10) |
 | GET | `/campus/dashboard` | campus | Campus dashboard: affiliated students and affiliation statistics (application and internship statistics come from `GET /organizations/me/campus-stats`, 6.1) |
 | GET | `/campus/students` | campus | List affiliated students (page-based) |
 | POST | `/campus/student-affiliations/{affiliation_id}/verify` | campus | Verify an affiliation |
 | POST | `/campus/student-affiliations/{affiliation_id}/reject` | campus | Reject an affiliation |
 
 Only an affiliation with `status=verified` grants access to `campus_only` jobs of that campus (see 6.3).
+
+Decisions (S10, ADR-0022; machine contract `contracts/openapi/user/affiliations.yaml`): the evidence is required and confirmed on submit; one pending or verified affiliation per seeker and campus (`409 DUPLICATE_RESOURCE`), at most 10 per seeker (`422 LIMIT_REACHED`); a rejected request with the same student number is reopened. Any member of the campus organization decides a `pending` affiliation once (`409 INVALID_STATE`); a rejection carries a 5–500 character reason. Another campus's affiliation is `404 NOT_FOUND`; a campus user without an organization `404 ORGANIZATION_NOT_FOUND`; Job unreachable `503 SERVICE_UNAVAILABLE`. User checks the campus through Job `GetOrganizationSummaries` and the decider through `GetMemberOrganization`. `GET /users/profile` and `GET /users/{user_id}` carry `verified_campuses` (the "Verified Student" badge, FR-804). Evidence is deleted 30 days after the decision.
 
 ---
 
@@ -1113,6 +1118,7 @@ Member roles (FR-226, owner decision 2026-11-09): company `owner | hr | recruite
 | DELETE | `/organizations/me/invitations/{invitation_id}` | manager | Revoke a pending invitation |
 | POST | `/organizations/invitations/accept` | employer, campus | Accept an invitation with the emailed token |
 | GET | `/organizations/me/campus-stats` | campus | Application and internship statistics of the campus's verified students (S10) |
+| GET | `/organizations/campuses` | Public | Directory of live campus organizations by name, page-based (S10, ADR-0022) |
 
 Company-only fields (`industry`, `employee_count`, `culture`, `benefits`) are rejected on a campus with `422 invalid_value`; `academic_metadata` `{accreditation, faculties[], study_programs[], student_count}` is campus only. A campus organization receives the campus partnership plan (FR-517); Payment reads the organization through `GetOrganizationBillingInfo` (S5).
 
@@ -1197,10 +1203,13 @@ Campus statistics (`GET /organizations/me/campus-stats`, Bearer: campus member; 
       "offered": 9,
       "rejected": 70
     },
-    "campus_only_jobs_active": 6
+    "campus_only_jobs_active": 6,
+    "internship": { "total": 40, "active": 9, "completed": null, "dropped_out": null }
   }
 }
 ```
+
+`internship.total` counts students who applied to an `internship` job and `internship.active` students with an `offered` internship application; `completed` and `dropped_out` are `null` because FINDME does not track an internship after the offer (S10, ADR-0022). Dates are Asia/Jakarta days, inclusive; `end_date` before `start_date` is `422`. A seeker, employer or admin is `403 ROLE_NOT_ALLOWED`; User unreachable `503`.
 
 ### 6.2 Company reviews
 
@@ -1217,7 +1226,7 @@ Moderation: `GET /admin/company-reviews` and `POST /admin/company-reviews/{revie
 
 `GET /jobs` (Optional)
 
-Anonymous callers see only `visibility=public`. An authenticated seeker also sees `campus_only` jobs when they have a `verified` student affiliation with the campus in `audience_organization_id` (checked through User `CheckCampusAudienceAccess`). Ineligible jobs are omitted from results. S7 delivers the public part; `campus_only` jobs join in S10, where `CheckCampusAudienceAccess` is implemented (see 6.4.1).
+Anonymous callers see only `visibility=public`. An authenticated seeker also sees `campus_only` jobs when they have a `verified` student affiliation with the campus in `audience_organization_id` (checked through User `CheckCampusAudienceAccess`). Ineligible jobs are omitted from results. S7 delivered the public part; S10 adds `campus_only` jobs: one `CheckCampusAudienceAccess` call per seeker search returns `verified_organization_ids`. A User outage serves public jobs only (ADR-0022).
 
 | Param | Type | Description |
 |---|---|---|
@@ -1334,7 +1343,7 @@ S7 additions to the example (OpenAPI `JobDetail` is authoritative): `is_sponsore
 
 - **Searchable job:** `active`, `public`, not deleted, not `rejected`, of a live organization and not past its deadline (the hourly expiry sweep may lag). The same rule feeds `/sitemaps/jobs.xml`.
 - **Detail:** `active`, `closed` and `expired` public jobs stay readable (a closed posting keeps its page, a "closed" banner, `noindex` and JSON-LD `validThrough`); drafts, deleted, rejected and `campus_only` jobs and jobs of deleted organizations are `404 NOT_FOUND`.
-- **Auth:** both reads are "Optional" (`security: [{}, bearerAuth]`, `go-kit/authjwt` `Verifier.Optional`): a valid token adds the caller; an expired token is `401 TOKEN_EXPIRED` so the client refreshes and retries; a missing, invalid or revoked token is served as anonymous, so a stale session never breaks a public page. `campus_only` jobs join for verified students in S10.
+- **Auth:** both reads are "Optional" (`security: [{}, bearerAuth]`, `go-kit/authjwt` `Verifier.Optional`): a valid token adds the caller; an expired token is `401 TOKEN_EXPIRED` so the client refreshes and retries; a missing, invalid or revoked token is served as anonymous, so a stale session never breaks a public page. A `campus_only` detail is served only to a seeker its campus verified; anyone else gets `404`; a User outage is `503`. Similar jobs and the sitemap stay public-only (S10, ADR-0022).
 - **Keyword:** `websearch_to_tsquery('simple', q)` over `search_vector` (ADR-0014) OR trigram word similarity (`<%`, threshold 0.5 set per transaction; the pg_trgm default 0.6 misses one dropped letter) on the title and the organization name. The three matches are a union of index scans.
 - **Order:** sponsored, then featured first (FR-307, FR-308), then the chosen sort: `posted_at:desc`; `salary:desc` by the higher end of the range, jobs without salary or not in IDR last (salary filters also match IDR jobs only, the UI amounts are rupiah); `relevance` = `ts_rank_cd` + title word similarity (without `q` it falls back to `posted_at:desc`).
 - **Pagination:** page-based (FR-314, §1.6): default 20, `per_page` above 100 is `422 VALIDATION_FAILED` like every schema violation. ADR-0014's keyset pagination applies to feeds (recommendations, alerts), not to this numbered result list. The total comes from the same query (`count(*) OVER ()`).
@@ -1444,7 +1453,7 @@ Publish response `200`:
 - **Responses:** create, update, publish, close and duplicate return the whole management `Job` (6.5), a superset of the fields shown in 6.6/6.7.
 - **Validation (FR-310):** title 5–255 and description 50–20 000 characters after trimming; the deadline is not before today in Asia/Jakarta, checked when the deadline is set and again at publish. Field codes `too_short`, `past_date`, `out_of_range`, `invalid_value`, `required`. Unknown skill ids or a skill both required and nice to have are `422`; at most 20 skills per list.
 - **Skills:** stored as master-list ids; Job checks new ids and resolves names through User `GetSkills` (cached 10 minutes). User unavailable on write is `503`; on read the names are `null`.
-- **Visibility:** a campus organization posts only `campus_only` jobs for itself (FR-517); a company may target any live campus organization. The employer web editor posts public jobs; campus targeting comes with S10.
+- **Visibility:** a campus organization posts only `campus_only` jobs for itself (FR-517); a company may target any live campus organization. The company editor chooses public or one campus on creation; the campus editor is fixed to its own campus (S10). A verified student may apply to and save a campus-only job of their campus; anyone else gets `404` (ADR-0022).
 - **Lifecycle:** drafts and active jobs can be edited; closed and expired ones only read (`409 INVALID_STATE`). Only an active job closes. Delete is a soft delete in any status. The slug (`<title>-<organization slug>[-n]`) is set on create and never changes. An active job whose deadline has passed is marked `expired` by an hourly sweep.
 - **Publish:** the job row is locked for the whole publish, so concurrent publishes run one after another and only the first holds a post. No post left is `403 ENTITLEMENT_REQUIRED`; Payment unreachable is `503 SERVICE_UNAVAILABLE` (nothing changes); a featured or sponsored flag the plan no longer allows is `403 FORBIDDEN` (checked against fresh entitlements). A commit Payment does not answer is retried in the background (doubling delay, 6 attempts) before the 10-minute reservation expires; at shutdown a waiting retry makes one last attempt and the service waits for it. Payment and User calls use the 2 s default deadline (TDD §4.2).
 - **Premium flags:** `is_featured` / `is_sponsored` need the plan feature when they are switched on (`403 FORBIDDEN`), read fresh from Payment so a plan that just expired never lets a new flag through. On `findme.subscription.expired.v1` Job re-reads the organization's entitlements and clears the flags the current plan no longer allows (FR-514). A duplicate never copies them.
@@ -2973,16 +2982,16 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | User (`findme.user.v1`) | `GetUserProfile` | Job, AI | `user_id`; profile, skills, education, experience, preferences for apply and recommendations | |
 | User | `GetApplicationResume` | Job | `user_id`, `resume_id` or `use_primary`; owner-checked immutable resume snapshot metadata (name, type, size, SHA-256, download URL signed for the services' storage endpoint) for apply/quick apply. Another user's or an unknown resume is `PermissionDenied`; `use_primary` for a user with no resume is `FailedPrecondition` | FR-209, FR-331, FR-332, FR-341 |
 | User | `GetSkills` | Job | Request: `skill_ids` (at most 100). Response: per known skill `skill_id`, `name`, `category`; unknown ids are omitted (S6) | FR-301 |
-| User | `CheckCampusAudienceAccess` | Job | `user_id`, `audience_organization_id`; verified student affiliation check for `campus_only` reads | FR-802 |
+| User | `CheckCampusAudienceAccess` | Job | `user_id`, `audience_organization_id` (may be empty); response `allowed` and `verified_organization_ids` (every campus that verified the user, S10) | FR-802 |
 | User | `ListCampusStudentIDs` | Job | Request: `campus_organization_id`, page token. Response: page of `user_id`s with a `verified` affiliation to that campus, next page token | FR-801, FR-805 |
 | User | `GetUserSummaries` | Chat | Request: `user_ids` (batch). Response: per user `user_id`, display name, avatar object key; Chat caches results in Redis for 10 minutes | FR-402 |
 | User | `GetResumeForAnalysis` | AI | `user_id`, `resume_id`; owner-checked metadata + short-lived download URL | FR-611 |
 | User | `MarkUserSkillVerified` | AI | `user_id`, `skill_id`, `assessment_id`, `score`, `idempotency_key`; idempotent skill verification | FR-635 |
 | Job (`findme.job.v1`) | `ListActiveJobs` | AI | `filter`; active jobs for matching at recommendation (re)generation time | FR-601 |
 | Job | `GetApplications` | AI | `user_id`; the seeker's applications, used to exclude already-applied jobs from recommendations | FR-601 |
-| Job | `GetOrganizationSummaries` | Chat | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |
+| Job | `GetOrganizationSummaries` | Chat, User | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |
 | Job | `GetOrganizationBillingInfo` | Payment | `organization_id`; returns `organization_name`, `billing_contact_user_id` (the owner), `type`, `verification_status` | FR-517 |
-| Job | `GetMemberOrganization` | Payment | Request: `user_id`. Response: the user's live organization `organization_id`, `organization_name`, `type`, `member_role`, `can_manage` (billing permission: owner or hr, owner or campus_admin), `verification_status`; no organization is `NotFound` (owner decision 2026-11-10, S5) | FR-502, FR-508 |
+| Job | `GetMemberOrganization` | Payment, User | Request: `user_id`. Response: the user's live organization `organization_id`, `organization_name`, `type`, `member_role`, `can_manage` (billing permission: owner or hr, owner or campus_admin), `verification_status`; no organization is `NotFound` (owner decision 2026-11-10, S5) | FR-502, FR-508 |
 | Job | `GetAllJobs` | Admin | `admin_user_id`, filters; moderation queue | FR-711 |
 | Job | `ListOrganizationsForAdmin` | Admin | `admin_user_id`, filters; verification queue | FR-708 |
 | Job | `ModerateJob` | Admin | `admin_user_id`, `job_id`, action, `reason`, `notify_employer` | FR-712, FR-713 |
