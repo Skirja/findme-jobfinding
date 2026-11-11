@@ -45,8 +45,10 @@ type Deps struct {
 	Objects ObjectStore
 	Tickets TicketStore
 	Parser  ResumeParser
-	Clock   func() time.Time
-	Logger  *slog.Logger
+	// Campuses reads campus organizations and memberships from Job (S10).
+	Campuses CampusDirectory
+	Clock    func() time.Time
+	Logger   *slog.Logger
 	// Kick wakes the resume parse worker after a resume is queued.
 	Kick func()
 }

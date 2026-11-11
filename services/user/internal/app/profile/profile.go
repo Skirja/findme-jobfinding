@@ -14,6 +14,8 @@ import (
 type View struct {
 	domain.Profile
 	AvatarURL *string
+	// VerifiedCampuses are the "Verified Student" badges (FR-804).
+	VerifiedCampuses []VerifiedCampus
 }
 
 // Registration is the payload of findme.user.registered.v1 the profile
@@ -47,20 +49,38 @@ func (s *Service) OnUserRegistered(ctx context.Context, tx Tx, r Registration) e
 
 // GetMine returns the caller's profile (FR-201, FR-203).
 func (s *Service) GetMine(ctx context.Context, a Actor) (View, error) {
-	var out View
-	err := s.read(ctx, a, profileOwners, func(ctx context.Context, _ Tx, p domain.Profile) error {
+	var (
+		out  View
+		refs []VerifiedCampusRef
+	)
+	err := s.read(ctx, a, profileOwners, func(ctx context.Context, tx Tx, p domain.Profile) error {
 		v, err := s.profileView(ctx, p)
 		out = v
+		if err != nil {
+			return err
+		}
+		refs, err = tx.VerifiedCampuses(ctx, p.UserID)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return View{}, err
+	}
+	out.VerifiedCampuses = s.nameCampuses(ctx, refs)
+	return out, nil
 }
 
 // UpdateMine applies edit to the caller's editable fields (FR-213, FR-214,
 // FR-1202) and validates the result.
 func (s *Service) UpdateMine(ctx context.Context, a Actor, edit func(*domain.ProfileFields)) (View, error) {
-	var out *domain.Profile
+	var (
+		out  *domain.Profile
+		refs []VerifiedCampusRef
+	)
 	err := s.mutate(ctx, a, profileOwners, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
+		var err error
+		if refs, err = tx.VerifiedCampuses(ctx, p.UserID); err != nil {
+			return err
+		}
 		f := p.Fields()
 		edit(&f)
 		f.FullName = strings.TrimSpace(f.FullName)
@@ -75,7 +95,12 @@ func (s *Service) UpdateMine(ctx context.Context, a Actor, edit func(*domain.Pro
 	if err != nil {
 		return View{}, err
 	}
-	return s.profileView(ctx, *out)
+	v, err := s.profileView(ctx, *out)
+	if err != nil {
+		return View{}, err
+	}
+	v.VerifiedCampuses = s.nameCampuses(ctx, refs)
+	return v, nil
 }
 
 func (s *Service) profileView(ctx context.Context, p domain.Profile) (View, error) {
@@ -103,6 +128,8 @@ type PublicView struct {
 	Educations   []domain.Education
 	Experiences  []domain.Experience
 	Portfolios   []domain.Portfolio
+	// VerifiedCampuses are the "Verified Student" badges (FR-804).
+	VerifiedCampuses []VerifiedCampus
 }
 
 // PublicProfile returns a seeker's profile to an employer, campus or admin
@@ -112,10 +139,16 @@ func (s *Service) PublicProfile(ctx context.Context, a Actor, userID uuid.UUID) 
 	if err := allow(a, profileReaders); err != nil {
 		return PublicView{}, err
 	}
-	var v PublicView
+	var (
+		v    PublicView
+		refs []VerifiedCampusRef
+	)
 	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
 		sp, err := s.loadFull(ctx, tx, userID)
 		if err != nil {
+			return err
+		}
+		if refs, err = tx.VerifiedCampuses(ctx, userID); err != nil {
 			return err
 		}
 		pv, err := s.profileView(ctx, sp.Profile)
@@ -129,7 +162,11 @@ func (s *Service) PublicProfile(ctx context.Context, a Actor, userID uuid.UUID) 
 		}
 		return nil
 	})
-	return v, err
+	if err != nil {
+		return PublicView{}, err
+	}
+	v.VerifiedCampuses = s.nameCampuses(ctx, refs)
+	return v, nil
 }
 
 // FullProfile is a seeker profile with its lists.

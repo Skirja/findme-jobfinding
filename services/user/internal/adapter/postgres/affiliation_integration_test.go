@@ -203,7 +203,7 @@ func TestCampusDashboard_TC_CAMPUS_801(t *testing.T) {
 	ctx := t.Context()
 	ui, itb := e.campuses.Add("Universitas Indonesia"), e.campuses.Add("ITB")
 	staff := e.staff(t, ui)
-	var ids []uuid.UUID
+	var ids, users []uuid.UUID
 	for _, n := range []string{"Ani", "Budi", "Citra"} {
 		s := e.register(t, domain.RoleSeeker, n)
 		v, err := e.submit(t, s, ui, "21"+n)
@@ -211,6 +211,7 @@ func TestCampusDashboard_TC_CAMPUS_801(t *testing.T) {
 			t.Fatal(err)
 		}
 		ids = append(ids, v.ID)
+		users = append(users, s.UserID)
 	}
 	if _, err := e.submit(t, e.register(t, domain.RoleSeeker, "Dewi"), itb, "13dewi"); err != nil {
 		t.Fatal(err)
@@ -282,15 +283,9 @@ func TestCampusDashboard_TC_CAMPUS_801(t *testing.T) {
 		t.Fatalf("page 2 = %v %v %v", second, hasMore, err)
 	}
 	got := []uuid.UUID{first[0], second[0]}
-	slices.SortFunc(got, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
-	want := []uuid.UUID{more.UserID}
-	for _, it := range all.Items {
-		if it.Status == domain.AffiliationVerified {
-			want = append(want, it.UserID)
-		}
-	}
-	if len(want) != 2 || !slices.Contains(got, want[0]) || !slices.Contains(got, want[1]) {
-		t.Fatalf("ids = %v, want %v", got, want)
+	// Ani (verified above) and Eka; Budi was rejected, Citra is pending.
+	if !slices.Contains(got, users[0]) || !slices.Contains(got, more.UserID) {
+		t.Fatalf("ids = %v, want %v and %v", got, users[0], more.UserID)
 	}
 }
 

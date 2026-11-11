@@ -119,6 +119,21 @@ type Skill struct {
 	CreatedAt time.Time
 }
 
+type StudentAffiliation struct {
+	ID                   uuid.UUID
+	ProfileID            uuid.UUID
+	CampusOrganizationID uuid.UUID
+	StudentNumber        string
+	AcademicEmail        *string
+	EvidenceUrl          *string
+	Status               string
+	VerifiedBy           *uuid.UUID
+	VerifiedAt           *time.Time
+	RejectionReason      *string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
 type UserSkill struct {
 	ID                         uuid.UUID
 	ProfileID                  uuid.UUID
