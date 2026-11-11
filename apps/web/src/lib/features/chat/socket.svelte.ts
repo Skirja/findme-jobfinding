@@ -32,6 +32,8 @@ export interface SocketDeps {
 	url: (ticket: string) => string;
 	/** Whether the tab is hidden (presence `away`). */
 	hidden: () => boolean;
+	/** Whether a ticket error is final (signed out, role): then the socket stops retrying. */
+	fatal?: (err: unknown) => boolean;
 	create?: (url: string) => WebSocket;
 }
 
@@ -125,7 +127,14 @@ export class ChatSocket {
 		let ticket: string;
 		try {
 			ticket = await this.#deps.ticket();
-		} catch {
+		} catch (err) {
+			if (this.#deps.fatal?.(err)) {
+				// The session is gone: stop; the views keep working over REST and the
+				// API client sends the user to sign in.
+				this.#running = false;
+				this.state = 'closed';
+				return;
+			}
 			this.#scheduleRetry();
 			return;
 		}

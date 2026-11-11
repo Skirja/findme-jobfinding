@@ -149,7 +149,8 @@ func (s *Service) confirmAttachment(ctx context.Context, a Actor, conversationID
 		s.dropAttachment(ctx, final)
 		return domain.Attachment{}, domain.ErrUploadNotFound
 	}
-	return domain.Attachment{ObjectKey: final, FileName: t.FileName, FileSize: obj.Size, ContentType: t.ContentType}, nil
+	// The sniffed type, not the declared one, describes the stored file.
+	return domain.Attachment{ObjectKey: final, FileName: t.FileName, FileSize: obj.Size, ContentType: obj.ContentType}, nil
 }
 
 func (s *Service) dropAttachment(ctx context.Context, key string) {

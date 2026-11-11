@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/eventschema"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/testkit"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/uploadticket"
@@ -659,5 +660,48 @@ func TestUserDeletedErasesConversations(t *testing.T) {
 	}
 	if _, err := e.svc.GetConversation(ctx, emp, c.ID); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("after erasure: %v", err)
+	}
+}
+
+// TC-CHAT-413: messages sent minutes apart while the recipient reads none
+// give one email until the recipient reads; the event matches its schema.
+func TestTC_CHAT_413_OneEmailPerBurst(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	emp, sk, c := e.pair(t)
+	for range 3 {
+		if _, err := e.svc.SendMessage(ctx, emp, c.ID, chat.SendInput{Type: domain.TypeText, Content: ptr("ping")}); err != nil {
+			t.Fatal(err)
+		}
+		e.advance(5 * time.Minute)
+	}
+	// Sweep every minute for 70 minutes: every message becomes due.
+	total := 0
+	for range 70 {
+		e.advance(time.Minute)
+		n, err := e.svc.SweepUnread(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		total += n
+	}
+	if total != 1 {
+		t.Fatalf("emails for one burst = %d, want 1", total)
+	}
+	var payload []byte
+	if err := e.pool.QueryRow(ctx, `SELECT payload FROM chat.outbox_events WHERE subject = 'findme.message.unread.v1'`).Scan(&payload); err != nil {
+		t.Fatal(err)
+	}
+	eventschema.RequireValidEvent(t, payload)
+	// After reading, a new unread message is a new burst.
+	if _, err := e.svc.MarkRead(ctx, sk, c.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SendMessage(ctx, emp, c.ID, chat.SendInput{Type: domain.TypeText, Content: ptr("lagi")}); err != nil {
+		t.Fatal(err)
+	}
+	e.advance(61 * time.Minute)
+	if n, _ := e.svc.SweepUnread(ctx); n != 1 {
+		t.Fatalf("new burst = %d, want 1", n)
 	}
 }

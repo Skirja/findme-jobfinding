@@ -110,10 +110,14 @@ export function applyReceipt(
 	client.setQueryData<MessagePages>(chatKeys.messages(conversationId), (old) => {
 		if (!old) return old;
 		const flat = old.pages.flatMap((p) => p.items);
-		const at = flat.find((x) => x.id === messageId)?.sent_at;
-		if (!at) return old;
+		// Timestamps are RFC 3339 with a variable fraction: compare instants, not strings.
+		const sent = flat.find((x) => x.id === messageId)?.sent_at;
+		if (!sent) return old;
+		const at = Date.parse(sent);
 		const mark = (x: Message) =>
-			x.sender_id === me && x.read_at === null && x.sent_at <= at ? { ...x, read_at: readAt } : x;
+			x.sender_id === me && x.read_at === null && Date.parse(x.sent_at) <= at
+				? { ...x, read_at: readAt }
+				: x;
 		return { ...old, pages: old.pages.map((p) => ({ ...p, items: p.items.map(mark) })) };
 	});
 }

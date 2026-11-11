@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/svelte-query';
+import { isApiError } from '#lib/api/errors.js';
 import { SvelteMap } from 'svelte/reactivity';
 import type { ServerFrame } from './frames';
 import {
@@ -36,7 +37,8 @@ export class ChatLive {
 					const { protocol, host } = window.location;
 					return `${protocol === 'https:' ? 'wss:' : 'ws:'}//${host}/ws?ticket=${encodeURIComponent(t)}`;
 				},
-				hidden: () => document.visibilityState === 'hidden'
+				hidden: () => document.visibilityState === 'hidden',
+				fatal: (err) => isApiError(err) && (err.status === 401 || err.status === 403)
 			});
 		this.#off = this.socket.on((f) => this.apply(f));
 	}

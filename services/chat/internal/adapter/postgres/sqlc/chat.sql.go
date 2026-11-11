@@ -616,6 +616,10 @@ WHERE m.read_at IS NULL AND m.unread_notified_at IS NULL AND m.deleted_at IS NUL
   AND m.type <> 'system'
   AND m.sent_at <= $1 AND m.sent_at > $2
   AND c.status <> 'blocked'
+  AND NOT EXISTS (
+      SELECT 1 FROM messages n
+      WHERE n.conversation_id = m.conversation_id AND n.sender_id = m.sender_id
+        AND n.read_at IS NULL AND n.unread_notified_at IS NOT NULL AND n.deleted_at IS NULL)
 ORDER BY m.sent_at, m.id
 LIMIT $3
 FOR UPDATE OF m SKIP LOCKED
@@ -636,7 +640,9 @@ type UnreadDueRow struct {
 }
 
 // The unread, unnotified messages of non-blocked conversations sent in the
-// window, oldest first (FR-413).
+// window, oldest first (FR-413). A sender whose earlier message to this
+// conversation was already notified and is still unread is skipped: one
+// email per burst until the recipient reads (ADR-0023 §14).
 func (q *Queries) UnreadDue(ctx context.Context, arg UnreadDueParams) ([]UnreadDueRow, error) {
 	rows, err := q.db.Query(ctx, unreadDue, arg.SentBefore, arg.SentAfter, arg.Lim)
 	if err != nil {

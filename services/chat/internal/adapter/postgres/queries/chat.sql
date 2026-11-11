@@ -112,7 +112,9 @@ WHERE seeker_id = @user_id OR employer_id = @user_id;
 
 -- name: UnreadDue :many
 -- The unread, unnotified messages of non-blocked conversations sent in the
--- window, oldest first (FR-413).
+-- window, oldest first (FR-413). A sender whose earlier message to this
+-- conversation was already notified and is still unread is skipped: one
+-- email per burst until the recipient reads (ADR-0023 §14).
 SELECT m.id, m.conversation_id, m.sender_id, m.sent_at,
        CASE WHEN m.sender_id = c.seeker_id THEN c.employer_id ELSE c.seeker_id END::uuid AS recipient_id
 FROM messages m
@@ -121,6 +123,10 @@ WHERE m.read_at IS NULL AND m.unread_notified_at IS NULL AND m.deleted_at IS NUL
   AND m.type <> 'system'
   AND m.sent_at <= @sent_before AND m.sent_at > @sent_after
   AND c.status <> 'blocked'
+  AND NOT EXISTS (
+      SELECT 1 FROM messages n
+      WHERE n.conversation_id = m.conversation_id AND n.sender_id = m.sender_id
+        AND n.read_at IS NULL AND n.unread_notified_at IS NOT NULL AND n.deleted_at IS NULL)
 ORDER BY m.sent_at, m.id
 LIMIT @lim
 FOR UPDATE OF m SKIP LOCKED;

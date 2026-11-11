@@ -183,3 +183,50 @@ describe('ChatSocket', () => {
 		expect(backoffMs(10)).toBe(30_000);
 	});
 });
+
+// TC-CHAT-408 (web): receipts compare instants, not RFC 3339 strings of different precision.
+describe('applyReceipt precision', () => {
+	it('orders fractional and whole-second timestamps by time', () => {
+		const client = new QueryClient();
+		client.setQueryData(chatKeys.messages(CONV), {
+			pages: [
+				{
+					items: [
+						msg('late', ME, '2026-11-11T08:00:05.5Z'),
+						msg('read', ME, '2026-11-11T08:00:05.12345Z'),
+						msg('early', ME, '2026-11-11T08:00:05Z')
+					],
+					meta: { next_cursor: null, has_more: false, limit: 30 }
+				}
+			],
+			pageParams: [null]
+		});
+		applyReceipt(client, CONV, 'read', '2026-11-11T09:00:00Z', ME);
+		const items = client.getQueryData<MessagePages>(chatKeys.messages(CONV))!.pages[0].items;
+		expect(items.find((x) => x.id === 'early')?.read_at).not.toBeNull();
+		expect(items.find((x) => x.id === 'read')?.read_at).not.toBeNull();
+		expect(items.find((x) => x.id === 'late')?.read_at).toBeNull();
+	});
+});
+
+// TC-CHAT-415 (web): a signed-out session stops the socket instead of retrying forever.
+describe('ChatSocket fatal ticket', () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+	it('stops when the ticket error is final', async () => {
+		let calls = 0;
+		const s = new ChatSocket({
+			ticket: async () => {
+				calls += 1;
+				throw new Error('401');
+			},
+			url: (t) => t,
+			hidden: () => false,
+			fatal: () => true
+		});
+		s.start();
+		await vi.advanceTimersByTimeAsync(120_000);
+		expect(calls).toBe(1);
+		expect(s.state).toBe('closed');
+	});
+});

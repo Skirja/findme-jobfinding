@@ -20,7 +20,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { session } from '#lib/session.svelte.js';
 	import { getChatLive } from './context';
-	import { MAX_CONTENT } from './frames';
+	import { MAX_CONTENT, contentSchema } from './frames';
 	import PresenceDot from './PresenceDot.svelte';
 	import {
 		createConversationQuery,
@@ -84,7 +84,20 @@
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let scroller = $state<HTMLDivElement | null>(null);
 	const length = $derived([...text.trim()].length);
+	// The contract's text rule (contentSchema mirrors the OpenAPI constraint).
+	const valid = $derived(contentSchema.safeParse(text).success);
 	const tooLong = $derived(length > MAX_CONTENT);
+
+	// Whether the tab is visible: reading it subscribes to visibilitychange, so messages that
+	// arrived while the tab was hidden are marked read when the user comes back (FR-407).
+	const visibility = createSubscriber((update) => {
+		document.addEventListener('visibilitychange', update);
+		return () => document.removeEventListener('visibilitychange', update);
+	});
+	const visible = $derived.by(() => {
+		visibility();
+		return document.visibilityState !== 'hidden';
+	});
 
 	// Keep the newest message in view when one arrives (not when older pages load).
 	let lastNewest = '';
@@ -101,7 +114,7 @@
 	let lastRead = '';
 	$effect(() => {
 		const newest = messages.findLast((x) => x.sender_id !== me && x.read_at === null);
-		if (!newest || newest.id === lastRead || document.visibilityState === 'hidden') return;
+		if (!newest || newest.id === lastRead || !visible) return;
 		lastRead = newest.id;
 		const sent = live.socket.send({
 			type: 'read',
@@ -169,7 +182,7 @@
 	async function send(e?: Event) {
 		e?.preventDefault();
 		const content = text.trim();
-		if (!content || tooLong || sending || blocked) return;
+		if (!valid || sending || blocked) return;
 		sending = true;
 		stopTyping();
 		try {
@@ -487,7 +500,7 @@
 					size="icon"
 					class="size-11 shrink-0"
 					aria-label={m.chat_send()}
-					disabled={sending || length === 0 || tooLong}
+					disabled={sending || !valid}
 				>
 					<SendIcon aria-hidden="true" />
 				</Button>

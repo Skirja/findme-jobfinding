@@ -68,6 +68,12 @@ func New(svc *chat.Service, rdb *goredis.Client, logger *slog.Logger, cfg Config
 	if cfg.PersistEvery <= 0 {
 		cfg.PersistEvery = def.PersistEvery
 	}
+	if cfg.MaxAge <= 0 {
+		cfg.MaxAge = def.MaxAge
+	}
+	if cfg.PingTimeout <= 0 {
+		cfg.PingTimeout = def.PingTimeout
+	}
 	return &Gateway{
 		svc: svc, ps: rdb.Subscribe(context.Background(), redisadapter.ControlChannel),
 		logger: logger, cfg: cfg, users: map[uuid.UUID]map[*conn]struct{}{},
@@ -159,10 +165,36 @@ func (g *Gateway) register(ctx context.Context, c *conn) error {
 	}
 	conns[c] = struct{}{}
 	g.mu.Unlock()
-	if first {
-		return g.ps.Subscribe(ctx, redisadapter.UserChannel(c.sess.UserID))
+	if !first {
+		return nil
+	}
+	if err := g.ps.Subscribe(ctx, redisadapter.UserChannel(c.sess.UserID)); err != nil {
+		// Leave no conn behind: the user's next socket must be "first" again
+		// and subscribe.
+		g.unregister(c)
+		return err
 	}
 	return nil
+}
+
+// presenceOf aggregates the reported status of the user's local sockets:
+// online when any visible tab is open, else away (ADR-0023 §13).
+func (g *Gateway) presenceOf(user uuid.UUID) string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	status := domain.PresenceAway
+	for c := range g.users[user] {
+		if c.status != domain.PresenceAway {
+			return domain.PresenceOnline
+		}
+	}
+	return status
+}
+
+func (g *Gateway) setStatus(c *conn, status string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	c.status = status
 }
 
 // unregister removes c and reports whether it was the user's last socket.
@@ -208,8 +240,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ws.SetReadLimit(readLimit)
-	// The socket outlives the request context; it ends with MaxAge.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), g.cfg.MaxAge)
+	// The socket outlives the request context. At MaxAge it is closed with
+	// 4001 (a context deadline would drop the connection without a close
+	// frame), so the client reconnects at once with a new ticket.
+	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
 	c := &conn{
 		ws: ws, sess: sess, send: make(chan []byte, g.cfg.SendBuffer), done: make(chan struct{}),
@@ -227,15 +261,14 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
+	expire := time.AfterFunc(g.cfg.MaxAge, func() { c.close(CloseSessionEnded, "session expired") })
+	defer expire.Stop()
 	go c.writeLoop(ctx, g.logger)
 	if err := g.svc.Connected(ctx, c.actor); err != nil {
 		g.logger.WarnContext(ctx, "chat: presence online", "error", err)
 	}
 	c.reply(chat.Frame{Type: chat.FrameConnection, Data: chat.ConnectionData{Status: "connected", UserID: sess.UserID}})
 	g.readLoop(ctx, c)
-	if ctx.Err() != nil {
-		c.close(CloseSessionEnded, "session expired")
-	}
 	c.close(websocket.StatusNormalClosure, "")
 }
 
@@ -333,7 +366,12 @@ func (g *Gateway) dispatch(ctx context.Context, c *conn, f clientFrame) {
 			c.fail(f.RequestID, "INVALID_REQUEST", "malformed ping frame")
 			return
 		}
-		if err = g.svc.Heartbeat(ctx, c.actor, d.Status); err == nil {
+		if d.Status != "" && !domain.ValidPresence(d.Status) {
+			c.fail(f.RequestID, "VALIDATION_FAILED", "invalid status")
+			return
+		}
+		g.setStatus(c, d.Status)
+		if err = g.svc.Heartbeat(ctx, c.actor, g.presenceOf(c.sess.UserID)); err == nil {
 			c.reply(chat.Frame{Type: chat.FramePong, RequestID: f.RequestID, Data: chat.Empty{}})
 		}
 	default:
@@ -380,6 +418,9 @@ type conn struct {
 	send  chan []byte
 	done  chan struct{}
 	once  sync.Once
+	// status is the last presence the socket reported (guarded by the
+	// gateway mutex); "" counts as online.
+	status string
 }
 
 func (c *conn) enqueue(b []byte) {

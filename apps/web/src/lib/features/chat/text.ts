@@ -18,11 +18,8 @@ export function nameOf(p: { full_name: string | null }): string {
 	return p.full_name ?? m.chat_unknown_user();
 }
 
-/** Initials for the avatar fallback. */
-export function initials(name: string): string {
-	const parts = name.trim().split(/\s+/).filter(Boolean);
-	return (parts[0]?.[0] ?? '?').toUpperCase() + (parts[1]?.[0] ?? '').toUpperCase();
-}
+/** Initials for the avatar fallback (shared with the profile). */
+export { initialsOf as initials } from '#lib/features/profile/form.js';
 
 /** The label of a presence state (FR-409). */
 export function presenceLabel(p: PresenceStatus): string {
