@@ -1291,7 +1291,7 @@
 	"campus_reject": "Reject",
 	"campus_cancel": "Cancel",
 	"campus_verify_title": "Verify this student?",
-	"campus_verify_body": "{name} (NIM {number}) will see your campus-only jobs and get the Verified Student badge. This cannot be undone.",
+	"campus_verify_body": "{name} (NIM {number}) will see your campus-only jobs and get your campus's student badge. This cannot be undone.",
 	"campus_reject_title": "Reject this request?",
 	"campus_reject_body": "Tell {name} why, so they can send a better request.",
 	"campus_verified_toast": "{name} is verified.",

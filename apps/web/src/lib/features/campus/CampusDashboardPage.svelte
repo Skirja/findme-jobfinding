@@ -54,7 +54,10 @@
 				<h2 id="campus-affiliations" class="text-lg font-semibold">
 					{m.campus_dash_affiliations()}
 				</h2>
-				<a href={studentsHref} class={buttonVariants({ variant: 'outline', size: 'sm' })}>
+				<a
+					href={studentsHref}
+					class="{buttonVariants({ variant: 'outline', size: 'sm' })} max-sm:min-h-11"
+				>
 					<GraduationCapIcon aria-hidden="true" />
 					{m.campus_nav_students()}
 				</a>
@@ -147,10 +150,13 @@
 				<p class="flex-1 text-sm">
 					{m.campus_dash_jobs_active({ count: n(stats.data?.campus_only_jobs_active ?? null) })}
 				</p>
-				<a href={resolve(localized('/campus/jobs'))} class={buttonVariants({ variant: 'outline' })}>
+				<a
+					href={resolve(localized('/campus/jobs'))}
+					class="{buttonVariants({ variant: 'outline' })} max-sm:min-h-11"
+				>
 					{m.jobs_nav()}
 				</a>
-				<a href={resolve(localized('/campus/jobs/new'))} class={buttonVariants()}>
+				<a href={resolve(localized('/campus/jobs/new'))} class="{buttonVariants()} max-sm:min-h-11">
 					{m.campus_dash_new_job()}
 				</a>
 			</div>

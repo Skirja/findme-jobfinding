@@ -1264,7 +1264,7 @@
 	"campus_reject": "Tolak",
 	"campus_cancel": "Batal",
 	"campus_verify_title": "Verifikasi mahasiswa ini?",
-	"campus_verify_body": "{name} (NIM {number}) akan melihat lowongan khusus kampusmu dan mendapat lencana Mahasiswa Terverifikasi. Tindakan ini tidak bisa dibatalkan.",
+	"campus_verify_body": "{name} (NIM {number}) akan melihat lowongan khusus kampusmu dan mendapat lencana mahasiswa kampusmu. Tindakan ini tidak bisa dibatalkan.",
 	"campus_reject_title": "Tolak permintaan ini?",
 	"campus_reject_body": "Beri tahu {name} alasannya agar bisa mengirim permintaan yang lebih baik.",
 	"campus_verified_toast": "{name} terverifikasi.",

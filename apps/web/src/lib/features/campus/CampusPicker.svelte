@@ -46,6 +46,7 @@
 {:else}
 	<div class="flex flex-col gap-2">
 		<Input
+			class="max-sm:min-h-11"
 			{id}
 			type="search"
 			placeholder={m.campus_picker_placeholder()}

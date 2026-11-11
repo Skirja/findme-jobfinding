@@ -78,6 +78,9 @@ test('TC-CAMPUS-803 affiliation → verification → campus-only job', async ({ 
 	await seeker.getByRole('button', { name: 'Kirim permintaan' }).click();
 	await expect(seeker.getByText('Permintaan terkirim')).toBeVisible();
 	await expect(seeker.getByTestId('my-affiliation')).toContainText('Menunggu');
+	// The form is ready for another request.
+	await expect(seeker.getByLabel('Nomor Induk Mahasiswa (NIM)')).toHaveValue('');
+	await expect(seeker.getByPlaceholder('Cari kampus berdasarkan nama')).toBeVisible();
 
 	// The campus verifies it from the queue.
 	await campus.goto('/campus');

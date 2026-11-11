@@ -70,7 +70,9 @@
 				const key = await uploadEvidence(file, (p) => (progress = p));
 				await submit.mutateAsync(affiliationBody(f.data, key));
 				toast.success(m.campus_submitted_toast());
-				reset();
+				// Superforms applies `f` to the form after onUpdate, so clear it here.
+				f.data = { ...affiliationInitial };
+				clearFile();
 				onDone?.();
 			} catch (err) {
 				formError = submitError(f, err, affiliationFormMessages);
@@ -81,9 +83,7 @@
 	});
 	const { form: formData, enhance, submitting, errors } = form;
 
-	function reset() {
-		$formData = { ...affiliationInitial };
-		form.reset({ data: { ...affiliationInitial } });
+	function clearFile() {
 		campusName = '';
 		file = null;
 		fileError = null;
@@ -118,6 +118,7 @@
 				{#snippet children({ props })}
 					<Form.Label>{m.campus_field_number()}</Form.Label>
 					<Input
+						class="max-sm:min-h-11"
 						{...props}
 						maxlength={STUDENT_NUMBER_MAX}
 						autocomplete="off"
@@ -132,6 +133,7 @@
 				{#snippet children({ props })}
 					<Form.Label>{m.campus_field_email()}</Form.Label>
 					<Input
+						class="max-sm:min-h-11"
 						{...props}
 						type="email"
 						maxlength={EMAIL_MAX}
