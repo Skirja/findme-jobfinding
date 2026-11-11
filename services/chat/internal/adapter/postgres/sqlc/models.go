@@ -8,7 +8,40 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type Conversation struct {
+	ID uuid.UUID
+	// logical ref auth.users.id
+	SeekerID uuid.UUID
+	// logical ref auth.users.id
+	EmployerID uuid.UUID
+	// logical ref job.organizations.id
+	OrganizationID pgtype.UUID
+	// logical ref job.jobs.id
+	JobID         pgtype.UUID
+	Status        string
+	LastMessageAt *time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type Message struct {
+	ID             uuid.UUID
+	ConversationID uuid.UUID
+	// logical ref auth.users.id
+	SenderID uuid.UUID
+	Content  string
+	Type     string
+	// {file_url, file_name, file_size, content_type}; file_url is an object key in findme-chat
+	Metadata         []byte
+	ReadAt           *time.Time
+	SentAt           time.Time
+	CreatedAt        time.Time
+	DeletedAt        *time.Time
+	UnreadNotifiedAt *time.Time
+}
 
 type OutboxEvent struct {
 	ID            uuid.UUID
@@ -21,6 +54,14 @@ type OutboxEvent struct {
 	LastError     *string
 	PublishedAt   *time.Time
 	CreatedAt     time.Time
+}
+
+type Presence struct {
+	// logical ref auth.users.id
+	UserID    uuid.UUID
+	Status    string
+	LastSeen  *time.Time
+	UpdatedAt time.Time
 }
 
 type ProcessedEvent struct {
