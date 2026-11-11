@@ -18,6 +18,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/career"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/resume"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/domain"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/transport/http/gen"
@@ -32,16 +33,18 @@ const codeAIServiceError = "AI_SERVICE_ERROR"
 // Options wires the transport.
 type Options struct {
 	Resume   *resume.Service
-	Career   *career.Service
-	Verifier *authjwt.Verifier
+	Career    *career.Service
+	Recommend *recommend.Service
+	Verifier  *authjwt.Verifier
 	Limiter  ratelimit.Limiter
 	Logger   *slog.Logger
 }
 
 // Server implements gen.StrictServerInterface.
 type Server struct {
-	resume *resume.Service
-	career *career.Service
+	resume    *resume.Service
+	career    *career.Service
+	recommend *recommend.Service
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
@@ -61,7 +64,7 @@ func Mount(api chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
-	strict := gen.NewStrictHandlerWithOptions(&Server{resume: o.Resume, career: o.Career}, nil, gen.StrictHTTPServerOptions{
+	strict := gen.NewStrictHandlerWithOptions(&Server{resume: o.Resume, career: o.Career, recommend: o.Recommend}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: responseError,
 	})

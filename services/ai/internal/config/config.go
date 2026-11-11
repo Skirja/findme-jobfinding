@@ -27,6 +27,17 @@ type Config struct {
 	ServiceToken string `env:"FINDME_AI_SERVICE_TOKEN" required:"true"`
 	// UserGRPCAddr serves resumes and profile skills (FR-611, FR-621).
 	UserGRPCAddr string `env:"FINDME_USER_GRPC_ADDR" required:"true"`
+	// JobGRPCAddr serves active jobs, applications and organization display
+	// data for recommendations (FR-601, ADR-0025).
+	JobGRPCAddr string `env:"FINDME_JOB_GRPC_ADDR" required:"true"`
+	// S3 settings (ADR-0012), used to presign organization logos of
+	// recommended jobs. S3PublicEndpoint is the host browsers use; empty
+	// means S3Endpoint.
+	S3Endpoint        string `env:"FINDME_S3_ENDPOINT" required:"true"`
+	S3PublicEndpoint  string `env:"FINDME_S3_PUBLIC_ENDPOINT"`
+	S3Region          string `env:"FINDME_S3_REGION" default:"garage"`
+	S3AccessKeyID     string `env:"FINDME_S3_ACCESS_KEY_ID" required:"true"`
+	S3SecretAccessKey string `env:"FINDME_S3_SECRET_ACCESS_KEY" required:"true"`
 	// JWKSURL is where access-token keys are fetched (ADR-0009).
 	JWKSURL string `env:"FINDME_JWKS_URL" required:"true"`
 	// Provider is stub (deterministic, for development and tests) or openai

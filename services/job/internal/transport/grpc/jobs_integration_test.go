@@ -70,7 +70,7 @@ func dialJobs(t *testing.T, svc *jobs.Service) map[string]jobv1.JobServiceClient
 	t.Helper()
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	srv := grpcx.NewServer(grpcx.ServerConfig{
-		CallerTokens: map[string]string{"chat-token": "chat", "ai-token": "ai"},
+		CallerTokens: map[string]string{"chat-token": "chat", "ai-token": "ai", "payment-token": "payment"},
 		Allowlist:    grpctransport.Allowlist,
 		Logger:       logger,
 	})
@@ -79,7 +79,7 @@ func dialJobs(t *testing.T, svc *jobs.Service) map[string]jobv1.JobServiceClient
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(srv.Stop)
 	out := map[string]jobv1.JobServiceClient{}
-	for caller, tok := range map[string]string{"chat": "chat-token", "ai": "ai-token"} {
+	for caller, tok := range map[string]string{"chat": "chat-token", "ai": "ai-token", "payment": "payment-token"} {
 		conn, err := grpcx.Dial("passthrough:///bufnet", tok,
 			grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return lis.DialContext(ctx) }),
 			grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -238,8 +238,12 @@ func TestTC_CHAT_403_GetJobSummariesRPC(t *testing.T) {
 	if j.GetJobId() != kept.Job.ID.String() || j.GetOrganizationId() != org.Org.ID.String() || j.GetTitle() != "Frontend Intern" || j.GetStatus() != "draft" || j.GetSlug() == "" {
 		t.Fatalf("summary = %v", j)
 	}
-	if _, err := c["ai"].GetJobSummaries(ctx, req); status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("ai caller = %v", err)
+	// AI reads summaries for recommendation liveness (S13, ADR-0025 §9).
+	if res, err := c["ai"].GetJobSummaries(ctx, req); err != nil || len(res.GetJobs()) != 1 {
+		t.Fatalf("ai caller = %v %v", res, err)
+	}
+	if _, err := c["payment"].GetJobSummaries(ctx, req); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("payment caller = %v", err)
 	}
 	many := make([]string, 101)
 	for i := range many {

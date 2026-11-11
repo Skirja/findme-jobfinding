@@ -130,8 +130,13 @@ func TestTC_ORG_221_OrganizationRPCs(t *testing.T) {
 	if _, err := c["chat"].GetOrganizationBillingInfo(ctx, breq); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("chat billing = %v", err)
 	}
-	if _, err := c["ai"].GetOrganizationSummaries(ctx, sreq); status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("ai summaries = %v", err)
+	// AI reads organization display data for recommendations (S13,
+	// ADR-0025 §9); Payment is not allowed.
+	if res, err := c["ai"].GetOrganizationSummaries(ctx, sreq); err != nil || len(res.GetOrganizations()) == 0 {
+		t.Fatalf("ai summaries = %v %v", res, err)
+	}
+	if _, err := c["payment"].GetOrganizationSummaries(ctx, sreq); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("payment summaries = %v", err)
 	}
 	// Admin RPCs are defined but implemented in S17.
 	if _, err := c["admin"].ListOrganizationsForAdmin(ctx, &jobv1.ListOrganizationsForAdminRequest{}); status.Code(err) == codes.OK {

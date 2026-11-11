@@ -202,6 +202,12 @@ func (Stub) Complete(ctx context.Context, p domain.Prompt, _ string) (string, er
 		out = stubCareer(in)
 	case domain.PromptSkillGap:
 		out = map[string]any{"required_skills": requiredSkills(roleFor(in.TargetRole), in.Language)}
+	case domain.PromptJobMatch:
+		m, err := stubJobMatch(p.User)
+		if err != nil {
+			return "", err
+		}
+		out = m
 	default:
 		return "", fmt.Errorf("%w: stub has no answer for %s", domain.ErrLLMFailed, p.Name)
 	}
