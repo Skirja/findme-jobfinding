@@ -1,0 +1,24 @@
+import { z } from 'zod';
+
+/** Contract limits of `GET /ai/recommendations` (ADR-0025 §8). */
+export const LIMIT_MAX = 50;
+export const DEFAULT_LIMIT = 10;
+export const DEFAULT_MIN_SCORE = 50;
+
+/** The minimum scores the page offers (0 shows every recommendation). */
+export const MIN_SCORE_OPTIONS = [0, 50, 70] as const;
+
+/** The list query, mirroring the `limit` and `min_score` parameters. */
+export const recommendationQuerySchema = z.object({
+	limit: z.number().int().min(1).max(LIMIT_MAX).default(DEFAULT_LIMIT),
+	min_score: z.number().min(0).max(100).default(DEFAULT_MIN_SCORE)
+});
+
+export type RecommendationQuery = z.infer<typeof recommendationQuerySchema>;
+
+/** The `min_score` of the URL, or the default when it is missing or outside the contract. */
+export function parseMinScore(raw: string | null): number {
+	if (raw === null || raw.trim() === '') return DEFAULT_MIN_SCORE;
+	const parsed = recommendationQuerySchema.shape.min_score.safeParse(Number(raw));
+	return parsed.success ? parsed.data : DEFAULT_MIN_SCORE;
+}
