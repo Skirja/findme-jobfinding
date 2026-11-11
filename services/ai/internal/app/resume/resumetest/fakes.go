@@ -24,7 +24,7 @@ const (
 type Resumes struct {
 	mu     sync.Mutex
 	owners map[uuid.UUID]uuid.UUID
-	files  map[uuid.UUID]resume.ResumeFile
+	files  map[uuid.UUID]resume.File
 	bodies map[string][]byte
 	// Down makes every call fail with domain.ErrUnavailable.
 	Down bool
@@ -32,7 +32,7 @@ type Resumes struct {
 
 // NewResumes returns an empty Resumes.
 func NewResumes() *Resumes {
-	return &Resumes{owners: map[uuid.UUID]uuid.UUID{}, files: map[uuid.UUID]resume.ResumeFile{}, bodies: map[string][]byte{}}
+	return &Resumes{owners: map[uuid.UUID]uuid.UUID{}, files: map[uuid.UUID]resume.File{}, bodies: map[string][]byte{}}
 }
 
 // Add stores a resume of owner and returns its id.
@@ -43,7 +43,7 @@ func (r *Resumes) Add(owner uuid.UUID, fileName, contentType string, body []byte
 	sum := sha256.Sum256(body)
 	url := "mem://" + id.String()
 	r.owners[id] = owner
-	r.files[id] = resume.ResumeFile{ID: id, FileName: fileName, ContentType: contentType, Checksum: hex.EncodeToString(sum[:]), DownloadURL: url}
+	r.files[id] = resume.File{ID: id, FileName: fileName, ContentType: contentType, Checksum: hex.EncodeToString(sum[:]), DownloadURL: url}
 	r.bodies[url] = body
 	return id
 }
@@ -57,14 +57,14 @@ func (r *Resumes) Tamper(id uuid.UUID, body []byte) {
 }
 
 // ResumeForAnalysis implements resume.Resumes.
-func (r *Resumes) ResumeForAnalysis(_ context.Context, userID, resumeID uuid.UUID) (resume.ResumeFile, error) {
+func (r *Resumes) ResumeForAnalysis(_ context.Context, userID, resumeID uuid.UUID) (resume.File, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.Down {
-		return resume.ResumeFile{}, domain.ErrUnavailable
+		return resume.File{}, domain.ErrUnavailable
 	}
 	if owner, ok := r.owners[resumeID]; !ok || owner != userID {
-		return resume.ResumeFile{}, domain.ErrNotFound
+		return resume.File{}, domain.ErrNotFound
 	}
 	return r.files[resumeID], nil
 }

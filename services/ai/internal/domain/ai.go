@@ -45,7 +45,7 @@ const (
 	CodeUnreadable = "unreadable"
 )
 
-// Role is the JWT role of the caller.
+// RoleSeeker is the JWT role allowed to use the S12 AI tools.
 const RoleSeeker = "seeker"
 
 // Language of generated free text (ADR-0024 §6).
@@ -132,3 +132,10 @@ type Actor struct {
 	UserID uuid.UUID
 	Role   string
 }
+
+// Prompt names; each has its own JSON Schema (ADR-0024 §1).
+const (
+	PromptResumeAnalysis = "resume_analysis"
+	PromptCareerGuide    = "career_guide"
+	PromptSkillGap       = "skill_gap"
+)

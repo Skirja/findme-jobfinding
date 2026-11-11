@@ -25,9 +25,9 @@ var ErrUnreadable = errors.New("resume unreadable")
 // SubjectAnalysisCompleted is the analysis event (API.md §14).
 const SubjectAnalysisCompleted = "findme.resume.analysis_completed.v1"
 
-// ResumeFile is the owner-checked metadata of one resume (User
+// File is the owner-checked metadata of one resume (User
 // GetResumeForAnalysis).
-type ResumeFile struct {
+type File struct {
 	ID          uuid.UUID
 	FileName    string
 	ContentType string
@@ -44,7 +44,7 @@ type ProfileSkill struct {
 // Resumes reads owner-checked resumes; another user's or a missing resume
 // is domain.ErrNotFound, an unreachable User domain.ErrUnavailable.
 type Resumes interface {
-	ResumeForAnalysis(ctx context.Context, userID, resumeID uuid.UUID) (ResumeFile, error)
+	ResumeForAnalysis(ctx context.Context, userID, resumeID uuid.UUID) (File, error)
 }
 
 // Files downloads a presigned URL, at most limit bytes (more is

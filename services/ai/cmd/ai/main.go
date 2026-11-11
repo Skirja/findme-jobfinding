@@ -7,18 +7,32 @@ package main
 
 import (
 	"context"
+	"log/slog"
+	"net/http"
 	"os"
+	"sync"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
+	userv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/user/v1"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/grpcx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/natsx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/pgtx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
 
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/llm"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/postgres"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/resumefile"
+	useradapter "github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/user"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/career"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/resume"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/config"
+	eventstransport "github.com/Skirja/findme-jobfinding/services/ai/internal/transport/events"
 	httptransport "github.com/Skirja/findme-jobfinding/services/ai/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/transport/http/gen"
 	"github.com/Skirja/findme-jobfinding/services/ai/migrations"
@@ -48,10 +62,77 @@ func streamConfig() *jetstream.StreamConfig {
 	return &c
 }
 
+// Timings (ADR-0024 §2, ERD §15).
+const (
+	llmCacheTTL       = 24 * time.Hour
+	retentionInterval = time.Hour
+	rawRetention      = 90 * 24 * time.Hour
+)
+
+// provider builds the configured LLM provider.
+func provider(cfg config.Config) (llm.Provider, string) {
+	if cfg.Provider == config.ProviderOpenAI {
+		return &llm.OpenAI{
+			BaseURL: cfg.BaseURL, APIKey: cfg.APIKey, Model: cfg.Model, Timeout: cfg.Timeout,
+			MaxTokens: cfg.MaxOutputTokens, Attempts: 3, Backoff: []time.Duration{500 * time.Millisecond, time.Second},
+			HTTP: &http.Client{},
+		}, "openai:" + cfg.BaseURL + ":" + cfg.Model
+	}
+	return llm.Stub{}, "stub"
+}
+
+// runRetention clears raw LLM answers older than 90 days, at start and
+// hourly.
+func runRetention(ctx context.Context, store *postgres.Store, logger *slog.Logger) error {
+	t := time.NewTicker(retentionInterval)
+	defer t.Stop()
+	for {
+		if n, err := store.PurgeRawResponses(ctx, time.Now().Add(-rawRetention)); err != nil && ctx.Err() == nil {
+			logger.WarnContext(ctx, "ai raw response purge failed", "error", err.Error())
+		} else if n > 0 {
+			logger.InfoContext(ctx, "ai raw responses purged", "rows", n)
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+		}
+	}
+}
+
 func serve(ctx context.Context) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
+	}
+	userConn, err := grpcx.Dial(cfg.UserGRPCAddr, cfg.ServiceToken)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = userConn.Close() }()
+	// Connect now rather than on the first RPC, so the first analysis after
+	// a start does not spend its 2 s deadline on the dial.
+	userConn.Connect()
+	users := useradapter.Client{Profile: userv1.NewProfileServiceClient(userConn)}
+	prov, provID := provider(cfg)
+	var (
+		once    sync.Once
+		store   *postgres.Store
+		resumes *resume.Service
+		careers *career.Service
+	)
+	build := func(d *service.Deps) {
+		once.Do(func() {
+			store = postgres.NewStore(d.Pool)
+			gen := &llm.Generator{Provider: prov, Cache: llm.RedisCache{Client: d.Redis}, ID: provID, TTL: llmCacheTTL, Logger: d.Logger}
+			resumes = resume.New(resume.DefaultConfig(), resume.Deps{
+				Resumes: users, Files: resumefile.Downloader{}, Extractor: resumefile.Extractor{}, Profiles: users,
+				LLM: gen, Store: store, Logger: d.Logger,
+			})
+			careers = career.New(career.Deps{
+				Profiles: useradapter.CareerProfiles{Client: users}, LLM: gen, Store: store, Logger: d.Logger,
+			})
+		})
 	}
 	return service.Run(ctx, service.Spec{
 		Name:        config.Name,
@@ -60,27 +141,33 @@ func serve(ctx context.Context) error {
 		DatabaseURL: cfg.DatabaseURL,
 		RedisURL:    cfg.RedisURL,
 		OpenAPI:     gen.GetSpec,
-		MountAPI:    mountAPI,
-		Events:      func(p *pgxpool.Pool) service.EventStore { return postgres.NewEventStore(p) },
+		MountAPI: func(api chi.Router, d *service.Deps) error {
+			build(d)
+			marks := authjwt.RedisRevocations{Client: d.Redis}
+			return httptransport.Mount(api, httptransport.Options{
+				Resume: resumes, Career: careers,
+				Verifier: authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
+				Limiter:  ratelimit.NewRedis(d.Redis, config.Name),
+				Logger:   d.Logger,
+			})
+		},
+		Events: func(p *pgxpool.Pool) service.EventStore { return postgres.NewEventStore(p) },
 		NATS: &service.NATSSpec{
 			URL:      cfg.NATSURL,
 			Password: cfg.NATSPassword,
 			Stream:   streamConfig(),
 			Consumes: true,
 		},
+		Setup: func(_ context.Context, d *service.Deps) error {
+			build(d)
+			consumer, err := natsx.NewConsumer(d.JS, eventstransport.UserDeletedConsumer, pgtx.Pool{DB: d.Pool}, d.Events,
+				eventstransport.UserDeletedHandler(store), d.Logger)
+			if err != nil {
+				return err
+			}
+			d.Group.Go(func(ctx context.Context) error { return consumer.StartWithRetry(ctx, d.Logger) })
+			d.Group.Go(func(ctx context.Context) error { return runRetention(ctx, store, d.Logger) })
+			return nil
+		},
 	})
-}
-
-// mountAPI registers the generated strict server under /api/v1.
-func mountAPI(api chi.Router, _ *service.Deps) error {
-	strict := gen.NewStrictHandlerWithOptions(&httptransport.Server{}, nil, gen.StrictHTTPServerOptions{
-		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
-		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
-	})
-	gen.HandlerWithOptions(strict, gen.ChiServerOptions{
-		BaseURL:          "/api/v1",
-		BaseRouter:       api,
-		ErrorHandlerFunc: httpx.RequestErrorHandler,
-	})
-	return nil
 }

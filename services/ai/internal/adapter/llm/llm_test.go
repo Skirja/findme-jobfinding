@@ -99,7 +99,7 @@ func TestTC_AI_617_NoAuthorizationWithoutKey(t *testing.T) {
 // and it is not retried.
 func TestTC_AI_617_TimeoutIsUnavailable(t *testing.T) {
 	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		select {
 		case <-r.Context().Done():
