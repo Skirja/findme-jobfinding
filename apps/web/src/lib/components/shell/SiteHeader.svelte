@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import AccountMenu from '#lib/features/auth/AccountMenu.svelte';
+	import MessagesLink from '#lib/features/chat/MessagesLink.svelte';
 	import NotificationBell from '#lib/features/notifications/NotificationBell.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -41,6 +42,7 @@
 		<div class="ml-auto flex items-center gap-2">
 			<LanguageSwitcher />
 			<ThemeToggle />
+			<MessagesLink />
 			<NotificationBell />
 			<AccountMenu />
 		</div>
