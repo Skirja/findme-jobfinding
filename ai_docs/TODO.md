@@ -422,10 +422,12 @@ Tasks
 - **Data:** `user_profile.student_affiliations`; `job.jobs.visibility` / `audience_organization_id`
 
 Tasks
-- [ ] Contract: the seeker requests affiliation (student ID, campus organization, evidence upload); campus staff list, approve and reject affiliation; the campus dashboard; campus internship statistics; creating campus-only jobs.
-- [ ] Implement User `CheckCampusAudienceAccess` and `ListCampusStudentIDs`. Job search and detail enforce `campus_only` visibility, and campus statistics in Job use `ListCampusStudentIDs`.
-- [ ] Tests: anonymous users and non-affiliated seekers never see campus-only jobs in list, detail or sitemap; only staff of that campus can verify; the verified badge shows on the profile (FR-804).
-- [ ] Web: the seeker affiliation request page, the campus dashboard (students, verification queue, internship stats) and the campus job creation flow (reuses the S6 editor with visibility fixed).
+- [x] Contract: the seeker requests affiliation (student ID, campus organization, evidence upload); campus staff list, approve and reject affiliation; the campus dashboard; campus internship statistics; creating campus-only jobs.
+- [x] Implement User `CheckCampusAudienceAccess` and `ListCampusStudentIDs`. Job search and detail enforce `campus_only` visibility, and campus statistics in Job use `ListCampusStudentIDs`.
+- [x] Tests: anonymous users and non-affiliated seekers never see campus-only jobs in list, detail or sitemap; only staff of that campus can verify; the verified badge shows on the profile (FR-804).
+- [x] Web: the seeker affiliation request page, the campus dashboard (students, verification queue, internship stats) and the campus job creation flow (reuses the S6 editor with visibility fixed).
+
+Delivered note (2026-11-11): owner delegated the open decisions to the agent; recorded in ADR-0022 and API §5.11, §6.1, §6.3, §6.8.1, §13.2, TDD §4.2 and ERD §5.10. User checks campuses through the existing Job RPCs `GetOrganizationSummaries` and `GetMemberOrganization` (User added to their allowlists); `CheckCampusAudienceAccess` also returns `verified_organization_ids`; the second RPC is spelled `ListCampusStudentIDs`. Added endpoints: `GET /users/student-affiliations`, the evidence presign and download, and the public `GET /organizations/campuses`. Badges carry `campus_verified` (a campus no admin verified shows a muted badge). A job's audience is fixed once published. Internship `completed`/`dropped_out` are `null` (not tracked). Additions outside *Owns*, kept minimal: `profile-schemas.yaml` (`verified_campuses`), user `ports.go`/`service.go`/`uploads.go`/`profile.go` wiring, job search/apply/save queries and use cases (audience), job `Update` audience lock, `go-kit/service` seed files run in slice order (S10 sorts after S2/S3), the `area` prop of the S6/S8 job and applicant pages, the job editor audience section, profile badge display, account menu links, `PublishDialog` text for unlimited plans, `OrganizationPrompt` touch target, compose/.env wiring of User→Job gRPC, seeds `S10.sql` and the S3 seed test count.
 
 ---
 

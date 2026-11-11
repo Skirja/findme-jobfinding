@@ -1217,7 +1217,7 @@
 		}
 	],
 	"campus_affiliation_title": "Campus affiliation",
-	"campus_affiliation_subtitle": "Ask your campus to verify you as a student to see its campus-only internships and earn the Verified Student badge.",
+	"campus_affiliation_subtitle": "Ask your campus to verify you as a student to see its campus-only internships and earn its student badge.",
 	"campus_affiliation_empty_title": "No affiliation yet",
 	"campus_affiliation_empty_body": "Send a request below. Your campus staff will review it.",
 	"campus_my_affiliations": "My requests",
