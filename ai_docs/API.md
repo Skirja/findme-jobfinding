@@ -2260,7 +2260,7 @@ Response `200`:
 
 ## 9. AI Service
 
-The AI Service calls an OpenAI-compatible provider (Gemini or Ollama). Endpoints return complete JSON responses; a streaming (SSE) variant is used only where the OpenAPI contract declares one. Provider failures return `502 AI_SERVICE_ERROR`.
+The AI Service calls an OpenAI-compatible provider (Gemini or Ollama). Endpoints return complete JSON responses; a streaming (SSE) variant is used only where the OpenAPI contract declares one. A provider that rejects the request (`4xx`) or keeps answering invalid JSON after one retry returns `502 AI_SERVICE_ERROR`; a provider timeout, or a provider that stays overloaded/unreachable after 3 attempts, returns `503 SERVICE_UNAVAILABLE` with `Retry-After: 30` (S12, [ADR-0024](adr/0024-ai-resume-analyzer-and-career-guide.md)). All S12 endpoints are seeker-only (`403 ROLE_NOT_ALLOWED`); another seeker's resource is `404`. Free text is written in the `Accept-Language` language (`en`, else Indonesian).
 
 ### 9.1 Job recommendations
 
@@ -2366,7 +2366,11 @@ Response `200`:
 }
 ```
 
-`GET /ai/resume-analyses` (Bearer: seeker): analysis history.
+The response also carries `resume_id`, `resume_file_name`, `score_breakdown` (`keywords` 0–40, `sections` 0–25, `format` 0–20, `length` 0–15, adding up to `ats_score`) and `language`. `keywords_found`/`keywords_missing` are checked deterministically in the text against the LLM's expected keywords for the targeted role plus the profile skills (ADR-0024 §5). A file without extractable text is `422` (field `resume_id`, code `unreadable`). Limit 10/min per user.
+
+`GET /ai/resume-analyses` (Bearer: seeker): analysis history, newest first, page-based (`page`, `per_page` ≤ 50, default 10, optional `resume_id`), full items.
+
+`GET /ai/resume-analyses/{analysis_id}` (Bearer: seeker): one analysis (S12).
 
 ### 9.3 Career guide
 
@@ -2425,7 +2429,11 @@ Response `200`:
 }
 ```
 
-`GET /ai/career-paths` (Bearer: seeker): career path history.
+`target_role` is 2–100 characters after trimming. `current_skills` are the profile skills; `gap_skills` are the role's required skills (from the LLM) missing from the profile. Resource `type` is `course`, `book`, `doc`, `article` or `video`, and `url` is always http(s). The response also carries `language`. Limit 10/min per user.
+
+`GET /ai/career-paths` (Bearer: seeker): career path history, newest first, page-based (`page`, `per_page` ≤ 50, default 10), full items.
+
+`GET /ai/career-paths/{career_path_id}` (Bearer: seeker): one career path (S12).
 
 ### 9.4 Skill gap analysis
 
@@ -2433,8 +2441,7 @@ Response `200`:
 
 ```json
 {
-  "target_role": "Backend Developer",
-  "target_job_id": "0192a3b4-..."
+  "target_role": "Backend Developer"
 }
 ```
 
@@ -2457,6 +2464,8 @@ Response `200`:
   }
 }
 ```
+
+Nothing is stored; limit 20/min per user. `target_job_id` is deferred until an AI-readable job-skills RPC exists (ADR-0024 §8).
 
 ### 9.5 Skill assessments
 
@@ -3122,7 +3131,7 @@ These 15 subjects are the complete catalog; no other events are published.
 | 429 | `RATE_LIMITED` | Too many requests (service-level limiter, always with `Retry-After`; a Traefik per-IP 429 may carry neither the envelope nor `Retry-After`) |
 | 429 | `APPLICATION_LIMIT_REACHED` | Apply limit reached |
 | 500 | `INTERNAL_ERROR` | Internal server error |
-| 502 | `AI_SERVICE_ERROR` | AI provider error |
+| 502 | `AI_SERVICE_ERROR` | AI provider rejected the request or answered invalid JSON twice (a timeout or overload is `503 SERVICE_UNAVAILABLE`, ADR-0024) |
 | 502 | `PAYMENT_GATEWAY_ERROR` | Xendit error |
 | 503 | `SERVICE_UNAVAILABLE` | Service temporarily unavailable |
 
