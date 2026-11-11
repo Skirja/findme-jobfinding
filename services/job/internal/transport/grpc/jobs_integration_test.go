@@ -203,3 +203,50 @@ func TestTC_JOB_304_ListActiveJobsRPC(t *testing.T) {
 		t.Fatalf("chat = %v", err)
 	}
 }
+
+// TC-CHAT-403: GetJobSummaries names a batch of jobs with their
+// organization for Chat; deleted and unknown jobs are omitted; only Chat
+// may call (ADR-0023).
+func TestTC_CHAT_403_GetJobSummariesRPC(t *testing.T) {
+	s := newJobStack(t)
+	c := dialJobs(t, s.jobs)
+	ctx := t.Context()
+	owner := organization.Actor{UserID: uuid.Must(uuid.NewV7()), Role: domain.RoleEmployer}
+	org, err := s.org.Create(ctx, owner, organization.CreateInput{Type: domain.TypeCompany, Name: "Chat Co"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := jobs.Actor{UserID: owner.UserID, Role: domain.RoleEmployer}
+	kept, err := s.jobs.Create(ctx, a, draft("Frontend Intern"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone, err := s.jobs.Create(ctx, a, draft("Removed Role"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.jobs.Delete(ctx, a, gone.Job.ID); err != nil {
+		t.Fatal(err)
+	}
+	req := &jobv1.GetJobSummariesRequest{}
+	req.SetJobIds([]string{kept.Job.ID.String(), gone.Job.ID.String(), uuid.NewString()})
+	res, err := c["chat"].GetJobSummaries(ctx, req)
+	if err != nil || len(res.GetJobs()) != 1 {
+		t.Fatalf("summaries = %v %v", res, err)
+	}
+	j := res.GetJobs()[0]
+	if j.GetJobId() != kept.Job.ID.String() || j.GetOrganizationId() != org.Org.ID.String() || j.GetTitle() != "Frontend Intern" || j.GetStatus() != "draft" || j.GetSlug() == "" {
+		t.Fatalf("summary = %v", j)
+	}
+	if _, err := c["ai"].GetJobSummaries(ctx, req); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("ai caller = %v", err)
+	}
+	many := make([]string, 101)
+	for i := range many {
+		many[i] = uuid.NewString()
+	}
+	req.SetJobIds(many)
+	if _, err := c["chat"].GetJobSummaries(ctx, req); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("101 ids = %v", err)
+	}
+}

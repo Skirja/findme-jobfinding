@@ -62,6 +62,9 @@ type Tx interface {
 	// SkillsByIDs returns the master skills among ids; unknown ids are
 	// absent.
 	SkillsByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.Skill, error)
+	// UserSummaries returns the display data of the live profiles among
+	// users (GetUserSummaries, S11); unknown users are absent.
+	UserSummaries(ctx context.Context, users []uuid.UUID) ([]UserSummary, error)
 	// SkillsByNames matches master skills case-insensitively.
 	SkillsByNames(ctx context.Context, names []string) ([]domain.Skill, error)
 	ListUserSkills(ctx context.Context, profileID uuid.UUID) ([]domain.UserSkill, error)

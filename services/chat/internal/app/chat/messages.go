@@ -28,12 +28,18 @@ type SendInput struct {
 	RequestID string
 }
 
-// allowSend applies the per-user send limit shared by REST and WebSocket.
-func (s *Service) allowSend(ctx context.Context, a Actor) error {
+// SendLimitName is the limiter bucket of sends: the operationId of the
+// REST send, so WebSocket frames share the REST limit (ADR-0023 §15).
+const SendLimitName = "sendMessage"
+
+// AllowSocketSend applies the per-user send limit to a WebSocket message
+// frame; the REST send is limited by the contract's x-rate-limit in the
+// same bucket. domain.ErrRateLimited when over the limit.
+func (s *Service) AllowSocketSend(ctx context.Context, a Actor) error {
 	if s.d.Limiter == nil {
 		return nil
 	}
-	_, err := s.d.Limiter.Allow(ctx, "send", a.UserID, s.cfg.SendLimit, time.Minute)
+	_, err := s.d.Limiter.Allow(ctx, SendLimitName, a.UserID, s.cfg.SendLimit, time.Minute)
 	return err
 }
 
@@ -76,9 +82,6 @@ func (s *Service) SendMessage(ctx context.Context, a Actor, conversationID uuid.
 	}
 	if c.Status == domain.StatusBlocked {
 		return MessageView{}, domain.ErrBlocked
-	}
-	if err := s.allowSend(ctx, a); err != nil {
-		return MessageView{}, err
 	}
 	if in.Type == domain.TypeFile {
 		att, err := s.confirmAttachment(ctx, a, conversationID, *in.AttachmentKey)

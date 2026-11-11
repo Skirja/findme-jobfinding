@@ -314,3 +314,25 @@ func (s *Service) Applications(ctx context.Context, userID uuid.UUID) ([]Applica
 	})
 	return out, err
 }
+
+// JobSummary is the display data of one job for Chat (ADR-0023).
+type JobSummary struct {
+	ID, OrganizationID uuid.UUID
+	Title, Slug        string
+	Status             string
+}
+
+// MaxJobSummaries caps the ids of one JobSummaries call.
+const MaxJobSummaries = 100
+
+// JobSummaries returns the display data of jobs for Chat (FR-402,
+// FR-403); unknown and deleted jobs are left out.
+func (s *Service) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]JobSummary, error) {
+	var out []JobSummary
+	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		var err error
+		out, err = tx.JobSummaries(ctx, ids)
+		return err
+	})
+	return out, err
+}

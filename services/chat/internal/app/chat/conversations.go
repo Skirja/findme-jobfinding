@@ -72,11 +72,6 @@ func (s *Service) CreateConversation(ctx context.Context, a Actor, in CreateInpu
 			return ConversationView{}, false, domain.Invalid("job_id", "not_found")
 		}
 	}
-	if content != "" {
-		if err := s.allowSend(ctx, a); err != nil {
-			return ConversationView{}, false, err
-		}
-	}
 	now := s.now()
 	var (
 		conv    domain.Conversation

@@ -271,3 +271,41 @@ func (q *Queries) UpdateProfileFields(ctx context.Context, arg UpdateProfileFiel
 	)
 	return err
 }
+
+const userSummaries = `-- name: UserSummaries :many
+SELECT user_id, role, full_name, avatar_url FROM profiles
+WHERE user_id = ANY($1::uuid[]) AND deleted_at IS NULL
+`
+
+type UserSummariesRow struct {
+	UserID    uuid.UUID
+	Role      string
+	FullName  string
+	AvatarUrl *string
+}
+
+// Display data of live profiles for Chat (GetUserSummaries, S11).
+func (q *Queries) UserSummaries(ctx context.Context, userIds []uuid.UUID) ([]UserSummariesRow, error) {
+	rows, err := q.db.Query(ctx, userSummaries, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UserSummariesRow
+	for rows.Next() {
+		var i UserSummariesRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Role,
+			&i.FullName,
+			&i.AvatarUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

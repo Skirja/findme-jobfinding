@@ -50,3 +50,8 @@ SELECT
     (SELECT count(*) FROM resumes r WHERE r.profile_id = @profile_id AND r.deleted_at IS NULL)::int AS resumes,
     (SELECT count(*) FROM portfolios p WHERE p.profile_id = @profile_id)::int AS portfolios,
     (SELECT count(*) FROM video_cvs v WHERE v.profile_id = @profile_id AND v.deleted_at IS NULL)::int AS video_cvs;
+
+-- name: UserSummaries :many
+-- Display data of live profiles for Chat (GetUserSummaries, S11).
+SELECT user_id, role, full_name, avatar_url FROM profiles
+WHERE user_id = ANY(@user_ids::uuid[]) AND deleted_at IS NULL;

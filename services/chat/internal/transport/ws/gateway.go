@@ -308,9 +308,11 @@ func (g *Gateway) dispatch(ctx context.Context, c *conn, f clientFrame) {
 			c.fail(f.RequestID, "INVALID_REQUEST", "malformed message frame")
 			return
 		}
-		_, err = g.svc.SendMessage(ctx, c.actor, d.ConversationID, chat.SendInput{
-			Type: d.Type, Content: d.Content, AttachmentKey: d.AttachmentKey, RequestID: f.RequestID,
-		})
+		if err = g.svc.AllowSocketSend(ctx, c.actor); err == nil {
+			_, err = g.svc.SendMessage(ctx, c.actor, d.ConversationID, chat.SendInput{
+				Type: d.Type, Content: d.Content, AttachmentKey: d.AttachmentKey, RequestID: f.RequestID,
+			})
+		}
 	case "read":
 		var d readData
 		if !strict(f.Data, &d) || d.ConversationID == uuid.Nil || d.MessageID == uuid.Nil {

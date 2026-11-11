@@ -68,6 +68,10 @@ type Tx interface {
 	// SeekerApplicationRefs lists every application of a seeker (S8).
 	SeekerApplicationRefs(ctx context.Context, userID uuid.UUID) ([]Application, error)
 
+	// JobSummaries returns the display data of the live jobs among ids
+	// (GetJobSummaries, S11).
+	JobSummaries(ctx context.Context, ids []uuid.UUID) ([]JobSummary, error)
+
 	// AddEvent writes an event to the transactional outbox.
 	AddEvent(ctx context.Context, e outbox.Event) error
 }

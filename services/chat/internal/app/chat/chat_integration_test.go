@@ -57,8 +57,8 @@ func newEnv(t *testing.T) *env {
 	cfg.AllowedOrigins = []string{origin}
 	e.svc = chat.New(cfg, chat.Deps{
 		Store: postgres.NewStore(pool), Directory: e.dir, Objects: e.objects,
-		Uploads:  uploadticket.NewMemory[chat.UploadTicket](domain.ErrUploadNotFound),
-		Tickets:  chattest.NewTickets(e.clock), Revocations: e.revoked, Presence: e.presence,
+		Uploads: uploadticket.NewMemory[chat.UploadTicket](domain.ErrUploadNotFound),
+		Tickets: chattest.NewTickets(e.clock), Revocations: e.revoked, Presence: e.presence,
 		Bus: e.bus, Limiter: chattest.NewLimiter(), Clock: e.clock,
 	})
 	return e
