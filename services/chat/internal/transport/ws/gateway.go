@@ -43,7 +43,9 @@ type Config struct {
 
 // DefaultConfig is ADR-0023 §11/§13.
 func DefaultConfig() Config {
-	return Config{MaxAge: 15 * time.Minute, PingTimeout: time.Minute, SendBuffer: 64, PersistEvery: time.Minute}
+	// PingTimeout is well above the 15 s ping: browsers run timers of a hidden
+	// tab only once a minute, and a late ping must not drop the socket.
+	return Config{MaxAge: 15 * time.Minute, PingTimeout: 3 * time.Minute, SendBuffer: 64, PersistEvery: time.Minute}
 }
 
 const readLimit = 16 << 10
@@ -169,9 +171,16 @@ func (g *Gateway) register(ctx context.Context, c *conn) error {
 		return nil
 	}
 	if err := g.ps.Subscribe(ctx, redisadapter.UserChannel(c.sess.UserID)); err != nil {
-		// Leave no conn behind: the user's next socket must be "first" again
-		// and subscribe.
-		g.unregister(c)
+		// Leave no socket of this user behind (another may have joined while
+		// subscribing): the next socket must be "first" again and subscribe.
+		g.mu.Lock()
+		for other := range g.users[c.sess.UserID] {
+			if other != c {
+				other.close(websocket.StatusTryAgainLater, "unavailable")
+			}
+		}
+		delete(g.users, c.sess.UserID)
+		g.mu.Unlock()
 		return err
 	}
 	return nil

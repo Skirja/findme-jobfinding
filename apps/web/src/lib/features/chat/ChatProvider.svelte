@@ -7,8 +7,8 @@
 
 	let { children }: { children: Snippet } = $props();
 
-	// The guard of the messages area ran before this renders, so the user is known.
-	const live = new ChatLive(useQueryClient(), session.user?.id ?? '');
+	// The current user is read on every frame, so an account switch is followed.
+	const live = new ChatLive(useQueryClient(), () => session.user?.id ?? '');
 	setChatLive(live);
 
 	$effect(() => {

@@ -128,7 +128,7 @@ type Presence struct {
 }
 
 // NormalizeContent trims s and checks it is 1–2000 characters without
-// control characters other than newline and tab. empty reports a blank
+// control characters other than line breaks (LF, CR) and tab. empty reports a blank
 // (or missing) text.
 func NormalizeContent(s string) (out string, code string) {
 	out = strings.TrimSpace(s)

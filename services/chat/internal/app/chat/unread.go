@@ -31,19 +31,26 @@ type unreadEvent struct {
 // (FR-413, ADR-0023 §14). It returns the number of events.
 func (s *Service) SweepUnread(ctx context.Context) (int, error) {
 	now := s.now()
+	before, after := now.Add(-s.cfg.UnreadAfter), now.Add(-s.cfg.UnreadWindow)
+	// Sender names are read before the transaction, so no gRPC call runs
+	// while the due messages are locked.
+	peek, err := s.d.Store.UnreadDue(ctx, before, after, unreadBatchSize)
+	if err != nil || len(peek) == 0 {
+		return 0, err
+	}
+	senders := make([]uuid.UUID, 0, len(peek))
+	for _, b := range peek {
+		senders = append(senders, b.SenderID)
+	}
+	names, err := s.d.Directory.Users(ctx, senders)
+	if err != nil {
+		s.d.Logger.WarnContext(ctx, "chat: sender names unavailable for unread email", "error", err)
+	}
 	n := 0
-	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-		batches, err := tx.UnreadDue(ctx, now.Add(-s.cfg.UnreadAfter), now.Add(-s.cfg.UnreadWindow), unreadBatchSize)
+	err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		batches, err := tx.UnreadDue(ctx, before, after, unreadBatchSize)
 		if err != nil || len(batches) == 0 {
 			return err
-		}
-		senders := make([]uuid.UUID, 0, len(batches))
-		for _, b := range batches {
-			senders = append(senders, b.SenderID)
-		}
-		names, err := s.d.Directory.Users(ctx, senders)
-		if err != nil {
-			s.d.Logger.WarnContext(ctx, "chat: sender names unavailable for unread email", "error", err)
 		}
 		var ids []uuid.UUID
 		for _, b := range batches {

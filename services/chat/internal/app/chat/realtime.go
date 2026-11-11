@@ -81,7 +81,12 @@ func (s *Service) CheckSession(ctx context.Context, sid string) error {
 
 // Connected marks the user online when a socket opens (FR-409, FR-414).
 func (s *Service) Connected(ctx context.Context, a Actor) error {
-	return s.setPresence(ctx, a.UserID, domain.PresenceOnline, true)
+	prev, err := s.d.Presence.Get(ctx, []uuid.UUID{a.UserID})
+	if err != nil {
+		return err
+	}
+	// Another socket already shows the user online: refresh, do not announce.
+	return s.setPresence(ctx, a.UserID, domain.PresenceOnline, prev[a.UserID] != domain.PresenceOnline)
 }
 
 // Heartbeat refreshes the presence TTL with the reported status (online or

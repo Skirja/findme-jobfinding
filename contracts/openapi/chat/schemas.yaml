@@ -47,7 +47,7 @@ components:
       type: string
       description: >-
         1–2000 characters after trimming, without control characters other
-        than newline and tab (ADR-0023 §8).
+        than line breaks (LF, CR) and tab (ADR-0023 §8).
       minLength: 1
       maxLength: 2000
 

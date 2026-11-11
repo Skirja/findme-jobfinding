@@ -3962,7 +3962,7 @@ export interface components {
             data: components["schemas"]["Conversation"][];
             meta: components["schemas"]["CursorMeta"];
         };
-        /** @description 1–2000 characters after trimming, without control characters other than newline and tab (ADR-0023 §8). */
+        /** @description 1–2000 characters after trimming, without control characters other than line breaks (LF, CR) and tab (ADR-0023 §8). */
         MessageContent: string;
         CreateConversation: {
             /**

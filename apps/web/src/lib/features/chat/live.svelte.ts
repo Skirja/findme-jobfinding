@@ -23,10 +23,10 @@ export class ChatLive {
 	/** conversation id → when the other participant's typing indicator expires. */
 	readonly typing = new SvelteMap<string, number>();
 	#client: QueryClient;
-	#me: string;
+	#me: () => string;
 	#off: () => void;
 
-	constructor(client: QueryClient, me: string, socket?: ChatSocket) {
+	constructor(client: QueryClient, me: () => string, socket?: ChatSocket) {
 		this.#client = client;
 		this.#me = me;
 		this.socket =
@@ -61,14 +61,14 @@ export class ChatLive {
 					f.data.conversation_id,
 					f.data.message_id,
 					f.data.read_at,
-					this.#me
+					this.#me()
 				);
 				break;
 			case 'presence':
 				applyPresence(this.#client, f.data.user_id, f.data.status);
 				break;
 			case 'typing':
-				if (f.data.user_id === this.#me) break;
+				if (f.data.user_id === this.#me()) break;
 				if (f.data.is_typing) this.typing.set(f.data.conversation_id, Date.now() + TYPING_TTL_MS);
 				else this.typing.delete(f.data.conversation_id);
 				break;
