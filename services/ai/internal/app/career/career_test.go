@@ -283,3 +283,25 @@ func TestTC_AI_621_SkillGap(t *testing.T) {
 		t.Fatal("skill gap was stored")
 	}
 }
+
+// TC-AI-624: resources with the same URL are kept once, so the page never
+// lists a link twice.
+func TestTC_AI_624_ResourcesDeduplicated(t *testing.T) {
+	e := newEnv()
+	e.llm.gen.Provider = dupProvider{}
+	p, err := e.svc.Guide(t.Context(), seeker(), "Data Analyst", domain.LangEN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Resources) != 1 || len(p.SuggestedPath[0].Resources) != 1 {
+		t.Fatalf("resources %+v step %+v", p.Resources, p.SuggestedPath[0].Resources)
+	}
+}
+
+type dupProvider struct{}
+
+func (dupProvider) Complete(context.Context, domain.Prompt, string) (string, error) {
+	r := `{"type":"doc","title":"SQL","url":"https://example.com/sql"}`
+	return `{"required_skills":[],"suggested_path":[{"title":"Learn SQL","description":"d","estimated_time":"1 week","resources":[` +
+		r + `,` + r + `]}],"resources":[` + r + `,` + r + `]}`, nil
+}

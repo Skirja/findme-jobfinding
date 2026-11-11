@@ -20,7 +20,6 @@ components:
         otherwise Indonesian). ADR-0024 §6.
       schema:
         type: string
-        maxLength: 255
     HistoryPerPage:
       name: per_page
       in: query

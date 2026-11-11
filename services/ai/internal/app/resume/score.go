@@ -21,12 +21,12 @@ import (
 //     it is not a boundary, so "Java" is not found in "JavaScript" nor "C" in
 //     "C++").
 //   - sections: 5 each for contact details (an email address or a phone
-//     number of 9–15 digits) and for an experience, education, skills and
+//     number of 9–15 digits on one line, starting with "+", "0" or "62") and for an experience, education, skills and
 //     summary/profile heading (a line that is only the heading, Indonesian or
 //     English, optionally followed by a colon and the section's content on
 //     the same line, as in "Skills: Go, SQL").
 //   - format: 20 − 4 per issue, at least 0. Issues: no email, no phone, no
-//     bullet points, three or more lines longer than 160 characters, at least
+//     bullet points, at least
 //     30 % of the words of three or more letters in capitals (10 such words at
 //     least), and month-name dates mixed with numeric dates ("Jan 2024" and
 //     "03/2024").
@@ -44,14 +44,14 @@ const (
 	idealMinWords  = 250
 	idealMaxWords  = 900
 	zeroAtWords    = 2000
-	longLineChars  = 160
-	longLinesLimit = 3
 )
 
 var (
-	emailRe   = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
-	phoneRe   = regexp.MustCompile(`\+?\d[\d\s().-]{7,}\d`)
-	monthRe   = regexp.MustCompile(`(?i)\b(jan|feb|mar|apr|mei|may|jun|jul|agu|aug|agt|sep|okt|oct|nov|des|dec)[a-z]*\.?\s+(19|20)\d{2}\b`)
+	emailRe = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
+	// A phone number starts with "+", "0" or "62" (Indonesian formats) and
+	// stays on one line, so year ranges and grades are not phone numbers.
+	phoneRe   = regexp.MustCompile(`(?:\+\d|\b0|\b62)[\d \t().-]{7,}\d`)
+	monthRe   = regexp.MustCompile(`(?i)\b(jan|januari|january|feb|februari|february|mar|maret|march|apr|april|mei|may|jun|juni|june|jul|juli|july|agu|agt|agustus|aug|august|sep|sept|september|okt|oktober|oct|october|nov|november|des|desember|dec|december)\.?\s+(19|20)\d{2}\b`)
 	numDateRe = regexp.MustCompile(`\b((0?[1-9]|1[0-2])[/.-](19|20)\d{2}|(19|20)\d{2}[/.-](0?[1-9]|1[0-2]))\b`)
 )
 
@@ -166,14 +166,12 @@ func Score(text string, keywords []string, lang domain.Language) Scored {
 			}
 		}
 	}
-	bullets, longLines := false, 0
+	// Line length is not checked: a DOCX paragraph is one extracted line and
+	// a PDF row another, so it would make the score depend on the file type.
+	bullets := false
 	for _, l := range lines {
-		t := strings.TrimSpace(l)
-		if isBullet(t) {
+		if isBullet(strings.TrimSpace(l)) {
 			bullets = true
-		}
-		if utf8.RuneCountInString(t) > longLineChars {
-			longLines++
 		}
 	}
 	issues := []string{}
@@ -185,9 +183,6 @@ func Score(text string, keywords []string, lang domain.Language) Scored {
 	}
 	if !bullets {
 		issues = append(issues, "no_bullets")
-	}
-	if longLines >= longLinesLimit {
-		issues = append(issues, "long_lines")
 	}
 	if capsWords >= 10 && float64(capsWords) >= 0.3*float64(longWords) {
 		issues = append(issues, "all_caps")

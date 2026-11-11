@@ -112,7 +112,7 @@
 							<p class="text-xs">{m.ai_career_estimate({ time: s.estimated_time })}</p>
 							{#if s.resources.length > 0}
 								<ul class="mt-1 flex flex-col gap-1">
-									{#each s.resources as r (r.url)}
+									{#each s.resources as r, i (i)}
 										{@render resource(r)}
 									{/each}
 								</ul>
@@ -131,7 +131,7 @@
 				<p class="text-sm text-muted-foreground">{m.ai_career_resources_none()}</p>
 			{:else}
 				<ul class="flex flex-col gap-2" data-testid="career-resources">
-					{#each path.resources as r (r.url)}
+					{#each path.resources as r, i (i)}
 						{@render resource(r)}
 					{/each}
 				</ul>

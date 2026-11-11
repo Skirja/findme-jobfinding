@@ -146,3 +146,38 @@ func TestTC_AI_612_InlineHeadings(t *testing.T) {
 		t.Fatalf("a sentence starting with a heading word counted: %d", got)
 	}
 }
+
+// TC-AI-612: dates and grades are not phone numbers, and only real month
+// names make a month-name date.
+func TestTC_AI_612_ContactAndDateHeuristics(t *testing.T) {
+	head := "Experience\n- x\nEducation\nSkills\nSummary\n"
+	for _, text := range []string{
+		"S1 Informatika 2019 - 2023 (3.85)",
+		"S1 Informatika, 2019 - 2023\n2023 Magang",
+	} {
+		s := resume.Score(head+"budi@example.com\n"+text, nil, domain.LangEN)
+		if !slices.Contains(s.Issues, "No phone number found") {
+			t.Errorf("%q counted as a phone number: issues %v", text, s.Issues)
+		}
+	}
+	for _, phone := range []string{"+62 812 3456 7890", "0812-3456-7890", "62 812 3456 7890"} {
+		s := resume.Score(head+"budi@example.com "+phone, nil, domain.LangEN)
+		if slices.Contains(s.Issues, "No phone number found") {
+			t.Errorf("%q not recognized as a phone number", phone)
+		}
+	}
+	s := resume.Score(head+"budi@example.com +62 812 3456 7890\nDigital Marketing 2024, Desain 2023, 03/2024", nil, domain.LangEN)
+	if slices.ContainsFunc(s.Issues, func(i string) bool { return strings.Contains(i, "date") }) {
+		t.Errorf("words starting like a month made a mixed-date issue: %v", s.Issues)
+	}
+}
+
+// TC-AI-615: a DOCX paragraph is one extracted line, so line length is not a
+// format issue (the score must not depend on the file type).
+func TestTC_AI_615_LongParagraphsAreNotIssues(t *testing.T) {
+	para := strings.Repeat("Built and shipped features with a small team. ", 6)
+	text := "budi@example.com +62 812 3456 7890\nSummary\n" + para + "\nExperience\n- " + para + "\n- " + para + "\nEducation\nSkills"
+	if s := resume.Score(text, nil, domain.LangEN); len(s.Issues) != 0 || s.Breakdown.Format != 20 {
+		t.Fatalf("issues %v format %d", s.Issues, s.Breakdown.Format)
+	}
+}

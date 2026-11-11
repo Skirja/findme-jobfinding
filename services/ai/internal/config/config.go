@@ -29,9 +29,11 @@ type Config struct {
 	UserGRPCAddr string `env:"FINDME_USER_GRPC_ADDR" required:"true"`
 	// JWKSURL is where access-token keys are fetched (ADR-0009).
 	JWKSURL string `env:"FINDME_JWKS_URL" required:"true"`
-	// Provider is stub (deterministic, default) or openai (any
-	// OpenAI-compatible endpoint: OpenAI, Gemini, Ollama), ADR-0024 §1.
-	Provider string `env:"AI_PROVIDER" default:"stub"`
+	// Provider is stub (deterministic, for development and tests) or openai
+	// (any OpenAI-compatible endpoint: OpenAI, Gemini, Ollama), ADR-0024 §1.
+	// It has no default, so a deployment cannot fall back to the stub
+	// without saying so.
+	Provider string `env:"AI_PROVIDER" required:"true"`
 	// BaseURL, APIKey and Model address the OpenAI-compatible provider.
 	// An empty key sends no Authorization header (Ollama).
 	BaseURL string `env:"FINDME_AI_BASE_URL" default:"http://localhost:11434/v1"`

@@ -167,9 +167,11 @@ func cleanRequired(in []requiredSkill) []requiredSkill {
 	return out
 }
 
-// cleanResources keeps http(s) resources with a title, at most n.
+// cleanResources keeps http(s) resources with a title, each URL once, at
+// most n.
 func cleanResources(in []domain.Resource, n int) []domain.Resource {
 	out := []domain.Resource{}
+	seen := map[string]bool{}
 	for _, r := range in {
 		r.Title, r.URL = clip(r.Title, maxTitleLen), strings.TrimSpace(r.URL)
 		u, err := url.Parse(r.URL)
@@ -181,9 +183,13 @@ func cleanResources(in []domain.Resource, n int) []domain.Resource {
 		default:
 			continue
 		}
+		if seen[r.URL] {
+			continue
+		}
 		if len(out) >= n {
 			break
 		}
+		seen[r.URL] = true
 		out = append(out, r)
 	}
 	return out
