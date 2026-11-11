@@ -32,6 +32,7 @@ const (
 	ProfileService_CheckCampusAudienceAccess_FullMethodName = "/findme.user.v1.ProfileService/CheckCampusAudienceAccess"
 	ProfileService_ListCampusStudentIDs_FullMethodName      = "/findme.user.v1.ProfileService/ListCampusStudentIDs"
 	ProfileService_GetSkills_FullMethodName                 = "/findme.user.v1.ProfileService/GetSkills"
+	ProfileService_GetUserSummaries_FullMethodName          = "/findme.user.v1.ProfileService/GetUserSummaries"
 )
 
 // ProfileServiceClient is the client API for ProfileService service.
@@ -65,6 +66,11 @@ type ProfileServiceClient interface {
 	// of a job posting and show their names (FR-301; caller: Job; added in S6).
 	// Unknown ids are omitted.
 	GetSkills(ctx context.Context, in *GetSkillsRequest, opts ...grpc.CallOption) (*GetSkillsResponse, error)
+	// GetUserSummaries returns the display data and role of a batch of users,
+	// so Chat can show conversation participants and check that a recipient
+	// has the other role (FR-402, FR-403; caller: Chat; added in S11,
+	// ADR-0023). Users without a profile are omitted.
+	GetUserSummaries(ctx context.Context, in *GetUserSummariesRequest, opts ...grpc.CallOption) (*GetUserSummariesResponse, error)
 }
 
 type profileServiceClient struct {
@@ -145,6 +151,16 @@ func (c *profileServiceClient) GetSkills(ctx context.Context, in *GetSkillsReque
 	return out, nil
 }
 
+func (c *profileServiceClient) GetUserSummaries(ctx context.Context, in *GetUserSummariesRequest, opts ...grpc.CallOption) (*GetUserSummariesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetUserSummariesResponse)
+	err := c.cc.Invoke(ctx, ProfileService_GetUserSummaries_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProfileServiceServer is the server API for ProfileService service.
 // All implementations must embed UnimplementedProfileServiceServer
 // for forward compatibility.
@@ -176,6 +192,11 @@ type ProfileServiceServer interface {
 	// of a job posting and show their names (FR-301; caller: Job; added in S6).
 	// Unknown ids are omitted.
 	GetSkills(context.Context, *GetSkillsRequest) (*GetSkillsResponse, error)
+	// GetUserSummaries returns the display data and role of a batch of users,
+	// so Chat can show conversation participants and check that a recipient
+	// has the other role (FR-402, FR-403; caller: Chat; added in S11,
+	// ADR-0023). Users without a profile are omitted.
+	GetUserSummaries(context.Context, *GetUserSummariesRequest) (*GetUserSummariesResponse, error)
 	mustEmbedUnimplementedProfileServiceServer()
 }
 
@@ -206,6 +227,9 @@ func (UnimplementedProfileServiceServer) ListCampusStudentIDs(context.Context, *
 }
 func (UnimplementedProfileServiceServer) GetSkills(context.Context, *GetSkillsRequest) (*GetSkillsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSkills not implemented")
+}
+func (UnimplementedProfileServiceServer) GetUserSummaries(context.Context, *GetUserSummariesRequest) (*GetUserSummariesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetUserSummaries not implemented")
 }
 func (UnimplementedProfileServiceServer) mustEmbedUnimplementedProfileServiceServer() {}
 func (UnimplementedProfileServiceServer) testEmbeddedByValue()                        {}
@@ -354,6 +378,24 @@ func _ProfileService_GetSkills_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProfileService_GetUserSummaries_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetUserSummariesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProfileServiceServer).GetUserSummaries(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProfileService_GetUserSummaries_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProfileServiceServer).GetUserSummaries(ctx, req.(*GetUserSummariesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProfileService_ServiceDesc is the grpc.ServiceDesc for ProfileService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -388,6 +430,10 @@ var ProfileService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetSkills",
 			Handler:    _ProfileService_GetSkills_Handler,
+		},
+		{
+			MethodName: "GetUserSummaries",
+			Handler:    _ProfileService_GetUserSummaries_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -2,13 +2,13 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "urn:findme:websocket:v1:server-frame",
 	"title": "FINDME WebSocket server-to-client frame",
-	"description": "Generic frame sent by the Chat service over /ws (API.md §12.2, §12.4). Per-type `data` shapes are added by slice S11.",
+	"description": "Frame sent by the Chat service over /ws (API.md §12.2, §12.4; ADR-0023).",
 	"type": "object",
 	"required": ["type", "data"],
 	"properties": {
 		"type": {
 			"type": "string",
-			"minLength": 1
+			"enum": ["connection", "message", "read_receipt", "presence", "typing", "error", "pong"]
 		},
 		"request_id": {
 			"description": "Echo of the client frame's request_id, when replying to one.",
@@ -20,5 +20,127 @@
 			"type": "object"
 		}
 	},
-	"additionalProperties": false
+	"additionalProperties": false,
+	"allOf": [
+		{
+			"if": { "properties": { "type": { "const": "connection" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/connection" } } }
+		},
+		{
+			"if": { "properties": { "type": { "const": "message" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/message" } } }
+		},
+		{
+			"if": { "properties": { "type": { "const": "read_receipt" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/read_receipt" } } }
+		},
+		{
+			"if": { "properties": { "type": { "const": "presence" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/presence" } } }
+		},
+		{
+			"if": { "properties": { "type": { "const": "typing" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/typing" } } }
+		},
+		{
+			"if": { "properties": { "type": { "const": "error" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/error" } } }
+		},
+		{
+			"if": { "properties": { "type": { "const": "pong" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/pong" } } }
+		}
+	],
+	"$defs": {
+		"connection": {
+			"description": "Sent once after the handshake.",
+			"type": "object",
+			"required": ["status", "user_id"],
+			"properties": {
+				"status": { "const": "connected" },
+				"user_id": { "type": "string", "format": "uuid" }
+			},
+			"additionalProperties": false
+		},
+		"message": {
+			"description": "A new message, sent to both participants (the sender's reply carries its request_id). Same shape as the REST Message.",
+			"type": "object",
+			"required": ["id", "conversation_id", "sender_id", "content", "type", "attachment", "read_at", "sent_at"],
+			"properties": {
+				"id": { "type": "string", "format": "uuid" },
+				"conversation_id": { "type": "string", "format": "uuid" },
+				"sender_id": { "type": "string", "format": "uuid" },
+				"content": { "type": "string" },
+				"type": { "type": "string", "enum": ["text", "file", "system"] },
+				"attachment": {
+					"oneOf": [
+						{ "type": "null" },
+						{
+							"type": "object",
+							"required": ["file_name", "file_size", "content_type", "url"],
+							"properties": {
+								"file_name": { "type": "string" },
+								"file_size": { "type": "integer" },
+								"content_type": { "type": "string" },
+								"url": { "type": ["string", "null"] }
+							},
+							"additionalProperties": false
+						}
+					]
+				},
+				"read_at": { "type": ["string", "null"], "format": "date-time" },
+				"sent_at": { "type": "string", "format": "date-time" }
+			},
+			"additionalProperties": false
+		},
+		"read_receipt": {
+			"description": "The other participant read messages up to message_id (FR-408).",
+			"type": "object",
+			"required": ["conversation_id", "message_id", "read_at", "read_by"],
+			"properties": {
+				"conversation_id": { "type": "string", "format": "uuid" },
+				"message_id": { "type": "string", "format": "uuid" },
+				"read_at": { "type": "string", "format": "date-time" },
+				"read_by": { "type": "string", "format": "uuid" }
+			},
+			"additionalProperties": false
+		},
+		"presence": {
+			"description": "Presence change of a conversation partner (FR-409).",
+			"type": "object",
+			"required": ["user_id", "status", "last_seen"],
+			"properties": {
+				"user_id": { "type": "string", "format": "uuid" },
+				"status": { "type": "string", "enum": ["online", "away", "offline"] },
+				"last_seen": { "type": ["string", "null"], "format": "date-time" }
+			},
+			"additionalProperties": false
+		},
+		"typing": {
+			"description": "The other participant is (not) typing (FR-410).",
+			"type": "object",
+			"required": ["conversation_id", "user_id", "is_typing"],
+			"properties": {
+				"conversation_id": { "type": "string", "format": "uuid" },
+				"user_id": { "type": "string", "format": "uuid" },
+				"is_typing": { "type": "boolean" }
+			},
+			"additionalProperties": false
+		},
+		"error": {
+			"description": "Frame-level error with an API.md §15 code (INVALID_REQUEST, VALIDATION_FAILED, NOT_FOUND, INVALID_STATE, UPLOAD_NOT_FOUND, INVALID_FILE, RATE_LIMITED, UNAUTHORIZED, INTERNAL_ERROR).",
+			"type": "object",
+			"required": ["code", "message"],
+			"properties": {
+				"code": { "type": "string" },
+				"message": { "type": "string" }
+			},
+			"additionalProperties": false
+		},
+		"pong": {
+			"description": "Heartbeat reply.",
+			"type": "object",
+			"additionalProperties": false
+		}
+	}
 }

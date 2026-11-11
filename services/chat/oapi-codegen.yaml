@@ -8,3 +8,7 @@ generate:
   strict-server: true
   models: true
   embedded-spec: true
+output-options:
+  # Nullable response fields use github.com/oapi-codegen/nullable (same as
+  # User and Job).
+  nullable-type: true

@@ -1,0 +1,17 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:message:unread.v1",
+	"title": "findme.message.unread.v1",
+	"description": "A chat message is still unread one hour after it was sent (API.md §14, FR-413, ADR-0023 §14). Producer: Chat, one event per conversation and recipient for a burst of unread messages (message_id is the newest of them). Consumer: Notification (in-app message notification and email, preference messages). sender_name is the sender's display name, null when User was unreachable.",
+	"type": "object",
+	"required": ["conversation_id", "message_id", "sender_id", "recipient_id", "sender_name", "sent_at"],
+	"properties": {
+		"conversation_id": { "type": "string", "format": "uuid" },
+		"message_id": { "type": "string", "format": "uuid" },
+		"sender_id": { "type": "string", "format": "uuid" },
+		"recipient_id": { "type": "string", "format": "uuid" },
+		"sender_name": { "type": ["string", "null"], "minLength": 1, "maxLength": 255 },
+		"sent_at": { "type": "string", "format": "date-time" }
+	},
+	"additionalProperties": false
+}

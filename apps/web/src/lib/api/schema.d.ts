@@ -1850,6 +1850,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chat/ws-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a one-time WebSocket ticket
+         * @description FR-415. A ticket valid 30 seconds, bound to the caller, the session (`sid`) and the request `Origin`, which must be an allowed origin (`403 FORBIDDEN` otherwise). Open `/ws?ticket=` with it once.
+         */
+        post: operations["createWsTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ws": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the chat WebSocket
+         * @description FR-401, FR-415. Absolute path `/ws` on the web origin. Upgrades to a WebSocket after consuming the ticket atomically; frames follow `contracts/websocket/v1` (API.md §12). A missing, unknown, reused or expired ticket, or a revoked session, is `401 UNAUTHORIZED`; an `Origin` other than the one bound to the ticket is `403 FORBIDDEN`. The socket closes after 15 minutes or when the session is revoked (close code 4001); the client then reconnects with a new ticket.
+         */
+        get: operations["connectChatWebSocket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my conversations
+         * @description FR-402. Newest activity first, with the last message, the caller's unread count and both participants' presence. Cursor-based; `status` defaults to `active`.
+         */
+        get: operations["listConversations"];
+        put?: never;
+        /**
+         * Start a conversation
+         * @description FR-403. Between the caller and a user of the other role, with an optional job of the employer's organization. An existing conversation for the same pair and job is returned with `200` (and receives `initial_message`). A wrong recipient is `422` on `recipient_id` (`invalid_recipient`), a foreign job `422` on `job_id` (`not_found`), an employer caller without a company `404 ORGANIZATION_NOT_FOUND`, a blocked conversation `409 INVALID_STATE` when a message is sent.
+         */
+        post: operations["createConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one conversation
+         * @description FR-402. Same shape as the list item; a conversation of others is `404`.
+         */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get conversation messages
+         * @description FR-406. Newest first, cursor-based.
+         */
+        get: operations["listMessages"];
+        put?: never;
+        /**
+         * Send a message (REST fallback)
+         * @description FR-405. Same rules as the WebSocket `message` frame. A blocked conversation is `409 INVALID_STATE`; an unknown or foreign `attachment_key` is `422 UPLOAD_NOT_FOUND`; a file that does not match its declared type is `422 INVALID_FILE`.
+         */
+        post: operations["sendMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/conversations/{conversation_id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a presigned attachment upload
+         * @description FR-404. Presigned PUT for JPG, PNG, WebP, PDF or DOCX of at most 5 MB (`422 INVALID_FILE` otherwise). Not allowed in a blocked conversation (`409 INVALID_STATE`).
+         */
+        post: operations["createAttachmentUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/conversations/{conversation_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark messages as read
+         * @description FR-407, FR-408. Marks the other participant's unread messages up to `message_id` (all when left out) and notifies them with a `read_receipt` frame. Idempotent.
+         */
+        post: operations["markConversationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/conversations/{conversation_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a conversation
+         * @description FR-411. Archived for both participants until the next message. Idempotent; a blocked conversation is `409 INVALID_STATE`.
+         */
+        post: operations["archiveConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/conversations/{conversation_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block a conversation
+         * @description FR-412. Final: no message can be sent afterwards by either participant. Idempotent.
+         */
+        post: operations["blockConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/presence/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get presence
+         * @description FR-409, FR-414. Live status from Valkey, else `offline` with the last persisted `last_seen`. Only for the caller or a conversation partner (`404 NOT_FOUND` otherwise).
+         */
+        get: operations["getPresence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/payment/plans": {
         parameters: {
             query?: never;
@@ -3661,6 +3869,218 @@ export interface components {
             success: true;
             data: components["schemas"]["JobDetail"];
         };
+        WsTicket: {
+            ticket: string;
+            /**
+             * Format: int32
+             * @description Seconds (30).
+             */
+            expires_in: number;
+        };
+        WsTicketEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["WsTicket"];
+        };
+        /**
+         * @description Shared by both participants (ADR-0023 §7). `blocked` is final.
+         * @enum {string}
+         */
+        ConversationStatus: "active" | "archived" | "blocked";
+        /**
+         * @description Live presence (FR-409). `away` is an open socket whose tab is hidden.
+         * @enum {string}
+         */
+        PresenceStatus: "online" | "away" | "offline";
+        Participant: {
+            /** Format: uuid */
+            id: string;
+            /** @description Null while User is unreachable or has no profile. */
+            full_name: string | null;
+            /** @description Presigned GET, valid 5 minutes. */
+            avatar_url: string | null;
+            presence: components["schemas"]["PresenceStatus"];
+        };
+        ConversationOrganization: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+            logo_url: string | null;
+        };
+        /** @description A participant plus the employer's company organization. */
+        EmployerParticipant: {
+            /** Format: uuid */
+            id: string;
+            full_name: string | null;
+            avatar_url: string | null;
+            presence: components["schemas"]["PresenceStatus"];
+            organization: components["schemas"]["ConversationOrganization"] | null;
+        };
+        ConversationJob: {
+            /** Format: uuid */
+            id: string;
+            /** @description Null when the job was deleted or Job is unreachable. */
+            title: string | null;
+            slug: string | null;
+        };
+        /**
+         * @description `system` messages are written by the server only.
+         * @enum {string}
+         */
+        MessageType: "text" | "file" | "system";
+        LastMessage: {
+            /** Format: uuid */
+            id: string;
+            content: string;
+            type: components["schemas"]["MessageType"];
+            /** Format: uuid */
+            sender_id: string;
+            /** Format: date-time */
+            sent_at: string;
+        };
+        Conversation: {
+            /** Format: uuid */
+            id: string;
+            seeker: components["schemas"]["Participant"];
+            employer: components["schemas"]["EmployerParticipant"];
+            job: components["schemas"]["ConversationJob"] | null;
+            last_message: components["schemas"]["LastMessage"] | null;
+            /**
+             * Format: int32
+             * @description Messages of the other participant the caller has not read.
+             */
+            unread_count: number;
+            status: components["schemas"]["ConversationStatus"];
+            /** Format: date-time */
+            last_message_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ConversationListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Conversation"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        /** @description 1–2000 characters after trimming, without control characters other than newline and tab (ADR-0023 §8). */
+        MessageContent: string;
+        CreateConversation: {
+            /**
+             * Format: uuid
+             * @description A user of the other role (seeker ↔ employer).
+             */
+            recipient_id: string;
+            /**
+             * Format: uuid
+             * @description Optional job context; must belong to the employer's organization.
+             */
+            job_id?: string;
+            initial_message?: components["schemas"]["MessageContent"];
+        };
+        ConversationEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Conversation"];
+        };
+        Attachment: {
+            file_name: string;
+            /** Format: int64 */
+            file_size: number;
+            content_type: string;
+            /** @description Presigned GET, valid 5 minutes; null if storage is unreachable. */
+            url: string | null;
+        };
+        Message: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conversation_id: string;
+            /** Format: uuid */
+            sender_id: string;
+            content: string;
+            type: components["schemas"]["MessageType"];
+            attachment: components["schemas"]["Attachment"] | null;
+            /** Format: date-time */
+            read_at: string | null;
+            /** Format: date-time */
+            sent_at: string;
+        };
+        MessageListEnvelope: {
+            /** @constant */
+            success: true;
+            /** @description Newest first. */
+            data: components["schemas"]["Message"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        /** @description `text` needs `content`. `file` needs `attachment_key` (from the attachments endpoint) and may carry `content` as a caption. */
+        SendMessage: {
+            /** @enum {string} */
+            type: "text" | "file";
+            content?: components["schemas"]["MessageContent"];
+            attachment_key?: string;
+        };
+        ChatMessageEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Message"];
+        };
+        AttachmentUploadRequest: {
+            /** @description JPG, PNG, WebP, PDF or DOCX (ADR-0023 §9). */
+            content_type: string;
+            /**
+             * Format: int64
+             * @description Exact size in bytes, at most 5 MB; bound into the signature.
+             */
+            content_length: number;
+            file_name: string;
+        };
+        /** @description Presigned PUT (ADR-0012). The browser sends the file to `url` with `method` and every header in `headers`, then sends a `file` message with `attachment_key` = `object_key` within 10 minutes. */
+        AttachmentUpload: {
+            object_key: string;
+            url: string;
+            /** @enum {string} */
+            method: "PUT";
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expires_at: string;
+        };
+        AttachmentUploadEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AttachmentUpload"];
+        };
+        MarkRead: {
+            /**
+             * Format: uuid
+             * @description Mark up to this message; all of them when left out.
+             */
+            message_id?: string;
+        };
+        ReadResult: {
+            /** Format: int32 */
+            updated: number;
+            /** Format: date-time */
+            read_at: string;
+        };
+        ReadResultEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["ReadResult"];
+        };
+        Presence: {
+            /** Format: uuid */
+            user_id: string;
+            status: components["schemas"]["PresenceStatus"];
+            /** Format: date-time */
+            last_seen: string | null;
+        };
+        PresenceEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Presence"];
+        };
         /** @description A subscription plan offered on the pricing page (FR-501, ERD §8.1). */
         Plan: {
             /** Format: uuid */
@@ -4195,6 +4615,15 @@ export interface components {
                 "application/xml": string;
             };
         };
+        /** @description User or Job is unreachable (`SERVICE_UNAVAILABLE`). */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
         /** @description The payment provider failed or did not answer (`PAYMENT_GATEWAY_ERROR`). */
         BadGateway: {
             headers: {
@@ -4261,6 +4690,10 @@ export interface components {
         StartDate: string;
         /** @description Last day (inclusive, UTC); not before `start_date`. */
         EndDate: string;
+        /** @description Opaque cursor from the previous `meta.next_cursor`. */
+        Cursor: string;
+        ConversationId: string;
+        Limit: number;
         /** @description Client-generated key that makes a mutation safe to retry (API.md §1.5, error `IDEMPOTENCY_KEY_REUSED`). */
         IdempotencyKey: string;
         InvoiceId: string;
@@ -7441,6 +7874,356 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+        };
+    };
+    createWsTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ticket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WsTicketEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    connectChatWebSocket: {
+        parameters: {
+            query: {
+                ticket: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switching protocols. */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ConversationStatus"];
+                /** @description Opaque cursor from the previous `meta.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    createConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateConversation"];
+            };
+        };
+        responses: {
+            /** @description The existing conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationEnvelope"];
+                };
+            };
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listMessages: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous `meta.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    sendMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessage"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createAttachmentUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Upload ticket. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentUploadEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    markConversationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MarkRead"];
+            };
+        };
+        responses: {
+            /** @description Number of messages marked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadResultEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    archiveConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    blockConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Presence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresenceEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
         };
     };
     listPlans: {

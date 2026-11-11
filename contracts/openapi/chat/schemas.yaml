@@ -1,0 +1,436 @@
+# Schemas shared by the Chat paths (API.md §7; FR-401–FR-415; ADR-0023).
+openapi: 3.1.2
+info:
+  title: FINDME Chat schemas
+  version: 1.0.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /api/v1
+paths: {}
+components:
+  responses:
+    ServiceUnavailable:
+      description: User or Job is unreachable (`SERVICE_UNAVAILABLE`).
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+
+  parameters:
+    ConversationId:
+      name: conversation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    PresenceStatus:
+      type: string
+      description: Live presence (FR-409). `away` is an open socket whose tab is hidden.
+      enum: [online, away, offline]
+
+    ConversationStatus:
+      type: string
+      description: Shared by both participants (ADR-0023 §7). `blocked` is final.
+      enum: [active, archived, blocked]
+
+    MessageType:
+      type: string
+      description: '`system` messages are written by the server only.'
+      enum: [text, file, system]
+
+    MessageContent:
+      type: string
+      description: >-
+        1–2000 characters after trimming, without control characters other
+        than newline and tab (ADR-0023 §8).
+      minLength: 1
+      maxLength: 2000
+
+    Participant:
+      type: object
+      additionalProperties: false
+      required: [id, full_name, avatar_url, presence]
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: [string, 'null']
+          description: Null while User is unreachable or has no profile.
+        avatar_url:
+          type: [string, 'null']
+          description: Presigned GET, valid 5 minutes.
+        presence:
+          $ref: '#/components/schemas/PresenceStatus'
+
+    ConversationOrganization:
+      type: object
+      additionalProperties: false
+      required: [id, name, logo_url]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: [string, 'null']
+        logo_url:
+          type: [string, 'null']
+
+    EmployerParticipant:
+      type: object
+      additionalProperties: false
+      description: A participant plus the employer's company organization.
+      required: [id, full_name, avatar_url, presence, organization]
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: [string, 'null']
+        avatar_url:
+          type: [string, 'null']
+        presence:
+          $ref: '#/components/schemas/PresenceStatus'
+        organization:
+          oneOf:
+            - $ref: '#/components/schemas/ConversationOrganization'
+            - type: 'null'
+
+    ConversationJob:
+      type: object
+      additionalProperties: false
+      required: [id, title, slug]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: [string, 'null']
+          description: Null when the job was deleted or Job is unreachable.
+        slug:
+          type: [string, 'null']
+
+    LastMessage:
+      type: object
+      additionalProperties: false
+      required: [id, content, type, sender_id, sent_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        content:
+          type: string
+        type:
+          $ref: '#/components/schemas/MessageType'
+        sender_id:
+          type: string
+          format: uuid
+        sent_at:
+          type: string
+          format: date-time
+
+    Conversation:
+      type: object
+      additionalProperties: false
+      required: [id, seeker, employer, job, last_message, unread_count, status, last_message_at, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        seeker:
+          $ref: '#/components/schemas/Participant'
+        employer:
+          $ref: '#/components/schemas/EmployerParticipant'
+        job:
+          oneOf:
+            - $ref: '#/components/schemas/ConversationJob'
+            - type: 'null'
+        last_message:
+          oneOf:
+            - $ref: '#/components/schemas/LastMessage'
+            - type: 'null'
+        unread_count:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Messages of the other participant the caller has not read.
+        status:
+          $ref: '#/components/schemas/ConversationStatus'
+        last_message_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    ConversationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/Conversation'
+
+    ConversationListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversation'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/CursorMeta'
+
+    CreateConversation:
+      type: object
+      additionalProperties: false
+      required: [recipient_id]
+      properties:
+        recipient_id:
+          type: string
+          format: uuid
+          description: A user of the other role (seeker ↔ employer).
+        job_id:
+          type: string
+          format: uuid
+          description: Optional job context; must belong to the employer's organization.
+        initial_message:
+          $ref: '#/components/schemas/MessageContent'
+
+    Attachment:
+      type: object
+      additionalProperties: false
+      required: [file_name, file_size, content_type, url]
+      properties:
+        file_name:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+        content_type:
+          type: string
+        url:
+          type: [string, 'null']
+          description: Presigned GET, valid 5 minutes; null if storage is unreachable.
+
+    Message:
+      type: object
+      additionalProperties: false
+      required: [id, conversation_id, sender_id, content, type, attachment, read_at, sent_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        sender_id:
+          type: string
+          format: uuid
+        content:
+          type: string
+        type:
+          $ref: '#/components/schemas/MessageType'
+        attachment:
+          oneOf:
+            - $ref: '#/components/schemas/Attachment'
+            - type: 'null'
+        read_at:
+          type: [string, 'null']
+          format: date-time
+        sent_at:
+          type: string
+          format: date-time
+
+    ChatMessageEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/Message'
+
+    MessageListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          description: Newest first.
+          items:
+            $ref: '#/components/schemas/Message'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/CursorMeta'
+
+    SendMessage:
+      type: object
+      additionalProperties: false
+      required: [type]
+      description: >-
+        `text` needs `content`. `file` needs `attachment_key` (from the
+        attachments endpoint) and may carry `content` as a caption.
+      properties:
+        type:
+          type: string
+          enum: [text, file]
+        content:
+          $ref: '#/components/schemas/MessageContent'
+        attachment_key:
+          type: string
+          minLength: 1
+          maxLength: 500
+
+    MarkRead:
+      type: object
+      additionalProperties: false
+      properties:
+        message_id:
+          type: string
+          format: uuid
+          description: Mark up to this message; all of them when left out.
+
+    ReadResult:
+      type: object
+      additionalProperties: false
+      required: [updated, read_at]
+      properties:
+        updated:
+          type: integer
+          format: int32
+          minimum: 0
+        read_at:
+          type: string
+          format: date-time
+
+    ReadResultEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/ReadResult'
+
+    Presence:
+      type: object
+      additionalProperties: false
+      required: [user_id, status, last_seen]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/PresenceStatus'
+        last_seen:
+          type: [string, 'null']
+          format: date-time
+
+    PresenceEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/Presence'
+
+    WsTicket:
+      type: object
+      additionalProperties: false
+      required: [ticket, expires_in]
+      properties:
+        ticket:
+          type: string
+        expires_in:
+          type: integer
+          format: int32
+          description: Seconds (30).
+
+    WsTicketEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/WsTicket'
+
+    AttachmentUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [content_type, content_length, file_name]
+      properties:
+        content_type:
+          type: string
+          description: JPG, PNG, WebP, PDF or DOCX (ADR-0023 §9).
+          maxLength: 100
+        content_length:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Exact size in bytes, at most 5 MB; bound into the signature.
+        file_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+
+    AttachmentUpload:
+      type: object
+      additionalProperties: false
+      required: [object_key, url, method, headers, expires_at]
+      description: >-
+        Presigned PUT (ADR-0012). The browser sends the file to `url` with
+        `method` and every header in `headers`, then sends a `file` message
+        with `attachment_key` = `object_key` within 10 minutes.
+      properties:
+        object_key:
+          type: string
+        url:
+          type: string
+        method:
+          type: string
+          enum: [PUT]
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+
+    AttachmentUploadEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/AttachmentUpload'

@@ -1,0 +1,417 @@
+# Real-time chat between a seeker and an employer (API.md §7, §12; FR-401–FR-415;
+# ADR-0023). Every REST operation needs the seeker or employer role; the
+# use cases check participation (another user's conversation is 404).
+paths:
+  wsTicket:
+    post:
+      operationId: createWsTicket
+      tags: [chat]
+      summary: Get a one-time WebSocket ticket
+      description: >-
+        FR-415. A ticket valid 30 seconds, bound to the caller, the session
+        (`sid`) and the request `Origin`, which must be an allowed origin
+        (`403 FORBIDDEN` otherwise). Open `/ws?ticket=` with it once.
+      x-rate-limit:
+        per: user
+        limit: 30
+        window: 60
+      responses:
+        '200':
+          description: Ticket.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/WsTicketEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  ws:
+    servers:
+      - url: /
+    get:
+      operationId: connectChatWebSocket
+      tags: [chat]
+      summary: Open the chat WebSocket
+      description: >-
+        FR-401, FR-415. Absolute path `/ws` on the web origin. Upgrades to a
+        WebSocket after consuming the ticket atomically; frames follow
+        `contracts/websocket/v1` (API.md §12). A missing, unknown, reused or
+        expired ticket, or a revoked session, is `401 UNAUTHORIZED`; an
+        `Origin` other than the one bound to the ticket is `403 FORBIDDEN`.
+        The socket closes after 15 minutes or when the session is revoked
+        (close code 4001); the client then reconnects with a new ticket.
+      security: []
+      parameters:
+        - name: ticket
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      responses:
+        '101':
+          description: Switching protocols.
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  conversations:
+    get:
+      operationId: listConversations
+      tags: [chat]
+      summary: List my conversations
+      description: >-
+        FR-402. Newest activity first, with the last message, the caller's
+        unread count and both participants' presence. Cursor-based;
+        `status` defaults to `active`.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: './schemas.yaml#/components/schemas/ConversationStatus'
+        - $ref: '../shared/components.yaml#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Page of conversations.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/ConversationListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+    post:
+      operationId: createConversation
+      tags: [chat]
+      summary: Start a conversation
+      description: >-
+        FR-403. Between the caller and a user of the other role, with an
+        optional job of the employer's organization. An existing conversation
+        for the same pair and job is returned with `200` (and receives
+        `initial_message`). A wrong recipient is `422` on `recipient_id`
+        (`invalid_recipient`), a foreign job `422` on `job_id` (`not_found`),
+        an employer caller without a company `404 ORGANIZATION_NOT_FOUND`, a
+        blocked conversation `409 INVALID_STATE` when a message is sent.
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/components/schemas/CreateConversation'
+      responses:
+        '200':
+          description: The existing conversation.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/ConversationEnvelope'
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/ConversationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/ServiceUnavailable'
+
+  conversation:
+    get:
+      operationId: getConversation
+      tags: [chat]
+      summary: Get one conversation
+      description: FR-402. Same shape as the list item; a conversation of others is `404`.
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/ConversationId'
+      responses:
+        '200':
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/ConversationEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  messages:
+    get:
+      operationId: listMessages
+      tags: [chat]
+      summary: Get conversation messages
+      description: FR-406. Newest first, cursor-based.
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/ConversationId'
+        - $ref: '../shared/components.yaml#/components/parameters/Cursor'
+        - $ref: '../shared/components.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of messages.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/MessageListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+    post:
+      operationId: sendMessage
+      tags: [chat]
+      summary: Send a message (REST fallback)
+      description: >-
+        FR-405. Same rules as the WebSocket `message` frame. A blocked
+        conversation is `409 INVALID_STATE`; an unknown or foreign
+        `attachment_key` is `422 UPLOAD_NOT_FOUND`; a file that does not match
+        its declared type is `422 INVALID_FILE`.
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/components/schemas/SendMessage'
+      responses:
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/ChatMessageEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  attachments:
+    post:
+      operationId: createAttachmentUpload
+      tags: [chat]
+      summary: Get a presigned attachment upload
+      description: >-
+        FR-404. Presigned PUT for JPG, PNG, WebP, PDF or DOCX of at most 5 MB
+        (`422 INVALID_FILE` otherwise). Not allowed in a blocked conversation
+        (`409 INVALID_STATE`).
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/components/schemas/AttachmentUploadRequest'
+      responses:
+        '201':
+          description: Upload ticket.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/AttachmentUploadEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  read:
+    post:
+      operationId: markConversationRead
+      tags: [chat]
+      summary: Mark messages as read
+      description: >-
+        FR-407, FR-408. Marks the other participant's unread messages up to
+        `message_id` (all when left out) and notifies them with a
+        `read_receipt` frame. Idempotent.
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/ConversationId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/components/schemas/MarkRead'
+      responses:
+        '200':
+          description: Number of messages marked.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/ReadResultEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  archive:
+    post:
+      operationId: archiveConversation
+      tags: [chat]
+      summary: Archive a conversation
+      description: >-
+        FR-411. Archived for both participants until the next message.
+        Idempotent; a blocked conversation is `409 INVALID_STATE`.
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/ConversationId'
+      responses:
+        '200':
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/ConversationEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  block:
+    post:
+      operationId: blockConversation
+      tags: [chat]
+      summary: Block a conversation
+      description: >-
+        FR-412. Final: no message can be sent afterwards by either
+        participant. Idempotent.
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/ConversationId'
+      responses:
+        '200':
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/ConversationEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  presence:
+    get:
+      operationId: getPresence
+      tags: [chat]
+      summary: Get presence
+      description: >-
+        FR-409, FR-414. Live status from Valkey, else `offline` with the last
+        persisted `last_seen`. Only for the caller or a conversation partner
+        (`404 NOT_FOUND` otherwise).
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Presence.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/components/schemas/PresenceEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+

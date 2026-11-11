@@ -19,3 +19,8 @@ openapi/payment/billing.yaml:
   operation-4xx-response:
     - '#/paths/plans/get/responses'
     - '#/paths/postCreditPricing/get/responses'
+# The WebSocket handshake succeeds with 101 Switching Protocols, never 2xx
+# (API.md §12, ADR-0023).
+openapi/chat/chat.yaml:
+  operation-2xx-response:
+    - '#/paths/ws/get/responses'

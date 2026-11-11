@@ -37,6 +37,11 @@ service ProfileService {
   // of a job posting and show their names (FR-301; caller: Job; added in S6).
   // Unknown ids are omitted.
   rpc GetSkills(GetSkillsRequest) returns (GetSkillsResponse);
+  // GetUserSummaries returns the display data and role of a batch of users,
+  // so Chat can show conversation participants and check that a recipient
+  // has the other role (FR-402, FR-403; caller: Chat; added in S11,
+  // ADR-0023). Users without a profile are omitted.
+  rpc GetUserSummaries(GetUserSummariesRequest) returns (GetUserSummariesResponse);
 }
 
 // UserSkill is one skill on a profile.
@@ -201,4 +206,24 @@ message GetSkillsRequest {
 
 message GetSkillsResponse {
   repeated Skill skills = 1;
+}
+
+// UserSummary is the display data of one user.
+message UserSummary {
+  string user_id = 1;
+  // Empty when the profile has no name yet.
+  string full_name = 2;
+  // Object key of the avatar in findme-media; empty when there is none.
+  string avatar_object_key = 3;
+  // seeker, employer or campus.
+  string role = 4;
+}
+
+message GetUserSummariesRequest {
+  // At most 100 ids.
+  repeated string user_ids = 1;
+}
+
+message GetUserSummariesResponse {
+  repeated UserSummary users = 1;
 }
