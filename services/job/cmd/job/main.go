@@ -36,6 +36,7 @@ import (
 	useradapter "github.com/Skirja/findme-jobfinding/services/job/internal/adapter/user"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/valkey"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/applications"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/campus"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/saved"
@@ -113,7 +114,9 @@ func serve(ctx context.Context) error {
 		jobsSvc *jobs.Service
 		appsSvc *applications.Service
 		savedSv *saved.Service
+		campusS *campus.Service
 	)
+	audience := useradapter.CampusAudience{Client: userv1.NewProfileServiceClient(userConn)}
 	// build creates the use cases once, so HTTP, gRPC and the consumers
 	// share them.
 	build := func(d *service.Deps) (*organization.Service, *jobs.Service, *applications.Service, *saved.Service) {
@@ -130,6 +133,7 @@ func serve(ctx context.Context) error {
 				Logos:        s3adapter.SearchLogos{Objects: objects},
 				Entitlements: paymentadapter.Entitlements{Client: paymentv1.NewEntitlementServiceClient(paymentConn)},
 				Skills:       useradapter.Skills{Client: userv1.NewProfileServiceClient(userConn)},
+				Audience:     audience,
 				Logger:       d.Logger,
 			})
 			userClient := useradapter.Applications{Client: userv1.NewProfileServiceClient(userConn)}
@@ -138,10 +142,14 @@ func serve(ctx context.Context) error {
 				Store: postgres.NewApplicationStore(d.Pool), Resumes: userClient, Profiles: userClient,
 				Files: snapshots, Media: snapshots,
 				Plans:  paymentadapter.Entitlements{Client: paymentv1.NewEntitlementServiceClient(paymentConn)},
+				Campus: audience,
 				Logger: d.Logger,
 			})
 			savedSv = saved.New(saved.DefaultConfig(), saved.Deps{
-				Store: postgres.NewSavedStore(d.Pool), Logos: s3adapter.SearchLogos{Objects: objects}, Logger: d.Logger,
+				Store: postgres.NewSavedStore(d.Pool), Logos: s3adapter.SearchLogos{Objects: objects}, Campus: audience, Logger: d.Logger,
+			})
+			campusS = campus.New(campus.Deps{
+				Store: postgres.NewCampusStore(d.Pool), Students: audience, Logos: s3adapter.SearchLogos{Objects: objects}, Logger: d.Logger,
 			})
 		})
 		return svc, jobsSvc, appsSvc, savedSv
@@ -161,6 +169,7 @@ func serve(ctx context.Context) error {
 				Jobs:         js,
 				Applications: apps,
 				Saved:        sv,
+				Campus:       campusS,
 				Verifier:     authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
 				Limiter:      ratelimit.NewRedis(d.Redis, "job"),
 				Logger:       d.Logger,

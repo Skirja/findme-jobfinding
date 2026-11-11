@@ -70,7 +70,17 @@ func searchParams(f jobs.SearchFilter) sqlc.SearchPublicJobsParams {
 		City: f.City, Province: f.Province, IsRemote: remote(f.IsRemote), SalaryMin: f.SalaryMin, SalaryMax: f.SalaryMax,
 		CategoryID: f.CategoryID, OrganizationID: f.OrganizationID, ExperienceYears: f.ExperienceYearsMax,
 		Sort: sortKey(f.Sort), PageOffset: toInt32(f.Offset), PageLimit: toInt32(f.Limit),
+		Campuses: campusIDs(f.Campuses),
 	}
+}
+
+// campusIDs is never nil: ANY over a NULL array matches nothing either,
+// but an empty array states it.
+func campusIDs(ids []uuid.UUID) []uuid.UUID {
+	if ids == nil {
+		return []uuid.UUID{}
+	}
+	return ids
 }
 
 func orgCard(id uuid.UUID, typ, name, slug string, logo *string, status string) jobs.OrgCard {
@@ -127,6 +137,7 @@ func (j *JobStore) CountJobs(ctx context.Context, f jobs.SearchFilter) (int64, e
 			Today: p.Today, Q: p.Q, EmploymentTypes: p.EmploymentTypes, ExperienceLevels: p.ExperienceLevels,
 			City: p.City, Province: p.Province, IsRemote: p.IsRemote, SalaryMin: p.SalaryMin, SalaryMax: p.SalaryMax,
 			CategoryID: p.CategoryID, OrganizationID: p.OrganizationID, ExperienceYears: p.ExperienceYears,
+			Campuses: p.Campuses,
 		})
 		return err
 	})

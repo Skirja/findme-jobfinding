@@ -18,9 +18,9 @@ import (
 // Allowlist maps each implemented RPC to its allowed callers (TDD §4.2).
 // ListOrganizationsForAdmin and ReviewOrganization (Admin) are added in S17.
 var Allowlist = grpcx.Allowlist{
-	jobv1.OrganizationService_GetOrganizationSummaries_FullMethodName:   {"chat"},
+	jobv1.OrganizationService_GetOrganizationSummaries_FullMethodName:   {"chat", "user"},
 	jobv1.OrganizationService_GetOrganizationBillingInfo_FullMethodName: {"payment"},
-	jobv1.OrganizationService_GetMemberOrganization_FullMethodName:      {"payment"},
+	jobv1.OrganizationService_GetMemberOrganization_FullMethodName:      {"payment", "user"},
 	jobv1.JobService_ListActiveJobs_FullMethodName:                      {"ai"},
 	jobv1.JobService_GetApplications_FullMethodName:                     {"ai"},
 }

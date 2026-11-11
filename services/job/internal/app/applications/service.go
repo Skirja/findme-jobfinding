@@ -49,8 +49,10 @@ type Deps struct {
 	Profiles ProfileDirectory
 	Media    MediaSigner
 	Plans    PlanFeatures
-	Clock    func() time.Time
-	Logger   *slog.Logger
+	// Campus checks a student's access to campus_only jobs (S10).
+	Campus CampusAccess
+	Clock  func() time.Time
+	Logger *slog.Logger
 }
 
 // Service implements the application use cases.

@@ -1,8 +1,9 @@
 package jobs
 
 // Public job search and the public job detail (SRS FR-311–FR-318, API.md
-// §6.3–6.4, ADR-0014, slice S7). Only public jobs are searchable here;
-// campus_only jobs join for verified students in S10.
+// §6.3–6.4, ADR-0014, slice S7). Public jobs are searchable by everyone;
+// campus_only jobs join for students verified by their campus (S10,
+// ADR-0022).
 
 import (
 	"context"
@@ -51,6 +52,9 @@ type SearchQuery struct {
 	ExperienceYearsMax *int32
 	Sort               SearchSort
 	Page, PerPage      int
+	// Campuses are the campuses whose campus_only jobs join the results:
+	// the ones that verified the caller (S10). Set by Search.
+	Campuses []uuid.UUID
 }
 
 // SearchFilter is a validated query for the store: Today is the current
@@ -100,8 +104,9 @@ type SearchStore interface {
 	// is 0 when the page is empty.
 	SearchJobs(ctx context.Context, f SearchFilter) ([]Hit, int64, error)
 	CountJobs(ctx context.Context, f SearchFilter) (int64, error)
-	// PublicJob is an active, closed or expired public job of a live
-	// organization that is not rejected; anything else is domain.ErrNotFound.
+	// PublicJob is an active, closed or expired job (public or
+	// campus_only) of a live organization that is not rejected; anything
+	// else is domain.ErrNotFound.
 	PublicJob(ctx context.Context, slug string) (PublicJob, error)
 	SimilarJobs(ctx context.Context, j domain.Job, today time.Time, limit int) ([]Similar, error)
 	// AddView counts one view and returns the new count.
@@ -135,8 +140,10 @@ type SearchPage struct {
 	Total int64
 }
 
-// Search lists the searchable public jobs (FR-311–FR-314, FR-318).
-func (s *Service) Search(ctx context.Context, q SearchQuery) (SearchPage, error) {
+// Search lists the searchable jobs for caller (nil when anonymous):
+// public jobs and the campus_only jobs of the campuses that verified the
+// caller (FR-311–FR-314, FR-318, FR-802).
+func (s *Service) Search(ctx context.Context, caller *Actor, q SearchQuery) (SearchPage, error) {
 	q.Q = strings.TrimSpace(q.Q)
 	if utf8.RuneCountInString(q.Q) > MaxQueryLen {
 		return SearchPage{}, domain.Invalid("q", domain.CodeOutOfRange)
@@ -154,6 +161,7 @@ func (s *Service) Search(ctx context.Context, q SearchQuery) (SearchPage, error)
 	if q.Sort == "" || (q.Sort == SortRelevance && q.Q == "") {
 		q.Sort = SortPosted
 	}
+	q.Campuses = s.campusesOf(ctx, caller)
 	f := SearchFilter{
 		SearchQuery: q, Today: domain.JobToday(s.now()),
 		Limit: q.PerPage, Offset: (q.Page - 1) * q.PerPage,
@@ -227,13 +235,20 @@ func IPViewer(ip string) Viewer {
 	return Viewer("ip:" + ip)
 }
 
-// PublicJob reads a public job by slug (FR-315). A read of an active job
+// PublicJob reads a job by slug for caller (nil when anonymous) (FR-315).
+// A campus_only job is served only to a student its campus verified
+// (FR-802); anyone else gets domain.ErrNotFound. A read of an active job
 // counts one view per viewer per day (FR-316); the count is best effort and
 // never fails the read.
-func (s *Service) PublicJob(ctx context.Context, slug string, viewer Viewer) (PublicView, error) {
+func (s *Service) PublicJob(ctx context.Context, slug string, viewer Viewer, caller *Actor) (PublicView, error) {
 	p, err := s.d.Search.PublicJob(ctx, slug)
 	if err != nil {
 		return PublicView{}, err
+	}
+	if p.Job.Visibility == domain.VisibilityCampusOnly {
+		if err := s.checkCampusJob(ctx, caller, p.Job.AudienceOrgID); err != nil {
+			return PublicView{}, err
+		}
 	}
 	now := s.now()
 	today := domain.JobToday(now)

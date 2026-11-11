@@ -76,11 +76,14 @@ func (s *Service) Apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyI
 	// Refuse early, before the resume is copied: a second application (or
 	// its replay, also after the job closed), then a job that takes no
 	// applications.
-	var replay *domain.Application
+	var (
+		replay *domain.Application
+		target Target
+	)
 	err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
 		prev, err := tx.ApplicationOf(ctx, jobID, a.UserID)
 		if errors.Is(err, domain.ErrNotFound) {
-			_, err = tx.ApplyTarget(ctx, jobID, domain.JobToday(s.now()))
+			target, err = tx.ApplyTarget(ctx, jobID, domain.JobToday(s.now()))
 			return err
 		}
 		if err != nil {
@@ -98,6 +101,13 @@ func (s *Service) Apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyI
 	}
 	if replay != nil {
 		return *replay, nil
+	}
+	// A campus_only job takes applications from verified students of its
+	// campus only (FR-802); everyone else is told it does not exist.
+	if target.Audience != nil {
+		if err := s.checkCampus(ctx, a.UserID, *target.Audience); err != nil {
+			return domain.Application{}, err
+		}
 	}
 
 	app := domain.Application{

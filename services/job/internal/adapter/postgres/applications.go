@@ -70,6 +70,7 @@ func (r *txRepo) ApplyTarget(ctx context.Context, jobID uuid.UUID, today time.Ti
 	}
 	return applications.Target{
 		JobID: t.ID, OrganizationID: t.OrganizationID, JobTitle: t.Title, OrganizationName: t.OrganizationName, OwnerUserID: t.OwnerUserID,
+		Audience: t.AudienceOrganizationID,
 	}, nil
 }
 

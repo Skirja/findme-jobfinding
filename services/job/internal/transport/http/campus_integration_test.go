@@ -159,11 +159,11 @@ func TestTC_CAMPUS_802_CampusOnlyJobs(t *testing.T) {
 
 	// Detail.
 	for name, tok := range map[string]string{"anonymous": "", "stranger": stranger, "other campus": other, "employer": employer, "campus staff": uiTok} {
-		want(t, e.do(t, http.MethodGet, "/api/v1/jobs/by-slug/"+campusSlug, tok, nil), 404, "NOT_FOUND")
-		want(t, e.do(t, http.MethodGet, "/api/v1/jobs/by-slug/"+targetedSlug, tok, nil), 404, "NOT_FOUND")
+		want(t, e.do(t, http.MethodGet, "/api/v1/public/jobs/"+campusSlug, tok, nil), 404, "NOT_FOUND")
+		want(t, e.do(t, http.MethodGet, "/api/v1/public/jobs/"+targetedSlug, tok, nil), 404, "NOT_FOUND")
 		_ = name
 	}
-	r = e.do(t, http.MethodGet, "/api/v1/jobs/by-slug/"+campusSlug, student, nil)
+	r = e.do(t, http.MethodGet, "/api/v1/public/jobs/"+campusSlug, student, nil)
 	want(t, r, 200, "")
 	if d := r.data(); d["visibility"] != "campus_only" || d["audience_organization_id"] != ui.String() {
 		t.Fatalf("detail = %v", d)
@@ -193,11 +193,11 @@ func TestTC_CAMPUS_802_CampusOnlyJobs(t *testing.T) {
 	if slices.Contains(ids, campusJob) || !slices.Contains(ids, public) {
 		t.Fatalf("degraded list = %v", ids)
 	}
-	want(t, e.do(t, http.MethodGet, "/api/v1/jobs/by-slug/"+campusSlug, student, nil), 503, "SERVICE_UNAVAILABLE")
-	want(t, e.do(t, http.MethodGet, "/api/v1/jobs/by-slug/"+publicSlug, student, nil), 200, "")
+	want(t, e.do(t, http.MethodGet, "/api/v1/public/jobs/"+campusSlug, student, nil), 503, "SERVICE_UNAVAILABLE")
+	want(t, e.do(t, http.MethodGet, "/api/v1/public/jobs/"+publicSlug, student, nil), 200, "")
 	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+campusJob+"/apply", student, map[string]any{"resume_id": resume}), 503, "SERVICE_UNAVAILABLE")
 	// Anonymous callers never ask User.
-	want(t, e.do(t, http.MethodGet, "/api/v1/jobs/by-slug/"+campusSlug, "", nil), 404, "NOT_FOUND")
+	want(t, e.do(t, http.MethodGet, "/api/v1/public/jobs/"+campusSlug, "", nil), 404, "NOT_FOUND")
 	e.directory.Fail(nil)
 }
 
@@ -211,7 +211,7 @@ func TestTC_CAMPUS_805_CampusStats(t *testing.T) {
 	_, coTok := e.employerOrg(t, "Gojek")
 
 	intern, _ := e.publish(t, coTok, map[string]any{"title": "Backend Intern"})
-	fulltime, _ := e.publish(t, coTok, map[string]any{"title": "Backend Engineer", "employment_type": "full_time", "experience_level": "entry"})
+	fulltime, _ := e.publish(t, coTok, map[string]any{"title": "Backend Engineer", "employment_type": "full_time", "experience_level": "entry_level"})
 	e.publish(t, uiTok, map[string]any{"title": "Asisten Dosen", "visibility": "campus_only", "audience_organization_id": ui})
 	e.publish(t, coTok, map[string]any{"title": "Magang UI", "visibility": "campus_only", "audience_organization_id": ui})
 	draft := e.create(t, uiTok, map[string]any{"title": "Draf Kampus", "visibility": "campus_only", "audience_organization_id": ui})

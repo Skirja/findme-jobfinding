@@ -37,9 +37,9 @@ func (a *SavedStore) Bind(tx pgx.Tx) saved.Tx { return a.s.repo(tx) }
 var _ saved.Tx = (*txRepo)(nil)
 
 // SavableJob implements saved.Tx.
-func (r *txRepo) SavableJob(ctx context.Context, jobID uuid.UUID) error {
-	_, err := r.q.SavableJob(ctx, jobID)
-	return notFound(err)
+func (r *txRepo) SavableJob(ctx context.Context, jobID uuid.UUID) (*uuid.UUID, error) {
+	audience, err := r.q.SavableJob(ctx, jobID)
+	return audience, notFound(err)
 }
 
 // InsertSavedJob implements saved.Tx.
