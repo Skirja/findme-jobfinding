@@ -1305,9 +1305,9 @@
 	"campus_dash_no_students_body": "Statistics appear once you verify students.",
 	"campus_dash_verified_students": "Verified students",
 	"campus_dash_applying": "Students who applied",
-	"campus_dash_internship_total": "Applied to an internship",
-	"campus_dash_internship_active": "Offered an internship",
-	"campus_dash_by_status": "Applications by status",
+	"campus_dash_internship_total": "Students who applied to an internship",
+	"campus_dash_internship_active": "Students offered an internship",
+	"campus_dash_by_status": "Applications by status (all jobs)",
 	"campus_dash_internship": "Internship progress",
 	"campus_dash_internship_completed": "Completed",
 	"campus_dash_internship_dropped": "Dropped out",
@@ -1330,5 +1330,6 @@
 	"jobs_audience_fixed": "Only students verified by {campus} see this job.",
 	"jobs_audience_campus_only": "Only students verified by the chosen campus see this job.",
 	"jobs_v_audience_required": "Choose the campus.",
-	"search_badge_campus_only": "Campus only"
+	"search_badge_campus_only": "Campus only",
+	"jobs_publish_body_unlimited": "\"{title}\" will go live for its audience. Your plan has unlimited postings."
 }

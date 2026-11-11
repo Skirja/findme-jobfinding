@@ -15,6 +15,11 @@
 	 */
 	const affiliations = createMyAffiliationsQuery();
 	const locale = getLocale();
+	const openCampuses = $derived(
+		(affiliations.data ?? [])
+			.filter((a) => a.status !== 'rejected')
+			.map((a) => a.campus_organization_id)
+	);
 	const verified = $derived(
 		(affiliations.data ?? [])
 			.filter((a) => a.status === 'verified')
@@ -94,6 +99,6 @@
 	>
 		<h2 id="new-affiliation" class="text-lg font-semibold">{m.campus_new_affiliation()}</h2>
 		<p class="text-sm text-muted-foreground">{m.campus_new_affiliation_body()}</p>
-		<AffiliationForm />
+		<AffiliationForm {openCampuses} />
 	</section>
 </div>

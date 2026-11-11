@@ -116,6 +116,7 @@
 						aria-selected={status === t}
 						variant={status === t ? 'default' : 'outline'}
 						size="sm"
+						class="max-sm:min-h-11"
 						onclick={() => setTab(t)}
 					>
 						{tabLabel(t)}
@@ -124,7 +125,7 @@
 			</div>
 			<Input
 				type="search"
-				class="sm:max-w-xs"
+				class="max-sm:min-h-11 sm:max-w-xs"
 				placeholder={m.campus_students_search()}
 				aria-label={m.campus_students_search()}
 				maxlength={100}
@@ -176,7 +177,12 @@
 						</div>
 						<div class="flex flex-wrap gap-2">
 							{#if s.has_evidence}
-								<Button variant="outline" size="sm" onclick={() => openEvidence(s)}>
+								<Button
+									variant="outline"
+									size="sm"
+									class="max-sm:min-h-11"
+									onclick={() => openEvidence(s)}
+								>
 									<FileTextIcon aria-hidden="true" />
 									{m.campus_view_evidence()}
 								</Button>
@@ -184,6 +190,7 @@
 							{#if s.status === 'pending'}
 								<Button
 									size="sm"
+									class="max-sm:min-h-11"
 									onclick={() => {
 										dialogError = null;
 										verifying = s;
@@ -191,7 +198,12 @@
 								>
 									{m.campus_verify()}
 								</Button>
-								<Button variant="destructive" size="sm" onclick={() => (rejecting = s)}>
+								<Button
+									variant="destructive"
+									size="sm"
+									class="max-sm:min-h-11"
+									onclick={() => (rejecting = s)}
+								>
 									{m.campus_reject()}
 								</Button>
 							{/if}

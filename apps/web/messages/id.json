@@ -1278,9 +1278,9 @@
 	"campus_dash_no_students_body": "Statistik muncul setelah kamu memverifikasi mahasiswa.",
 	"campus_dash_verified_students": "Mahasiswa terverifikasi",
 	"campus_dash_applying": "Mahasiswa yang melamar",
-	"campus_dash_internship_total": "Melamar magang",
-	"campus_dash_internship_active": "Mendapat tawaran magang",
-	"campus_dash_by_status": "Lamaran per status",
+	"campus_dash_internship_total": "Mahasiswa yang melamar magang",
+	"campus_dash_internship_active": "Mahasiswa yang ditawari magang",
+	"campus_dash_by_status": "Lamaran per status (semua lowongan)",
 	"campus_dash_internship": "Perkembangan magang",
 	"campus_dash_internship_completed": "Selesai",
 	"campus_dash_internship_dropped": "Berhenti",
@@ -1303,5 +1303,6 @@
 	"jobs_audience_fixed": "Hanya mahasiswa yang diverifikasi {campus} yang melihat lowongan ini.",
 	"jobs_audience_campus_only": "Hanya mahasiswa yang diverifikasi kampus terpilih yang melihat lowongan ini.",
 	"jobs_v_audience_required": "Pilih kampus.",
-	"search_badge_campus_only": "Khusus kampus"
+	"search_badge_campus_only": "Khusus kampus",
+	"jobs_publish_body_unlimited": "“{title}” akan tayang untuk sasarannya. Paketmu tanpa batas posting."
 }

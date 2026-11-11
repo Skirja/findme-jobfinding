@@ -19,13 +19,17 @@ const reasonLength = () => m.campus_v_reason_length({ min: REASON_MIN, max: REAS
 
 export const affiliationSchema = z.object({
 	campus_organization_id: z.string().min(1, { error: () => m.campus_v_campus_required() }),
+	// One message at a time: required, then length, then format.
 	student_number: z
 		.string()
 		.trim()
-		.min(1, { error: () => m.campus_v_number_required() })
-		.min(STUDENT_NUMBER_MIN, { error: numberLength })
-		.max(STUDENT_NUMBER_MAX, { error: numberLength })
-		.regex(/^[A-Za-z0-9][A-Za-z0-9./-]*$/, { error: () => m.campus_v_number_format() }),
+		.superRefine((v, ctx) => {
+			if (v === '') ctx.addIssue({ code: 'custom', message: m.campus_v_number_required() });
+			else if (v.length < STUDENT_NUMBER_MIN || v.length > STUDENT_NUMBER_MAX)
+				ctx.addIssue({ code: 'custom', message: numberLength() });
+			else if (!/^[A-Za-z0-9][A-Za-z0-9./-]*$/.test(v))
+				ctx.addIssue({ code: 'custom', message: m.campus_v_number_format() });
+		}),
 	academic_email: z
 		.string()
 		.trim()
@@ -47,9 +51,11 @@ export const rejectSchema = z.object({
 	reason: z
 		.string()
 		.trim()
-		.min(1, { error: () => m.campus_v_reason_required() })
-		.min(REASON_MIN, { error: reasonLength })
-		.max(REASON_MAX, { error: reasonLength })
+		.superRefine((v, ctx) => {
+			if (v === '') ctx.addIssue({ code: 'custom', message: m.campus_v_reason_required() });
+			else if (v.length < REASON_MIN || v.length > REASON_MAX)
+				ctx.addIssue({ code: 'custom', message: reasonLength() });
+		})
 });
 
 export type RejectForm = z.infer<typeof rejectSchema>;

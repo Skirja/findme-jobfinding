@@ -25,7 +25,14 @@
 	 * Requests a student affiliation (FR-803): the campus, the student number (NIM), an optional
 	 * academic email and the student ID card or other evidence, uploaded first.
 	 */
-	let { onDone }: { onDone?: () => void } = $props();
+	let {
+		openCampuses = [],
+		onDone
+	}: {
+		/** Campuses with a pending or verified request: a new one is refused before the upload. */
+		openCampuses?: string[];
+		onDone?: () => void;
+	} = $props();
 
 	const submit = createSubmitAffiliation();
 	let formError = $state<string | null>(null);
@@ -52,6 +59,11 @@
 				f.valid = false;
 				return;
 			}
+			if (openCampuses.includes(f.data.campus_organization_id)) {
+				f.valid = false;
+				formError = m.campus_err_duplicate();
+				return;
+			}
 			try {
 				progress = 0;
 				const key = await uploadEvidence(file, (p) => (progress = p));
@@ -69,6 +81,7 @@
 	const { form: formData, enhance, submitting, errors } = form;
 
 	function reset() {
+		$formData = { ...affiliationInitial };
 		form.reset({ data: { ...affiliationInitial } });
 		campusName = '';
 		file = null;
@@ -155,6 +168,7 @@
 		</p>
 	{/if}
 	<div class="flex justify-end">
-		<Button type="submit" disabled={$submitting}>{m.campus_submit()}</Button>
+		<Button type="submit" class="max-sm:min-h-11" disabled={$submitting}>{m.campus_submit()}</Button
+		>
 	</div>
 </form>
