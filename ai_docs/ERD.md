@@ -1261,13 +1261,14 @@ erDiagram
 | `id` | UUID | PK, DEFAULT uuidv7() | Conversation ID |
 | `seeker_id` | UUID | NOT NULL, logical ref → `auth.users.id` | Seeker |
 | `employer_id` | UUID | NOT NULL, logical ref → `auth.users.id` | Employer |
+| `organization_id` | UUID | NULL, logical ref → `job.organizations.id` | The employer's company when the conversation was created (S11, ADR-0023) |
 | `job_id` | UUID | NULL, logical ref → `job.jobs.id` | Job context |
 | `status` | VARCHAR(20) | NOT NULL DEFAULT 'active', CHECK IN ('active','archived','blocked') | Status |
 | `last_message_at` | TIMESTAMPTZ | NULL | Last message time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 
-**Indexes**: `idx_conversations_seeker_employer_job` UNIQUE NULLS NOT DISTINCT (`seeker_id`, `employer_id`, `job_id`) (at most one conversation per pair and job context, including the no-job context); `idx_conversations_employer_last` (`employer_id`, `last_message_at DESC`); `idx_conversations_seeker_last` (`seeker_id`, `last_message_at DESC`).
+**Indexes**: `idx_conversations_seeker_employer_job` UNIQUE NULLS NOT DISTINCT (`seeker_id`, `employer_id`, `job_id`) (at most one conversation per pair and job context, including the no-job context); `idx_conversations_employer_last` (`employer_id`, `COALESCE(last_message_at, created_at) DESC`, `id DESC`); `idx_conversations_seeker_last` (same on `seeker_id`), for the cursor list (S11).
 
 ### 7.2 `chat.messages`
 
@@ -1283,8 +1284,9 @@ erDiagram
 | `sent_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Send time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `deleted_at` | TIMESTAMPTZ | NULL | Soft delete |
+| `unread_notified_at` | TIMESTAMPTZ | NULL | When the FR-413 unread email was triggered for it (S11, ADR-0023 §14) |
 
-**Indexes**: `idx_messages_conversation_sent` (`conversation_id`, `sent_at DESC`).
+**Indexes**: `idx_messages_conversation_sent` (`conversation_id`, `sent_at DESC`, `id DESC`); `idx_messages_unread` (`conversation_id`, `sender_id`) WHERE unread; `idx_messages_unread_due` (`sent_at`) WHERE unread and not notified. The conversation FK cascades on delete (erasure on `findme.user.deleted.v1`).
 
 ### 7.3 `chat.presence`
 

@@ -399,6 +399,8 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | POST | `/chat/conversations/{conversation_id}/read` | Chat | Bearer (seeker, employer; participant) | |
 | POST | `/chat/conversations/{conversation_id}/archive` | Chat | Bearer (seeker, employer; participant) | |
 | POST | `/chat/conversations/{conversation_id}/block` | Chat | Bearer (seeker, employer; participant) | |
+| GET | `/chat/conversations/{conversation_id}` | Chat | Bearer (seeker, employer; participant) | S11, ADR-0023 |
+| POST | `/chat/conversations/{conversation_id}/attachments` | Chat | Bearer (seeker, employer; participant) | S11, ADR-0023 |
 | GET | `/chat/presence/{user_id}` | Chat | Bearer (seeker, employer) | |
 | GET | `/payment/plans` | Payment | Public | |
 | GET | `/payment/subscription` | Payment | Bearer (employer) | |
@@ -463,7 +465,7 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | GET | `/notifications/preferences` | Notification | Bearer | |
 | PATCH | `/notifications/preferences` | Notification | Bearer | |
 
-Totals: Auth 18, User 37, Job 47, Chat 10, Payment 11, AI 12, Admin 33, Notification 6; 174 operations.
+Totals: Auth 18, User 37, Job 47, Chat 12, Payment 11, AI 12, Admin 33, Notification 6; 176 operations.
 
 ---
 
@@ -1838,7 +1840,17 @@ Job detail pages render `JobPosting` JSON-LD client-side (see 6.4).
 
 ## 7. Chat Service
 
-Chat provides no gRPC API; it is a gRPC client of User (`GetUserSummaries`) and Job (`GetOrganizationSummaries`) for participant display data. It exposes REST and the WebSocket, publishes `findme.message.unread.v1`, and consumes `findme.auth.session_revoked.v1` (closes the WebSocket connections of that session) and `findme.user.deleted.v1`.
+Agent decisions 2026-11-11 (S11, [ADR-0023](adr/0023-chat-realtime.md), Proposed):
+
+- **Participants.** A conversation has one seeker and one employer; other roles are `403 ROLE_NOT_ALLOWED`. The recipient must have the other role (`422`, field `recipient_id`, code `invalid_recipient`, also for oneself or an unknown user). The employer must belong to a company (`404 ORGANIZATION_NOT_FOUND` for an employer caller; `422 invalid_recipient` for an employer recipient). The optional `job_id` must belong to that company (`422`, field `job_id`, code `not_found`). Creating an existing pair and job context answers `200` with it; a new one `201`. User or Job unreachable while creating is `503 SERVICE_UNAVAILABLE`; reads show `null` names instead.
+- **Participation.** Another user's conversation is `404 NOT_FOUND` on every endpoint. `GET /chat/presence/{user_id}` answers only for oneself or a conversation partner (`404` otherwise).
+- **Lists.** `GET /chat/conversations` is cursor-based (`cursor`, `limit` default 20, max 100, `meta` = CursorMeta), newest activity first, `status` = `active` (default), `archived` or `blocked`. `GET /chat/conversations/{id}` serves one conversation (same shape). Participants carry `presence`; the employer carries `organization` (`id`, `name`, `logo_url`); `job` carries `id`, `title`, `slug`.
+- **Status.** `archived` and `blocked` are shared by both participants. A new message reactivates an archived conversation. A block is final; sending, typing and uploads then answer `409 INVALID_STATE`.
+- **Messages.** `content` is 1–2000 characters after trimming, without control characters other than newline and tab. `type` is `text` or `file`; a file message needs `attachment_key` from `POST /chat/conversations/{id}/attachments` (presigned PUT, JPG/PNG/WebP/PDF/DOCX ≤ 5 MB, `422 INVALID_FILE`; unknown or foreign key `422 UPLOAD_NOT_FOUND`) and may carry `content` as a caption. Messages carry `attachment` (`file_name`, `file_size`, `content_type`, 5-minute `url`) or `null`.
+- **Mark read.** `POST …/read` with optional `{message_id}` marks the other participant's messages up to it (all when left out) and answers `{updated, read_at}`.
+- **Ticket.** The `Origin` header must be an allowed origin (`FINDME_WEB_ORIGIN` plus `FINDME_CHAT_ALLOWED_ORIGINS`), else `403 FORBIDDEN`. Rate limits per user: ticket 30/min, create 20/min, send 60/min (shared with WebSocket `message` frames), attachments 20/min.
+
+Chat provides no gRPC API; it is a gRPC client of User (`GetUserSummaries`) and Job (`GetOrganizationSummaries`, `GetJobSummaries`, `GetMemberOrganization`) for participant display data and the conversation checks. It exposes REST and the WebSocket, publishes `findme.message.unread.v1`, and consumes `findme.auth.session_revoked.v1` (closes the WebSocket connections of that session) and `findme.user.deleted.v1`.
 
 ### 7.1 Create WebSocket ticket
 
@@ -2886,6 +2898,7 @@ Canonical frame schemas: `contracts/websocket/v1/client-frame.schema.json` (clie
 4. JWT access or refresh tokens are never placed in the URL.
 5. Logout, revoke-all, suspension, ban, or session expiry invalidates unused tickets. Auth publishes `findme.auth.session_revoked.v1`, and Chat closes the open connections of that session (`sid`).
 6. A successful handshake is not standing authorization: every frame is authorized against the live user/session and the target resource (for example conversation membership for `message`, `read`, `typing`).
+7. Rejected handshakes answer before the upgrade: missing, unknown, reused or expired ticket or revoked session `401 UNAUTHORIZED`, wrong origin `403 FORBIDDEN`. A socket lives at most 15 minutes; a revoked session or the end of that lifetime closes it with code `4001`, and the client reconnects with a new ticket (ADR-0023 §11). Frame errors are `error` frames with an API §15 code and the frame's `request_id`.
 
 ### 12.2 Frame format
 
@@ -2907,10 +2920,10 @@ Every frame is `{ "type": string, "request_id"?: string, "data": object }`.
 
 | `type` | `data` | Description |
 |---|---|---|
-| `message` | `{conversation_id, content, type}` | Send a message |
+| `message` | `{conversation_id, content?, type, attachment_key?}` | Send a message (`file` needs `attachment_key`); the echo to the sender carries its `request_id` |
 | `read` | `{conversation_id, message_id}` | Mark message as read |
 | `typing` | `{conversation_id, is_typing}` | Typing indicator |
-| `ping` | `{}` | Heartbeat (refreshes presence TTL) |
+| `ping` | `{status?}` | Heartbeat every 15 s (refreshes the 30 s presence TTL); `status` is `online` (default) or `away` (tab hidden), ADR-0023 |
 
 ### 12.4 Server to client
 
@@ -2984,14 +2997,15 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | User | `GetSkills` | Job | Request: `skill_ids` (at most 100). Response: per known skill `skill_id`, `name`, `category`; unknown ids are omitted (S6) | FR-301 |
 | User | `CheckCampusAudienceAccess` | Job | `user_id`, `audience_organization_id` (may be empty); response `allowed` and `verified_organization_ids` (every campus that verified the user, S10) | FR-802 |
 | User | `ListCampusStudentIDs` | Job | Request: `campus_organization_id`, page token. Response: page of `user_id`s with a `verified` affiliation to that campus, next page token | FR-801, FR-805 |
-| User | `GetUserSummaries` | Chat | Request: `user_ids` (batch). Response: per user `user_id`, display name, avatar object key; Chat caches results in Redis for 10 minutes | FR-402 |
+| User | `GetUserSummaries` | Chat | Request: `user_ids` (batch, at most 100). Response: per live profile `user_id`, `full_name`, `avatar_object_key`, `role`; unknown users are omitted; Chat caches results in Redis for 10 minutes (S11) | FR-402, FR-403 |
 | User | `GetResumeForAnalysis` | AI | `user_id`, `resume_id`; owner-checked metadata + short-lived download URL | FR-611 |
 | User | `MarkUserSkillVerified` | AI | `user_id`, `skill_id`, `assessment_id`, `score`, `idempotency_key`; idempotent skill verification | FR-635 |
 | Job (`findme.job.v1`) | `ListActiveJobs` | AI | `filter`; active jobs for matching at recommendation (re)generation time | FR-601 |
 | Job | `GetApplications` | AI | `user_id`; the seeker's applications, used to exclude already-applied jobs from recommendations | FR-601 |
+| Job | `GetJobSummaries` | Chat | Request: `job_ids` (batch, at most 100). Response: per live job `job_id`, `organization_id`, `title`, `slug`, `status`; unknown or deleted jobs are omitted (S11, ADR-0023) | FR-402, FR-403 |
 | Job | `GetOrganizationSummaries` | Chat, User | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |
 | Job | `GetOrganizationBillingInfo` | Payment | `organization_id`; returns `organization_name`, `billing_contact_user_id` (the owner), `type`, `verification_status` | FR-517 |
-| Job | `GetMemberOrganization` | Payment, User | Request: `user_id`. Response: the user's live organization `organization_id`, `organization_name`, `type`, `member_role`, `can_manage` (billing permission: owner or hr, owner or campus_admin), `verification_status`; no organization is `NotFound` (owner decision 2026-11-10, S5) | FR-502, FR-508 |
+| Job | `GetMemberOrganization` | Payment, User, Chat | Request: `user_id`. Response: the user's live organization `organization_id`, `organization_name`, `type`, `member_role`, `can_manage` (billing permission: owner or hr, owner or campus_admin), `verification_status`; no organization is `NotFound` (owner decision 2026-11-10, S5) | FR-502, FR-508 |
 | Job | `GetAllJobs` | Admin | `admin_user_id`, filters; moderation queue | FR-711 |
 | Job | `ListOrganizationsForAdmin` | Admin | `admin_user_id`, filters; verification queue | FR-708 |
 | Job | `ModerateJob` | Admin | `admin_user_id`, `job_id`, action, `reason`, `notify_employer` | FR-712, FR-713 |
@@ -3069,7 +3083,7 @@ Payload columns summarize the `data` fields; the JSON Schema is authoritative.
 | `findme.payment.completed.v1` | Payment | Notification | Validated `payment.capture` | `invoice_id`, `invoice_number`, `organization_id`, `billing_contact_user_id`, `amount_idr`, `purpose` (subscription or post purchase), `plan_name`, `quantity`, `paid_at` | FR-516 |
 | `findme.subscription.expiring.v1` | Payment | Notification | Subscription enters reminder window (7 days before end) | `subscription_id`, `organization_id`, `billing_contact_user_id`, `plan_name`, `trial`, `end_date`; emitted once per subscription (`subscriptions.expiry_reminder_sent_at`) | FR-515 |
 | `findme.subscription.expired.v1` | Payment | Notification, Job (unfeature listings) | Subscription expired, was cancelled, or was replaced by a newly paid plan | `subscription_id`, `organization_id`, `billing_contact_user_id`, `plan_name`, `trial`, `reason` (`expired`, `cancelled`, `replaced`; Notification sends nothing for `replaced`), `expired_at` | FR-514 |
-| `findme.message.unread.v1` | Chat | Notification | Message still unread per notification policy | `conversation_id`, `message_id`, `sender_id`, `recipient_id` | |
+| `findme.message.unread.v1` | Chat | Notification | Messages unread for one hour (sent within 24 h), one event per conversation and recipient per burst (ADR-0023 §14) | `conversation_id`, `message_id` (newest of the burst), `sender_id`, `recipient_id`, `sender_name` (nullable), `sent_at` | FR-413 |
 
 These 15 subjects are the complete catalog; no other events are published.
 

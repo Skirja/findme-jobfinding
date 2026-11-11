@@ -158,9 +158,9 @@ Use gRPC only when the caller **needs an answer now**. Prefer events for everyth
 |---|---|---|
 | Job → User | `GetUserProfile`, `GetApplicationResume`, `CheckCampusAudienceAccess`, `ListCampusStudentIDs`, `GetSkills` | apply snapshot (FR-209, FR-331, FR-332, FR-341); campus-only visibility (FR-802); campus statistics (FR-801, FR-805); skills of a job posting, checked on write and named on read (FR-301; S6) |
 | AI → User | `GetUserProfile`, `GetResumeForAnalysis`, `MarkUserSkillVerified` | recommendations, ATS analysis (FR-611), assessment result (FR-635) |
-| Chat → User | `GetUserSummaries` (batch name + avatar, cached 10 min) | conversation participants (FR-402) |
+| Chat → User | `GetUserSummaries` (batch name + avatar + role, cached 10 min) | conversation participants and the recipient's role (FR-402, FR-403; S11) |
 | AI → Job | `ListActiveJobs`, `GetApplications` | matching input; excludes jobs already applied to (FR-601) |
-| Chat → Job | `GetOrganizationSummaries` (batch) | employer participant display (FR-402) |
+| Chat → Job | `GetOrganizationSummaries` (batch), `GetJobSummaries` (batch), `GetMemberOrganization` | employer participant display, the job context and the employer's company (FR-402, FR-403; S11, ADR-0023) |
 | User → Job | `GetOrganizationSummaries`, `GetMemberOrganization` | the campus of a student affiliation exists and is a campus, its name; the deciding user's campus (FR-801, FR-803, FR-804; S10, ADR-0022) |
 | Payment → Job | `GetOrganizationBillingInfo`, `GetMemberOrganization` | invoice data and billing contact; the caller's organization and billing permission (FR-502, FR-508; S5) |
 | Job → Payment | `ReserveJobPublishEntitlement`, `CommitJobPublishEntitlement`, `ReleaseJobPublishEntitlement`, `GetOrganizationEntitlements` (read fresh for the job-posting gates, S6) | quota hold before publish (FR-522); plan feature gates (FR-307, FR-308, FR-363, FR-514) |
@@ -302,7 +302,7 @@ Two layers:
 1. `POST /api/v1/chat/ws-ticket` (Bearer) → Chat stores `ws_ticket:<random>` = `{user_id, session_id, origin}` in Redis with `SET NX EX 30`.
 2. Browser opens `wss://<host>/ws?ticket=…`. Chat consumes the ticket atomically (`GETDEL`), checks the `Origin` header against the bound origin and the allowlist, then upgrades the connection.
 3. Every frame is authorized against the current conversation membership. Logout, revoke-all, ban/suspend or session expiry closes the connection: Chat consumes `findme.auth.session_revoked.v1` and also checks the `auth:revoked_sid:<sid>` marker on every frame.4. Frames use `{ "type", "request_id"?, "data" }` and are validated against `contracts/websocket/v1`.
-5. Multi-instance fan-out uses Redis Pub/Sub on `chat:<conversation_id>`. This is ephemeral. Durable history is always written to PostgreSQL first.
+5. Multi-instance fan-out uses Redis Pub/Sub on per-user channels `chat:user:<user_id>` (the server addresses both participants; ADR-0023 §12), and `chat:control` carries session closes. This is ephemeral. Durable history is always written to PostgreSQL first. Sockets live at most 15 minutes and are closed with code 4001 on session revocation; the client reconnects with a new ticket.
 6. In-app notifications are **not** pushed over this socket. The SPA polls them (30 s refetch plus refetch on window focus).
 
 ### 5.5 Files
