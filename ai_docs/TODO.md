@@ -439,12 +439,14 @@ Delivered note (2026-11-11): owner delegated the open decisions to the agent; re
 - **Data:** `chat.conversations`, `chat.messages`, `chat.presence` (+ Redis presence keys)
 - **Events:** `findme.message.unread.v1`; consumes `findme.auth.session_revoked.v1`
 
+Delivered note (2026-11-11): owner delegated the open decisions to the agent; recorded in ADR-0023 and API §7, §12, §13.2, §14, TDD §4.2, §5.4 and ERD §7. A conversation is one seeker and one employer (roles from the new User RPC `GetUserSummaries`); the employer's company comes from Job `GetMemberOrganization` (Chat added to its allowlist) and is stored in `chat.conversations.organization_id`; the job context is checked with the new Job RPC `GetJobSummaries`. The conversation list is cursor-based with a `status` filter; added `GET /chat/conversations/{id}` and `POST /chat/conversations/{id}/attachments` (findme-chat, ≤5 MB). Fan-out uses per-user Valkey channels `chat:user:<id>`; sockets live 15 minutes and close with 4001 on session revocation. FR-413 emails once per unread burst (`messages.unread_notified_at`). The web uses one shared route set `/messages`. Additions outside *Owns*, kept minimal: User `GetUserSummaries` (query, use case, gRPC handler, test), Job `GetJobSummaries` and allowlist (query, use case, handler, test; the S5 test now expects Chat to be allowed `GetMemberOrganization`), Notification template `message_unread` + consumer wiring, web notification text for `message_unread`, the "Kirim pesan" button on the employer applicant page, the header "Pesan" link, garage-init CORS/lifecycle for `findme-chat`, compose/.env wiring, and the Redocly ignore for the 101 response.
+
 Tasks
-- [ ] Contract: WS ticket, list conversations (`last_message`, `unread_count`, presence), create conversation (optional `job_id`), messages (cursor), REST send fallback, mark read, archive, block, presence. WebSocket frame schemas: `message`, `read`, `typing`, `ping`/`pong`, `presence`, `read_receipt`, `error`.
-- [ ] Participant display via User `GetUserSummaries` and Job `GetOrganizationSummaries` (cached). coder/websocket server, ticket consume + origin check, per-frame authorization, Redis Pub/Sub fan-out, presence TTL of 30 s, attachments via presigned upload.
-- [ ] Unread policy: `findme.message.unread.v1` after N minutes unread (FR-413).
-- [ ] Tests: ticket reuse, expiry and wrong origin are rejected; a non-member cannot send or read; a blocked conversation rejects sends; the connection closes on logout/session revoke; messages are ordered; the REST fallback is equivalent to the WS path.
-- [ ] Web: the inbox with presence dots, the conversation view (infinite history, read receipts, typing indicator, attachment upload), auto-reconnect with a fresh ticket, and the REST fallback when WS fails.
+- [x] Contract: WS ticket, list conversations (`last_message`, `unread_count`, presence), create conversation (optional `job_id`), messages (cursor), REST send fallback, mark read, archive, block, presence. WebSocket frame schemas: `message`, `read`, `typing`, `ping`/`pong`, `presence`, `read_receipt`, `error`.
+- [x] Participant display via User `GetUserSummaries` and Job `GetOrganizationSummaries` (cached). coder/websocket server, ticket consume + origin check, per-frame authorization, Redis Pub/Sub fan-out, presence TTL of 30 s, attachments via presigned upload.
+- [x] Unread policy: `findme.message.unread.v1` after N minutes unread (FR-413).
+- [x] Tests: ticket reuse, expiry and wrong origin are rejected; a non-member cannot send or read; a blocked conversation rejects sends; the connection closes on logout/session revoke; messages are ordered; the REST fallback is equivalent to the WS path.
+- [x] Web: the inbox with presence dots, the conversation view (infinite history, read receipts, typing indicator, attachment upload), auto-reconnect with a fresh ticket, and the REST fallback when WS fails.
 
 ---
 
