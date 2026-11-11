@@ -694,13 +694,14 @@ func TestS3SeedIdempotent(t *testing.T) {
 	if err != nil || !p.Verified {
 		t.Fatalf("seeded public = %+v %v", p, err)
 	}
-	// S6: one job per lifecycle status; S7 adds six active jobs. Every active
-	// job is on the public profile.
+	// S6: one job per lifecycle status; S7 adds six active jobs; S10 adds two
+	// active campus_only jobs. Every active public job is on the public
+	// profile; campus_only jobs never are.
 	var jobs, active int
 	if err := e.pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE status = 'active') FROM job.jobs`).Scan(&jobs, &active); err != nil {
 		t.Fatal(err)
 	}
-	if jobs != 9 || active != 7 || len(p.ActiveJobs) != 7 {
+	if jobs != 11 || active != 9 || len(p.ActiveJobs) != 7 {
 		t.Fatalf("seeded jobs = %d active = %d public = %v", jobs, active, p.ActiveJobs)
 	}
 	// S8: one shortlisted application, counted on its job, seeded once.

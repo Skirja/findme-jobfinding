@@ -17,7 +17,7 @@ SELECT count(*)
 FROM saved_jobs s
 JOIN jobs j ON j.id = s.job_id
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE s.user_id = $1 AND j.deleted_at IS NULL AND j.visibility = 'public'
+WHERE s.user_id = $1 AND j.deleted_at IS NULL
   AND j.status IN ('active', 'closed', 'expired') AND j.moderation_status <> 'rejected'
 `
 
@@ -127,7 +127,7 @@ SELECT j.id, j.slug, j.title, j.employment_type, j.experience_level, j.location_
 FROM saved_jobs s
 JOIN jobs j ON j.id = s.job_id
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE s.user_id = $1 AND j.deleted_at IS NULL AND j.visibility = 'public'
+WHERE s.user_id = $1 AND j.deleted_at IS NULL
   AND j.status IN ('active', 'closed', 'expired') AND j.moderation_status <> 'rejected'
 ORDER BY s.saved_at DESC, s.id DESC
 LIMIT $3 OFFSET $2
@@ -257,22 +257,25 @@ func (q *Queries) LockUserSavedSearches(ctx context.Context, userID uuid.UUID) e
 
 const savableJob = `-- name: SavableJob :one
 
-SELECT j.id
+SELECT j.audience_organization_id
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE j.id = $1 AND j.deleted_at IS NULL AND j.visibility = 'public'
+WHERE j.id = $1 AND j.deleted_at IS NULL
   AND j.status IN ('active', 'closed', 'expired') AND j.moderation_status <> 'rejected'
 `
 
 // Saved jobs and saved searches (API.md §6.12, FR-351..FR-354, FR-356;
 // slice S9, ADR-0021). A job can be saved, and stays listed, while its
 // public page exists: active, closed or expired, public, not deleted, not
-// rejected, of a live organization (the PublicJobBySlug rule of S7).
-func (q *Queries) SavableJob(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+// rejected, of a live organization (the PublicJobBySlug rule of S7). A
+// campus_only job is savable by a verified student of its campus (the use
+// case checks; S10) and stays listed: a verification is final.
+// The job's audience campus; NULL for a public job.
+func (q *Queries) SavableJob(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, savableJob, id)
-	var id_2 uuid.UUID
-	err := row.Scan(&id_2)
-	return id_2, err
+	var audience_organization_id *uuid.UUID
+	err := row.Scan(&audience_organization_id)
+	return audience_organization_id, err
 }
 
 const savedAmong = `-- name: SavedAmong :many

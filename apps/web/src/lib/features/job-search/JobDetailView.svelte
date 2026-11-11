@@ -92,6 +92,11 @@
 				{/if}
 				<Badge variant="outline">{typeAndLevel(job.employment_type, job.experience_level)}</Badge>
 				{#if job.category}<Badge variant="secondary">{job.category.name}</Badge>{/if}
+				{#if job.visibility === 'campus_only'}
+					<Badge variant="secondary" data-testid="campus-only-badge"
+						>{m.search_badge_campus_only()}</Badge
+					>
+				{/if}
 			</div>
 			<h1 class="text-3xl font-extrabold tracking-tight break-words">{job.title}</h1>
 			<a href={orgHref} class="flex w-fit items-center gap-3 hover:underline">

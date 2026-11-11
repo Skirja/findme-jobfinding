@@ -30,7 +30,7 @@
 		<a {href} class={buttonVariants()}>{m.org_prompt_action()}</a>
 	</div>
 {:else if org.data}
-	<a {href} class={buttonVariants({ variant: 'outline' })}>
+	<a {href} class="{buttonVariants({ variant: 'outline' })} max-sm:min-h-11">
 		<Building2Icon aria-hidden="true" />
 		{m.org_dashboard_manage()} · {org.data.name}
 	</a>

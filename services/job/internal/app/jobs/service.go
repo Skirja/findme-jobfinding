@@ -44,8 +44,10 @@ type Deps struct {
 	Search SearchStore
 	Views  ViewDedup
 	Logos  LogoSigner
-	Clock  func() time.Time
-	Logger *slog.Logger
+	// Audience opens campus_only jobs to verified students (S10).
+	Audience CampusAudience
+	Clock    func() time.Time
+	Logger   *slog.Logger
 	// Background runs f after the response (commit retries); it defaults
 	// to a goroutine.
 	Background func(f func())

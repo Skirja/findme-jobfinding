@@ -38,9 +38,10 @@ type UploadTicket struct {
 
 // uploadRoles: avatars for every profile owner, files for seekers.
 var uploadRoles = map[UploadKind][]domain.Role{
-	UploadAvatar: profileOwners,
-	UploadResume: seekerOnly,
-	UploadVideo:  seekerOnly,
+	UploadAvatar:   profileOwners,
+	UploadResume:   seekerOnly,
+	UploadVideo:    seekerOnly,
+	UploadEvidence: seekerOnly,
 }
 
 // PresignUpload issues a presigned PUT for kind (FR-202, FR-208, FR-211).

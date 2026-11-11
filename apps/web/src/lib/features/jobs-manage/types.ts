@@ -10,6 +10,7 @@ export type MyJobsMeta = S['MyJobsMeta'];
 export type JobStatus = S['JobStatus'];
 export type EmploymentType = S['JobEmploymentType'];
 export type ExperienceLevel = S['JobExperienceLevel'];
+export type Visibility = S['JobVisibility'];
 export type JobCategory = S['JobCategory'];
 export type PublishEntitlements = S['PublishEntitlements'];
 export type MyJobsSort = 'posted_at:desc' | 'application_count:desc';
@@ -25,3 +26,6 @@ export interface PickedSkill {
 	id: string;
 	name: string;
 }
+
+/** The dashboard a job page lives in: employers and campuses manage jobs alike (S10). */
+export type JobArea = 'employer' | 'campus';

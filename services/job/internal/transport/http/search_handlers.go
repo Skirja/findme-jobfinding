@@ -38,6 +38,16 @@ func viewer(ctx context.Context) jobs.Viewer {
 	return jobs.IPViewer(ip)
 }
 
+// caller is the signed-in user of an optional-auth request, nil when
+// anonymous: campus_only jobs depend on it (S10).
+func caller(ctx context.Context) *jobs.Actor {
+	a, err := jobActor(ctx)
+	if err != nil {
+		return nil
+	}
+	return &a
+}
+
 func toOrgCard(o jobs.OrgCard, logo *string) gen.JobOrganization {
 	return gen.JobOrganization{
 		Id: o.ID, Type: gen.JobOrganizationType(o.Type), Name: o.Name, Slug: o.Slug, LogoUrl: nval(logo),
@@ -80,7 +90,7 @@ func (s *Server) SearchJobs(ctx context.Context, req gen.SearchJobsRequestObject
 	if p.Sort != nil {
 		q.Sort = jobs.SearchSort(*p.Sort)
 	}
-	res, err := s.jobs.Search(ctx, q)
+	res, err := s.jobs.Search(ctx, caller(ctx), q)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -111,7 +121,7 @@ func (s *Server) SearchJobs(ctx context.Context, req gen.SearchJobsRequestObject
 
 // GetPublicJob implements gen.StrictServerInterface.
 func (s *Server) GetPublicJob(ctx context.Context, req gen.GetPublicJobRequestObject) (gen.GetPublicJobResponseObject, error) {
-	v, err := s.jobs.PublicJob(ctx, req.Slug, viewer(ctx))
+	v, err := s.jobs.PublicJob(ctx, req.Slug, viewer(ctx), caller(ctx))
 	if err != nil {
 		return nil, mapErr(err)
 	}

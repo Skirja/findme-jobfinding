@@ -42,6 +42,10 @@ paths:
     $ref: ./job/organizations.yaml#/paths/invitation
   /organizations/invitations/accept:
     $ref: ./job/organizations.yaml#/paths/acceptInvitation
+  /organizations/campuses:
+    $ref: ./job/campus.yaml#/paths/campuses
+  /organizations/me/campus-stats:
+    $ref: ./job/campus.yaml#/paths/campusStats
   /organizations/by-slug/{slug}:
     $ref: ./job/organizations.yaml#/paths/publicOrganization
   /jobs:

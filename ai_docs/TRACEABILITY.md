@@ -212,11 +212,11 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-720 | Must | a CMS (admin CRUD for content: page, blog, faq, terms, privacy) | S18 | `TC-ADMIN-720` | ⬜ |
 | FR-721 | Should | list moderation logs (admin; audit trail of all admin actions) | S17 | `TC-ADMIN-721` | ⬜ |
 | FR-722 | Should | daily platform stats (scheduled job aggregates data into platform_stats) | S18 | `TC-ADMIN-722` | ⬜ |
-| FR-801 | Should | a campus dashboard for organizations of type=campus (monitor students: list, statis… | S10 | `TC-CAMPUS-801` | ⬜ |
-| FR-802 | Should | exclusive internship postings with visibility=campus_only and audience_organization_id | S10 | `TC-CAMPUS-802` | ⬜ |
-| FR-803 | Should | verification of a student's affiliation with a campus organization (academic email,… | S10 | `TC-CAMPUS-803` | ⬜ |
-| FR-804 | Should | display a "Verified Student" badge on the profile of a seeker whose student affiliation is … | S10 | `TC-CAMPUS-804` | ⬜ |
-| FR-805 | Could | internship student statistics per campus (total, active, completed, dropped out) | S10 | `TC-CAMPUS-805` | ⬜ |
+| FR-801 | Should | a campus dashboard for organizations of type=campus (monitor students: list, statis… | S10 | `TC-CAMPUS-801` | ✅ |
+| FR-802 | Should | exclusive internship postings with visibility=campus_only and audience_organization_id | S10 | `TC-CAMPUS-802` | ✅ |
+| FR-803 | Should | verification of a student's affiliation with a campus organization (academic email,… | S10 | `TC-CAMPUS-803` | ✅ |
+| FR-804 | Should | display a "Verified Student" badge on the profile of a seeker whose student affiliation is … | S10 | `TC-CAMPUS-804` | ✅ |
+| FR-805 | Could | internship student statistics per campus (total, active, completed, dropped out) | S10 | `TC-CAMPUS-805` | ✅ |
 | FR-901 | Must | in-app notifications (type: application_status, job_alert, message, system, payment… | S4 | `TC-NOTIF-901` | ✅ |
 | FR-902 | Must | list notifications (user, filter by is_read, type) | S4 | `TC-NOTIF-902` | ✅ |
 | FR-903 | Must | mark notification as read | S4 | `TC-NOTIF-903` | ✅ |

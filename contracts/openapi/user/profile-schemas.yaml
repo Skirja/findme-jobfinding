@@ -93,6 +93,7 @@ components:
         - profile_completeness
         - social_links
         - preferences
+        - verified_campuses
         - created_at
         - updated_at
       properties:
@@ -129,6 +130,11 @@ components:
           $ref: '#/components/schemas/SocialLinks'
         preferences:
           $ref: '#/components/schemas/Preferences'
+        verified_campuses:
+          type: array
+          description: Campuses that verified the seeker's student affiliation (FR-804, "Verified Student" badge); empty for other roles.
+          items:
+            $ref: './affiliations.yaml#/components/schemas/VerifiedCampus'
         created_at:
           type: string
           format: date-time
@@ -565,7 +571,7 @@ components:
       description: >-
         Seeker profile for authorized readers (FR-212). Never contains contact
         data (phone, email, social links) or resume files.
-      required: [user_id, full_name, headline, avatar_url, bio, location_city, skills, educations, experiences, portfolios, skill_badges]
+      required: [user_id, full_name, headline, avatar_url, bio, location_city, skills, educations, experiences, portfolios, skill_badges, verified_campuses]
       properties:
         user_id:
           type: string
@@ -610,6 +616,11 @@ components:
           description: Skill badges (FR-638); filled from S14, empty until then.
           items:
             type: object
+        verified_campuses:
+          type: array
+          description: Campuses that verified the seeker's student affiliation (FR-804, "Verified Student" badge); empty for other roles.
+          items:
+            $ref: './affiliations.yaml#/components/schemas/VerifiedCampus'
 
     MessageEnvelope:
       type: object

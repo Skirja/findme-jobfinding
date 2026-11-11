@@ -7,6 +7,7 @@ edition = "2024";
 
 package findme.user.v1;
 
+import "findme/common/v1/context.proto";
 import "google/protobuf/timestamp.proto";
 
 // ProfileService exposes seeker profile data to other services.
@@ -25,8 +26,13 @@ service ProfileService {
   // caller: AI; implemented in S14).
   rpc MarkUserSkillVerified(MarkUserSkillVerifiedRequest) returns (MarkUserSkillVerifiedResponse);
   // CheckCampusAudienceAccess reports whether a user has a verified affiliation
-  // with a campus organization (FR-802; caller: Job; implemented in S10).
+  // with a campus organization, and lists every campus that verified the user,
+  // so one call filters a whole search page (FR-802; caller: Job; S10,
+  // ADR-0022).
   rpc CheckCampusAudienceAccess(CheckCampusAudienceAccessRequest) returns (CheckCampusAudienceAccessResponse);
+  // ListCampusStudentIDs pages through the users with a verified affiliation
+  // to a campus organization (FR-801, FR-805; caller: Job; S10).
+  rpc ListCampusStudentIDs(ListCampusStudentIDsRequest) returns (ListCampusStudentIDsResponse);
   // GetSkills resolves master-list skills by id, so Job can check the skills
   // of a job posting and show their names (FR-301; caller: Job; added in S6).
   // Unknown ids are omitted.
@@ -157,11 +163,27 @@ message MarkUserSkillVerifiedResponse {
 
 message CheckCampusAudienceAccessRequest {
   string user_id = 1;
+  // Optional: empty asks only for verified_organization_ids.
   string audience_organization_id = 2;
 }
 
 message CheckCampusAudienceAccessResponse {
+  // True when audience_organization_id verified the user.
   bool allowed = 1;
+  // Every campus organization with a verified affiliation of the user.
+  repeated string verified_organization_ids = 2;
+}
+
+message ListCampusStudentIDsRequest {
+  string campus_organization_id = 1;
+  // page_size is capped at 1000 (default 500).
+  findme.common.v1.PageRequest page = 2;
+}
+
+message ListCampusStudentIDsResponse {
+  // Distinct user ids, in a stable order.
+  repeated string user_ids = 1;
+  findme.common.v1.PageResponse page = 2;
 }
 
 // Skill is one entry of the master skill list.

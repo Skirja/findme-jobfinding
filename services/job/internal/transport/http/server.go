@@ -19,6 +19,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/applications"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/campus"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/saved"
@@ -33,7 +34,9 @@ type Options struct {
 	// Applications serves apply, tracking and analytics (S8).
 	Applications *applications.Service
 	// Saved serves saved jobs and saved searches (S9).
-	Saved    *saved.Service
+	Saved *saved.Service
+	// Campus serves the campus directory and statistics (S10).
+	Campus   *campus.Service
 	Verifier *authjwt.Verifier
 	Limiter  ratelimit.Limiter
 	Logger   *slog.Logger
@@ -48,6 +51,7 @@ type Server struct {
 	jobs   *jobs.Service
 	apps   *applications.Service
 	saved  *saved.Service
+	campus *campus.Service
 	log    *slog.Logger
 	origin string
 }
@@ -75,7 +79,7 @@ func Mount(api chi.Router, o Options) error {
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
-	srv := &Server{org: o.Service, jobs: o.Jobs, apps: o.Applications, saved: o.Saved, log: logger, origin: strings.TrimRight(o.WebOrigin, "/")}
+	srv := &Server{org: o.Service, jobs: o.Jobs, apps: o.Applications, saved: o.Saved, campus: o.Campus, log: logger, origin: strings.TrimRight(o.WebOrigin, "/")}
 	strict := gen.NewStrictHandlerWithOptions(srv, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,

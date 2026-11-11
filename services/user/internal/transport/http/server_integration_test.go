@@ -28,6 +28,8 @@ type stackEnv struct {
 	store   *postgres.Store
 	svc     *profile.Service
 	objects *profiletest.Objects
+	// campuses is the Job campus directory (S10).
+	campuses *profiletest.Campuses
 }
 
 func newStackEnv(t *testing.T) *stackEnv {
@@ -42,10 +44,10 @@ func newStackEnv(t *testing.T) *stackEnv {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	s := &stackEnv{pool: pool, store: postgres.NewStore(pool), objects: profiletest.NewObjects()}
+	s := &stackEnv{pool: pool, store: postgres.NewStore(pool), objects: profiletest.NewObjects(), campuses: profiletest.NewCampuses()}
 	s.svc = profile.New(profile.DefaultConfig(), profile.Deps{
 		Store: s.store, Objects: s.objects, Tickets: profiletest.NewTickets(), Parser: &profiletest.Parser{},
-		Clock: time.Now, Kick: func() {},
+		Campuses: s.campuses, Clock: time.Now, Kick: func() {},
 	})
 	s.httpEnv = newHTTPEnv(t, s.svc)
 	return s

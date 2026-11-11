@@ -745,7 +745,7 @@ Links a seeker to a campus organization. Campus organizations are owned by Job S
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 
-**Indexes**: `idx_student_affiliations_profile_campus_number` UNIQUE (`profile_id`, `campus_organization_id`, `student_number`); `idx_student_affiliations_campus_status` (`campus_organization_id`, `status`).
+**Indexes**: `idx_student_affiliations_profile_campus_number` UNIQUE (`profile_id`, `campus_organization_id`, `student_number`); `idx_student_affiliations_campus_status` (`campus_organization_id`, `status`); `idx_student_affiliations_profile_campus_open` UNIQUE (`profile_id`, `campus_organization_id`) WHERE `status IN ('pending','verified')` (one open request per campus, S10); `idx_student_affiliations_evidence_due` (`verified_at`) WHERE `evidence_url IS NOT NULL AND status <> 'pending'` (retention sweep, S10). CHECK: `verified_at` is set exactly when the status is not `pending` (it holds the decision time of a verification or rejection). Decisions in ADR-0022.
 
 Plus `user_profile.outbox_events` and `user_profile.processed_events` (Section 13).
 

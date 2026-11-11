@@ -24,6 +24,8 @@ type Target struct {
 	JobTitle         string
 	OrganizationName string
 	OwnerUserID      uuid.UUID
+	// Audience is the campus of a campus_only job; nil for a public job.
+	Audience *uuid.UUID
 }
 
 // JobRef is the job of an application as the seeker sees it.
@@ -135,7 +137,7 @@ type Tx interface {
 	Organization(ctx context.Context, id uuid.UUID) (domain.Organization, error)
 
 	// ApplyTarget reads a job that accepts applications on today (active,
-	// public, live, not rejected, deadline not passed) and locks it against
+	// public or campus_only, live, not rejected, deadline not passed) and locks it against
 	// changes for the transaction; anything else is domain.ErrNotFound.
 	ApplyTarget(ctx context.Context, jobID uuid.UUID, today time.Time) (Target, error)
 	// ApplicationOf is the user's application to a job.

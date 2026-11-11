@@ -32,30 +32,31 @@ const countPublicJobs = `-- name: CountPublicJobs :one
 SELECT count(*)
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
-  AND (j.application_deadline IS NULL OR j.application_deadline >= $1::date)
-  AND ($2::text = '' OR j.id IN (
-           SELECT k.id FROM jobs k WHERE k.search_vector @@ websearch_to_tsquery('simple', $2::text)
+WHERE j.status = 'active' AND (j.visibility = 'public' OR (j.visibility = 'campus_only' AND j.audience_organization_id = ANY ($1::uuid[]))) AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
+  AND (j.application_deadline IS NULL OR j.application_deadline >= $2::date)
+  AND ($3::text = '' OR j.id IN (
+           SELECT k.id FROM jobs k WHERE k.search_vector @@ websearch_to_tsquery('simple', $3::text)
            UNION
-           SELECT k.id FROM jobs k WHERE $2::text <% k.title
+           SELECT k.id FROM jobs k WHERE $3::text <% k.title
            UNION
            SELECT k.id FROM jobs k JOIN organizations m ON m.id = k.organization_id
-           WHERE $2::text <% m.name))
-  AND (cardinality($3::text[]) = 0 OR j.employment_type = ANY ($3::text[]))
-  AND (cardinality($4::text[]) = 0 OR j.experience_level = ANY ($4::text[]))
-  AND ($5::text IS NULL OR lower(j.location_city) = lower($5::text))
-  AND ($6::text IS NULL OR lower(j.location_province) = lower($6::text))
-  AND ($7::boolean IS NULL OR j.is_remote = $7::boolean)
-  AND ($8::bigint IS NULL OR (j.currency = 'IDR' AND coalesce(j.salary_max, j.salary_min) >= $8::bigint))
-  AND ($9::bigint IS NULL OR (j.currency = 'IDR' AND coalesce(j.salary_min, j.salary_max) <= $9::bigint))
-  AND ($10::uuid IS NULL
-       OR j.category_id = $10::uuid
-       OR j.category_id IN (SELECT c.id FROM job_categories c WHERE c.parent_id = $10::uuid))
-  AND ($11::uuid IS NULL OR j.organization_id = $11::uuid)
-  AND ($12::int IS NULL OR j.experience_years_min <= $12::int)
+           WHERE $3::text <% m.name))
+  AND (cardinality($4::text[]) = 0 OR j.employment_type = ANY ($4::text[]))
+  AND (cardinality($5::text[]) = 0 OR j.experience_level = ANY ($5::text[]))
+  AND ($6::text IS NULL OR lower(j.location_city) = lower($6::text))
+  AND ($7::text IS NULL OR lower(j.location_province) = lower($7::text))
+  AND ($8::boolean IS NULL OR j.is_remote = $8::boolean)
+  AND ($9::bigint IS NULL OR (j.currency = 'IDR' AND coalesce(j.salary_max, j.salary_min) >= $9::bigint))
+  AND ($10::bigint IS NULL OR (j.currency = 'IDR' AND coalesce(j.salary_min, j.salary_max) <= $10::bigint))
+  AND ($11::uuid IS NULL
+       OR j.category_id = $11::uuid
+       OR j.category_id IN (SELECT c.id FROM job_categories c WHERE c.parent_id = $11::uuid))
+  AND ($12::uuid IS NULL OR j.organization_id = $12::uuid)
+  AND ($13::int IS NULL OR j.experience_years_min <= $13::int)
 `
 
 type CountPublicJobsParams struct {
+	Campuses         []uuid.UUID
 	Today            time.Time
 	Q                string
 	EmploymentTypes  []string
@@ -72,6 +73,7 @@ type CountPublicJobsParams struct {
 
 func (q *Queries) CountPublicJobs(ctx context.Context, arg CountPublicJobsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countPublicJobs,
+		arg.Campuses,
 		arg.Today,
 		arg.Q,
 		arg.EmploymentTypes,
@@ -97,7 +99,7 @@ SELECT j.id, j.organization_id, j.category_id, j.title, j.slug, j.description, j
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
 LEFT JOIN job_categories c ON c.id = j.category_id
-WHERE j.slug = $1 AND j.deleted_at IS NULL AND j.visibility = 'public'
+WHERE j.slug = $1 AND j.deleted_at IS NULL
   AND j.status IN ('active', 'closed', 'expired') AND j.moderation_status <> 'rejected'
 `
 
@@ -144,8 +146,10 @@ type PublicJobBySlugRow struct {
 	CategorySlug           *string
 }
 
-// FR-315: an active, closed or expired public job of a live organization;
-// drafts, deleted and rejected jobs are not public.
+// FR-315: an active, closed or expired job of a live organization; drafts,
+// deleted and rejected jobs are not public. A campus_only job is returned
+// too: the use case serves it only to a verified student of its campus
+// (S10).
 func (q *Queries) PublicJobBySlug(ctx context.Context, slug string) (PublicJobBySlugRow, error) {
 	row := q.db.QueryRow(ctx, publicJobBySlug, slug)
 	var i PublicJobBySlugRow
@@ -200,38 +204,39 @@ SELECT j.id, j.organization_id, j.category_id, j.title, j.slug, j.description, j
        count(*) OVER () AS total
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
-  AND (j.application_deadline IS NULL OR j.application_deadline >= $1::date)
-  AND ($2::text = '' OR j.id IN (
-           SELECT k.id FROM jobs k WHERE k.search_vector @@ websearch_to_tsquery('simple', $2::text)
+WHERE j.status = 'active' AND (j.visibility = 'public' OR (j.visibility = 'campus_only' AND j.audience_organization_id = ANY ($1::uuid[]))) AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
+  AND (j.application_deadline IS NULL OR j.application_deadline >= $2::date)
+  AND ($3::text = '' OR j.id IN (
+           SELECT k.id FROM jobs k WHERE k.search_vector @@ websearch_to_tsquery('simple', $3::text)
            UNION
-           SELECT k.id FROM jobs k WHERE $2::text <% k.title
+           SELECT k.id FROM jobs k WHERE $3::text <% k.title
            UNION
            SELECT k.id FROM jobs k JOIN organizations m ON m.id = k.organization_id
-           WHERE $2::text <% m.name))
-  AND (cardinality($3::text[]) = 0 OR j.employment_type = ANY ($3::text[]))
-  AND (cardinality($4::text[]) = 0 OR j.experience_level = ANY ($4::text[]))
-  AND ($5::text IS NULL OR lower(j.location_city) = lower($5::text))
-  AND ($6::text IS NULL OR lower(j.location_province) = lower($6::text))
-  AND ($7::boolean IS NULL OR j.is_remote = $7::boolean)
-  AND ($8::bigint IS NULL OR (j.currency = 'IDR' AND coalesce(j.salary_max, j.salary_min) >= $8::bigint))
-  AND ($9::bigint IS NULL OR (j.currency = 'IDR' AND coalesce(j.salary_min, j.salary_max) <= $9::bigint))
-  AND ($10::uuid IS NULL
-       OR j.category_id = $10::uuid
-       OR j.category_id IN (SELECT c.id FROM job_categories c WHERE c.parent_id = $10::uuid))
-  AND ($11::uuid IS NULL OR j.organization_id = $11::uuid)
-  AND ($12::int IS NULL OR j.experience_years_min <= $12::int)
+           WHERE $3::text <% m.name))
+  AND (cardinality($4::text[]) = 0 OR j.employment_type = ANY ($4::text[]))
+  AND (cardinality($5::text[]) = 0 OR j.experience_level = ANY ($5::text[]))
+  AND ($6::text IS NULL OR lower(j.location_city) = lower($6::text))
+  AND ($7::text IS NULL OR lower(j.location_province) = lower($7::text))
+  AND ($8::boolean IS NULL OR j.is_remote = $8::boolean)
+  AND ($9::bigint IS NULL OR (j.currency = 'IDR' AND coalesce(j.salary_max, j.salary_min) >= $9::bigint))
+  AND ($10::bigint IS NULL OR (j.currency = 'IDR' AND coalesce(j.salary_min, j.salary_max) <= $10::bigint))
+  AND ($11::uuid IS NULL
+       OR j.category_id = $11::uuid
+       OR j.category_id IN (SELECT c.id FROM job_categories c WHERE c.parent_id = $11::uuid))
+  AND ($12::uuid IS NULL OR j.organization_id = $12::uuid)
+  AND ($13::int IS NULL OR j.experience_years_min <= $13::int)
 ORDER BY j.is_sponsored DESC, j.is_featured DESC,
-    CASE WHEN $13::text = 'relevance' AND $2::text <> '' THEN
-        ts_rank_cd(j.search_vector, websearch_to_tsquery('simple', $2::text))
-        + word_similarity($2::text, j.title)
+    CASE WHEN $14::text = 'relevance' AND $3::text <> '' THEN
+        ts_rank_cd(j.search_vector, websearch_to_tsquery('simple', $3::text))
+        + word_similarity($3::text, j.title)
     END DESC NULLS LAST,
-    CASE WHEN $13::text = 'salary' AND j.currency = 'IDR' THEN coalesce(j.salary_max, j.salary_min) END DESC NULLS LAST,
+    CASE WHEN $14::text = 'salary' AND j.currency = 'IDR' THEN coalesce(j.salary_max, j.salary_min) END DESC NULLS LAST,
     j.posted_at DESC, j.id DESC
-LIMIT $15 OFFSET $14
+LIMIT $16 OFFSET $15
 `
 
 type SearchPublicJobsParams struct {
+	Campuses         []uuid.UUID
 	Today            time.Time
 	Q                string
 	EmploymentTypes  []string
@@ -294,6 +299,7 @@ type SearchPublicJobsRow struct {
 // FR-307, FR-308: sponsored, then featured first in every order (FR-313).
 func (q *Queries) SearchPublicJobs(ctx context.Context, arg SearchPublicJobsParams) ([]SearchPublicJobsRow, error) {
 	rows, err := q.db.Query(ctx, searchPublicJobs,
+		arg.Campuses,
 		arg.Today,
 		arg.Q,
 		arg.EmploymentTypes,
@@ -376,7 +382,8 @@ SELECT set_config('pg_trgm.word_similarity_threshold', $1::text, true)
 // Public job search and detail (API.md §6.3, §6.4, FR-311..FR-318, slice
 // S7, ADR-0014). A searchable job is active, public, not deleted, not
 // rejected, of a live organization and not past its deadline (the hourly
-// expiry may lag). campus_only jobs join in S10.
+// expiry may lag). campus_only jobs join for the campuses that verified the
+// caller (campuses, empty for everyone else; S10, ADR-0022).
 //
 // q is matched by full text (websearch_to_tsquery over the weighted
 // search_vector, idx_jobs_search) or by trigram word similarity on the title

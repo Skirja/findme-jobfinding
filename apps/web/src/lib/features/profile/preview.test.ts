@@ -19,6 +19,14 @@ describe('toPublicProfile', () => {
 			profile_completeness: 50,
 			social_links: { github: 'github.com/budi' },
 			preferences: {},
+			verified_campuses: [
+				{
+					organization_id: 'c',
+					name: 'Universitas Demo',
+					campus_verified: true,
+					verified_at: '2026-11-10T00:00:00Z'
+				}
+			],
 			created_at: '2026-11-09T00:00:00Z',
 			updated_at: '2026-11-09T00:00:00Z'
 		};
@@ -43,5 +51,7 @@ describe('toPublicProfile', () => {
 		expect(v).not.toHaveProperty('social_links');
 		expect(v.skills).toEqual([{ name: 'Go', level: 'advanced', verified: false }]);
 		expect(v.skill_badges).toEqual([]);
+		// TC-CAMPUS-804 (web): the Verified Student badge is part of what readers see.
+		expect(v.verified_campuses).toEqual(p.verified_campuses);
 	});
 });

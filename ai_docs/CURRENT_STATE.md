@@ -1,26 +1,25 @@
 # Current State
 
-**Diperbarui:** 2026-11-11 WIB (sesi 13, tindak lanjut PR #20)
+**Diperbarui:** 2026-11-11 WIB (sesi 14)
 
 ## Sedang dikerjakan
-- **S9** (saved jobs, saved searches, job alerts): **completed lokal**, PR dibuat di akhir sesi.
-  - Branch `slice/S9-saved-jobs-alerts` di atas `7c67f2b` (S8 sudah di-merge lewat PR #19; status ADR-0020 setelah merge belum tercatat).
-  - `/code-review xhigh` 2×: 10 temuan (7 fixed, 3 dilewati dengan alasan), lalu 5 temuan (4 fixed, 1 dilewati).
-  - Tes browser: demo 9/9, tes akhir 10/10.
-  - PR #20 terbuka. Tindak lanjut sesudahnya (tanpa review): subjek email alert menyebut lowongan, target sentuh 44px di mobile, data QA S9 dev dibersihkan.
+- **S10** (campus integration): **completed lokal**, PR dibuka di akhir sesi.
+  - Branch `slice/S10-campus-integration` di atas `9b44803` (S9 sudah di-merge lewat PR #20; keputusan owner atas ADR-0020/0021 setelah merge belum tercatat).
+  - `/code-review xhigh` 2×: 12 temuan (10 fixed, 2 dilewati), lalu 4 temuan (2 fixed, 2 dilewati).
+  - Tes browser: demo 12/12, tes akhir 13/14 → perbaikan → retest 5/5.
 
 ## Terakhir selesai
-- **S9:** FR-351..356 ✅ di TRACEABILITY.
-  - Job: save/unsave idempotent, daftar tersimpan, CRUD pencarian tersimpan (maks 20), `is_saved` di search/detail, matcher instant (consumer `job-alert-matcher`), digest harian/mingguan (ticker 15 menit), retensi `job_alerts` 90 hari, event `findme.job.alert_triggered.v1`.
-  - Notification: consumer `notification-job-alerts` (in-app `job_alert` + email `job_alert`).
-  - Web: bookmark di kartu/detail, "Simpan pencarian", `/seeker/saved`, `/seeker/saved/searches`.
+- **S10:** FR-801..805 ✅ di TRACEABILITY.
+  - User: `student_affiliations` (migrasi `20261111040025`), request + evidence (presign/confirm, `findme-resumes` `user/evidence/`), list milik seeker, dashboard kampus, daftar/queue mahasiswa, verify/reject, download bukti, sweep retensi bukti 30 hari (jam-an), badge `verified_campuses` (dengan `campus_verified`) di profil sendiri dan profil publik, RPC `CheckCampusAudienceAccess` + `ListCampusStudentIDs`, client gRPC ke Job (`adapter/job`).
+  - Job: audiens `campus_only` di search/detail/apply/save, `GET /organizations/campuses` (publik), `GET /organizations/me/campus-stats`, audiens terkunci setelah publish, User diizinkan memanggil `GetOrganizationSummaries`/`GetMemberOrganization`.
+  - Web: `/seeker/campus`, `/campus` (dashboard), `/campus/students`, `/campus/jobs(/new|/[id])`, `/campus/applicants/[id]` (halaman S6/S8 dengan prop `area`), seksi "Sasaran" di editor, badge, badge "Khusus kampus" di detail.
+  - go-kit: seed dijalankan berurutan per slice (S2 < S10).
 - **Kode tersentuh:**
-  - `services/job/internal/**/{saved,alert}*`, `app/saved/**`, `migrations/20261110163751_saved_jobs_searches_alerts.sql`, `seeds/S9.sql`, `search_handlers.go`, `server.go`, `cmd/job`;
-  - `services/notification/internal/transport/events/job_alert_triggered.go`, `app/mail/templates.go`, `cmd/notification`;
-  - `contracts/openapi/job/{saved,search}.yaml`, `contracts/events/job/alert_triggered.v1.schema.json`;
-  - `apps/web/src/lib/features/saved/**`, `routes/seeker/saved/**`, `JobCard`, `JobDetailView`, `JobSearchPage`, `AccountMenu`, `notifications/text.ts`, messages;
-  - `tests/e2e/stack/saved-journey.e2e.ts`;
-  - `ai_docs/*`, `adr/0021`.
+  - `services/user/internal/**/affiliation*`, `adapter/job`, `app/profile/{profile,service,ports,uploads}.go`, `transport/grpc/profile.go`, `config`, `cmd/user`, migrasi, `seeds/S10.sql`;
+  - `services/job/internal/**/campus*`, `app/campus`, `queries/{search,applications,saved}.sql`, `app/{jobs,applications,saved}`, `transport/http/{search_handlers,server}.go`, `transport/grpc/organization.go`, `cmd/job`, `seeds/S10.sql`;
+  - `contracts/openapi/{user/affiliations,job/campus}.yaml`, `user/profile-schemas.yaml`, proto user/job;
+  - `apps/web/src/lib/features/campus/**`, `jobs-manage/**`, `applications/ApplicantsPage.svelte`, `profile/{PublicProfileView,preview}`, `AccountMenu`, `OrganizationPrompt`, `JobDetailView`, routes campus/seeker, messages;
+  - `packages/go-kit/service`, `compose.yaml`, `.env.example`, `tests/e2e/stack/campus-journey.e2e.ts`, `ai_docs/*`, `adr/0022`.
 
 ## Keputusan yang dikunci
 
@@ -448,6 +447,17 @@
 - Save hanya untuk lowongan berhalaman publik (active/closed/expired); `201` baru, `200` sudah ada; unsave selalu `200`. Maks 20 pencarian (`422 LIMIT_REACHED`). `alert_frequency` default `off`.
 - Digest: kandidat diposting setelah pencarian dibuat dan dalam 90 hari, maks 20 per alert; pencarian tanpa match tetap due; kegagalan satu pencarian di-log dan dilewati. `campus_only` belum di-alert (S10).
 
+### Campus (S10) — agent decided 2026-11-11 (ADR-0022, Proposed)
+- User → Job gRPC: `GetOrganizationSummaries` (kampus ada, tipe campus, nama, `verified`) dan `GetMemberOrganization` (kampus si staf). Env user: `FINDME_JOB_GRPC_ADDR`, `FINDME_USER_SERVICE_TOKEN`; caller token `user` di `FINDME_JOB_GRPC_CALLER_TOKENS`.
+- Bukti wajib (JPG/PNG/WebP/PDF ≤5MB); email akademik opsional. Satu request pending/verified per kampus (partial unique index), maks 10 per seeker; request ditolak dengan NIM sama dibuka ulang dan diberi tanggal baru.
+- Setiap anggota kampus (owner/campus_admin/staff) memutuskan request `pending` sekali; alasan tolak 5–500 karakter; verifikasi final (tanpa revoke).
+- `CheckCampusAudienceAccess` mengembalikan `verified_organization_ids` (satu panggilan per search seeker). RPC kedua bernama `ListCampusStudentIDs` (keyset user id, page ≤1000).
+- Search/detail/apply/save: `campus_only` hanya untuk seeker yang diverifikasi kampus audiens; lainnya `404`. User down: search → publik saja, detail/apply/save → `503`. Similar jobs, sitemap, alert, AI tetap publik.
+- Audiens lowongan (visibility/kampus) hanya bisa diubah saat draft (`422` field `visibility`).
+- Stats: `internship.total` = mahasiswa yang melamar magang, `active` = punya lamaran magang `offered`; `completed`/`dropped_out` `null`.
+- Badge membawa `campus_verified`; kampus yang belum diverifikasi admin → badge muted "Mahasiswa · X (kampus belum terverifikasi)". Nama kampus di-cache 10 menit di User.
+- Seed dijalankan berurutan per nomor slice (`compareSeedNames` di go-kit).
+
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -491,9 +501,10 @@
 
 ## Temuan / blocker terbuka
 - **S9:** ADR-0021 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S9 (`a322c97`) dan tindak lanjut sesudah PR (subjek email, target sentuh) belum direview ulang. Temuan dilewati: duplikasi predikat matcher, re-query pencarian tanpa match tiap tick, `signedLogo` duplikat, transaksi per lookup `is_saved`.
-- **Untuk S10:** alert untuk lowongan `campus_only` bagi mahasiswa terverifikasi (matcher saat ini hanya `public`).
+- **S10:** ADR-0022 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S10 (`cd41f7b`), perbaikan dari tes akhir (reset form, target sentuh, teks dialog) dan teks intro afiliasi (setelah retest) belum direview ulang. Temuan dilewati: presign avatar per baris yang tidak dipakai UI, query member org duplikat di `campus.sql`, satu gRPC User per search seeker, kartu search tanpa penanda khusus kampus.
+- **Tindak lanjut S10 (belum dikerjakan):** alert untuk lowongan `campus_only` bagi mahasiswa terverifikasi (matcher masih `public`); revoke verifikasi; notifikasi keputusan afiliasi ke mahasiswa (tidak ada event di katalog); pelacakan magang selesai/berhenti (FR-805).
 - **S8:** ADR-0020 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S8 (`92b518b`) dan sweeper salinan yatim (ditambahkan setelah PR dibuka) belum direview ulang.
-- **Untuk S10:** halaman pipeline pelamar untuk role campus (API sudah mengizinkan); link notifikasi `application_received` untuk campus masih null.
+- **Notifikasi:** link notifikasi `application_received` untuk role campus masih null (halaman `/campus/applicants/[id]` sudah ada sejak S10).
 - **Review:** fix putaran 2 S5 hanya diperiksa inline, tanpa `/code-review` ketiga (owner: cukup 2×). Temuan S5 yang di-skip: (a) activation "last capture wins": checkout lama yang dibayar belakangan menggantikan plan yang lebih baru; (b) membership gRPC tiap request billing tanpa cache; (c) refactor loop scheduler. Fix review putaran 2 S4 (`2e42088`) belum direview ulang. Kode final S3 (setelah 15 perbaikan) juga belum direview ulang, begitu pula kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
 - **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR (S3 juga memakai `nullable` di job).
 - **Pagination:** search S7 memakai page (API §6.4.1). Konflik cursor (TDD §4.5) vs page (API §1.6) untuk list lain masih diputuskan saat S11.
@@ -514,6 +525,12 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Campus (S10):**
+  - kampus demo "Universitas Demo FINDME" belum diverifikasi admin, jadi badge-nya selalu versi muted;
+  - campus stats membaca semua id mahasiswa terverifikasi per request (wajar untuk skala kampus);
+  - `GET /organizations/campuses` memakai `word_similarity` tanpa index (seq scan, dibatasi rate limit 60/menit per IP);
+  - kotak cari picker kampus menyimpan teks terakhir setelah request sukses;
+  - E2E stack paralel penuh bisa kena rate limit register (`auth:Register:<ip>` di Valkey); jalankan per journey atau hapus key tersebut.
 - **Applications (S8):**
   - lamaran seed `S8.sql` tanpa objek salinan resume (unduhannya 404 di storage);
   - `ats_score`/`skill_badges` kosong sampai slice AI; filter skill tanpa data di stack dev (skill seed tanpa id stabil);
@@ -572,7 +589,7 @@
 
 
 ## Next action
-- Owner review dan merge PR S9 (termasuk keputusan ADR-0021; cek juga status ADR-0020). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR S10 (termasuk keputusan ADR-0022; catat juga keputusan ADR-0020/0021). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/13-s9-saved-jobs-searches-alerts.md
+- ai_docs/steps_done/14-s10-campus-integration.md

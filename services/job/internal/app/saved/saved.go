@@ -17,8 +17,24 @@ func (s *Service) SaveJob(ctx context.Context, a Actor, jobID uuid.UUID) (savedA
 	if err := seeker(a); err != nil {
 		return time.Time{}, false, err
 	}
+	var audience *uuid.UUID
 	err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-		if err := tx.SavableJob(ctx, jobID); err != nil {
+		var err error
+		audience, err = tx.SavableJob(ctx, jobID)
+		return err
+	})
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	// A campus_only job is saved only by a verified student of its campus
+	// (FR-802); everyone else is told it does not exist.
+	if audience != nil {
+		if err := s.checkCampus(ctx, a.UserID, *audience); err != nil {
+			return time.Time{}, false, err
+		}
+	}
+	err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		if _, err := tx.SavableJob(ctx, jobID); err != nil {
 			return err
 		}
 		now := s.now()

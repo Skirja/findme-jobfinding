@@ -1,4 +1,5 @@
 <script lang="ts">
+	import VerifiedStudentBadge from '#lib/features/campus/VerifiedStudentBadge.svelte';
 	import { resolve } from '$app/paths';
 	import { isApiError } from '#lib/api/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
@@ -81,6 +82,11 @@
 		/>
 	{:else if profile.data}
 		{@const p = profile.data}
+		{#if p.verified_campuses.length > 0}
+			<div class="flex flex-wrap gap-2">
+				<VerifiedStudentBadge campuses={p.verified_campuses} />
+			</div>
+		{/if}
 		<SectionCard title={m.profile_basics_title()}>
 			{#snippet action()}
 				<div class="w-full sm:w-56"><CompletenessMeter value={p.profile_completeness} /></div>

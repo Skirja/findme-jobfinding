@@ -50,6 +50,8 @@ func DefaultConfig() Config {
 // Deps are the ports of the service.
 type Deps struct {
 	Store Store
+	// Campus checks a student's access to campus_only jobs (S10).
+	Campus CampusAccess
 	// Logos presigns organization logos; nil shows no logo.
 	Logos  LogoSigner
 	Clock  func() time.Time
@@ -146,9 +148,10 @@ type Windows struct {
 
 // Tx is the unit of work over the job schema.
 type Tx interface {
-	// SavableJob fails with domain.ErrNotFound unless the job's public page
-	// exists.
-	SavableJob(ctx context.Context, jobID uuid.UUID) error
+	// SavableJob fails with domain.ErrNotFound unless the job's page
+	// exists; it returns the audience campus of a campus_only job (nil for
+	// a public one).
+	SavableJob(ctx context.Context, jobID uuid.UUID) (*uuid.UUID, error)
 	// InsertSavedJob reports false when the job was already saved.
 	InsertSavedJob(ctx context.Context, userID, jobID uuid.UUID, at time.Time) (bool, error)
 	SavedJobAt(ctx context.Context, userID, jobID uuid.UUID) (time.Time, error)

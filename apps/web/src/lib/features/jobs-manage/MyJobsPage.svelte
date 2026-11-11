@@ -19,9 +19,10 @@
 	import { employmentLabel, statusLabel, statusVariant } from './labels';
 	import PublishDialog from './PublishDialog.svelte';
 	import { createMyJobsQuery } from './queries';
-	import type { JobStatus, MyJobsMeta, MyJobsSort } from './types';
+	import type { JobArea, JobStatus, MyJobsMeta, MyJobsSort } from './types';
 
 	/** My organization's jobs (FR-306): status tabs with counts, sort, paging and actions. */
+	let { area = 'employer' }: { area?: JobArea } = $props();
 	const org = createMyOrganizationQuery();
 	let status = $state<JobStatus | null>(null);
 	let sort = $state<MyJobsSort>('posted_at:desc');
@@ -75,7 +76,7 @@
 			<p class="text-muted-foreground">{m.jobs_subtitle()}</p>
 		</div>
 		{#if org.isSuccess}
-			<a href={resolve(localized('/employer/jobs/new'))} class={buttonVariants()}>
+			<a href={resolve(localized(`/${area}/jobs/new`))} class={buttonVariants()}>
 				<PlusIcon aria-hidden="true" />
 				{m.jobs_new()}
 			</a>
@@ -88,7 +89,7 @@
 		<div class="flex flex-col items-start gap-3 rounded-xl border px-6 py-8">
 			<p>{m.jobs_err_no_organization()}</p>
 			<a
-				href={resolve(localized('/employer/organization'))}
+				href={resolve(localized(`/${area}/organization`))}
 				class={buttonVariants({ variant: 'default' })}
 			>
 				{m.jobs_create_organization()}
@@ -138,7 +139,7 @@
 			>
 				{#snippet action()}
 					{#if status === null}
-						<a href={resolve(localized('/employer/jobs/new'))} class={buttonVariants()}>
+						<a href={resolve(localized(`/${area}/jobs/new`))} class={buttonVariants()}>
 							{m.jobs_new()}
 						</a>
 					{/if}
@@ -152,7 +153,7 @@
 							<div class="flex flex-wrap items-center gap-2">
 								<a
 									class="truncate font-semibold hover:underline"
-									href={resolve(localized(`/employer/jobs/${j.id}`))}>{j.title}</a
+									href={resolve(localized(`/${area}/jobs/${j.id}`))}>{j.title}</a
 								>
 								<Badge variant={statusVariant(j.status)}>{statusLabel(j.status)}</Badge>
 								{#if j.is_featured}<Badge variant="outline">{m.jobs_badge_featured()}</Badge>{/if}
@@ -182,13 +183,17 @@
 						{#if j.status !== 'draft'}
 							<a
 								class={buttonVariants({ variant: 'outline', size: 'sm' })}
-								href={resolve(localized(`/employer/applicants/${j.id}`))}
+								href={resolve(localized(`/${area}/applicants/${j.id}`))}
 								data-testid="applicants-link"
 							>
 								{m.apps_applicants_link({ count: j.application_count })}
 							</a>
 						{/if}
-						<JobActions job={j} onPublish={() => (publishing = { id: j.id, title: j.title })} />
+						<JobActions
+							job={j}
+							{area}
+							onPublish={() => (publishing = { id: j.id, title: j.title })}
+						/>
 					</li>
 				{/each}
 			</ul>

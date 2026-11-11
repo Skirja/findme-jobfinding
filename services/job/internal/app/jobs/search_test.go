@@ -80,15 +80,15 @@ func TestTC_JOB_316_FailedCountReleasesDedup(t *testing.T) {
 	svc := newSearchService(store, jobstest.NewViews())
 	viewer := jobs.IPViewer("203.0.113.5")
 
-	v, err := svc.PublicJob(t.Context(), store.job.Slug, viewer)
+	v, err := svc.PublicJob(t.Context(), store.job.Slug, viewer, nil)
 	if err != nil || v.Job.ViewCount != 0 {
 		t.Fatalf("failed count: %v %d", err, v.Job.ViewCount)
 	}
 	store.failAdd = false
-	if v, _ = svc.PublicJob(t.Context(), store.job.Slug, viewer); v.Job.ViewCount != 1 {
+	if v, _ = svc.PublicJob(t.Context(), store.job.Slug, viewer, nil); v.Job.ViewCount != 1 {
 		t.Fatalf("retry after a failed count = %d, want 1", v.Job.ViewCount)
 	}
-	if v, _ = svc.PublicJob(t.Context(), store.job.Slug, viewer); v.Job.ViewCount != 1 {
+	if v, _ = svc.PublicJob(t.Context(), store.job.Slug, viewer, nil); v.Job.ViewCount != 1 {
 		t.Fatalf("same viewer again = %d, want 1", v.Job.ViewCount)
 	}
 }
@@ -97,11 +97,11 @@ func TestTC_JOB_316_FailedCountReleasesDedup(t *testing.T) {
 // empty instead of failing the detail.
 func TestTC_JOB_315_SimilarFailureKeepsDetail(t *testing.T) {
 	store := &searchStore{job: activeJob(), failSimilar: true}
-	v, err := newSearchService(store, jobstest.NewViews()).PublicJob(t.Context(), store.job.Slug, "")
+	v, err := newSearchService(store, jobstest.NewViews()).PublicJob(t.Context(), store.job.Slug, "", nil)
 	if err != nil || len(v.Similar) != 0 || v.Job.Title != "Frontend Intern" {
 		t.Fatalf("detail = %+v, %v", v, err)
 	}
-	if _, err := newSearchService(store, jobstest.NewViews()).PublicJob(t.Context(), "missing", ""); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := newSearchService(store, jobstest.NewViews()).PublicJob(t.Context(), "missing", "", nil); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("missing slug = %v", err)
 	}
 }

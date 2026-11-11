@@ -1,13 +1,16 @@
 -- Saved jobs and saved searches (API.md §6.12, FR-351..FR-354, FR-356;
 -- slice S9, ADR-0021). A job can be saved, and stays listed, while its
 -- public page exists: active, closed or expired, public, not deleted, not
--- rejected, of a live organization (the PublicJobBySlug rule of S7).
+-- rejected, of a live organization (the PublicJobBySlug rule of S7). A
+-- campus_only job is savable by a verified student of its campus (the use
+-- case checks; S10) and stays listed: a verification is final.
 
 -- name: SavableJob :one
-SELECT j.id
+-- The job's audience campus; NULL for a public job.
+SELECT j.audience_organization_id
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE j.id = $1 AND j.deleted_at IS NULL AND j.visibility = 'public'
+WHERE j.id = $1 AND j.deleted_at IS NULL
   AND j.status IN ('active', 'closed', 'expired') AND j.moderation_status <> 'rejected';
 
 -- name: InsertSavedJob :one
@@ -34,7 +37,7 @@ SELECT j.id, j.slug, j.title, j.employment_type, j.experience_level, j.location_
 FROM saved_jobs s
 JOIN jobs j ON j.id = s.job_id
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE s.user_id = sqlc.arg(user_id) AND j.deleted_at IS NULL AND j.visibility = 'public'
+WHERE s.user_id = sqlc.arg(user_id) AND j.deleted_at IS NULL
   AND j.status IN ('active', 'closed', 'expired') AND j.moderation_status <> 'rejected'
 ORDER BY s.saved_at DESC, s.id DESC
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
@@ -44,7 +47,7 @@ SELECT count(*)
 FROM saved_jobs s
 JOIN jobs j ON j.id = s.job_id
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE s.user_id = $1 AND j.deleted_at IS NULL AND j.visibility = 'public'
+WHERE s.user_id = $1 AND j.deleted_at IS NULL
   AND j.status IN ('active', 'closed', 'expired') AND j.moderation_status <> 'rejected';
 
 -- name: SavedAmong :many

@@ -249,10 +249,10 @@ func (q *Queries) ApplySkillProfile(ctx context.Context, arg ApplySkillProfilePa
 
 const applyTarget = `-- name: ApplyTarget :one
 
-SELECT j.id, j.organization_id, j.title, o.name AS organization_name, o.owner_user_id
+SELECT j.id, j.organization_id, j.title, o.name AS organization_name, o.owner_user_id, j.audience_organization_id
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE j.id = $1 AND j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL
+WHERE j.id = $1 AND j.status = 'active' AND j.deleted_at IS NULL
   AND j.moderation_status <> 'rejected'
   AND (j.application_deadline IS NULL OR j.application_deadline >= $2::date)
 FOR NO KEY UPDATE OF j
@@ -264,17 +264,20 @@ type ApplyTargetParams struct {
 }
 
 type ApplyTargetRow struct {
-	ID               uuid.UUID
-	OrganizationID   uuid.UUID
-	Title            string
-	OrganizationName string
-	OwnerUserID      uuid.UUID
+	ID                     uuid.UUID
+	OrganizationID         uuid.UUID
+	Title                  string
+	OrganizationName       string
+	OwnerUserID            uuid.UUID
+	AudienceOrganizationID *uuid.UUID
 }
 
 // Application queries (ERD §6.5, §6.6; slice S8, ADR-0020). Applications
 // are read by their applicant or through the organization of their job;
 // the applicant projection is joined, never another schema.
-// A job that accepts applications on today: the S7 public set (ADR-0019).
+// A job that accepts applications on today: the S7 public set (ADR-0019),
+// and campus_only jobs, which the use case opens to verified students of
+// the audience campus only (S10, ADR-0022).
 // FOR NO KEY UPDATE keeps it from closing or being deleted until the apply
 // commits and serializes the applies of one job: the transaction then updates
 // application_count, and two FOR SHARE holders upgrading to an update would
@@ -288,6 +291,7 @@ func (q *Queries) ApplyTarget(ctx context.Context, arg ApplyTargetParams) (Apply
 		&i.Title,
 		&i.OrganizationName,
 		&i.OwnerUserID,
+		&i.AudienceOrganizationID,
 	)
 	return i, err
 }

@@ -19,13 +19,14 @@ import (
 )
 
 // Allowlist maps each implemented RPC to its allowed callers (TDD §4.2).
-// MarkUserSkillVerified (S14) and CheckCampusAudienceAccess (S10) are added
-// by their slices.
+// MarkUserSkillVerified is added by S14.
 var Allowlist = grpcx.Allowlist{
-	userv1.ProfileService_GetUserProfile_FullMethodName:       {"job", "ai"},
-	userv1.ProfileService_GetApplicationResume_FullMethodName: {"job"},
-	userv1.ProfileService_GetResumeForAnalysis_FullMethodName: {"ai"},
-	userv1.ProfileService_GetSkills_FullMethodName:            {"job"},
+	userv1.ProfileService_GetUserProfile_FullMethodName:            {"job", "ai"},
+	userv1.ProfileService_GetApplicationResume_FullMethodName:      {"job"},
+	userv1.ProfileService_GetResumeForAnalysis_FullMethodName:      {"ai"},
+	userv1.ProfileService_GetSkills_FullMethodName:                 {"job"},
+	userv1.ProfileService_CheckCampusAudienceAccess_FullMethodName: {"job"},
+	userv1.ProfileService_ListCampusStudentIDs_FullMethodName:      {"job"},
 }
 
 // Server implements userv1.ProfileServiceServer.

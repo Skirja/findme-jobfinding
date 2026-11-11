@@ -60,7 +60,11 @@
 	<Dialog.Content>
 		<Dialog.Header>
 			<Dialog.Title>{m.jobs_publish_title()}</Dialog.Title>
-			<Dialog.Description>{m.jobs_publish_body({ title: job?.title ?? '' })}</Dialog.Description>
+			<Dialog.Description>
+				{e?.unlimited_posts
+					? m.jobs_publish_body_unlimited({ title: job?.title ?? '' })
+					: m.jobs_publish_body({ title: job?.title ?? '' })}
+			</Dialog.Description>
 		</Dialog.Header>
 		<div class="flex flex-col gap-3 text-sm" aria-live="polite">
 			{#if entitlements.isPending}

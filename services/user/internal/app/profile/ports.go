@@ -96,6 +96,9 @@ type Tx interface {
 	InsertVideoCv(ctx context.Context, v domain.VideoCv) error
 	SoftDeleteVideoCv(ctx context.Context, profileID, id uuid.UUID, at time.Time) (bool, error)
 
+	// AffiliationTx holds the student affiliation queries (S10).
+	AffiliationTx
+
 	// AddEvent writes an event to the transactional outbox.
 	AddEvent(ctx context.Context, e outbox.Event) error
 }
@@ -114,6 +117,9 @@ const (
 	UploadAvatar UploadKind = "avatar"
 	UploadResume UploadKind = "resume"
 	UploadVideo  UploadKind = "video"
+	// UploadEvidence is the student ID card or other affiliation evidence
+	// (FR-803, S10).
+	UploadEvidence UploadKind = "evidence"
 )
 
 // UploadSpec is the bucket, size limit and allowed types of an upload kind
@@ -137,6 +143,8 @@ var UploadSpecs = map[UploadKind]UploadSpec{
 	UploadAvatar: {Bucket: s3x.BucketMedia, MaxBytes: s3x.MaxImageBytes, Kinds: s3x.ImageKinds, Extensions: []string{"jpg", "png", "webp"}},
 	UploadResume: {Bucket: s3x.BucketResumes, MaxBytes: s3x.MaxResumeBytes, Kinds: s3x.ResumeKinds, Extensions: []string{domain.FilePDF, domain.FileDOCX}},
 	UploadVideo:  {Bucket: s3x.BucketVideo, MaxBytes: s3x.MaxVideoBytes, Kinds: s3x.VideoKinds, Extensions: []string{"mp4", "webm"}},
+	UploadEvidence: {Bucket: s3x.BucketResumes, MaxBytes: s3x.MaxResumeBytes, Kinds: evidenceKinds,
+		Extensions: []string{"jpg", "png", "webp", domain.FilePDF}},
 }
 
 // Presigned is a URL the browser calls directly.

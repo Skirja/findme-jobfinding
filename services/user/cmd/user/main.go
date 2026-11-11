@@ -15,9 +15,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go/jetstream"
 
+	jobv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/job/v1"
 	userv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/user/v1"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	kitconfig "github.com/Skirja/findme-jobfinding/packages/go-kit/config"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/grpcx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/natsx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/pgtx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
@@ -25,6 +27,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/uploadticket"
 
+	jobadapter "github.com/Skirja/findme-jobfinding/services/user/internal/adapter/job"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/adapter/parser"
 	"github.com/Skirja/findme-jobfinding/services/user/internal/adapter/postgres"
 	s3adapter "github.com/Skirja/findme-jobfinding/services/user/internal/adapter/s3"
@@ -70,6 +73,10 @@ var grpcAllowlist = grpctransport.Allowlist
 // resumes it was not kicked for (another replica, an expired lease).
 const parseInterval = 30 * time.Second
 
+// evidenceSweepInterval is how often affiliation evidence past its
+// retention is removed (ERD §15.3).
+const evidenceSweepInterval = time.Hour
+
 func serve(ctx context.Context) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -83,6 +90,12 @@ func serve(ctx context.Context) error {
 		Endpoint: cfg.S3Endpoint, PublicEndpoint: cfg.S3PublicEndpoint, Region: cfg.S3Region,
 		AccessKeyID: cfg.S3AccessKeyID, SecretAccessKey: cfg.S3SecretAccessKey,
 	})}
+	jobConn, err := grpcx.Dial(cfg.JobGRPCAddr, cfg.ServiceToken)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = jobConn.Close() }()
+	campuses := jobadapter.Campuses{Client: jobv1.NewOrganizationServiceClient(jobConn)}
 	kicker := profile.NewKicker()
 	var (
 		once  sync.Once
@@ -94,7 +107,7 @@ func serve(ctx context.Context) error {
 			store = postgres.NewStore(d.Pool)
 			svc = profile.New(profile.DefaultConfig(), profile.Deps{
 				Store: store, Objects: objects, Tickets: uploadticket.Redis[profile.Ticket]{Client: d.Redis, Prefix: "user:upload:", NotFound: domain.ErrUploadNotFound}, Parser: parser.New(),
-				Logger: d.Logger, Kick: kicker.Kick,
+				Campuses: campuses, Logger: d.Logger, Kick: kicker.Kick,
 			})
 		})
 		return svc
@@ -133,6 +146,7 @@ func serve(ctx context.Context) error {
 			}
 			d.Group.Go(c.Start)
 			d.Group.Go(func(ctx context.Context) error { return profile.RunParser(ctx, s, kicker, parseInterval) })
+			d.Group.Go(func(ctx context.Context) error { return profile.RunEvidenceSweep(ctx, s, evidenceSweepInterval) })
 			return nil
 		},
 	})

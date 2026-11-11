@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -32,11 +33,17 @@ type Config struct {
 	// ParseTimeout bounds one parse; a slower file fails with TIMEOUT so a
 	// pathological document cannot stall the worker.
 	ParseTimeout time.Duration
+	// CampusNameTTL is how long a campus name read from Job is reused for
+	// the badges and request lists (S10).
+	CampusNameTTL time.Duration
 }
 
 // DefaultConfig returns the limits recorded in API.md §5.
 func DefaultConfig() Config {
-	return Config{MaxItems: 50, MaxVideoCvs: 5, UploadTTL: 10 * time.Minute, ParseLease: 2 * time.Minute, ParseTimeout: 30 * time.Second}
+	return Config{
+		MaxItems: 50, MaxVideoCvs: 5, UploadTTL: 10 * time.Minute, ParseLease: 2 * time.Minute, ParseTimeout: 30 * time.Second,
+		CampusNameTTL: 10 * time.Minute,
+	}
 }
 
 // Deps are the ports of the service.
@@ -45,8 +52,10 @@ type Deps struct {
 	Objects ObjectStore
 	Tickets TicketStore
 	Parser  ResumeParser
-	Clock   func() time.Time
-	Logger  *slog.Logger
+	// Campuses reads campus organizations and memberships from Job (S10).
+	Campuses CampusDirectory
+	Clock    func() time.Time
+	Logger   *slog.Logger
 	// Kick wakes the resume parse worker after a resume is queued.
 	Kick func()
 }
@@ -55,6 +64,14 @@ type Deps struct {
 type Service struct {
 	cfg Config
 	d   Deps
+
+	mu        sync.Mutex
+	nameCache map[uuid.UUID]cachedName
+}
+
+type cachedName struct {
+	info CampusInfo
+	exp  time.Time
 }
 
 // New builds the service.
@@ -68,7 +85,7 @@ func New(cfg Config, d Deps) *Service {
 	if d.Kick == nil {
 		d.Kick = func() {}
 	}
-	return &Service{cfg: cfg, d: d}
+	return &Service{cfg: cfg, d: d, nameCache: map[uuid.UUID]cachedName{}}
 }
 
 // Actor is the caller, from the verified access token.

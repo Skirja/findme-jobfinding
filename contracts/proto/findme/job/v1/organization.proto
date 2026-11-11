@@ -13,7 +13,9 @@ import "google/protobuf/timestamp.proto";
 // OrganizationService exposes organization data to other services.
 service OrganizationService {
   // GetOrganizationSummaries returns display data for a batch of
-  // organizations (FR-402; caller: Chat). Unknown or deleted ids are omitted.
+  // organizations (FR-402; callers: Chat, User for campus names and the
+  // campus check of a student affiliation, S10). Unknown or deleted ids are
+  // omitted.
   rpc GetOrganizationSummaries(GetOrganizationSummariesRequest) returns (GetOrganizationSummariesResponse);
   // GetOrganizationBillingInfo returns the billing identity of one
   // organization (FR-503, FR-517; caller: Payment). The billing contact is
@@ -21,8 +23,8 @@ service OrganizationService {
   rpc GetOrganizationBillingInfo(GetOrganizationBillingInfoRequest) returns (GetOrganizationBillingInfoResponse);
   // GetMemberOrganization returns the organization a user belongs to and the
   // user's role in it, so Payment can scope and authorize billing requests
-  // (FR-502, FR-508; caller: Payment). A user without a live organization is
-  // NotFound.
+  // (FR-502, FR-508; callers: Payment, User for the campus staff checks of
+  // FR-801/FR-803, S10). A user without a live organization is NotFound.
   rpc GetMemberOrganization(GetMemberOrganizationRequest) returns (GetMemberOrganizationResponse);
   // ListOrganizationsForAdmin lists organizations by verification status and
   // type (FR-708; caller: Admin; implemented in S17).

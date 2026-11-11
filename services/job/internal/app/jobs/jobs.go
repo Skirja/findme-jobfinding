@@ -272,6 +272,11 @@ func (s *Service) Update(ctx context.Context, a Actor, id uuid.UUID, p Patch) (V
 		}
 		before := j
 		p.applyTo(&j)
+		// The audience is fixed once a job is published (FR-802, ADR-0022):
+		// saved jobs, applications and alerts were made for it.
+		if before.Status != domain.JobDraft && audienceChanged(before, j) {
+			return domain.Invalid("visibility", domain.CodeInvalidValue)
+		}
 		domain.NormalizeJob(&j)
 		if err := domain.ValidateJob(j); err != nil {
 			return err

@@ -24,6 +24,42 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AffiliationStatus.
+const (
+	AffiliationStatusPending  AffiliationStatus = "pending"
+	AffiliationStatusRejected AffiliationStatus = "rejected"
+	AffiliationStatusVerified AffiliationStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the AffiliationStatus enum.
+func (e AffiliationStatus) Valid() bool {
+	switch e {
+	case AffiliationStatusPending:
+		return true
+	case AffiliationStatusRejected:
+		return true
+	case AffiliationStatusVerified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CampusStudentEnvelopeSuccess.
+const (
+	CampusStudentEnvelopeSuccessTrue CampusStudentEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the CampusStudentEnvelopeSuccess enum.
+func (e CampusStudentEnvelopeSuccess) Valid() bool {
+	switch e {
+	case CampusStudentEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Degree.
 const (
 	D3     Degree = "D3"
@@ -134,19 +170,19 @@ func (e MessageEnvelopeSuccess) Valid() bool {
 
 // Defines values for ParseStatus.
 const (
-	ParseFailed ParseStatus = "parse_failed"
-	Parsed      ParseStatus = "parsed"
-	Pending     ParseStatus = "pending"
+	ParseStatusParseFailed ParseStatus = "parse_failed"
+	ParseStatusParsed      ParseStatus = "parsed"
+	ParseStatusPending     ParseStatus = "pending"
 )
 
 // Valid indicates whether the value is a known member of the ParseStatus enum.
 func (e ParseStatus) Valid() bool {
 	switch e {
-	case ParseFailed:
+	case ParseStatusParseFailed:
 		return true
-	case Parsed:
+	case ParseStatusParsed:
 		return true
-	case Pending:
+	case ParseStatusPending:
 		return true
 	default:
 		return false
@@ -336,6 +372,21 @@ func (e SkillLevel) Valid() bool {
 	}
 }
 
+// Defines values for StudentAffiliationEnvelopeSuccess.
+const (
+	StudentAffiliationEnvelopeSuccessTrue StudentAffiliationEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the StudentAffiliationEnvelopeSuccess enum.
+func (e StudentAffiliationEnvelopeSuccess) Valid() bool {
+	switch e {
+	case StudentAffiliationEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UiLanguage.
 const (
 	En UiLanguage = "en"
@@ -411,6 +462,51 @@ func (e VideoCvFileType) Valid() bool {
 	case Mp4:
 		return true
 	case Webm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetCampusDashboard200JSONResponseBodySuccess.
+const (
+	GetCampusDashboard200JSONResponseBodySuccessTrue GetCampusDashboard200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the GetCampusDashboard200JSONResponseBodySuccess enum.
+func (e GetCampusDashboard200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case GetCampusDashboard200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAffiliationEvidence200JSONResponseBodySuccess.
+const (
+	GetAffiliationEvidence200JSONResponseBodySuccessTrue GetAffiliationEvidence200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the GetAffiliationEvidence200JSONResponseBodySuccess enum.
+func (e GetAffiliationEvidence200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case GetAffiliationEvidence200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListCampusStudents200JSONResponseBodySuccess.
+const (
+	ListCampusStudents200JSONResponseBodySuccessTrue ListCampusStudents200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListCampusStudents200JSONResponseBodySuccess enum.
+func (e ListCampusStudents200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListCampusStudents200JSONResponseBodySuccessTrue:
 		return true
 	default:
 		return false
@@ -552,6 +648,21 @@ func (e SearchSkills200JSONResponseBodySuccess) Valid() bool {
 	}
 }
 
+// Defines values for ListMyAffiliations200JSONResponseBodySuccess.
+const (
+	ListMyAffiliations200JSONResponseBodySuccessTrue ListMyAffiliations200JSONResponseBodySuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ListMyAffiliations200JSONResponseBodySuccess enum.
+func (e ListMyAffiliations200JSONResponseBodySuccess) Valid() bool {
+	switch e {
+	case ListMyAffiliations200JSONResponseBodySuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetSeekerProfile200JSONResponseBodySuccess.
 const (
 	GetSeekerProfile200JSONResponseBodySuccessTrue GetSeekerProfile200JSONResponseBodySuccess = true
@@ -567,8 +678,73 @@ func (e GetSeekerProfile200JSONResponseBodySuccess) Valid() bool {
 	}
 }
 
+// AffiliationCreate defines model for AffiliationCreate.
+type AffiliationCreate struct {
+	AcademicEmail        nullable.Nullable[openapi_types.Email] `json:"academic_email,omitempty"`
+	CampusOrganizationId openapi_types.UUID                     `json:"campus_organization_id"`
+
+	// EvidenceObjectKey The `object_key` of an upload ticket issued to the caller in the last 10 minutes.
+	EvidenceObjectKey ObjectKey `json:"evidence_object_key"`
+
+	// StudentNumber Student ID number (NIM), trimmed; letters, digits, `.`, `-` and `/`.
+	StudentNumber string `json:"student_number"`
+}
+
+// AffiliationReject defines model for AffiliationReject.
+type AffiliationReject struct {
+	// Reason Shown to the student; 5–500 characters after trimming.
+	Reason string `json:"reason"`
+}
+
+// AffiliationStatus defines model for AffiliationStatus.
+type AffiliationStatus string
+
+// CampusDashboard defines model for CampusDashboard.
+type CampusDashboard struct {
+	Affiliations struct {
+		Pending  int64 `json:"pending"`
+		Rejected int64 `json:"rejected"`
+		Verified int64 `json:"verified"`
+	} `json:"affiliations"`
+	CampusName           string             `json:"campus_name"`
+	CampusOrganizationId openapi_types.UUID `json:"campus_organization_id"`
+}
+
+// CampusStudent An affiliation as campus staff see it.
+type CampusStudent struct {
+	AcademicEmail nullable.Nullable[string] `json:"academic_email"`
+	AvatarUrl     nullable.Nullable[string] `json:"avatar_url"`
+	CreatedAt     time.Time                 `json:"created_at"`
+	FullName      string                    `json:"full_name"`
+	HasEvidence   bool                      `json:"has_evidence"`
+
+	// Id Affiliation ID.
+	Id              openapi_types.UUID           `json:"id"`
+	RejectionReason nullable.Nullable[string]    `json:"rejection_reason"`
+	Status          AffiliationStatus            `json:"status"`
+	StudentNumber   string                       `json:"student_number"`
+	UserId          openapi_types.UUID           `json:"user_id"`
+	VerifiedAt      nullable.Nullable[time.Time] `json:"verified_at"`
+}
+
+// CampusStudentEnvelope defines model for CampusStudentEnvelope.
+type CampusStudentEnvelope struct {
+	// Data An affiliation as campus staff see it.
+	Data    CampusStudent                `json:"data"`
+	Success CampusStudentEnvelopeSuccess `json:"success"`
+}
+
+// CampusStudentEnvelopeSuccess defines model for CampusStudentEnvelope.Success.
+type CampusStudentEnvelopeSuccess bool
+
 // Degree defines model for Degree.
 type Degree string
+
+// Download defines model for Download.
+type Download struct {
+	ExpiresAt time.Time `json:"expires_at"`
+	Url       string    `json:"url"`
+}
 
 // Education defines model for Education.
 type Education struct {
@@ -777,6 +953,9 @@ type Profile struct {
 	SocialLinks SocialLinks        `json:"social_links"`
 	UpdatedAt   time.Time          `json:"updated_at"`
 	UserId      openapi_types.UUID `json:"user_id"`
+
+	// VerifiedCampuses Campuses that verified the seeker's student affiliation (FR-804, "Verified Student" badge); empty for other roles.
+	VerifiedCampuses []VerifiedCampus `json:"verified_campuses"`
 }
 
 // ProfileEnvelope defines model for ProfileEnvelope.
@@ -828,6 +1007,9 @@ type PublicProfile struct {
 		Verified bool       `json:"verified"`
 	} `json:"skills"`
 	UserId openapi_types.UUID `json:"user_id"`
+
+	// VerifiedCampuses Campuses that verified the seeker's student affiliation (FR-804, "Verified Student" badge); empty for other roles.
+	VerifiedCampuses []VerifiedCampus `json:"verified_campuses"`
 }
 
 // Resume defines model for Resume.
@@ -883,6 +1065,35 @@ type SocialLinks struct {
 	Twitter  nullable.Nullable[string] `json:"twitter,omitempty"`
 	Website  nullable.Nullable[string] `json:"website,omitempty"`
 }
+
+// StudentAffiliation An affiliation as its student sees it.
+type StudentAffiliation struct {
+	AcademicEmail nullable.Nullable[string] `json:"academic_email"`
+
+	// CampusName Null when the campus was deleted or Job could not be reached.
+	CampusName           nullable.Nullable[string] `json:"campus_name"`
+	CampusOrganizationId openapi_types.UUID        `json:"campus_organization_id"`
+	CreatedAt            time.Time                 `json:"created_at"`
+	HasEvidence          bool                      `json:"has_evidence"`
+	Id                   openapi_types.UUID        `json:"id"`
+	RejectionReason      nullable.Nullable[string] `json:"rejection_reason"`
+	Status               AffiliationStatus         `json:"status"`
+	StudentNumber        string                    `json:"student_number"`
+	UpdatedAt            time.Time                 `json:"updated_at"`
+
+	// VerifiedAt Time of the decision (verified or rejected).
+	VerifiedAt nullable.Nullable[time.Time] `json:"verified_at"`
+}
+
+// StudentAffiliationEnvelope defines model for StudentAffiliationEnvelope.
+type StudentAffiliationEnvelope struct {
+	// Data An affiliation as its student sees it.
+	Data    StudentAffiliation                `json:"data"`
+	Success StudentAffiliationEnvelopeSuccess `json:"success"`
+}
+
+// StudentAffiliationEnvelopeSuccess defines model for StudentAffiliationEnvelope.Success.
+type StudentAffiliationEnvelopeSuccess bool
 
 // UiLanguage UI language preference (FR-1202).
 type UiLanguage string
@@ -953,6 +1164,17 @@ type ValidationError struct {
 	Message string `json:"message"`
 }
 
+// VerifiedCampus FR-804. A campus that verified the student ("Verified Student" badge).
+type VerifiedCampus struct {
+	// CampusVerified Whether an admin verified the campus organization itself (FR-228). A badge from an unverified campus is shown as such (ADR-0022).
+	CampusVerified bool `json:"campus_verified"`
+
+	// Name Null when Job could not be reached.
+	Name           nullable.Nullable[string] `json:"name"`
+	OrganizationId openapi_types.UUID        `json:"organization_id"`
+	VerifiedAt     time.Time                 `json:"verified_at"`
+}
+
 // VideoCv defines model for VideoCv.
 type VideoCv struct {
 	DurationSeconds int32                     `json:"duration_seconds"`
@@ -967,6 +1189,9 @@ type VideoCv struct {
 
 // VideoCvFileType defines model for VideoCv.FileType.
 type VideoCvFileType string
+
+// AffiliationId defines model for AffiliationId.
+type AffiliationId = openapi_types.UUID
 
 // Page defines model for Page.
 type Page = int32
@@ -989,6 +1214,9 @@ type Deleted = MessageEnvelope
 // Forbidden Body of every non-2xx response.
 type Forbidden = ErrorEnvelope
 
+// JobUnavailable Body of every non-2xx response.
+type JobUnavailable = ErrorEnvelope
+
 // NotFound Body of every non-2xx response.
 type NotFound = ErrorEnvelope
 
@@ -1003,6 +1231,23 @@ type Unauthorized = ErrorEnvelope
 
 // UnprocessableEntity Body of every non-2xx response.
 type UnprocessableEntity = ErrorEnvelope
+
+// GetCampusDashboard200JSONResponseBodySuccess defines parameters for GetCampusDashboard.
+type GetCampusDashboard200JSONResponseBodySuccess bool
+
+// GetAffiliationEvidence200JSONResponseBodySuccess defines parameters for GetAffiliationEvidence.
+type GetAffiliationEvidence200JSONResponseBodySuccess bool
+
+// ListCampusStudentsParams defines parameters for ListCampusStudents.
+type ListCampusStudentsParams struct {
+	Status  *AffiliationStatus `form:"status,omitempty" json:"status,omitempty"`
+	Q       *string            `form:"q,omitempty" json:"q,omitempty"`
+	Page    *Page              `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage           `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// ListCampusStudents200JSONResponseBodySuccess defines parameters for ListCampusStudents.
+type ListCampusStudents200JSONResponseBodySuccess bool
 
 // ConfirmAvatarJSONBody defines parameters for ConfirmAvatar.
 type ConfirmAvatarJSONBody struct {
@@ -1140,8 +1385,14 @@ type SearchSkillsParams struct {
 // SearchSkills200JSONResponseBodySuccess defines parameters for SearchSkills.
 type SearchSkills200JSONResponseBodySuccess bool
 
+// ListMyAffiliations200JSONResponseBodySuccess defines parameters for ListMyAffiliations.
+type ListMyAffiliations200JSONResponseBodySuccess bool
+
 // GetSeekerProfile200JSONResponseBodySuccess defines parameters for GetSeekerProfile.
 type GetSeekerProfile200JSONResponseBodySuccess bool
+
+// RejectAffiliationJSONRequestBody defines body for RejectAffiliation for application/json ContentType.
+type RejectAffiliationJSONRequestBody = AffiliationReject
 
 // UpdateMyProfileJSONRequestBody defines body for UpdateMyProfile for application/json ContentType.
 type UpdateMyProfileJSONRequestBody = ProfileUpdate
@@ -1188,8 +1439,29 @@ type ConfirmVideoCvJSONRequestBody ConfirmVideoCvJSONBody
 // CreateVideoCvUploadJSONRequestBody defines body for CreateVideoCvUpload for application/json ContentType.
 type CreateVideoCvUploadJSONRequestBody = UploadRequest
 
+// CreateAffiliationJSONRequestBody defines body for CreateAffiliation for application/json ContentType.
+type CreateAffiliationJSONRequestBody = AffiliationCreate
+
+// CreateAffiliationEvidenceUploadJSONRequestBody defines body for CreateAffiliationEvidenceUpload for application/json ContentType.
+type CreateAffiliationEvidenceUploadJSONRequestBody = UploadRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetCampusDashboard Campus dashboard
+	// (GET /campus/dashboard)
+	GetCampusDashboard(w http.ResponseWriter, r *http.Request)
+	// GetAffiliationEvidence Download an affiliation's evidence
+	// (GET /campus/student-affiliations/{affiliation_id}/evidence)
+	GetAffiliationEvidence(w http.ResponseWriter, r *http.Request, affiliationId AffiliationId)
+	// RejectAffiliation Reject a student affiliation
+	// (POST /campus/student-affiliations/{affiliation_id}/reject)
+	RejectAffiliation(w http.ResponseWriter, r *http.Request, affiliationId AffiliationId)
+	// VerifyAffiliation Verify a student affiliation
+	// (POST /campus/student-affiliations/{affiliation_id}/verify)
+	VerifyAffiliation(w http.ResponseWriter, r *http.Request, affiliationId AffiliationId)
+	// ListCampusStudents List the campus's student affiliations
+	// (GET /campus/students)
+	ListCampusStudents(w http.ResponseWriter, r *http.Request, params ListCampusStudentsParams)
 	// GetMyProfile Get my profile
 	// (GET /users/profile)
 	GetMyProfile(w http.ResponseWriter, r *http.Request)
@@ -1283,6 +1555,15 @@ type ServerInterface interface {
 	// SearchSkills Search the skills master list
 	// (GET /users/skills)
 	SearchSkills(w http.ResponseWriter, r *http.Request, params SearchSkillsParams)
+	// ListMyAffiliations List my student affiliations
+	// (GET /users/student-affiliations)
+	ListMyAffiliations(w http.ResponseWriter, r *http.Request)
+	// CreateAffiliation Request a student affiliation
+	// (POST /users/student-affiliations)
+	CreateAffiliation(w http.ResponseWriter, r *http.Request)
+	// CreateAffiliationEvidenceUpload Get a presigned evidence upload
+	// (POST /users/student-affiliations/evidence/uploads)
+	CreateAffiliationEvidenceUpload(w http.ResponseWriter, r *http.Request)
 	// GetSeekerProfile Get a seeker profile (authorized readers)
 	// (GET /users/{user_id})
 	GetSeekerProfile(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
@@ -1291,6 +1572,36 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// GetCampusDashboard Campus dashboard
+// (GET /campus/dashboard)
+func (_ Unimplemented) GetCampusDashboard(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAffiliationEvidence Download an affiliation's evidence
+// (GET /campus/student-affiliations/{affiliation_id}/evidence)
+func (_ Unimplemented) GetAffiliationEvidence(w http.ResponseWriter, r *http.Request, affiliationId AffiliationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RejectAffiliation Reject a student affiliation
+// (POST /campus/student-affiliations/{affiliation_id}/reject)
+func (_ Unimplemented) RejectAffiliation(w http.ResponseWriter, r *http.Request, affiliationId AffiliationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyAffiliation Verify a student affiliation
+// (POST /campus/student-affiliations/{affiliation_id}/verify)
+func (_ Unimplemented) VerifyAffiliation(w http.ResponseWriter, r *http.Request, affiliationId AffiliationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCampusStudents List the campus's student affiliations
+// (GET /campus/students)
+func (_ Unimplemented) ListCampusStudents(w http.ResponseWriter, r *http.Request, params ListCampusStudentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // GetMyProfile Get my profile
 // (GET /users/profile)
@@ -1478,6 +1789,24 @@ func (_ Unimplemented) SearchSkills(w http.ResponseWriter, r *http.Request, para
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMyAffiliations List my student affiliations
+// (GET /users/student-affiliations)
+func (_ Unimplemented) ListMyAffiliations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAffiliation Request a student affiliation
+// (POST /users/student-affiliations)
+func (_ Unimplemented) CreateAffiliation(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAffiliationEvidenceUpload Get a presigned evidence upload
+// (POST /users/student-affiliations/evidence/uploads)
+func (_ Unimplemented) CreateAffiliationEvidenceUpload(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetSeekerProfile Get a seeker profile (authorized readers)
 // (GET /users/{user_id})
 func (_ Unimplemented) GetSeekerProfile(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
@@ -1492,6 +1821,170 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetCampusDashboard operation middleware
+func (siw *ServerInterfaceWrapper) GetCampusDashboard(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCampusDashboard(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAffiliationEvidence operation middleware
+func (siw *ServerInterfaceWrapper) GetAffiliationEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "affiliation_id" -------------
+	var affiliationId AffiliationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "affiliation_id", chi.URLParam(r, "affiliation_id"), &affiliationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "affiliation_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAffiliationEvidence(w, r, affiliationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectAffiliation operation middleware
+func (siw *ServerInterfaceWrapper) RejectAffiliation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "affiliation_id" -------------
+	var affiliationId AffiliationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "affiliation_id", chi.URLParam(r, "affiliation_id"), &affiliationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "affiliation_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectAffiliation(w, r, affiliationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyAffiliation operation middleware
+func (siw *ServerInterfaceWrapper) VerifyAffiliation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "affiliation_id" -------------
+	var affiliationId AffiliationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "affiliation_id", chi.URLParam(r, "affiliation_id"), &affiliationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "affiliation_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyAffiliation(w, r, affiliationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCampusStudents operation middleware
+func (siw *ServerInterfaceWrapper) ListCampusStudents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCampusStudentsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCampusStudents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetMyProfile operation middleware
 func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.Request) {
@@ -2129,6 +2622,48 @@ func (siw *ServerInterfaceWrapper) SearchSkills(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyAffiliations operation middleware
+func (siw *ServerInterfaceWrapper) ListMyAffiliations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyAffiliations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAffiliation operation middleware
+func (siw *ServerInterfaceWrapper) CreateAffiliation(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAffiliation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAffiliationEvidenceUpload operation middleware
+func (siw *ServerInterfaceWrapper) CreateAffiliationEvidenceUpload(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAffiliationEvidenceUpload(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSeekerProfile operation middleware
 func (siw *ServerInterfaceWrapper) GetSeekerProfile(w http.ResponseWriter, r *http.Request) {
 
@@ -2364,6 +2899,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/users/profile/video-cvs/{id}", wrapper.DeleteVideoCv)
 	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/student-affiliations/evidence/uploads", wrapper.CreateAffiliationEvidenceUpload)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/student-affiliations", wrapper.ListMyAffiliations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/student-affiliations", wrapper.CreateAffiliation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/campus/dashboard", wrapper.GetCampusDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/campus/students", wrapper.ListCampusStudents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/campus/student-affiliations/{affiliation_id}/evidence", wrapper.GetAffiliationEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/campus/student-affiliations/{affiliation_id}/verify", wrapper.VerifyAffiliation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/campus/student-affiliations/{affiliation_id}/reject", wrapper.RejectAffiliation)
+	})
 
 	return r
 }
@@ -2375,6 +2934,8 @@ type ConflictJSONResponse ErrorEnvelope
 type DeletedJSONResponse MessageEnvelope
 
 type ForbiddenJSONResponse ErrorEnvelope
+
+type JobUnavailableJSONResponse ErrorEnvelope
 
 type NotFoundJSONResponse ErrorEnvelope
 
@@ -2392,6 +2953,554 @@ type TooManyRequestsJSONResponse struct {
 type UnauthorizedJSONResponse ErrorEnvelope
 
 type UnprocessableEntityJSONResponse ErrorEnvelope
+
+type GetCampusDashboardRequestObject struct {
+}
+
+type GetCampusDashboardResponseObject interface {
+	VisitGetCampusDashboardResponse(w http.ResponseWriter) error
+}
+
+type GetCampusDashboard200JSONResponse struct {
+	Data    CampusDashboard                              `json:"data"`
+	Success GetCampusDashboard200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response GetCampusDashboard200JSONResponse) VisitGetCampusDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCampusDashboard401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetCampusDashboard401JSONResponse) VisitGetCampusDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCampusDashboard403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetCampusDashboard403JSONResponse) VisitGetCampusDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCampusDashboard404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetCampusDashboard404JSONResponse) VisitGetCampusDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCampusDashboard503JSONResponse struct{ JobUnavailableJSONResponse }
+
+func (response GetCampusDashboard503JSONResponse) VisitGetCampusDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAffiliationEvidenceRequestObject struct {
+	AffiliationId AffiliationId `json:"affiliation_id"`
+}
+
+type GetAffiliationEvidenceResponseObject interface {
+	VisitGetAffiliationEvidenceResponse(w http.ResponseWriter) error
+}
+
+type GetAffiliationEvidence200JSONResponse struct {
+	Data    Download                                         `json:"data"`
+	Success GetAffiliationEvidence200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response GetAffiliationEvidence200JSONResponse) VisitGetAffiliationEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAffiliationEvidence400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetAffiliationEvidence400JSONResponse) VisitGetAffiliationEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAffiliationEvidence401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAffiliationEvidence401JSONResponse) VisitGetAffiliationEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAffiliationEvidence403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetAffiliationEvidence403JSONResponse) VisitGetAffiliationEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAffiliationEvidence404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetAffiliationEvidence404JSONResponse) VisitGetAffiliationEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAffiliationEvidence503JSONResponse struct{ JobUnavailableJSONResponse }
+
+func (response GetAffiliationEvidence503JSONResponse) VisitGetAffiliationEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAffiliationRequestObject struct {
+	AffiliationId AffiliationId `json:"affiliation_id"`
+	Body          *RejectAffiliationJSONRequestBody
+}
+
+type RejectAffiliationResponseObject interface {
+	VisitRejectAffiliationResponse(w http.ResponseWriter) error
+}
+
+type RejectAffiliation200JSONResponse CampusStudentEnvelope
+
+func (response RejectAffiliation200JSONResponse) VisitRejectAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAffiliation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RejectAffiliation400JSONResponse) VisitRejectAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAffiliation401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RejectAffiliation401JSONResponse) VisitRejectAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAffiliation403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RejectAffiliation403JSONResponse) VisitRejectAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAffiliation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RejectAffiliation404JSONResponse) VisitRejectAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAffiliation409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RejectAffiliation409JSONResponse) VisitRejectAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAffiliation422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response RejectAffiliation422JSONResponse) VisitRejectAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAffiliation429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response RejectAffiliation429JSONResponse) VisitRejectAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAffiliation503JSONResponse struct{ JobUnavailableJSONResponse }
+
+func (response RejectAffiliation503JSONResponse) VisitRejectAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyAffiliationRequestObject struct {
+	AffiliationId AffiliationId `json:"affiliation_id"`
+}
+
+type VerifyAffiliationResponseObject interface {
+	VisitVerifyAffiliationResponse(w http.ResponseWriter) error
+}
+
+type VerifyAffiliation200JSONResponse CampusStudentEnvelope
+
+func (response VerifyAffiliation200JSONResponse) VisitVerifyAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyAffiliation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response VerifyAffiliation400JSONResponse) VisitVerifyAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyAffiliation401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response VerifyAffiliation401JSONResponse) VisitVerifyAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyAffiliation403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response VerifyAffiliation403JSONResponse) VisitVerifyAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyAffiliation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response VerifyAffiliation404JSONResponse) VisitVerifyAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyAffiliation409JSONResponse struct{ ConflictJSONResponse }
+
+func (response VerifyAffiliation409JSONResponse) VisitVerifyAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyAffiliation429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response VerifyAffiliation429JSONResponse) VisitVerifyAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyAffiliation503JSONResponse struct{ JobUnavailableJSONResponse }
+
+func (response VerifyAffiliation503JSONResponse) VisitVerifyAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCampusStudentsRequestObject struct {
+	Params ListCampusStudentsParams
+}
+
+type ListCampusStudentsResponseObject interface {
+	VisitListCampusStudentsResponse(w http.ResponseWriter) error
+}
+
+type ListCampusStudents200JSONResponse struct {
+	Data []CampusStudent `json:"data"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta                                     `json:"meta"`
+	Success ListCampusStudents200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListCampusStudents200JSONResponse) VisitListCampusStudentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCampusStudents400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListCampusStudents400JSONResponse) VisitListCampusStudentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCampusStudents401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListCampusStudents401JSONResponse) VisitListCampusStudentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCampusStudents403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListCampusStudents403JSONResponse) VisitListCampusStudentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCampusStudents404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListCampusStudents404JSONResponse) VisitListCampusStudentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCampusStudents422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ListCampusStudents422JSONResponse) VisitListCampusStudentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCampusStudents503JSONResponse struct{ JobUnavailableJSONResponse }
+
+func (response ListCampusStudents503JSONResponse) VisitListCampusStudentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetMyProfileRequestObject struct {
 }
@@ -5046,6 +6155,318 @@ func (response SearchSkills422JSONResponse) VisitSearchSkillsResponse(w http.Res
 	return err
 }
 
+type ListMyAffiliationsRequestObject struct {
+}
+
+type ListMyAffiliationsResponseObject interface {
+	VisitListMyAffiliationsResponse(w http.ResponseWriter) error
+}
+
+type ListMyAffiliations200JSONResponse struct {
+	Data    []StudentAffiliation                         `json:"data"`
+	Success ListMyAffiliations200JSONResponseBodySuccess `json:"success"`
+}
+
+func (response ListMyAffiliations200JSONResponse) VisitListMyAffiliationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAffiliations401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListMyAffiliations401JSONResponse) VisitListMyAffiliationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAffiliations403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListMyAffiliations403JSONResponse) VisitListMyAffiliationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAffiliations404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response ListMyAffiliations404JSONResponse) VisitListMyAffiliationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliationRequestObject struct {
+	Body *CreateAffiliationJSONRequestBody
+}
+
+type CreateAffiliationResponseObject interface {
+	VisitCreateAffiliationResponse(w http.ResponseWriter) error
+}
+
+type CreateAffiliation201JSONResponse StudentAffiliationEnvelope
+
+func (response CreateAffiliation201JSONResponse) VisitCreateAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateAffiliation400JSONResponse) VisitCreateAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliation401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateAffiliation401JSONResponse) VisitCreateAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliation403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateAffiliation403JSONResponse) VisitCreateAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliation404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response CreateAffiliation404JSONResponse) VisitCreateAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliation409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateAffiliation409JSONResponse) VisitCreateAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliation422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateAffiliation422JSONResponse) VisitCreateAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliation429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateAffiliation429JSONResponse) VisitCreateAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliation503JSONResponse struct{ JobUnavailableJSONResponse }
+
+func (response CreateAffiliation503JSONResponse) VisitCreateAffiliationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliationEvidenceUploadRequestObject struct {
+	Body *CreateAffiliationEvidenceUploadJSONRequestBody
+}
+
+type CreateAffiliationEvidenceUploadResponseObject interface {
+	VisitCreateAffiliationEvidenceUploadResponse(w http.ResponseWriter) error
+}
+
+type CreateAffiliationEvidenceUpload201JSONResponse UploadTicketEnvelope
+
+func (response CreateAffiliationEvidenceUpload201JSONResponse) VisitCreateAffiliationEvidenceUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliationEvidenceUpload400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateAffiliationEvidenceUpload400JSONResponse) VisitCreateAffiliationEvidenceUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliationEvidenceUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateAffiliationEvidenceUpload401JSONResponse) VisitCreateAffiliationEvidenceUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliationEvidenceUpload403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateAffiliationEvidenceUpload403JSONResponse) VisitCreateAffiliationEvidenceUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliationEvidenceUpload404JSONResponse struct{ ProfileNotFoundJSONResponse }
+
+func (response CreateAffiliationEvidenceUpload404JSONResponse) VisitCreateAffiliationEvidenceUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliationEvidenceUpload422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateAffiliationEvidenceUpload422JSONResponse) VisitCreateAffiliationEvidenceUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAffiliationEvidenceUpload429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateAffiliationEvidenceUpload429JSONResponse) VisitCreateAffiliationEvidenceUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSeekerProfileRequestObject struct {
 	UserId openapi_types.UUID `json:"user_id"`
 }
@@ -5132,6 +6553,21 @@ func (response GetSeekerProfile422JSONResponse) VisitGetSeekerProfileResponse(w 
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetCampusDashboard Campus dashboard
+	// (GET /campus/dashboard)
+	GetCampusDashboard(ctx context.Context, request GetCampusDashboardRequestObject) (GetCampusDashboardResponseObject, error)
+	// GetAffiliationEvidence Download an affiliation's evidence
+	// (GET /campus/student-affiliations/{affiliation_id}/evidence)
+	GetAffiliationEvidence(ctx context.Context, request GetAffiliationEvidenceRequestObject) (GetAffiliationEvidenceResponseObject, error)
+	// RejectAffiliation Reject a student affiliation
+	// (POST /campus/student-affiliations/{affiliation_id}/reject)
+	RejectAffiliation(ctx context.Context, request RejectAffiliationRequestObject) (RejectAffiliationResponseObject, error)
+	// VerifyAffiliation Verify a student affiliation
+	// (POST /campus/student-affiliations/{affiliation_id}/verify)
+	VerifyAffiliation(ctx context.Context, request VerifyAffiliationRequestObject) (VerifyAffiliationResponseObject, error)
+	// ListCampusStudents List the campus's student affiliations
+	// (GET /campus/students)
+	ListCampusStudents(ctx context.Context, request ListCampusStudentsRequestObject) (ListCampusStudentsResponseObject, error)
 	// GetMyProfile Get my profile
 	// (GET /users/profile)
 	GetMyProfile(ctx context.Context, request GetMyProfileRequestObject) (GetMyProfileResponseObject, error)
@@ -5225,6 +6661,15 @@ type StrictServerInterface interface {
 	// SearchSkills Search the skills master list
 	// (GET /users/skills)
 	SearchSkills(ctx context.Context, request SearchSkillsRequestObject) (SearchSkillsResponseObject, error)
+	// ListMyAffiliations List my student affiliations
+	// (GET /users/student-affiliations)
+	ListMyAffiliations(ctx context.Context, request ListMyAffiliationsRequestObject) (ListMyAffiliationsResponseObject, error)
+	// CreateAffiliation Request a student affiliation
+	// (POST /users/student-affiliations)
+	CreateAffiliation(ctx context.Context, request CreateAffiliationRequestObject) (CreateAffiliationResponseObject, error)
+	// CreateAffiliationEvidenceUpload Get a presigned evidence upload
+	// (POST /users/student-affiliations/evidence/uploads)
+	CreateAffiliationEvidenceUpload(ctx context.Context, request CreateAffiliationEvidenceUploadRequestObject) (CreateAffiliationEvidenceUploadResponseObject, error)
 	// GetSeekerProfile Get a seeker profile (authorized readers)
 	// (GET /users/{user_id})
 	GetSeekerProfile(ctx context.Context, request GetSeekerProfileRequestObject) (GetSeekerProfileResponseObject, error)
@@ -5267,6 +6712,141 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetCampusDashboard operation middleware
+func (sh *strictHandler) GetCampusDashboard(w http.ResponseWriter, r *http.Request) {
+	var request GetCampusDashboardRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetCampusDashboard(ctx, request.(GetCampusDashboardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCampusDashboard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCampusDashboardResponseObject); ok {
+		if err := validResponse.VisitGetCampusDashboardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAffiliationEvidence operation middleware
+func (sh *strictHandler) GetAffiliationEvidence(w http.ResponseWriter, r *http.Request, affiliationId AffiliationId) {
+	var request GetAffiliationEvidenceRequestObject
+
+	request.AffiliationId = affiliationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAffiliationEvidence(ctx, request.(GetAffiliationEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAffiliationEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAffiliationEvidenceResponseObject); ok {
+		if err := validResponse.VisitGetAffiliationEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectAffiliation operation middleware
+func (sh *strictHandler) RejectAffiliation(w http.ResponseWriter, r *http.Request, affiliationId AffiliationId) {
+	var request RejectAffiliationRequestObject
+
+	request.AffiliationId = affiliationId
+
+	var body RejectAffiliationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RejectAffiliation(ctx, request.(RejectAffiliationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectAffiliation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectAffiliationResponseObject); ok {
+		if err := validResponse.VisitRejectAffiliationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyAffiliation operation middleware
+func (sh *strictHandler) VerifyAffiliation(w http.ResponseWriter, r *http.Request, affiliationId AffiliationId) {
+	var request VerifyAffiliationRequestObject
+
+	request.AffiliationId = affiliationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyAffiliation(ctx, request.(VerifyAffiliationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyAffiliation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyAffiliationResponseObject); ok {
+		if err := validResponse.VisitVerifyAffiliationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCampusStudents operation middleware
+func (sh *strictHandler) ListCampusStudents(w http.ResponseWriter, r *http.Request, params ListCampusStudentsParams) {
+	var request ListCampusStudentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListCampusStudents(ctx, request.(ListCampusStudentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCampusStudents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCampusStudentsResponseObject); ok {
+		if err := validResponse.VisitListCampusStudentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetMyProfile operation middleware
@@ -6144,6 +7724,92 @@ func (sh *strictHandler) SearchSkills(w http.ResponseWriter, r *http.Request, pa
 	}
 }
 
+// ListMyAffiliations operation middleware
+func (sh *strictHandler) ListMyAffiliations(w http.ResponseWriter, r *http.Request) {
+	var request ListMyAffiliationsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyAffiliations(ctx, request.(ListMyAffiliationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyAffiliations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyAffiliationsResponseObject); ok {
+		if err := validResponse.VisitListMyAffiliationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAffiliation operation middleware
+func (sh *strictHandler) CreateAffiliation(w http.ResponseWriter, r *http.Request) {
+	var request CreateAffiliationRequestObject
+
+	var body CreateAffiliationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAffiliation(ctx, request.(CreateAffiliationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAffiliation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAffiliationResponseObject); ok {
+		if err := validResponse.VisitCreateAffiliationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAffiliationEvidenceUpload operation middleware
+func (sh *strictHandler) CreateAffiliationEvidenceUpload(w http.ResponseWriter, r *http.Request) {
+	var request CreateAffiliationEvidenceUploadRequestObject
+
+	var body CreateAffiliationEvidenceUploadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAffiliationEvidenceUpload(ctx, request.(CreateAffiliationEvidenceUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAffiliationEvidenceUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAffiliationEvidenceUploadResponseObject); ok {
+		if err := validResponse.VisitCreateAffiliationEvidenceUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSeekerProfile operation middleware
 func (sh *strictHandler) GetSeekerProfile(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	var request GetSeekerProfileRequestObject
@@ -6175,110 +7841,140 @@ func (sh *strictHandler) GetSeekerProfile(w http.ResponseWriter, r *http.Request
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"AA==",
+	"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",
+	"bi39qlr8nnm6XTou//8A",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

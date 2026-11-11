@@ -1,7 +1,8 @@
 -- Public job search and detail (API.md §6.3, §6.4, FR-311..FR-318, slice
 -- S7, ADR-0014). A searchable job is active, public, not deleted, not
 -- rejected, of a live organization and not past its deadline (the hourly
--- expiry may lag). campus_only jobs join in S10.
+-- expiry may lag). campus_only jobs join for the campuses that verified the
+-- caller (campuses, empty for everyone else; S10, ADR-0022).
 --
 -- q is matched by full text (websearch_to_tsquery over the weighted
 -- search_vector, idx_jobs_search) or by trigram word similarity on the title
@@ -25,7 +26,7 @@ SELECT j.id, j.organization_id, j.category_id, j.title, j.slug, j.description, j
        count(*) OVER () AS total
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
+WHERE j.status = 'active' AND (j.visibility = 'public' OR (j.visibility = 'campus_only' AND j.audience_organization_id = ANY (sqlc.arg(campuses)::uuid[]))) AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
   AND (j.application_deadline IS NULL OR j.application_deadline >= sqlc.arg(today)::date)
   AND (sqlc.arg(q)::text = '' OR j.id IN (
            SELECT k.id FROM jobs k WHERE k.search_vector @@ websearch_to_tsquery('simple', sqlc.arg(q)::text)
@@ -60,7 +61,7 @@ LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 SELECT count(*)
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
-WHERE j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
+WHERE j.status = 'active' AND (j.visibility = 'public' OR (j.visibility = 'campus_only' AND j.audience_organization_id = ANY (sqlc.arg(campuses)::uuid[]))) AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
   AND (j.application_deadline IS NULL OR j.application_deadline >= sqlc.arg(today)::date)
   AND (sqlc.arg(q)::text = '' OR j.id IN (
            SELECT k.id FROM jobs k WHERE k.search_vector @@ websearch_to_tsquery('simple', sqlc.arg(q)::text)
@@ -83,15 +84,17 @@ WHERE j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL A
   AND (sqlc.narg(experience_years)::int IS NULL OR j.experience_years_min <= sqlc.narg(experience_years)::int);
 
 -- name: PublicJobBySlug :one
--- FR-315: an active, closed or expired public job of a live organization;
--- drafts, deleted and rejected jobs are not public.
+-- FR-315: an active, closed or expired job of a live organization; drafts,
+-- deleted and rejected jobs are not public. A campus_only job is returned
+-- too: the use case serves it only to a verified student of its campus
+-- (S10).
 SELECT j.id, j.organization_id, j.category_id, j.title, j.slug, j.description, j.requirements, j.employment_type, j.experience_level, j.location_city, j.location_province, j.is_remote, j.salary_min, j.salary_max, j.currency, j.duration_months, j.start_date, j.application_deadline, j.experience_years_min, j.required_skills, j.nice_to_have_skills, j.is_featured, j.is_sponsored, j.status, j.moderation_status, j.visibility, j.audience_organization_id, j.view_count, j.application_count, j.posted_at, j.closed_at, j.created_at, j.updated_at,
        o.type AS org_type, o.name AS org_name, o.slug AS org_slug, o.logo_url AS org_logo_key, o.verification_status AS org_verification_status,
        c.name AS category_name, c.slug AS category_slug
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
 LEFT JOIN job_categories c ON c.id = j.category_id
-WHERE j.slug = $1 AND j.deleted_at IS NULL AND j.visibility = 'public'
+WHERE j.slug = $1 AND j.deleted_at IS NULL
   AND j.status IN ('active', 'closed', 'expired') AND j.moderation_status <> 'rejected';
 
 -- name: SimilarPublicJobs :many
