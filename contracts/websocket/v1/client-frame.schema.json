@@ -2,13 +2,13 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "urn:findme:websocket:v1:client-frame",
 	"title": "FINDME WebSocket client-to-server frame",
-	"description": "Generic frame sent by the browser over /ws (API.md §12.2, §12.3). Per-type `data` shapes are added by slice S11.",
+	"description": "Frame sent by the browser over /ws (API.md §12.2, §12.3; ADR-0023). Every frame is authorized against the live session and, for conversation frames, the caller's participation.",
 	"type": "object",
 	"required": ["type", "data"],
 	"properties": {
 		"type": {
 			"type": "string",
-			"minLength": 1
+			"enum": ["message", "read", "typing", "ping"]
 		},
 		"request_id": {
 			"description": "Client-chosen ID echoed in replies and errors.",
@@ -20,5 +20,65 @@
 			"type": "object"
 		}
 	},
-	"additionalProperties": false
+	"additionalProperties": false,
+	"allOf": [
+		{
+			"if": { "properties": { "type": { "const": "message" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/message" } } }
+		},
+		{
+			"if": { "properties": { "type": { "const": "read" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/read" } } }
+		},
+		{
+			"if": { "properties": { "type": { "const": "typing" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/typing" } } }
+		},
+		{
+			"if": { "properties": { "type": { "const": "ping" } } },
+			"then": { "properties": { "data": { "$ref": "#/$defs/ping" } } }
+		}
+	],
+	"$defs": {
+		"message": {
+			"description": "Send a message (FR-404). `text` needs content; `file` needs attachment_key and may carry content as a caption.",
+			"type": "object",
+			"required": ["conversation_id", "type"],
+			"properties": {
+				"conversation_id": { "type": "string", "format": "uuid" },
+				"content": { "type": "string", "minLength": 1, "maxLength": 2000 },
+				"type": { "type": "string", "enum": ["text", "file"] },
+				"attachment_key": { "type": "string", "minLength": 1, "maxLength": 500 }
+			},
+			"additionalProperties": false
+		},
+		"read": {
+			"description": "Mark messages up to message_id as read (FR-407).",
+			"type": "object",
+			"required": ["conversation_id", "message_id"],
+			"properties": {
+				"conversation_id": { "type": "string", "format": "uuid" },
+				"message_id": { "type": "string", "format": "uuid" }
+			},
+			"additionalProperties": false
+		},
+		"typing": {
+			"description": "Typing indicator (FR-410); relayed, never stored.",
+			"type": "object",
+			"required": ["conversation_id", "is_typing"],
+			"properties": {
+				"conversation_id": { "type": "string", "format": "uuid" },
+				"is_typing": { "type": "boolean" }
+			},
+			"additionalProperties": false
+		},
+		"ping": {
+			"description": "Heartbeat every 15 s; refreshes the 30 s presence TTL (FR-414). status is away while the tab is hidden; online when left out.",
+			"type": "object",
+			"properties": {
+				"status": { "type": "string", "enum": ["online", "away"] }
+			},
+			"additionalProperties": false
+		}
+	}
 }

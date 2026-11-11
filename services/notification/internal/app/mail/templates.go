@@ -19,6 +19,7 @@ const (
 	TemplateSubscriptionExpired  = "subscription_expired"
 	TemplateApplicationStatus    = "application_status"
 	TemplateJobAlert             = "job_alert"
+	TemplateMessageUnread        = "message_unread"
 )
 
 // copyText is the wording of one template in one language. Lines may hold
@@ -139,6 +140,19 @@ var eventTemplates = map[string]eventTemplate{
 			Action:  "View on FINDME",
 		},
 		path: jobAlertPath,
+	},
+	TemplateMessageUnread: {
+		id: copyText{
+			Subject: "Kamu punya pesan yang belum dibaca",
+			Lines:   []string{"{sender_name} mengirim pesan yang belum kamu baca selama lebih dari satu jam.", "Ada pesan di FINDME yang belum kamu baca selama lebih dari satu jam."},
+			Action:  "Buka percakapan",
+		},
+		en: copyText{
+			Subject: "You have an unread message",
+			Lines:   []string{"{sender_name} sent you a message that has been unread for over an hour.", "A message on FINDME has been unread for over an hour."},
+			Action:  "Open the conversation",
+		},
+		path: func(data map[string]string) string { return "/messages/" + data["conversation_id"] },
 	},
 }
 

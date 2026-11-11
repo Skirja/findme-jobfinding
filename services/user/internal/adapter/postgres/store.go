@@ -387,6 +387,21 @@ func (r *txRepo) SkillsByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.Ski
 	return out, nil
 }
 
+func (r *txRepo) UserSummaries(ctx context.Context, users []uuid.UUID) ([]profile.UserSummary, error) {
+	rows, err := r.q.UserSummaries(ctx, users)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]profile.UserSummary, len(rows))
+	for i, x := range rows {
+		out[i] = profile.UserSummary{UserID: x.UserID, Role: x.Role, FullName: x.FullName}
+		if x.AvatarUrl != nil {
+			out[i].AvatarKey = *x.AvatarUrl
+		}
+	}
+	return out, nil
+}
+
 func (r *txRepo) Skill(ctx context.Context, id uuid.UUID) (domain.Skill, error) {
 	s, err := r.q.SkillByID(ctx, id)
 	return toSkill(s), notFound(err)

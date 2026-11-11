@@ -1,25 +1,20 @@
 # Current State
 
-**Diperbarui:** 2026-11-11 WIB (sesi 14)
+**Diperbarui:** 2026-11-11 WIB (sesi 15)
 
 ## Sedang dikerjakan
-- **S10** (campus integration): **completed lokal**, PR dibuka di akhir sesi.
-  - Branch `slice/S10-campus-integration` di atas `9b44803` (S9 sudah di-merge lewat PR #20; keputusan owner atas ADR-0020/0021 setelah merge belum tercatat).
-  - `/code-review xhigh` 2×: 12 temuan (10 fixed, 2 dilewati), lalu 4 temuan (2 fixed, 2 dilewati).
-  - Tes browser: demo 12/12, tes akhir 13/14 → perbaikan → retest 5/5.
+- **S11** (chat realtime): **completed lokal**, PR dibuka di akhir sesi.
+  - Branch `slice/S11-chat` di atas `f8315e9` (S10 sudah di-merge lewat PR #21).
+  - `/code-review xhigh` 2×: 15 temuan (12 fixed, 3 dilewati), lalu 8 temuan (6 fixed, 2 dilewati).
+  - Tes browser: demo 13/15 → perbaikan → retest 6/6; tes akhir 17/19 (1 dilewati, 2 catatan UI) → perbaikan → retest 3/3. E2E `TC-CHAT` 3/3.
 
 ## Terakhir selesai
-- **S10:** FR-801..805 ✅ di TRACEABILITY.
-  - User: `student_affiliations` (migrasi `20261111040025`), request + evidence (presign/confirm, `findme-resumes` `user/evidence/`), list milik seeker, dashboard kampus, daftar/queue mahasiswa, verify/reject, download bukti, sweep retensi bukti 30 hari (jam-an), badge `verified_campuses` (dengan `campus_verified`) di profil sendiri dan profil publik, RPC `CheckCampusAudienceAccess` + `ListCampusStudentIDs`, client gRPC ke Job (`adapter/job`).
-  - Job: audiens `campus_only` di search/detail/apply/save, `GET /organizations/campuses` (publik), `GET /organizations/me/campus-stats`, audiens terkunci setelah publish, User diizinkan memanggil `GetOrganizationSummaries`/`GetMemberOrganization`.
-  - Web: `/seeker/campus`, `/campus` (dashboard), `/campus/students`, `/campus/jobs(/new|/[id])`, `/campus/applicants/[id]` (halaman S6/S8 dengan prop `area`), seksi "Sasaran" di editor, badge, badge "Khusus kampus" di detail.
-  - go-kit: seed dijalankan berurutan per slice (S2 < S10).
-- **Kode tersentuh:**
-  - `services/user/internal/**/affiliation*`, `adapter/job`, `app/profile/{profile,service,ports,uploads}.go`, `transport/grpc/profile.go`, `config`, `cmd/user`, migrasi, `seeds/S10.sql`;
-  - `services/job/internal/**/campus*`, `app/campus`, `queries/{search,applications,saved}.sql`, `app/{jobs,applications,saved}`, `transport/http/{search_handlers,server}.go`, `transport/grpc/organization.go`, `cmd/job`, `seeds/S10.sql`;
-  - `contracts/openapi/{user/affiliations,job/campus}.yaml`, `user/profile-schemas.yaml`, proto user/job;
-  - `apps/web/src/lib/features/campus/**`, `jobs-manage/**`, `applications/ApplicantsPage.svelte`, `profile/{PublicProfileView,preview}`, `AccountMenu`, `OrganizationPrompt`, `JobDetailView`, routes campus/seeker, messages;
-  - `packages/go-kit/service`, `compose.yaml`, `.env.example`, `tests/e2e/stack/campus-journey.e2e.ts`, `ai_docs/*`, `adr/0022`.
+- **S11:** FR-401..415 ✅ di TRACEABILITY.
+  - Chat: REST `/chat/*` (ws-ticket, conversations list/get/create, messages cursor, kirim REST, attachments, read, archive, block, presence), gateway `/ws` (coder/websocket), sweep email unread tiap menit, consumer `chat-session-revoked` dan `chat-user-deleted`.
+  - User `GetUserSummaries` (caller chat); Job `GetJobSummaries` (caller chat); Chat boleh `GetMemberOrganization`.
+  - Notification: durable `notification-messages` (FINDME_CHAT), template `message_unread`, `data.kind` `message_unread` → `/messages/<id>`.
+  - Web: `/messages`, `/messages/[id]` (grup `(auth)`, seeker+employer), `#lib/features/chat/**`, link header "Pesan", tombol "Kirim pesan" di `ApplicantsPage` (area employer).
+- **Kode tersentuh:** `services/chat/**`, `services/user/internal/{adapter/postgres,app/profile/skills.go,transport/grpc/profile.go}`, `services/job/internal/{adapter/postgres,app/jobs/publish.go,transport/grpc}`, `services/notification/{cmd,internal/app/mail/templates.go,internal/transport/events/message_unread.go}`, `apps/web/src/lib/features/{chat,notifications/text.ts,applications/ApplicantsPage.svelte}`, `SiteHeader.svelte`, routes `(auth)/messages`, kontrak chat/websocket/event/proto, `infra/garage/init.sh`, `compose.yaml`, `.env.example`, `ai_docs/*`, `adr/0023`.
 
 ## Keputusan yang dikunci
 
@@ -458,6 +453,21 @@
 - Badge membawa `campus_verified`; kampus yang belum diverifikasi admin → badge muted "Mahasiswa · X (kampus belum terverifikasi)". Nama kampus di-cache 10 menit di User.
 - Seed dijalankan berurutan per nomor slice (`compareSeedNames` di go-kit).
 
+### Chat (S11) — agent decided 2026-11-11 (ADR-0023, Proposed)
+- Percakapan selalu seeker ↔ employer; employer wajib anggota company (`404 ORGANIZATION_NOT_FOUND` / `422 invalid_recipient`); `organization_id` disimpan saat dibuat; `job_id` harus milik company itu (`422 job_id not_found`). Pasangan + job yang sama → `200` (ada) / `201` (baru).
+- Peserta lain → `404` di semua endpoint; presence hanya diri sendiri/partner.
+- List cursor (`limit` 20, maks 100) + `status` (default `active`); riwayat pesan cursor (50), terbaru dulu; cursor = base64url `{t,i}`.
+- Status bersama: arsip dibuka lagi oleh pesan baru; blokir final (`409 INVALID_STATE`, frame `error`).
+- Konten 1–2000 karakter setelah trim, tanpa kontrol selain LF/CR/tab. Lampiran `findme-chat` `chat/upload/<user>/<id>` → `chat/attachments/<conv>/<id>`, tiket `chat:upload:`, JPG/PNG/WebP/PDF/DOCX ≤5 MB, content type hasil sniff.
+- Tiket WS `chat:ws_ticket:<sha256>` SET NX EX 30 → GETDEL; origin allowlist `FINDME_WEB_ORIGIN` + `FINDME_CHAT_ALLOWED_ORIGINS` (dev: `http://localhost:5173`). Handshake: tiket salah/dipakai/kedaluwarsa/sesi dicabut → 401, origin → 403.
+- Socket: maks 15 menit lalu close 4001; revoke → `chat:control` → 4001; diam 3 menit → putus; tiap frame cek `auth:revoked_sid`. Fan-out `chat:user:<id>`. Gateway mengagregasi presence per user (online kalau ada tab terlihat).
+- Presence Valkey `chat:presence:<id>` TTL 30 s; ping klien 15 s dengan `status`; tabel `chat.presence` ditulis saat disconnect dan tiap menit.
+- Email unread: sweep tiap menit, pesan unread ≥1 jam dan <24 jam, satu event per percakapan+penerima per burst sampai dibaca (`messages.unread_notified_at`, NOT EXISTS sibling notified). Event membawa `sender_name` (nullable) dan `sent_at`.
+- Rate limit per user: ticket 30, create 20, kirim 60 (frame WS berbagi bucket `chat:sendMessage:u:<id>`), attachments 20 per menit.
+- Display data User/Org/Job di-cache Valkey 10 menit (`chat:cache:*`); create butuh User/Job (`503` kalau down), read menampilkan nama `null`.
+- gRPC Chat dibuka eager (`Connect()`) saat start agar RPC pertama tidak habis waktu di dial.
+- Web: satu route bersama `/messages`; `ChatProvider` di layout membuat `ChatLive` (socket + penerapan frame ke cache TanStack); fallback REST + polling 5 s saat socket tidak `open`; tiket 401/403 → socket berhenti.
+
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -500,6 +510,8 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
+- **S11:** ADR-0023 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 dan perbaikan tes akhir (tinggi kotak percakapan/komposer mobile, teks blokir kosong, e2e fallback) belum direview ulang. Temuan dilewati: invalidasi list per pesan (unread count tetap dari server), Unsubscribe di bawah mutex gateway (mencegah race), tes web tidak red-first, duplikat saat retry setelah socket putus (butuh kunci idempotensi di kontrak), cache job 10 menit untuk validasi create.
+- **Tindak lanjut S11 (belum dikerjakan):** unblock dan arsip per peserta; push perubahan status (blokir) ke pihak lain; cara seeker memulai percakapan tanpa user id employer (mis. lewat lowongan/S16); permintaan hapus pesan (retensi SRS).
 - **S9:** ADR-0021 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S9 (`a322c97`) dan tindak lanjut sesudah PR (subjek email, target sentuh) belum direview ulang. Temuan dilewati: duplikasi predikat matcher, re-query pencarian tanpa match tiap tick, `signedLogo` duplikat, transaksi per lookup `is_saved`.
 - **S10:** ADR-0022 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S10 (`cd41f7b`), perbaikan dari tes akhir (reset form, target sentuh, teks dialog) dan teks intro afiliasi (setelah retest) belum direview ulang. Temuan dilewati: presign avatar per baris yang tidak dipakai UI, query member org duplikat di `campus.sql`, satu gRPC User per search seeker, kartu search tanpa penanda khusus kampus.
 - **Tindak lanjut S10 (belum dikerjakan):** alert untuk lowongan `campus_only` bagi mahasiswa terverifikasi (matcher masih `public`); revoke verifikasi; notifikasi keputusan afiliasi ke mahasiswa (tidak ada event di katalog); pelacakan magang selesai/berhenti (FR-805).
@@ -507,7 +519,7 @@
 - **Notifikasi:** link notifikasi `application_received` untuk role campus masih null (halaman `/campus/applicants/[id]` sudah ada sejak S10).
 - **Review:** fix putaran 2 S5 hanya diperiksa inline, tanpa `/code-review` ketiga (owner: cukup 2×). Temuan S5 yang di-skip: (a) activation "last capture wins": checkout lama yang dibayar belakangan menggantikan plan yang lebih baru; (b) membership gRPC tiap request billing tanpa cache; (c) refactor loop scheduler. Fix review putaran 2 S4 (`2e42088`) belum direview ulang. Kode final S3 (setelah 15 perbaikan) juga belum direview ulang, begitu pula kode final S1 dan S2 (setelah perbaikan), F2, dan F3.
 - **Dependensi baru S2:** `ledongthuc/pdf` dan `oapi-codegen/nullable` butuh paragraf justifikasi di PR (S3 juga memakai `nullable` di job).
-- **Pagination:** search S7 memakai page (API §6.4.1). Konflik cursor (TDD §4.5) vs page (API §1.6) untuk list lain masih diputuskan saat S11.
+- **Pagination:** search S7 memakai page (API §6.4.1); list chat S11 memakai cursor (ADR-0023 §6). Konflik cursor (TDD §4.5) vs page (API §1.6) untuk list lain tetap diputuskan per slice.
 - **Nama token:** owner perlu mengonfirmasi `FINDME_<SVC>_SERVICE_TOKEN`.
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
 - **Draf hukum:** teks terms dan privacy masih draf; `FINDME_AUTH_TERMS_VERSION` default `2026-11-07`.
@@ -525,6 +537,13 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Chat (S11):**
+  - presence multi-instance eventually consistent; tab tersembunyi yang di-throttle browser bisa tampil offline di antara ping;
+  - blokir tidak dipush live (pihak lain melihatnya saat refetch atau saat kirim → 409);
+  - data dev: percakapan demo `…1101` berisi pesan QA; percakapan Sari Kedua `01a1cb1a-…` terblokir. Reset dengan `DELETE FROM chat.conversations` lalu `docker compose --profile all run --rm --no-deps chat seed`;
+  - QA dua akun memakai origin `http://127.0.0.1:8080` (jar cookie terpisah): container chat dijalankan dengan `FINDME_CHAT_ALLOWED_ORIGINS="http://localhost:5173,http://127.0.0.1:8080"` dan garage-init dengan `FINDME_S3_CORS_ORIGINS` yang memuat origin itu;
+  - Playwright `webServer` (build web) bisa melewati 60 s: build dulu dan jalankan `pnpm --filter @findme/web preview` sebelum `playwright test --project stack`;
+  - testcontainers kadang gagal "rootless Docker is not supported on Windows" saat paket integrasi jalan paralel; jalankan dengan `-p 1`.
 - **Campus (S10):**
   - kampus demo "Universitas Demo FINDME" belum diverifikasi admin, jadi badge-nya selalu versi muted;
   - campus stats membaca semua id mahasiswa terverifikasi per request (wajar untuk skala kampus);
@@ -571,7 +590,7 @@
 - **Rate limit di e2e:** suite stack tidak bisa diulang dalam satu menit karena 429 (10/menit per IP).
 - **Kunci dev:** `secrets/jwt-private.pem` bermode 0644 (dev-only, gitignored).
 - **Consumer start order:** consumer gagal kalau stream producer belum ada.
-- **Path absolut:** `/ws` dan `/webhooks/xendit` sudah di-route, tapi belum ada handler-nya.
+- **Path absolut:** `/ws` dilayani Chat sejak S11; `/webhooks/xendit` sudah di-route.
 - **Atribut `lang`:** HTML prerender `/en` masih `lang="id"` sampai app jalan. CSP belum ada.
 - **Watcher Traefik di Windows:** perubahan `routes.yml` butuh restart Traefik.
 - **Belum diuji:**
@@ -589,7 +608,7 @@
 
 
 ## Next action
-- Owner review dan merge PR S10 (termasuk keputusan ADR-0022; catat juga keputusan ADR-0020/0021). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR S11 (termasuk keputusan ADR-0023; ADR-0020/0021/0022 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/14-s10-campus-integration.md
+- ai_docs/steps_done/15-s11-chat-realtime.md

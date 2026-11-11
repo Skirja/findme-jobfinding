@@ -394,6 +394,46 @@ func (q *Queries) JobSlugsWithPrefix(ctx context.Context, base string) ([]string
 	return items, nil
 }
 
+const jobSummaries = `-- name: JobSummaries :many
+SELECT id, organization_id, title, slug, status FROM jobs
+WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
+`
+
+type JobSummariesRow struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	Title          string
+	Slug           string
+	Status         string
+}
+
+// Display data of live jobs for Chat (GetJobSummaries, S11, ADR-0023).
+func (q *Queries) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]JobSummariesRow, error) {
+	rows, err := q.db.Query(ctx, jobSummaries, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobSummariesRow
+	for rows.Next() {
+		var i JobSummariesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.Title,
+			&i.Slug,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveJobs = `-- name: ListActiveJobs :many
 SELECT id, organization_id, category_id, title, slug, description, requirements, employment_type, experience_level, location_city, location_province, is_remote, salary_min, salary_max, currency, duration_months, start_date, application_deadline, experience_years_min, required_skills, nice_to_have_skills, is_featured, is_sponsored, status, moderation_status, visibility, audience_organization_id, view_count, application_count, posted_at, closed_at, created_at, updated_at
 FROM jobs j

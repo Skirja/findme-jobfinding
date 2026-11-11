@@ -3145,6 +3145,304 @@ func (b0 GetSkillsResponse_builder) Build() *GetSkillsResponse {
 	return m0
 }
 
+// UserSummary is the display data of one user.
+type UserSummary struct {
+	state                      protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_UserId          *string                `protobuf:"bytes,1,opt,name=user_id,json=userId"`
+	xxx_hidden_FullName        *string                `protobuf:"bytes,2,opt,name=full_name,json=fullName"`
+	xxx_hidden_AvatarObjectKey *string                `protobuf:"bytes,3,opt,name=avatar_object_key,json=avatarObjectKey"`
+	xxx_hidden_Role            *string                `protobuf:"bytes,4,opt,name=role"`
+	XXX_raceDetectHookData     protoimpl.RaceDetectHookData
+	XXX_presence               [1]uint32
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
+}
+
+func (x *UserSummary) Reset() {
+	*x = UserSummary{}
+	mi := &file_findme_user_v1_profile_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserSummary) ProtoMessage() {}
+
+func (x *UserSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_findme_user_v1_profile_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *UserSummary) GetUserId() string {
+	if x != nil {
+		if x.xxx_hidden_UserId != nil {
+			return *x.xxx_hidden_UserId
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *UserSummary) GetFullName() string {
+	if x != nil {
+		if x.xxx_hidden_FullName != nil {
+			return *x.xxx_hidden_FullName
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *UserSummary) GetAvatarObjectKey() string {
+	if x != nil {
+		if x.xxx_hidden_AvatarObjectKey != nil {
+			return *x.xxx_hidden_AvatarObjectKey
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *UserSummary) GetRole() string {
+	if x != nil {
+		if x.xxx_hidden_Role != nil {
+			return *x.xxx_hidden_Role
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *UserSummary) SetUserId(v string) {
+	x.xxx_hidden_UserId = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+}
+
+func (x *UserSummary) SetFullName(v string) {
+	x.xxx_hidden_FullName = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+}
+
+func (x *UserSummary) SetAvatarObjectKey(v string) {
+	x.xxx_hidden_AvatarObjectKey = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *UserSummary) SetRole(v string) {
+	x.xxx_hidden_Role = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+}
+
+func (x *UserSummary) HasUserId() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *UserSummary) HasFullName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *UserSummary) HasAvatarObjectKey() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *UserSummary) HasRole() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *UserSummary) ClearUserId() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_UserId = nil
+}
+
+func (x *UserSummary) ClearFullName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_FullName = nil
+}
+
+func (x *UserSummary) ClearAvatarObjectKey() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_AvatarObjectKey = nil
+}
+
+func (x *UserSummary) ClearRole() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Role = nil
+}
+
+type UserSummary_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	UserId *string
+	// Empty when the profile has no name yet.
+	FullName *string
+	// Object key of the avatar in findme-media; empty when there is none.
+	AvatarObjectKey *string
+	// seeker, employer or campus.
+	Role *string
+}
+
+func (b0 UserSummary_builder) Build() *UserSummary {
+	m0 := &UserSummary{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.UserId != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		x.xxx_hidden_UserId = b.UserId
+	}
+	if b.FullName != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		x.xxx_hidden_FullName = b.FullName
+	}
+	if b.AvatarObjectKey != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		x.xxx_hidden_AvatarObjectKey = b.AvatarObjectKey
+	}
+	if b.Role != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Role = b.Role
+	}
+	return m0
+}
+
+type GetUserSummariesRequest struct {
+	state              protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_UserIds []string               `protobuf:"bytes,1,rep,name=user_ids,json=userIds"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GetUserSummariesRequest) Reset() {
+	*x = GetUserSummariesRequest{}
+	mi := &file_findme_user_v1_profile_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUserSummariesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUserSummariesRequest) ProtoMessage() {}
+
+func (x *GetUserSummariesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_findme_user_v1_profile_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *GetUserSummariesRequest) GetUserIds() []string {
+	if x != nil {
+		return x.xxx_hidden_UserIds
+	}
+	return nil
+}
+
+func (x *GetUserSummariesRequest) SetUserIds(v []string) {
+	x.xxx_hidden_UserIds = v
+}
+
+type GetUserSummariesRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// At most 100 ids.
+	UserIds []string
+}
+
+func (b0 GetUserSummariesRequest_builder) Build() *GetUserSummariesRequest {
+	m0 := &GetUserSummariesRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_UserIds = b.UserIds
+	return m0
+}
+
+type GetUserSummariesResponse struct {
+	state            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Users *[]*UserSummary        `protobuf:"bytes,1,rep,name=users"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetUserSummariesResponse) Reset() {
+	*x = GetUserSummariesResponse{}
+	mi := &file_findme_user_v1_profile_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUserSummariesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUserSummariesResponse) ProtoMessage() {}
+
+func (x *GetUserSummariesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_findme_user_v1_profile_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *GetUserSummariesResponse) GetUsers() []*UserSummary {
+	if x != nil {
+		if x.xxx_hidden_Users != nil {
+			return *x.xxx_hidden_Users
+		}
+	}
+	return nil
+}
+
+func (x *GetUserSummariesResponse) SetUsers(v []*UserSummary) {
+	x.xxx_hidden_Users = &v
+}
+
+type GetUserSummariesResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Users []*UserSummary
+}
+
+func (b0 GetUserSummariesResponse_builder) Build() *GetUserSummariesResponse {
+	m0 := &GetUserSummariesResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Users = &b.Users
+	return m0
+}
+
 var File_findme_user_v1_profile_proto protoreflect.FileDescriptor
 
 const file_findme_user_v1_profile_proto_rawDesc = "" +
@@ -3260,7 +3558,16 @@ const file_findme_user_v1_profile_proto_rawDesc = "" +
 	"\x10GetSkillsRequest\x12\x1b\n" +
 	"\tskill_ids\x18\x01 \x03(\tR\bskillIds\"B\n" +
 	"\x11GetSkillsResponse\x12-\n" +
-	"\x06skills\x18\x01 \x03(\v2\x15.findme.user.v1.SkillR\x06skills2\x95\x06\n" +
+	"\x06skills\x18\x01 \x03(\v2\x15.findme.user.v1.SkillR\x06skills\"\x83\x01\n" +
+	"\vUserSummary\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
+	"\tfull_name\x18\x02 \x01(\tR\bfullName\x12*\n" +
+	"\x11avatar_object_key\x18\x03 \x01(\tR\x0favatarObjectKey\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\"4\n" +
+	"\x17GetUserSummariesRequest\x12\x19\n" +
+	"\buser_ids\x18\x01 \x03(\tR\auserIds\"M\n" +
+	"\x18GetUserSummariesResponse\x121\n" +
+	"\x05users\x18\x01 \x03(\v2\x1b.findme.user.v1.UserSummaryR\x05users2\xfc\x06\n" +
 	"\x0eProfileService\x12_\n" +
 	"\x0eGetUserProfile\x12%.findme.user.v1.GetUserProfileRequest\x1a&.findme.user.v1.GetUserProfileResponse\x12q\n" +
 	"\x14GetApplicationResume\x12+.findme.user.v1.GetApplicationResumeRequest\x1a,.findme.user.v1.GetApplicationResumeResponse\x12q\n" +
@@ -3268,10 +3575,11 @@ const file_findme_user_v1_profile_proto_rawDesc = "" +
 	"\x15MarkUserSkillVerified\x12,.findme.user.v1.MarkUserSkillVerifiedRequest\x1a-.findme.user.v1.MarkUserSkillVerifiedResponse\x12\x80\x01\n" +
 	"\x19CheckCampusAudienceAccess\x120.findme.user.v1.CheckCampusAudienceAccessRequest\x1a1.findme.user.v1.CheckCampusAudienceAccessResponse\x12q\n" +
 	"\x14ListCampusStudentIDs\x12+.findme.user.v1.ListCampusStudentIDsRequest\x1a,.findme.user.v1.ListCampusStudentIDsResponse\x12P\n" +
-	"\tGetSkills\x12 .findme.user.v1.GetSkillsRequest\x1a!.findme.user.v1.GetSkillsResponseB\xcb\x01\n" +
+	"\tGetSkills\x12 .findme.user.v1.GetSkillsRequest\x1a!.findme.user.v1.GetSkillsResponse\x12e\n" +
+	"\x10GetUserSummaries\x12'.findme.user.v1.GetUserSummariesRequest\x1a(.findme.user.v1.GetUserSummariesResponseB\xcb\x01\n" +
 	"\x12com.findme.user.v1B\fProfileProtoZOgithub.com/Skirja/findme-jobfinding/packages/contracts-go/findme/user/v1;userv1\xa2\x02\x03FUX\xaa\x02\x0eFindme.User.V1\xca\x02\x0eFindme\\User\\V1\xe2\x02\x1aFindme\\User\\V1\\GPBMetadata\xea\x02\x10Findme::User::V1b\beditionsp\xe9\a"
 
-var file_findme_user_v1_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_findme_user_v1_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_findme_user_v1_profile_proto_goTypes = []any{
 	(*UserSkill)(nil),                         // 0: findme.user.v1.UserSkill
 	(*Education)(nil),                         // 1: findme.user.v1.Education
@@ -3293,41 +3601,47 @@ var file_findme_user_v1_profile_proto_goTypes = []any{
 	(*Skill)(nil),                             // 17: findme.user.v1.Skill
 	(*GetSkillsRequest)(nil),                  // 18: findme.user.v1.GetSkillsRequest
 	(*GetSkillsResponse)(nil),                 // 19: findme.user.v1.GetSkillsResponse
-	(*timestamppb.Timestamp)(nil),             // 20: google.protobuf.Timestamp
-	(*v1.PageRequest)(nil),                    // 21: findme.common.v1.PageRequest
-	(*v1.PageResponse)(nil),                   // 22: findme.common.v1.PageResponse
+	(*UserSummary)(nil),                       // 20: findme.user.v1.UserSummary
+	(*GetUserSummariesRequest)(nil),           // 21: findme.user.v1.GetUserSummariesRequest
+	(*GetUserSummariesResponse)(nil),          // 22: findme.user.v1.GetUserSummariesResponse
+	(*timestamppb.Timestamp)(nil),             // 23: google.protobuf.Timestamp
+	(*v1.PageRequest)(nil),                    // 24: findme.common.v1.PageRequest
+	(*v1.PageResponse)(nil),                   // 25: findme.common.v1.PageResponse
 }
 var file_findme_user_v1_profile_proto_depIdxs = []int32{
 	0,  // 0: findme.user.v1.GetUserProfileResponse.skills:type_name -> findme.user.v1.UserSkill
 	1,  // 1: findme.user.v1.GetUserProfileResponse.educations:type_name -> findme.user.v1.Education
 	2,  // 2: findme.user.v1.GetUserProfileResponse.experiences:type_name -> findme.user.v1.Experience
 	3,  // 3: findme.user.v1.GetUserProfileResponse.preferences:type_name -> findme.user.v1.Preferences
-	20, // 4: findme.user.v1.ResumeFile.download_url_expires_at:type_name -> google.protobuf.Timestamp
+	23, // 4: findme.user.v1.ResumeFile.download_url_expires_at:type_name -> google.protobuf.Timestamp
 	6,  // 5: findme.user.v1.GetApplicationResumeResponse.resume:type_name -> findme.user.v1.ResumeFile
 	6,  // 6: findme.user.v1.GetResumeForAnalysisResponse.resume:type_name -> findme.user.v1.ResumeFile
-	20, // 7: findme.user.v1.MarkUserSkillVerifiedResponse.verified_at:type_name -> google.protobuf.Timestamp
-	21, // 8: findme.user.v1.ListCampusStudentIDsRequest.page:type_name -> findme.common.v1.PageRequest
-	22, // 9: findme.user.v1.ListCampusStudentIDsResponse.page:type_name -> findme.common.v1.PageResponse
+	23, // 7: findme.user.v1.MarkUserSkillVerifiedResponse.verified_at:type_name -> google.protobuf.Timestamp
+	24, // 8: findme.user.v1.ListCampusStudentIDsRequest.page:type_name -> findme.common.v1.PageRequest
+	25, // 9: findme.user.v1.ListCampusStudentIDsResponse.page:type_name -> findme.common.v1.PageResponse
 	17, // 10: findme.user.v1.GetSkillsResponse.skills:type_name -> findme.user.v1.Skill
-	4,  // 11: findme.user.v1.ProfileService.GetUserProfile:input_type -> findme.user.v1.GetUserProfileRequest
-	7,  // 12: findme.user.v1.ProfileService.GetApplicationResume:input_type -> findme.user.v1.GetApplicationResumeRequest
-	9,  // 13: findme.user.v1.ProfileService.GetResumeForAnalysis:input_type -> findme.user.v1.GetResumeForAnalysisRequest
-	11, // 14: findme.user.v1.ProfileService.MarkUserSkillVerified:input_type -> findme.user.v1.MarkUserSkillVerifiedRequest
-	13, // 15: findme.user.v1.ProfileService.CheckCampusAudienceAccess:input_type -> findme.user.v1.CheckCampusAudienceAccessRequest
-	15, // 16: findme.user.v1.ProfileService.ListCampusStudentIDs:input_type -> findme.user.v1.ListCampusStudentIDsRequest
-	18, // 17: findme.user.v1.ProfileService.GetSkills:input_type -> findme.user.v1.GetSkillsRequest
-	5,  // 18: findme.user.v1.ProfileService.GetUserProfile:output_type -> findme.user.v1.GetUserProfileResponse
-	8,  // 19: findme.user.v1.ProfileService.GetApplicationResume:output_type -> findme.user.v1.GetApplicationResumeResponse
-	10, // 20: findme.user.v1.ProfileService.GetResumeForAnalysis:output_type -> findme.user.v1.GetResumeForAnalysisResponse
-	12, // 21: findme.user.v1.ProfileService.MarkUserSkillVerified:output_type -> findme.user.v1.MarkUserSkillVerifiedResponse
-	14, // 22: findme.user.v1.ProfileService.CheckCampusAudienceAccess:output_type -> findme.user.v1.CheckCampusAudienceAccessResponse
-	16, // 23: findme.user.v1.ProfileService.ListCampusStudentIDs:output_type -> findme.user.v1.ListCampusStudentIDsResponse
-	19, // 24: findme.user.v1.ProfileService.GetSkills:output_type -> findme.user.v1.GetSkillsResponse
-	18, // [18:25] is the sub-list for method output_type
-	11, // [11:18] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	20, // 11: findme.user.v1.GetUserSummariesResponse.users:type_name -> findme.user.v1.UserSummary
+	4,  // 12: findme.user.v1.ProfileService.GetUserProfile:input_type -> findme.user.v1.GetUserProfileRequest
+	7,  // 13: findme.user.v1.ProfileService.GetApplicationResume:input_type -> findme.user.v1.GetApplicationResumeRequest
+	9,  // 14: findme.user.v1.ProfileService.GetResumeForAnalysis:input_type -> findme.user.v1.GetResumeForAnalysisRequest
+	11, // 15: findme.user.v1.ProfileService.MarkUserSkillVerified:input_type -> findme.user.v1.MarkUserSkillVerifiedRequest
+	13, // 16: findme.user.v1.ProfileService.CheckCampusAudienceAccess:input_type -> findme.user.v1.CheckCampusAudienceAccessRequest
+	15, // 17: findme.user.v1.ProfileService.ListCampusStudentIDs:input_type -> findme.user.v1.ListCampusStudentIDsRequest
+	18, // 18: findme.user.v1.ProfileService.GetSkills:input_type -> findme.user.v1.GetSkillsRequest
+	21, // 19: findme.user.v1.ProfileService.GetUserSummaries:input_type -> findme.user.v1.GetUserSummariesRequest
+	5,  // 20: findme.user.v1.ProfileService.GetUserProfile:output_type -> findme.user.v1.GetUserProfileResponse
+	8,  // 21: findme.user.v1.ProfileService.GetApplicationResume:output_type -> findme.user.v1.GetApplicationResumeResponse
+	10, // 22: findme.user.v1.ProfileService.GetResumeForAnalysis:output_type -> findme.user.v1.GetResumeForAnalysisResponse
+	12, // 23: findme.user.v1.ProfileService.MarkUserSkillVerified:output_type -> findme.user.v1.MarkUserSkillVerifiedResponse
+	14, // 24: findme.user.v1.ProfileService.CheckCampusAudienceAccess:output_type -> findme.user.v1.CheckCampusAudienceAccessResponse
+	16, // 25: findme.user.v1.ProfileService.ListCampusStudentIDs:output_type -> findme.user.v1.ListCampusStudentIDsResponse
+	19, // 26: findme.user.v1.ProfileService.GetSkills:output_type -> findme.user.v1.GetSkillsResponse
+	22, // 27: findme.user.v1.ProfileService.GetUserSummaries:output_type -> findme.user.v1.GetUserSummariesResponse
+	20, // [20:28] is the sub-list for method output_type
+	12, // [12:20] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_findme_user_v1_profile_proto_init() }
@@ -3341,7 +3655,7 @@ func file_findme_user_v1_profile_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_findme_user_v1_profile_proto_rawDesc), len(file_findme_user_v1_profile_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

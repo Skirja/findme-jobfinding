@@ -1,6 +1,6 @@
 // Job gRPC API: job reads for AI (API.md §13.2, TDD §4.2). Defined and
-// implemented in S6; GetApplications reads the applications of S8. The
-// admin moderation RPCs (GetAllJobs, ModerateJob) are defined and
+// implemented in S6; GetApplications reads the applications of S8;
+// GetJobSummaries serves Chat (S11). The admin moderation RPCs (GetAllJobs, ModerateJob) are defined and
 // implemented in S17.
 edition = "2024";
 
@@ -18,6 +18,11 @@ service JobService {
   // GetApplications returns the jobs a seeker applied to, so AI can leave
   // them out of recommendations (FR-601; caller: AI).
   rpc GetApplications(GetApplicationsRequest) returns (GetApplicationsResponse);
+  // GetJobSummaries returns the display data of a batch of jobs, so Chat can
+  // check that a conversation's job belongs to the employer's organization
+  // and name it (FR-402, FR-403; caller: Chat; added in S11, ADR-0023).
+  // Unknown or deleted jobs are omitted.
+  rpc GetJobSummaries(GetJobSummariesRequest) returns (GetJobSummariesResponse);
 }
 
 // ActiveJob is the matching data of one active job.
@@ -76,4 +81,23 @@ message GetApplicationsRequest {
 
 message GetApplicationsResponse {
   repeated ApplicationRef applications = 1;
+}
+
+// JobSummary is the display data of one job.
+message JobSummary {
+  string job_id = 1;
+  string organization_id = 2;
+  string title = 3;
+  string slug = 4;
+  // draft, active, closed or expired.
+  string status = 5;
+}
+
+message GetJobSummariesRequest {
+  // At most 100 ids.
+  repeated string job_ids = 1;
+}
+
+message GetJobSummariesResponse {
+  repeated JobSummary jobs = 1;
 }

@@ -202,3 +202,44 @@ func TestTC_JOB_301_GetSkillsRPC(t *testing.T) {
 		t.Fatalf("allowlist = %v", got)
 	}
 }
+
+// TC-CHAT-402: GetUserSummaries returns the display data and role of live
+// profiles for Chat; unknown users are omitted (ADR-0023).
+func TestTC_CHAT_402_GetUserSummariesRPC(t *testing.T) {
+	e := newEnv(t)
+	srv := grpctransport.NewServer(e.svc)
+	ctx := t.Context()
+	seeker, employer := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	for _, d := range []string{
+		`{"user_id":"` + seeker.String() + `","role":"seeker","full_name":"Sari","email":"sari@example.test","registered_at":"2026-11-11T00:00:00Z"}`,
+		`{"user_id":"` + employer.String() + `","role":"employer","full_name":"HR Budi","email":"hr@example.test","registered_at":"2026-11-11T00:00:00Z"}`,
+	} {
+		if err := e.deliver(t, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	req := &userv1.GetUserSummariesRequest{}
+	req.SetUserIds([]string{seeker.String(), uuid.NewString(), employer.String()})
+	res, err := srv.GetUserSummaries(ctx, req)
+	if err != nil || len(res.GetUsers()) != 2 {
+		t.Fatalf("users = %v %v", res, err)
+	}
+	got := map[string]string{}
+	for _, u := range res.GetUsers() {
+		got[u.GetUserId()] = u.GetFullName() + "/" + u.GetRole()
+	}
+	if got[seeker.String()] != "Sari/seeker" || got[employer.String()] != "HR Budi/employer" {
+		t.Fatalf("summaries = %v", got)
+	}
+	many := make([]string, 101)
+	for i := range many {
+		many[i] = uuid.NewString()
+	}
+	req.SetUserIds(many)
+	if _, err := srv.GetUserSummaries(ctx, req); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("101 ids = %v", err)
+	}
+	if got := grpctransport.Allowlist[userv1.ProfileService_GetUserSummaries_FullMethodName]; len(got) != 1 || got[0] != "chat" {
+		t.Fatalf("allowlist = %v", got)
+	}
+}

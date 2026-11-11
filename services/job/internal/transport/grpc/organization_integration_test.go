@@ -140,7 +140,8 @@ func TestTC_ORG_221_OrganizationRPCs(t *testing.T) {
 }
 
 // TC-PAY-508: Payment resolves a billing caller's organization and role
-// through GetMemberOrganization (S5); only Payment may call it.
+// through GetMemberOrganization (S5). The allowlist is Payment, User (S10)
+// and Chat (S11, ADR-0023); other callers are denied.
 func TestTC_PAY_508_GetMemberOrganization(t *testing.T) {
 	svc := newService(t)
 	c := dial(t, svc)
@@ -166,7 +167,10 @@ func TestTC_PAY_508_GetMemberOrganization(t *testing.T) {
 		t.Fatalf("bad id = %v", err)
 	}
 	req.SetUserId(owner.UserID.String())
-	if _, err := c["chat"].GetMemberOrganization(ctx, req); status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("chat = %v", err)
+	if res, err := c["chat"].GetMemberOrganization(ctx, req); err != nil || res.GetOrganizationId() != v.Org.ID.String() {
+		t.Fatalf("chat = %v %v", res, err)
+	}
+	if _, err := c["ai"].GetMemberOrganization(ctx, req); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("ai = %v", err)
 	}
 }

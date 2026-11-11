@@ -13,7 +13,27 @@ servers:
   - url: /api/v1
 security:
   - bearerAuth: []
-paths: {}
+paths:
+  /chat/ws-ticket:
+    $ref: ./chat/chat.yaml#/paths/wsTicket
+  /ws:
+    $ref: ./chat/chat.yaml#/paths/ws
+  /chat/conversations:
+    $ref: ./chat/chat.yaml#/paths/conversations
+  /chat/conversations/{conversation_id}:
+    $ref: ./chat/chat.yaml#/paths/conversation
+  /chat/conversations/{conversation_id}/messages:
+    $ref: ./chat/chat.yaml#/paths/messages
+  /chat/conversations/{conversation_id}/attachments:
+    $ref: ./chat/chat.yaml#/paths/attachments
+  /chat/conversations/{conversation_id}/read:
+    $ref: ./chat/chat.yaml#/paths/read
+  /chat/conversations/{conversation_id}/archive:
+    $ref: ./chat/chat.yaml#/paths/archive
+  /chat/conversations/{conversation_id}/block:
+    $ref: ./chat/chat.yaml#/paths/block
+  /chat/presence/{user_id}:
+    $ref: ./chat/chat.yaml#/paths/presence
 components:
   securitySchemes:
     bearerAuth:

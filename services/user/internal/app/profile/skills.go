@@ -154,3 +154,27 @@ func (s *Service) DeleteUserSkill(ctx context.Context, a Actor, id uuid.UUID) er
 		return s.skillProfileUpdated(ctx, tx, p)
 	})
 }
+
+// UserSummary is the display data and role of one user (Chat
+// GetUserSummaries, ADR-0023).
+type UserSummary struct {
+	UserID    uuid.UUID
+	Role      string
+	FullName  string
+	AvatarKey string
+}
+
+// MaxUserSummaries caps the ids of one UserSummaries call.
+const MaxUserSummaries = 100
+
+// UserSummaries returns the display data of users for Chat (FR-402,
+// FR-403); users without a live profile are left out.
+func (s *Service) UserSummaries(ctx context.Context, ids []uuid.UUID) ([]UserSummary, error) {
+	var out []UserSummary
+	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+		var err error
+		out, err = tx.UserSummaries(ctx, ids)
+		return err
+	})
+	return out, err
+}

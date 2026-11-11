@@ -30,6 +30,7 @@
 	import { validScore } from './params';
 	import { createApplicantsQuery, createBulkStatus, createUpdateStatus } from './queries';
 	import ResumeButton from './ResumeButton.svelte';
+	import StartChatButton from '#lib/features/chat/StartChatButton.svelte';
 	import { bulkFailedIds, commonTargets, isFinal, statusLabel } from './status';
 	import StatusBadge from './StatusBadge.svelte';
 	import StatusConfirmDialog from './StatusConfirmDialog.svelte';
@@ -453,6 +454,9 @@
 							<Table.Cell class="p-0 md:p-2">
 								<div class="flex flex-wrap items-center gap-2 md:justify-end">
 									<ResumeButton applicationId={a.id} fileName={a.resume.file_name} />
+									{#if area === 'employer' && a.user.full_name !== null}
+										<StartChatButton recipientId={a.user.id} {jobId} />
+									{/if}
 									<Button
 										variant="ghost"
 										size="sm"

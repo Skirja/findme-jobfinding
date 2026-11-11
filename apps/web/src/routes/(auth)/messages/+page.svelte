@@ -1,0 +1,22 @@
+<script lang="ts">
+	import MessageSquareIcon from '@lucide/svelte/icons/message-square';
+	import Inbox from '#lib/features/chat/Inbox.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+</script>
+
+<svelte:head>
+	<title>{m.chat_title()} | FINDME</title>
+	<meta name="robots" content="noindex" />
+</svelte:head>
+
+<div
+	class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,22rem)_1fr]"
+>
+	<Inbox />
+	<div
+		class="hidden min-h-[60vh] flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center text-muted-foreground md:flex"
+	>
+		<MessageSquareIcon class="size-10" aria-hidden="true" />
+		<p class="text-sm">{m.chat_pick_conversation()}</p>
+	</div>
+</div>

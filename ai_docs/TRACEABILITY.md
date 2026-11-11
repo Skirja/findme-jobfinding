@@ -124,21 +124,21 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-361 | Should | talent pool search (employer searches candidates by skill, location, min_ats_score,… | S16 | `TC-JOB-361` | ⬜ |
 | FR-362 | Should | invite candidate (employer sends an invitation to apply to a specific candidate) | S16 | `TC-JOB-362` | ⬜ |
 | FR-363 | Should | restrict talent pool access to employers whose plan supports it (has_talent_pool) | S16 | `TC-JOB-363` | ⬜ |
-| FR-401 | Must | a WebSocket connection for real-time chat between seeker and employer | S11 | `TC-CHAT-401` | ⬜ |
-| FR-402 | Must | list conversations (with last_message, unread_count, presence status) | S11 | `TC-CHAT-402` | ⬜ |
-| FR-403 | Must | create conversation (with optional job_id context) | S11 | `TC-CHAT-403` | ⬜ |
-| FR-404 | Must | send message via WebSocket (type: text, file) | S11 | `TC-CHAT-404` | ⬜ |
-| FR-405 | Must | send message via REST (fallback when WebSocket is unavailable) | S11 | `TC-CHAT-405` | ⬜ |
-| FR-406 | Must | get conversation messages (cursor-based pagination) | S11 | `TC-CHAT-406` | ⬜ |
-| FR-407 | Must | mark messages as read | S11 | `TC-CHAT-407` | ⬜ |
-| FR-408 | Must | read receipts (notify the sender when a message is read) | S11 | `TC-CHAT-408` | ⬜ |
-| FR-409 | Must | presence/online status (online, offline, away, last_seen) | S11 | `TC-CHAT-409` | ⬜ |
-| FR-410 | Should | a typing indicator ("is typing" notification) | S11 | `TC-CHAT-410` | ⬜ |
-| FR-411 | Should | archive conversation | S11 | `TC-CHAT-411` | ⬜ |
-| FR-412 | Should | block conversation (in case of harassment/spam) | S11 | `TC-CHAT-412` | ⬜ |
-| FR-413 | Should | send an email notification to the recipient if a message remains unread for 1 hour | S11 | `TC-CHAT-413` | ⬜ |
-| FR-414 | Must | store presence in Redis (TTL 30 seconds) for real-time lookup | S11 | `TC-CHAT-414` | ⬜ |
-| FR-415 | Must | issue a one-time WebSocket ticket with a 30-second TTL through an authenticated REST endpoi… | S11 | `TC-CHAT-415` | ⬜ |
+| FR-401 | Must | a WebSocket connection for real-time chat between seeker and employer | S11 | `TC-CHAT-401` | ✅ |
+| FR-402 | Must | list conversations (with last_message, unread_count, presence status) | S11 | `TC-CHAT-402` | ✅ |
+| FR-403 | Must | create conversation (with optional job_id context) | S11 | `TC-CHAT-403` | ✅ |
+| FR-404 | Must | send message via WebSocket (type: text, file) | S11 | `TC-CHAT-404` | ✅ |
+| FR-405 | Must | send message via REST (fallback when WebSocket is unavailable) | S11 | `TC-CHAT-405` | ✅ |
+| FR-406 | Must | get conversation messages (cursor-based pagination) | S11 | `TC-CHAT-406` | ✅ |
+| FR-407 | Must | mark messages as read | S11 | `TC-CHAT-407` | ✅ |
+| FR-408 | Must | read receipts (notify the sender when a message is read) | S11 | `TC-CHAT-408` | ✅ |
+| FR-409 | Must | presence/online status (online, offline, away, last_seen) | S11 | `TC-CHAT-409` | ✅ |
+| FR-410 | Should | a typing indicator ("is typing" notification) | S11 | `TC-CHAT-410` | ✅ |
+| FR-411 | Should | archive conversation | S11 | `TC-CHAT-411` | ✅ |
+| FR-412 | Should | block conversation (in case of harassment/spam) | S11 | `TC-CHAT-412` | ✅ |
+| FR-413 | Should | send an email notification to the recipient if a message remains unread for 1 hour | S11 | `TC-CHAT-413` | ✅ |
+| FR-414 | Must | store presence in Redis (TTL 30 seconds) for real-time lookup | S11 | `TC-CHAT-414` | ✅ |
+| FR-415 | Must | issue a one-time WebSocket ticket with a 30-second TTL through an authenticated REST endpoi… | S11 | `TC-CHAT-415` | ✅ |
 | FR-501 | Must | list plans (public, for the pricing page) | S5 | `TC-PAY-501` | ✅ |
 | FR-502 | Must | subscribe (employer selects a plan; create subscription + invoice) | S5 | `TC-PAY-502` | ✅ |
 | FR-503 | Must | integrate Xendit Payments API v3 through Payment Requests and return a public `checkout_url… | S5 | `TC-PAY-503` | ✅ |

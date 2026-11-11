@@ -20,9 +20,10 @@ import (
 var Allowlist = grpcx.Allowlist{
 	jobv1.OrganizationService_GetOrganizationSummaries_FullMethodName:   {"chat", "user"},
 	jobv1.OrganizationService_GetOrganizationBillingInfo_FullMethodName: {"payment"},
-	jobv1.OrganizationService_GetMemberOrganization_FullMethodName:      {"payment", "user"},
+	jobv1.OrganizationService_GetMemberOrganization_FullMethodName:      {"payment", "user", "chat"},
 	jobv1.JobService_ListActiveJobs_FullMethodName:                      {"ai"},
 	jobv1.JobService_GetApplications_FullMethodName:                     {"ai"},
+	jobv1.JobService_GetJobSummaries_FullMethodName:                     {"chat"},
 }
 
 // OrganizationServer implements jobv1.OrganizationServiceServer.

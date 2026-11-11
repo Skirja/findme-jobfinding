@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/common/v1"
@@ -14,7 +15,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 )
 
-// JobServer implements jobv1.JobServiceServer (FR-601; caller: AI).
+// JobServer implements jobv1.JobServiceServer (FR-601; callers: AI, Chat).
 type JobServer struct {
 	jobv1.UnimplementedJobServiceServer
 	svc *jobs.Service
@@ -122,5 +123,39 @@ func (s *JobServer) GetApplications(ctx context.Context, req *jobv1.GetApplicati
 	}
 	res := &jobv1.GetApplicationsResponse{}
 	res.SetApplications(out)
+	return res, nil
+}
+
+// GetJobSummaries returns the display data of at most 100 jobs (FR-402,
+// FR-403; caller: Chat; S11). Unknown and deleted jobs are omitted.
+func (s *JobServer) GetJobSummaries(ctx context.Context, req *jobv1.GetJobSummariesRequest) (*jobv1.GetJobSummariesResponse, error) {
+	raw := req.GetJobIds()
+	if len(raw) > jobs.MaxJobSummaries {
+		return nil, grpcx.ToStatus(grpcx.ErrInvalidArgument)
+	}
+	ids := make([]uuid.UUID, len(raw))
+	for i, r := range raw {
+		id, err := parseID(r)
+		if err != nil {
+			return nil, err
+		}
+		ids[i] = id
+	}
+	list, err := s.svc.JobSummaries(ctx, ids)
+	if err != nil {
+		return nil, grpcx.ToStatus(err)
+	}
+	out := make([]*jobv1.JobSummary, len(list))
+	for i, j := range list {
+		m := &jobv1.JobSummary{}
+		m.SetJobId(j.ID.String())
+		m.SetOrganizationId(j.OrganizationID.String())
+		m.SetTitle(j.Title)
+		m.SetSlug(j.Slug)
+		m.SetStatus(j.Status)
+		out[i] = m
+	}
+	res := &jobv1.GetJobSummariesResponse{}
+	res.SetJobs(out)
 	return res, nil
 }

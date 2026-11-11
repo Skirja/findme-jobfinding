@@ -360,6 +360,19 @@ func (r *txRepo) SeekerApplicationRefs(ctx context.Context, userID uuid.UUID) ([
 	return out, nil
 }
 
+// JobSummaries implements jobs.Tx (GetJobSummaries, S11).
+func (r *txRepo) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]jobs.JobSummary, error) {
+	rows, err := r.q.JobSummaries(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]jobs.JobSummary, len(rows))
+	for i, j := range rows {
+		out[i] = jobs.JobSummary{ID: j.ID, OrganizationID: j.OrganizationID, Title: j.Title, Slug: j.Slug, Status: j.Status}
+	}
+	return out, nil
+}
+
 // ReferencedSnapshots implements applications.Tx.
 func (r *txRepo) ReferencedSnapshots(ctx context.Context, keys []string) (map[string]bool, error) {
 	rows, err := r.q.ReferencedSnapshotKeys(ctx, keys)

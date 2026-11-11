@@ -105,3 +105,8 @@ SELECT id, name, slug, parent_id FROM job_categories ORDER BY name;
 
 -- name: CategoryByID :one
 SELECT id, name, slug, parent_id FROM job_categories WHERE id = $1;
+
+-- name: JobSummaries :many
+-- Display data of live jobs for Chat (GetJobSummaries, S11, ADR-0023).
+SELECT id, organization_id, title, slug, status FROM jobs
+WHERE id = ANY(@ids::uuid[]) AND deleted_at IS NULL;

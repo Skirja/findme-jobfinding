@@ -25,6 +25,7 @@ var Allowlist = grpcx.Allowlist{
 	userv1.ProfileService_GetApplicationResume_FullMethodName:      {"job"},
 	userv1.ProfileService_GetResumeForAnalysis_FullMethodName:      {"ai"},
 	userv1.ProfileService_GetSkills_FullMethodName:                 {"job"},
+	userv1.ProfileService_GetUserSummaries_FullMethodName:          {"chat"},
 	userv1.ProfileService_CheckCampusAudienceAccess_FullMethodName: {"job"},
 	userv1.ProfileService_ListCampusStudentIDs_FullMethodName:      {"job"},
 }
@@ -228,5 +229,39 @@ func (s *Server) GetSkills(ctx context.Context, req *userv1.GetSkillsRequest) (*
 	}
 	res := &userv1.GetSkillsResponse{}
 	res.SetSkills(out)
+	return res, nil
+}
+
+// GetUserSummaries returns the display data and role of at most 100 users
+// (FR-402, FR-403; caller: Chat; S11). Users without a live profile are
+// omitted.
+func (s *Server) GetUserSummaries(ctx context.Context, req *userv1.GetUserSummariesRequest) (*userv1.GetUserSummariesResponse, error) {
+	raw := req.GetUserIds()
+	if len(raw) > profile.MaxUserSummaries {
+		return nil, grpcx.ToStatus(grpcx.ErrInvalidArgument)
+	}
+	ids := make([]uuid.UUID, len(raw))
+	for i, r := range raw {
+		id, err := parseID(r)
+		if err != nil {
+			return nil, err
+		}
+		ids[i] = id
+	}
+	list, err := s.svc.UserSummaries(ctx, ids)
+	if err != nil {
+		return nil, grpcx.ToStatus(err)
+	}
+	out := make([]*userv1.UserSummary, len(list))
+	for i, u := range list {
+		m := &userv1.UserSummary{}
+		m.SetUserId(u.UserID.String())
+		m.SetFullName(u.FullName)
+		m.SetAvatarObjectKey(u.AvatarKey)
+		m.SetRole(u.Role)
+		out[i] = m
+	}
+	res := &userv1.GetUserSummariesResponse{}
+	res.SetUsers(out)
 	return res, nil
 }

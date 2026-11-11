@@ -121,6 +121,13 @@ export function notificationText(n: Notification): NotificationText {
 				})
 			};
 		}
+		case 'message_unread': {
+			const sender = str(n.data.sender_name);
+			return {
+				title: m.notif_message_unread_title(),
+				body: sender ? m.notif_message_unread_body({ sender }) : m.notif_message_unread_body_anon()
+			};
+		}
 		default:
 			return { title: n.title, body: n.body };
 	}
@@ -169,6 +176,10 @@ export function notificationTarget(n: Notification, role: Role): string | null {
 			if (role !== 'seeker') return null;
 			const jobs = alertJobs(n.data.jobs);
 			return jobs.length === 1 && jobs[0].slug ? `/jobs/${jobs[0].slug}` : '/seeker/saved/searches';
+		}
+		case 'message_unread': {
+			const id = uuid(n.data.conversation_id);
+			return (role === 'seeker' || role === 'employer') && id ? `/messages/${id}` : null;
 		}
 		default:
 			return null;
