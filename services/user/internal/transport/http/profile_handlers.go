@@ -104,6 +104,7 @@ func (s *Server) GetSeekerProfile(ctx context.Context, req gen.GetSeekerProfileR
 		UserId: v.UserID, FullName: v.FullName, Headline: nstr(v.Headline), Bio: nstr(v.Bio), LocationCity: nstr(v.LocationCity),
 		AvatarUrl: nstr(v.AvatarURL), Educations: mapSlice(v.Educations, toEducation), Experiences: mapSlice(v.Experiences, toExperience),
 		Portfolios: mapSlice(v.Portfolios, toPortfolio), SkillBadges: []map[string]any{},
+		VerifiedCampuses: toVerifiedCampuses(v.VerifiedCampuses),
 	}
 	out.Data.Skills = make([]struct {
 		Level    gen.SkillLevel `json:"level"`

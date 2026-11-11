@@ -21,6 +21,11 @@ type Config struct {
 	// GRPCCallerTokens is a list of caller:token pairs (TDD §4.2).
 	GRPCCallerTokens []string `env:"FINDME_USER_GRPC_CALLER_TOKENS"`
 	LogLevel         string   `env:"FINDME_LOG_LEVEL" default:"info"`
+	// ServiceToken authenticates User to Job (campus organizations, S10).
+	ServiceToken string `env:"FINDME_USER_SERVICE_TOKEN" required:"true"`
+	// JobGRPCAddr is the Job gRPC address (campus checks of student
+	// affiliations, S10).
+	JobGRPCAddr string `env:"FINDME_JOB_GRPC_ADDR" required:"true"`
 	// JWKSURL is where access-token keys are fetched (ADR-0009).
 	JWKSURL string `env:"FINDME_JWKS_URL" required:"true"`
 	// S3 settings (ADR-0012). S3PublicEndpoint is the host browsers use for

@@ -83,7 +83,7 @@ func toProfile(v profile.View) gen.Profile {
 		LocationCity: nstr(v.LocationCity), LocationProvince: nstr(v.LocationProvince), AvatarUrl: nstr(v.AvatarURL),
 		Headline: nstr(v.Headline), Language: gen.UiLanguage(v.Language), ProfileCompleteness: domain.Int32(v.Completeness),
 		SocialLinks: toSocialLinks(v.SocialLinks), Preferences: toPreferences(v.Preferences),
-		CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
+		VerifiedCampuses: toVerifiedCampuses(v.VerifiedCampuses), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
 	}
 }
 
