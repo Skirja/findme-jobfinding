@@ -9,7 +9,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto grid w-full max-w-6xl gap-4 md:grid-cols-[minmax(0,22rem)_1fr]">
+<div class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,22rem)_1fr]">
 	<Inbox />
 	<div
 		class="hidden min-h-[60vh] flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center text-muted-foreground md:flex"

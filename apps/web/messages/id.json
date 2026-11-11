@@ -1354,7 +1354,6 @@
 	"chat_input_placeholder": "Tulis pesan…",
 	"chat_input_hint": "Enter untuk kirim, Shift+Enter untuk baris baru.",
 	"chat_too_long": "Pesan maksimal {max} karakter.",
-	"chat_chars_left": "Sisa {count} karakter.",
 	"chat_uploading": "Mengunggah lampiran… {percent}%",
 	"chat_send": "Kirim",
 	"chat_start": "Kirim pesan",
@@ -1373,5 +1372,7 @@
 	"chat_err_generic": "Terjadi kesalahan. Coba lagi.",
 	"notif_message_unread_title": "Pesan belum dibaca",
 	"notif_message_unread_body": "{sender} mengirim pesan yang belum kamu baca selama lebih dari satu jam.",
-	"notif_message_unread_body_anon": "Ada pesan yang belum kamu baca selama lebih dari satu jam."
+	"notif_message_unread_body_anon": "Ada pesan yang belum kamu baca selama lebih dari satu jam.",
+	"chat_err_storage": "Unggahan ke penyimpanan gagal. Periksa koneksi lalu coba lagi.",
+	"chat_not_found_body": "Percakapan ini tidak ada atau bukan milikmu."
 }

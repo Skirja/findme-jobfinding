@@ -13,7 +13,7 @@
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { ErrorState, Loading } from '#lib/components/state/index.js';
+	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { isApiError } from '#lib/api/errors.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -41,6 +41,7 @@
 		presenceLabel
 	} from './text';
 	import type { Message } from './types';
+	import { StorageUploadError } from '#lib/features/profile/upload.js';
 	import { ATTACHMENT_ACCEPT, checkAttachment, uploadAttachment } from './upload';
 
 	let { id }: { id: string } = $props();
@@ -78,6 +79,7 @@
 	let text = $state('');
 	let sending = $state(false);
 	let uploading = $state<number | null>(null);
+	let attachError = $state<string | null>(null);
 	let confirmBlock = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let scroller = $state<HTMLDivElement | null>(null);
@@ -202,11 +204,15 @@
 			return;
 		}
 		uploading = 0;
+		attachError = null;
 		try {
 			const key = await uploadAttachment(id, file, (f) => (uploading = f));
 			await deliver({ type: 'file', attachment_key: key });
 		} catch (err) {
-			toast.error(chatErrorMessage(err));
+			// Shown inline as well as in a toast, so a failed upload is never silent.
+			attachError =
+				err instanceof StorageUploadError ? m.chat_err_storage() : chatErrorMessage(err);
+			toast.error(attachError);
 		} finally {
 			uploading = null;
 		}
@@ -233,20 +239,18 @@
 </script>
 
 <section
-	class="flex h-full min-h-[60vh] flex-col rounded-xl border"
+	class="flex h-full min-h-[60vh] min-w-0 flex-col rounded-xl border"
 	aria-label={m.chat_conversation_label()}
 >
 	{#if conversation.isPending}
 		<div class="p-4"><Loading rows={3} /></div>
 	{:else if conversation.isError}
 		<div class="p-4">
-			<ErrorState
-				error={conversation.error}
-				title={isApiError(conversation.error) && conversation.error.status === 404
-					? m.chat_err_not_found()
-					: undefined}
-				retry={() => conversation.refetch()}
-			/>
+			{#if isApiError(conversation.error) && conversation.error.status === 404}
+				<Empty title={m.chat_err_not_found()} description={m.chat_not_found_body()} />
+			{:else}
+				<ErrorState error={conversation.error} retry={() => conversation.refetch()} />
+			{/if}
 		</div>
 	{:else if c && other}
 		<header class="flex items-center gap-3 border-b px-3 py-2">
@@ -457,17 +461,25 @@
 					/>
 					<span
 						id="chat-input-hint"
-						class={['text-xs', tooLong ? 'text-destructive' : 'text-muted-foreground']}
+						class={[
+							'flex justify-between gap-2 text-xs',
+							tooLong || attachError ? 'text-destructive' : 'text-muted-foreground'
+						]}
 					>
-						{#if uploading !== null}
-							{m.chat_uploading({ percent: Math.round(uploading * 100) })}
-						{:else if tooLong}
-							{m.chat_too_long({ max: MAX_CONTENT })}
-						{:else if length > MAX_CONTENT - 200}
-							{m.chat_chars_left({ count: MAX_CONTENT - length })}
-						{:else}
-							{m.chat_input_hint()}
-						{/if}
+						<span role={attachError ? 'alert' : undefined}>
+							{#if uploading !== null}
+								{m.chat_uploading({ percent: Math.round(uploading * 100) })}
+							{:else if attachError}
+								{attachError}
+							{:else if tooLong}
+								{m.chat_too_long({ max: MAX_CONTENT })}
+							{:else}
+								{m.chat_input_hint()}
+							{/if}
+						</span>
+						<span class="shrink-0 tabular-nums" data-testid="chat-counter">
+							{length}/{MAX_CONTENT}
+						</span>
 					</span>
 				</div>
 				<Button
