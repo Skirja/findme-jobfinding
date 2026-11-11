@@ -36,8 +36,9 @@ import (
 //   - salary 5: the job's maximum reaches the preferred minimum 5, either
 //     one unset 2.5, else 0.
 //   - education 5: a word of at least 4 letters of an education's field of
-//     study appears in the job's title, description or requirements 5, any
-//     other education 2, none 0.
+//     study, other than generic ones such as "teknik" or "sistem", appears
+//     in the job's title, description or requirements 5, any other
+//     education 2, none 0.
 const (
 	weightSkills     = 45.0
 	weightLevel      = 10.0
@@ -52,6 +53,16 @@ const (
 	minEducationWord = 4
 	daysPerYear      = 365.0
 )
+
+// genericStudyWords are words of fields of study that say nothing about the
+// subject ("Teknik Sipil" must not match "tim teknik"); they never count as
+// an education match.
+var genericStudyWords = map[string]bool{
+	"teknik": true, "ilmu": true, "sistem": true, "manajemen": true, "studi": true, "program": true,
+	"pendidikan": true, "sains": true, "terapan": true, "teknologi": true, "jurusan": true,
+	"science": true, "sciences": true, "engineering": true, "studies": true, "technology": true,
+	"management": true, "system": true, "systems": true, "applied": true, "education": true,
+}
 
 // Match is the rule-based match of one job.
 type Match struct {
@@ -132,11 +143,18 @@ func skillScore(p Profile, j Job, m *Match) float64 {
 	}
 	total, got := 0.0, 0.0
 	var gapNice []uuid.UUID
+	// Job de-duplicates each list but not across them: a skill listed as
+	// both required and nice-to-have counts once, as required.
+	seen := make(map[uuid.UUID]bool, len(j.RequiredSkills)+len(j.NiceSkills))
 	for _, list := range []struct {
 		ids    []uuid.UUID
 		weight float64
 	}{{j.RequiredSkills, 2}, {j.NiceSkills, 1}} {
 		for _, id := range list.ids {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
 			total += list.weight
 			if name, ok := have[id]; ok {
 				got += list.weight
@@ -205,7 +223,7 @@ func educationScore(p Profile, j Job, m *Match) float64 {
 	text := words(j.Title+" "+j.Description+" "+j.Requirements, 1)
 	for _, e := range p.Educations {
 		for _, w := range words(e.FieldOfStudy, minEducationWord) {
-			if slices.Contains(text, w) {
+			if !genericStudyWords[w] && slices.Contains(text, w) {
 				m.Reasons = append(m.Reasons, domain.Reason{Kind: domain.ReasonEducation, Values: []string{strings.TrimSpace(e.FieldOfStudy)}})
 				return weightEducation
 			}

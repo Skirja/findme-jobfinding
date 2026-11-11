@@ -12,21 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const deleteActiveRecommendations = `-- name: DeleteActiveRecommendations :exec
-DELETE FROM job_recommendations
-WHERE user_id = $1 AND (NOT is_dismissed OR job_id = ANY($2::uuid[]))
-`
-
-type DeleteActiveRecommendationsParams struct {
-	UserID     uuid.UUID
-	DropJobIds []uuid.UUID
-}
-
-func (q *Queries) DeleteActiveRecommendations(ctx context.Context, arg DeleteActiveRecommendationsParams) error {
-	_, err := q.db.Exec(ctx, deleteActiveRecommendations, arg.UserID, arg.DropJobIds)
-	return err
-}
-
 const deleteRecommendations = `-- name: DeleteRecommendations :exec
 DELETE FROM job_recommendations WHERE user_id = $1 AND id = ANY($2::uuid[])
 `
@@ -38,6 +23,26 @@ type DeleteRecommendationsParams struct {
 
 func (q *Queries) DeleteRecommendations(ctx context.Context, arg DeleteRecommendationsParams) error {
 	_, err := q.db.Exec(ctx, deleteRecommendations, arg.UserID, arg.Ids)
+	return err
+}
+
+const deleteStaleRecommendations = `-- name: DeleteStaleRecommendations :exec
+DELETE FROM job_recommendations
+WHERE user_id = $1
+  AND ((NOT is_dismissed AND NOT (job_id = ANY($2::uuid[])))
+       OR job_id = ANY($3::uuid[]))
+`
+
+type DeleteStaleRecommendationsParams struct {
+	UserID     uuid.UUID
+	KeepJobIds []uuid.UUID
+	DropJobIds []uuid.UUID
+}
+
+// Removes the non-dismissed rows of jobs that left the list and the
+// dismissed rows of jobs that are gone.
+func (q *Queries) DeleteStaleRecommendations(ctx context.Context, arg DeleteStaleRecommendationsParams) error {
+	_, err := q.db.Exec(ctx, deleteStaleRecommendations, arg.UserID, arg.KeepJobIds, arg.DropJobIds)
 	return err
 }
 
@@ -95,42 +100,6 @@ func (q *Queries) GetRecommendationRun(ctx context.Context, userID uuid.UUID) (R
 		&i.InvalidatedAt,
 	)
 	return i, err
-}
-
-const insertRecommendation = `-- name: InsertRecommendation :exec
-INSERT INTO job_recommendations (
-    id, user_id, job_id, match_score, match_reasons, matched_skills, gap_skills, job_snapshot, generated_at
-) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9
-)
-ON CONFLICT (user_id, job_id) DO NOTHING
-`
-
-type InsertRecommendationParams struct {
-	ID            uuid.UUID
-	UserID        uuid.UUID
-	JobID         uuid.UUID
-	MatchScore    float64
-	MatchReasons  []byte
-	MatchedSkills []byte
-	GapSkills     []byte
-	JobSnapshot   []byte
-	GeneratedAt   time.Time
-}
-
-func (q *Queries) InsertRecommendation(ctx context.Context, arg InsertRecommendationParams) error {
-	_, err := q.db.Exec(ctx, insertRecommendation,
-		arg.ID,
-		arg.UserID,
-		arg.JobID,
-		arg.MatchScore,
-		arg.MatchReasons,
-		arg.MatchedSkills,
-		arg.GapSkills,
-		arg.JobSnapshot,
-		arg.GeneratedAt,
-	)
-	return err
 }
 
 const invalidateRecommendationRuns = `-- name: InvalidateRecommendationRuns :exec

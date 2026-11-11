@@ -132,8 +132,9 @@ type Store interface {
 	// DismissedJobIDs returns the jobs the seeker dismissed.
 	DismissedJobIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	// Replace stores a run and its recommendations in one transaction: the
-	// non-dismissed rows are replaced, and the dismissed rows of jobs in
-	// dropDismissed are deleted.
+	// non-dismissed rows become recs (a job already listed keeps its row
+	// id), dismissed rows are never changed, and the dismissed rows of jobs
+	// in dropDismissed are deleted.
 	Replace(ctx context.Context, run domain.RecommendationRun, recs []domain.Recommendation, dropDismissed []uuid.UUID) error
 	// List returns the non-dismissed recommendations, best first.
 	List(ctx context.Context, userID uuid.UUID) ([]domain.Recommendation, error)

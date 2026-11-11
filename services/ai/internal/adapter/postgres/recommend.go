@@ -35,9 +35,12 @@ func (s *Store) DismissedJobIDs(ctx context.Context, user uuid.UUID) ([]uuid.UUI
 }
 
 // Replace implements recommend.Store. The run row is upserted first, so
-// its row lock serializes concurrent regenerations of the same seeker.
+// its row lock serializes concurrent regenerations of the same seeker. Jobs
+// that stay in the list keep their row (and id); the others are deleted,
+// and the new ones inserted in one batch.
 func (s *Store) Replace(ctx context.Context, run domain.RecommendationRun, recs []domain.Recommendation, drop []uuid.UUID) error {
-	params := make([]sqlc.InsertRecommendationParams, len(recs))
+	params := make([]sqlc.UpsertRecommendationParams, len(recs))
+	keep := make([]uuid.UUID, len(recs))
 	for i, r := range recs {
 		cols := make([][]byte, 0, 4)
 		for _, v := range []any{nonNil(r.Reasons), nonNil(r.MatchedSkills), nonNil(r.GapSkills), r.Job} {
@@ -47,7 +50,8 @@ func (s *Store) Replace(ctx context.Context, run domain.RecommendationRun, recs 
 			}
 			cols = append(cols, b)
 		}
-		params[i] = sqlc.InsertRecommendationParams{
+		keep[i] = r.JobID
+		params[i] = sqlc.UpsertRecommendationParams{
 			ID: r.ID, UserID: r.UserID, JobID: r.JobID, MatchScore: r.Score, MatchReasons: cols[0],
 			MatchedSkills: cols[1], GapSkills: cols[2], JobSnapshot: cols[3], GeneratedAt: r.GeneratedAt,
 		}
@@ -59,17 +63,25 @@ func (s *Store) Replace(ctx context.Context, run domain.RecommendationRun, recs 
 		}); err != nil {
 			return err
 		}
-		if err := q.DeleteActiveRecommendations(ctx, sqlc.DeleteActiveRecommendationsParams{
-			UserID: run.UserID, DropJobIds: nonNil(drop),
+		if err := q.DeleteStaleRecommendations(ctx, sqlc.DeleteStaleRecommendationsParams{
+			UserID: run.UserID, KeepJobIds: keep, DropJobIds: nonNil(drop),
 		}); err != nil {
 			return err
 		}
-		for _, p := range params {
-			if err := q.InsertRecommendation(ctx, p); err != nil {
-				return err
-			}
+		if len(params) == 0 {
+			return nil
 		}
-		return nil
+		var batchErr error
+		results := q.UpsertRecommendation(ctx, params)
+		results.Exec(func(_ int, err error) {
+			if err != nil && batchErr == nil {
+				batchErr = err
+			}
+		})
+		if err := results.Close(); err != nil && batchErr == nil {
+			batchErr = err
+		}
+		return batchErr
 	})
 }
 

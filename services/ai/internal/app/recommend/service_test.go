@@ -90,18 +90,28 @@ func (m *memStore) DismissedJobIDs(_ context.Context, u uuid.UUID) ([]uuid.UUID,
 func (m *memStore) Replace(_ context.Context, run domain.RecommendationRun, recs []domain.Recommendation, drop []uuid.UUID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	keep := map[uuid.UUID]bool{}
+	for _, r := range recs {
+		keep[r.JobID] = true
+	}
 	for id, r := range m.recs {
-		if r.UserID == run.UserID && (!r.Dismissed || slices.Contains(drop, r.JobID)) {
+		if r.UserID == run.UserID && ((!r.Dismissed && !keep[r.JobID]) || slices.Contains(drop, r.JobID)) {
 			delete(m.recs, id)
 		}
 	}
 	for _, r := range recs {
-		for _, old := range m.recs {
+		for id, old := range m.recs {
 			if old.UserID == r.UserID && old.JobID == r.JobID {
-				return errors.New("duplicate job")
+				if old.Dismissed {
+					r.ID = uuid.Nil
+					break
+				}
+				r.ID = id
 			}
 		}
-		m.recs[r.ID] = r
+		if r.ID != uuid.Nil {
+			m.recs[r.ID] = r
+		}
 	}
 	m.runs[run.UserID] = run
 	return nil
@@ -482,5 +492,20 @@ func TestTC_AI_607_SemanticDeadline(t *testing.T) {
 	}
 	if want := round2(recommend.Score(fixtureProfile(), jobA(), now).Rule); p.Items[0].Score != want {
 		t.Fatalf("score %v, want rule %v", p.Items[0].Score, want)
+	}
+}
+
+// TC-AI-605: a job that stays recommended keeps its id across a
+// regeneration, so a dismiss sent from an older page still works.
+func TestTC_AI_605_IDsSurviveRegeneration(t *testing.T) {
+	f := newFixture(t, jobA(), jobB())
+	before := f.list(t, all).Items[0]
+	f.store.invalidate(f.seeker.UserID)
+	after := f.list(t, all).Items[0]
+	if f.jobs.Scans() != 2 || after.ID != before.ID || after.JobID != before.JobID {
+		t.Fatalf("id changed on regeneration: %v -> %v", before.ID, after.ID)
+	}
+	if err := f.svc.Dismiss(t.Context(), f.seeker, before.ID); err != nil {
+		t.Fatalf("dismiss with the pre-regeneration id: %v", err)
 	}
 }

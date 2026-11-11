@@ -16,17 +16,27 @@ SET profile_hash = EXCLUDED.profile_hash, generated_at = EXCLUDED.generated_at,
         WHEN recommendation_runs.invalidated_at > EXCLUDED.generated_at THEN recommendation_runs.invalidated_at
     END;
 
--- name: DeleteActiveRecommendations :exec
+-- name: DeleteStaleRecommendations :exec
+-- Removes the non-dismissed rows of jobs that left the list and the
+-- dismissed rows of jobs that are gone.
 DELETE FROM job_recommendations
-WHERE user_id = @user_id AND (NOT is_dismissed OR job_id = ANY(@drop_job_ids::uuid[]));
+WHERE user_id = @user_id
+  AND ((NOT is_dismissed AND NOT (job_id = ANY(@keep_job_ids::uuid[])))
+       OR job_id = ANY(@drop_job_ids::uuid[]));
 
--- name: InsertRecommendation :exec
+-- name: UpsertRecommendation :batchexec
+-- A job that stays in the list keeps its row id, so ids held by clients
+-- and cursors survive a regeneration; a dismissed row is never touched.
 INSERT INTO job_recommendations (
     id, user_id, job_id, match_score, match_reasons, matched_skills, gap_skills, job_snapshot, generated_at
 ) VALUES (
     @id, @user_id, @job_id, @match_score, @match_reasons, @matched_skills, @gap_skills, @job_snapshot, @generated_at
 )
-ON CONFLICT (user_id, job_id) DO NOTHING;
+ON CONFLICT (user_id, job_id) DO UPDATE
+SET match_score = EXCLUDED.match_score, match_reasons = EXCLUDED.match_reasons,
+    matched_skills = EXCLUDED.matched_skills, gap_skills = EXCLUDED.gap_skills,
+    job_snapshot = EXCLUDED.job_snapshot, generated_at = EXCLUDED.generated_at
+WHERE NOT job_recommendations.is_dismissed;
 
 -- name: ListRecommendations :many
 SELECT id, user_id, job_id, match_score, match_reasons, matched_skills, gap_skills, job_snapshot, generated_at

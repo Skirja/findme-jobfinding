@@ -235,3 +235,37 @@ func TestTC_AI_602_OverlappingExperienceCountsOnce(t *testing.T) {
 		t.Fatalf("score %v, want 32.04", got)
 	}
 }
+
+// TC-AI-602, TC-AI-604: a skill listed as both required and nice-to-have
+// counts once, as required, and its name appears once.
+func TestTC_AI_604_SkillInBothListsCountsOnce(t *testing.T) {
+	j := jobA()
+	j.NiceSkills = append(j.NiceSkills, skSvelte, skSvelteKit)
+	m := recommend.Score(fixtureProfile(), j, now)
+	if !slices.Equal(m.MatchedSkills, []string{"Svelte", "TypeScript"}) {
+		t.Fatalf("matched %v", m.MatchedSkills)
+	}
+	if !slices.Equal(m.GapSkillIDs, []uuid.UUID{skSvelteKit, skTailwind}) {
+		t.Fatalf("gap %v", m.GapSkillIDs)
+	}
+	if got := round2(m.Rule); got != 80.71 {
+		t.Fatalf("score %v, want the jobA score 80.71", got)
+	}
+}
+
+// TC-AI-603: generic words of a field of study ("teknik") are not an
+// education match.
+func TestTC_AI_603_GenericStudyWordsDoNotMatch(t *testing.T) {
+	p := fixtureProfile()
+	p.Educations = []recommend.Education{{Degree: "S1", FieldOfStudy: "Teknik Sipil"}}
+	j := jobB()
+	j.Description = "Bergabung dengan tim teknik kami."
+	m := recommend.Score(p, j, now)
+	if slices.Contains(kinds(m.Reasons), domain.ReasonEducation) {
+		t.Fatalf("generic word matched: %v", m.Reasons)
+	}
+	j.Description = "Proyek infrastruktur sipil."
+	if !slices.Contains(kinds(recommend.Score(p, j, now).Reasons), domain.ReasonEducation) {
+		t.Fatal("the subject word must still match")
+	}
+}

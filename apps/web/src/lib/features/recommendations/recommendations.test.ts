@@ -54,6 +54,9 @@ describe('recommendationQuerySchema', () => {
 		expect(parseMinScore(null)).toBe(50);
 		expect(parseMinScore('abc')).toBe(50);
 		expect(parseMinScore('150')).toBe(50);
+		// Only the offered options, so one filter button is always pressed.
+		expect(parseMinScore('33')).toBe(50);
+		expect(parseMinScore('0')).toBe(0);
 		expect(MIN_SCORE_OPTIONS).toContain(parseMinScore(null));
 	});
 });

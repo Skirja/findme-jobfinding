@@ -16,9 +16,15 @@ export const recommendationQuerySchema = z.object({
 
 export type RecommendationQuery = z.infer<typeof recommendationQuerySchema>;
 
-/** The `min_score` of the URL, or the default when it is missing or outside the contract. */
+/**
+ * The `min_score` of the URL when it is one of the offered options, so a filter button always
+ * shows as pressed; the default otherwise.
+ */
 export function parseMinScore(raw: string | null): number {
 	if (raw === null || raw.trim() === '') return DEFAULT_MIN_SCORE;
 	const parsed = recommendationQuerySchema.shape.min_score.safeParse(Number(raw));
-	return parsed.success ? parsed.data : DEFAULT_MIN_SCORE;
+	if (!parsed.success) return DEFAULT_MIN_SCORE;
+	return (MIN_SCORE_OPTIONS as readonly number[]).includes(parsed.data)
+		? parsed.data
+		: DEFAULT_MIN_SCORE;
 }

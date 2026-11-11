@@ -199,3 +199,27 @@ func TestTC_AI_606_InvalidationSurvivesConcurrentRegeneration(t *testing.T) {
 		t.Fatal("a regeneration started after the post must clear the invalidation")
 	}
 }
+
+// TC-AI-605: a job that stays in the list keeps its row id across a
+// replace; a dismissed row is not overwritten.
+func TestTC_AI_605_ReplaceKeepsIDs(t *testing.T) {
+	_, store := setup(t)
+	u := uuid.New()
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	a, b := rec(u, 80, at), rec(u, 60, at)
+	saveRun(t, store, u, at, a, b)
+	if err := store.Dismiss(t.Context(), u, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	a2, b2 := a, b
+	a2.ID, a2.Score = uuid.Must(uuid.NewV7()), 75
+	b2.ID, b2.Score = uuid.Must(uuid.NewV7()), 99
+	saveRun(t, store, u, at.Add(time.Hour), a2, b2)
+	got, err := store.List(t.Context(), u)
+	if err != nil || len(got) != 1 || got[0].ID != a.ID || got[0].Score != 75 {
+		t.Fatalf("list %v %+v", err, got)
+	}
+	if d, _ := store.DismissedJobIDs(t.Context(), u); len(d) != 1 || d[0] != b.JobID {
+		t.Fatalf("dismissed row changed: %v", d)
+	}
+}
