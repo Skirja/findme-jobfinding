@@ -185,6 +185,6 @@ func (r *txRepo) DueEvidence(ctx context.Context, cutoff time.Time, limit int) (
 	return out, nil
 }
 
-func (r *txRepo) ClearEvidence(ctx context.Context, id uuid.UUID) error {
-	return r.q.ClearAffiliationEvidence(ctx, id)
+func (r *txRepo) ClearEvidence(ctx context.Context, id uuid.UUID, key string) error {
+	return r.q.ClearAffiliationEvidence(ctx, sqlc.ClearAffiliationEvidenceParams{ID: id, EvidenceUrl: &key})
 }

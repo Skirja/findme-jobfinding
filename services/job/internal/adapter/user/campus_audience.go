@@ -21,8 +21,13 @@ import (
 // campusTimeout is the default deadline of an internal call (TDD §4.2).
 const campusTimeout = 2 * time.Second
 
-// studentPage is the page size asked of ListCampusStudentIDs.
-const studentPage = 1000
+// studentPage is the page size asked of ListCampusStudentIDs; maxStudentPages
+// bounds the paging (a million students) so a provider that repeats a token
+// cannot loop forever.
+const (
+	studentPage     = 1000
+	maxStudentPages = 1000
+)
 
 // CampusAudience implements jobs.CampusAudience, the applications and
 // saved CampusAccess ports and campus.Students.
@@ -71,7 +76,7 @@ func (c CampusAudience) CampusAccess(ctx context.Context, userID, audience uuid.
 func (c CampusAudience) CampusStudentIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
 	var out []uuid.UUID
 	token := ""
-	for {
+	for range maxStudentPages {
 		req := &userv1.ListCampusStudentIDsRequest{}
 		req.SetCampusOrganizationId(id.String())
 		page := &commonv1.PageRequest{}
@@ -89,10 +94,16 @@ func (c CampusAudience) CampusStudentIDs(ctx context.Context, id uuid.UUID) ([]u
 			return nil, err
 		}
 		out = append(out, ids...)
-		if token = res.GetPage().GetNextPageToken(); token == "" {
+		next := res.GetPage().GetNextPageToken()
+		if next == "" {
 			return out, nil
 		}
+		if next == token {
+			return nil, fmt.Errorf("%w: page token repeated", domain.ErrUnavailable)
+		}
+		token = next
 	}
+	return nil, fmt.Errorf("%w: too many student pages", domain.ErrUnavailable)
 }
 
 func parseIDs(strs []string) ([]uuid.UUID, error) {

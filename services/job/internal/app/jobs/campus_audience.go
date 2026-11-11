@@ -53,3 +53,14 @@ func (s *Service) checkCampusJob(ctx context.Context, caller *Actor, audience *u
 	}
 	return nil
 }
+
+// audienceChanged reports a change of visibility or audience campus.
+func audienceChanged(a, b domain.Job) bool {
+	if a.Visibility != b.Visibility {
+		return true
+	}
+	if (a.AudienceOrgID == nil) != (b.AudienceOrgID == nil) {
+		return true
+	}
+	return a.AudienceOrgID != nil && *a.AudienceOrgID != *b.AudienceOrgID
+}

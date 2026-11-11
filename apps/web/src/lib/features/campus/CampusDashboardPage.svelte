@@ -20,8 +20,8 @@
 	 */
 	const org = createMyOrganizationQuery();
 	const hasOrg = $derived(!!org.data);
-	const dashboard = createCampusDashboardQuery();
-	const stats = createCampusStatsQuery();
+	const dashboard = createCampusDashboardQuery(() => hasOrg);
+	const stats = createCampusStatsQuery(() => hasOrg);
 	const fmt = new Intl.NumberFormat(getLocale());
 	const n = (v: number | null | undefined) => (v === null || v === undefined ? '–' : fmt.format(v));
 	const STATUS_ROWS = [

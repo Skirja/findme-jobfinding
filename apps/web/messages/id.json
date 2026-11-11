@@ -1304,5 +1304,6 @@
 	"jobs_audience_campus_only": "Hanya mahasiswa yang diverifikasi kampus terpilih yang melihat lowongan ini.",
 	"jobs_v_audience_required": "Pilih kampus.",
 	"search_badge_campus_only": "Khusus kampus",
-	"jobs_publish_body_unlimited": "“{title}” akan tayang untuk sasarannya. Paketmu tanpa batas posting."
+	"jobs_publish_body_unlimited": "“{title}” akan tayang untuk sasarannya. Paketmu tanpa batas posting.",
+	"campus_err_popup": "Izinkan pop-up untuk situs ini agar bisa melihat bukti."
 }

@@ -74,10 +74,11 @@ type AffiliationTx interface {
 	// CampusStudentIDs pages the verified students of a campus by user id,
 	// after the given id.
 	CampusStudentIDs(ctx context.Context, campusID, after uuid.UUID, limit int) ([]uuid.UUID, error)
-	// DueEvidence locks up to limit decided affiliations whose evidence is
-	// older than cutoff, skipping rows another sweep holds.
+	// DueEvidence lists up to limit decided affiliations whose evidence is
+	// older than cutoff, oldest decision first.
 	DueEvidence(ctx context.Context, cutoff time.Time, limit int) ([]EvidenceRef, error)
-	ClearEvidence(ctx context.Context, id uuid.UUID) error
+	// ClearEvidence clears the evidence key when it is still key.
+	ClearEvidence(ctx context.Context, id uuid.UUID, key string) error
 }
 
 // Campus is a live campus organization.

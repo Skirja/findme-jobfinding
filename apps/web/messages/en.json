@@ -1331,5 +1331,6 @@
 	"jobs_audience_campus_only": "Only students verified by the chosen campus see this job.",
 	"jobs_v_audience_required": "Choose the campus.",
 	"search_badge_campus_only": "Campus only",
-	"jobs_publish_body_unlimited": "\"{title}\" will go live for its audience. Your plan has unlimited postings."
+	"jobs_publish_body_unlimited": "\"{title}\" will go live for its audience. Your plan has unlimited postings.",
+	"campus_err_popup": "Allow pop-ups for this site to view the evidence."
 }

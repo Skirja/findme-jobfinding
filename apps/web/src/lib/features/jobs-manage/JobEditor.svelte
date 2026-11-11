@@ -478,7 +478,7 @@
 			</Form.Control>
 			<Form.FieldErrors />
 		</Form.Field>
-		{#if entitlements.isSuccess && (!featuredAllowed || !sponsoredAllowed)}
+		{#if !campus && entitlements.isSuccess && (!featuredAllowed || !sponsoredAllowed)}
 			<p class="text-sm text-muted-foreground">
 				{m.jobs_premium_locked()}
 				<a class="underline" href={resolve(localized('/employer/billing'))}

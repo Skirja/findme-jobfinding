@@ -7,6 +7,10 @@ paths:
   campuses:
     get:
       operationId: listCampuses
+      x-rate-limit:
+        per: ip
+        limit: 60
+        window: 60
       security: []
       tags: [campus-stats]
       summary: List campus organizations
@@ -45,6 +49,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/BadRequest'
         '422':
           $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
 
   campusStats:
     get:

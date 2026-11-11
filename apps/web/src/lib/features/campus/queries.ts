@@ -75,17 +75,19 @@ export function createSubmitAffiliation() {
 	}));
 }
 
-/** `GET /campus/dashboard` (FR-801). */
-export function createCampusDashboardQuery() {
+/** `GET /campus/dashboard` (FR-801); `enabled` waits for the caller's organization. */
+export function createCampusDashboardQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
+		enabled: enabled(),
 		queryKey: campusKeys.dashboard,
 		queryFn: async (): Promise<CampusDashboard> => data(await api.GET('/campus/dashboard'))
 	}));
 }
 
-/** `GET /organizations/me/campus-stats` (FR-801, FR-805). */
-export function createCampusStatsQuery() {
+/** `GET /organizations/me/campus-stats` (FR-801, FR-805); `enabled` as above. */
+export function createCampusStatsQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
+		enabled: enabled(),
 		queryKey: campusKeys.stats,
 		queryFn: async (): Promise<CampusStats> => data(await api.GET('/organizations/me/campus-stats'))
 	}));

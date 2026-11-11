@@ -105,8 +105,9 @@ LIMIT @page_limit;
 SELECT id, evidence_url FROM student_affiliations
 WHERE evidence_url IS NOT NULL AND status <> 'pending' AND verified_at < @cutoff
 ORDER BY verified_at
-LIMIT @page_limit
-FOR UPDATE SKIP LOCKED;
+LIMIT @page_limit;
 
 -- name: ClearAffiliationEvidence :exec
-UPDATE student_affiliations SET evidence_url = NULL WHERE id = @id;
+-- Only the key the sweep deleted: a request reopened meanwhile keeps its new
+-- evidence.
+UPDATE student_affiliations SET evidence_url = NULL WHERE id = @id AND evidence_url = @evidence_url;

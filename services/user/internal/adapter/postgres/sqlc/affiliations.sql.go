@@ -17,7 +17,6 @@ SELECT id, evidence_url FROM student_affiliations
 WHERE evidence_url IS NOT NULL AND status <> 'pending' AND verified_at < $1
 ORDER BY verified_at
 LIMIT $2
-FOR UPDATE SKIP LOCKED
 `
 
 type AffiliationsWithDueEvidenceParams struct {
@@ -171,11 +170,18 @@ func (q *Queries) CampusStudentRow(ctx context.Context, arg CampusStudentRowPara
 }
 
 const clearAffiliationEvidence = `-- name: ClearAffiliationEvidence :exec
-UPDATE student_affiliations SET evidence_url = NULL WHERE id = $1
+UPDATE student_affiliations SET evidence_url = NULL WHERE id = $1 AND evidence_url = $2
 `
 
-func (q *Queries) ClearAffiliationEvidence(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, clearAffiliationEvidence, id)
+type ClearAffiliationEvidenceParams struct {
+	ID          uuid.UUID
+	EvidenceUrl *string
+}
+
+// Only the key the sweep deleted: a request reopened meanwhile keeps its new
+// evidence.
+func (q *Queries) ClearAffiliationEvidence(ctx context.Context, arg ClearAffiliationEvidenceParams) error {
+	_, err := q.db.Exec(ctx, clearAffiliationEvidence, arg.ID, arg.EvidenceUrl)
 	return err
 }
 

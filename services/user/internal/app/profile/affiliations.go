@@ -83,18 +83,40 @@ func (s *Service) ListAffiliations(ctx context.Context, a Actor) ([]AffiliationV
 	return out, nil
 }
 
-// campusNames resolves campus names for display; a failure leaves them
-// out instead of failing the read.
+// campusNames resolves campus names for display, reusing names read in the
+// last CampusNameTTL so profile reads rarely wait on Job; a failure leaves
+// the missing names out instead of failing the read.
 func (s *Service) campusNames(ctx context.Context, ids []uuid.UUID) map[uuid.UUID]string {
 	if len(ids) == 0 {
 		return nil
 	}
-	names, err := s.d.Campuses.Campuses(ctx, uniqueIDs(ids))
+	now := s.now()
+	out := make(map[uuid.UUID]string, len(ids))
+	var missing []uuid.UUID
+	s.mu.Lock()
+	for _, id := range uniqueIDs(ids) {
+		if c, ok := s.nameCache[id]; ok && now.Before(c.exp) {
+			out[id] = c.name
+		} else {
+			missing = append(missing, id)
+		}
+	}
+	s.mu.Unlock()
+	if len(missing) == 0 {
+		return out
+	}
+	names, err := s.d.Campuses.Campuses(ctx, missing)
 	if err != nil {
 		s.d.Logger.WarnContext(ctx, "resolve campus names failed", "error", err)
-		return nil
+		return out
 	}
-	return names
+	s.mu.Lock()
+	for id, n := range names {
+		out[id] = n
+		s.nameCache[id] = cachedName{name: n, exp: now.Add(s.cfg.CampusNameTTL)}
+	}
+	s.mu.Unlock()
+	return out
 }
 
 func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
@@ -428,29 +450,34 @@ func (s *Service) CampusStudentIDs(ctx context.Context, campusID, after uuid.UUI
 const evidenceBatch = 100
 
 // SweepEvidence removes the evidence of affiliations decided more than 30
-// days ago (ERD §15.3) and reports how many were removed. An object that
-// cannot be deleted keeps its row for the next sweep.
+// days ago (ERD §15.3) and reports how many were removed. The objects are
+// deleted outside any transaction; each row is cleared in its own short
+// one. An object that cannot be deleted keeps its row for the next sweep.
 func (s *Service) SweepEvidence(ctx context.Context) (int, error) {
 	cutoff := s.now().Add(-domain.EvidenceRetention)
-	removed := 0
+	var refs []EvidenceRef
 	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-		refs, err := tx.DueEvidence(ctx, cutoff, evidenceBatch)
-		if err != nil {
-			return err
-		}
-		for _, r := range refs {
-			if err := s.d.Objects.Delete(ctx, UploadEvidence, r.Key); err != nil && !errors.Is(err, domain.ErrNotFound) {
-				s.d.Logger.WarnContext(ctx, "delete evidence failed", "affiliation_id", r.ID, "error", err)
-				continue
-			}
-			if err := tx.ClearEvidence(ctx, r.ID); err != nil {
-				return err
-			}
-			removed++
-		}
-		return nil
+		var err error
+		refs, err = tx.DueEvidence(ctx, cutoff, evidenceBatch)
+		return err
 	})
-	return removed, err
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	for _, r := range refs {
+		if err := s.d.Objects.Delete(ctx, UploadEvidence, r.Key); err != nil && !errors.Is(err, domain.ErrNotFound) {
+			s.d.Logger.WarnContext(ctx, "delete evidence failed", "affiliation_id", r.ID, "error", err)
+			continue
+		}
+		if err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
+			return tx.ClearEvidence(ctx, r.ID, r.Key)
+		}); err != nil {
+			return removed, err
+		}
+		removed++
+	}
+	return removed, nil
 }
 
 // RunEvidenceSweep runs SweepEvidence every interval until ctx ends.

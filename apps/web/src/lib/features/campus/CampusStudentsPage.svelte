@@ -59,15 +59,18 @@
 	}
 
 	async function openEvidence(s: CampusStudent) {
-		// Open the tab synchronously so the browser does not block it as a pop-up.
+		// Open the tab within the click, so the browser does not block it as a pop-up; the
+		// signed URL arrives afterwards. Without a tab the app stays where it is.
 		const tab = window.open('', '_blank');
-		if (tab) tab.opener = null;
+		if (!tab) {
+			toast.error(m.campus_err_popup());
+			return;
+		}
+		tab.opener = null;
 		try {
-			const url = await evidenceURL(s.id);
-			if (tab) tab.location.href = url;
-			else window.location.assign(url);
+			tab.location.href = await evidenceURL(s.id);
 		} catch (err) {
-			tab?.close();
+			tab.close();
 			toast.error(decisionErrorMessage(err));
 		}
 	}

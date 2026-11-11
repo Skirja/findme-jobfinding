@@ -186,6 +186,13 @@ func TestTC_CAMPUS_802_CampusOnlyJobs(t *testing.T) {
 		t.Fatalf("saved = %v", items)
 	}
 
+	// The audience is fixed once published: a public job cannot become
+	// campus-only (saved jobs and applications were made for everyone).
+	r = e.do(t, http.MethodPatch, "/api/v1/jobs/"+public, coTok, map[string]any{"visibility": "campus_only", "audience_organization_id": ui})
+	want(t, r, 422, "VALIDATION_FAILED")
+	r = e.do(t, http.MethodPatch, "/api/v1/jobs/"+targeted, coTok, map[string]any{"audience_organization_id": itb})
+	want(t, r, 422, "VALIDATION_FAILED")
+
 	// User unreachable: the list falls back to public jobs, a campus-only
 	// detail, apply or save is 503, a public detail still works.
 	e.directory.Fail(domain.ErrUnavailable)

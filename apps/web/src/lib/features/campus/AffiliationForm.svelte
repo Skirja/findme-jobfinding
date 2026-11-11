@@ -45,7 +45,8 @@
 	function pickFile(e: Event) {
 		const f = (e.currentTarget as HTMLInputElement).files?.[0] ?? null;
 		file = f;
-		fileError = f ? (checkEvidence(f) ? evidenceProblemMessage(checkEvidence(f)!) : null) : null;
+		const problem = f ? checkEvidence(f) : null;
+		fileError = problem ? evidenceProblemMessage(problem) : null;
 	}
 
 	const form = superForm(defaults({ ...affiliationInitial }, zod4(affiliationSchema)), {

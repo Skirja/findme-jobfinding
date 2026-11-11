@@ -330,7 +330,8 @@ func TestCampusAudience_TC_CAMPUS_802(t *testing.T) {
 // badge on the student's own profile and on the profile employers read;
 // pending and rejected ones do not.
 func TestVerifiedStudentBadge_TC_CAMPUS_804(t *testing.T) {
-	e := newEnv(t)
+	// Names are not reused here, so the Job outage below is seen.
+	e := newEnv(t, func(c *profile.Config) { c.CampusNameTTL = 0 })
 	ctx := t.Context()
 	ui, itb := e.campuses.Add("Universitas Indonesia"), e.campuses.Add("ITB")
 	seeker := e.register(t, domain.RoleSeeker, "Sari")
@@ -379,7 +380,7 @@ func TestVerifiedStudentBadge_TC_CAMPUS_804(t *testing.T) {
 
 // ERD §15.3: the evidence of a decided affiliation is removed 30 days
 // after the decision; pending evidence and recent decisions stay.
-func TestAffiliationEvidenceRetention(t *testing.T) {
+func TestTC_CAMPUS_803_EvidenceRetention(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
 	ui := e.campuses.Add("UI")
