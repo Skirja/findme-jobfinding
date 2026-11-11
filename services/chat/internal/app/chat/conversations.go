@@ -184,10 +184,10 @@ func (s *Service) setStatus(ctx context.Context, a Actor, id uuid.UUID, status s
 		if err != nil {
 			return err
 		}
-		switch {
-		case c.Status == status:
+		switch c.Status {
+		case status:
 			return nil
-		case c.Status == domain.StatusBlocked:
+		case domain.StatusBlocked:
 			return domain.ErrBlocked
 		}
 		_, err = tx.SetStatus(ctx, id, status, s.now())

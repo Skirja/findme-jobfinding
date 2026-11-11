@@ -100,7 +100,7 @@ func (e *env) pair(t *testing.T) (chat.Actor, chat.Actor, uuid.UUID) {
 	return a, b, c.ID
 }
 
-func (e *env) dial(t *testing.T, a chat.Actor, hdrOrigin string) (*websocket.Conn, *http.Response, error) {
+func (e *env) dial(t *testing.T, a chat.Actor, hdrOrigin string) (*websocket.Conn, int, error) {
 	t.Helper()
 	tk, err := e.svc.IssueTicket(context.Background(), a, origin)
 	if err != nil {
@@ -109,15 +109,23 @@ func (e *env) dial(t *testing.T, a chat.Actor, hdrOrigin string) (*websocket.Con
 	return e.dialTicket(t, tk, hdrOrigin)
 }
 
-func (e *env) dialTicket(t *testing.T, ticket, hdrOrigin string) (*websocket.Conn, *http.Response, error) {
+// dialTicket opens /ws and returns the handshake status code.
+func (e *env) dialTicket(t *testing.T, ticket, hdrOrigin string) (*websocket.Conn, int, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	c, resp, err := websocket.Dial(ctx, e.url+"/ws?ticket="+ticket, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {hdrOrigin}}})
+	code := 0
+	if resp != nil {
+		code = resp.StatusCode
+		if resp.Body != nil {
+			_ = resp.Body.Close()
+		}
+	}
 	if err == nil {
 		t.Cleanup(func() { _ = c.CloseNow() })
 	}
-	return c, resp, err
+	return c, code, err
 }
 
 type frame struct {
@@ -151,24 +159,17 @@ func send(t *testing.T, c *websocket.Conn, v any) {
 	}
 }
 
-func status(resp *http.Response) int {
-	if resp == nil {
-		return 0
-	}
-	return resp.StatusCode
-}
-
 func TestTC_CHAT_415_HandshakeRejects(t *testing.T) {
 	e := newEnv(t)
 	_, sk, _ := e.pair(t)
-	if _, resp, err := e.dialTicket(t, "", origin); err == nil || status(resp) != http.StatusBadRequest && status(resp) != http.StatusUnauthorized {
-		t.Fatalf("no ticket: %v %d", err, status(resp))
+	if _, code, err := e.dialTicket(t, "", origin); err == nil || code != http.StatusBadRequest && code != http.StatusUnauthorized {
+		t.Fatalf("no ticket: %v %d", err, code)
 	}
-	if _, resp, err := e.dialTicket(t, "nope", origin); err == nil || status(resp) != http.StatusUnauthorized {
-		t.Fatalf("unknown ticket: %v %d", err, status(resp))
+	if _, code, err := e.dialTicket(t, "nope", origin); err == nil || code != http.StatusUnauthorized {
+		t.Fatalf("unknown ticket: %v %d", err, code)
 	}
-	if _, resp, err := e.dial(t, sk, "http://evil.test"); err == nil || status(resp) != http.StatusForbidden {
-		t.Fatalf("wrong origin: %v %d", err, status(resp))
+	if _, code, err := e.dial(t, sk, "http://evil.test"); err == nil || code != http.StatusForbidden {
+		t.Fatalf("wrong origin: %v %d", err, code)
 	}
 	tk, _ := e.svc.IssueTicket(context.Background(), sk, origin)
 	c, _, err := e.dialTicket(t, tk, origin)
@@ -179,8 +180,8 @@ func TestTC_CHAT_415_HandshakeRejects(t *testing.T) {
 	if !strings.Contains(string(conn.Data), sk.UserID.String()) {
 		t.Fatalf("connection frame = %s", conn.Data)
 	}
-	if _, resp, err := e.dialTicket(t, tk, origin); err == nil || status(resp) != http.StatusUnauthorized {
-		t.Fatalf("reused ticket: %v %d", err, status(resp))
+	if _, code, err := e.dialTicket(t, tk, origin); err == nil || code != http.StatusUnauthorized {
+		t.Fatalf("reused ticket: %v %d", err, code)
 	}
 }
 
