@@ -15,13 +15,14 @@ import (
 type Campuses struct {
 	mu      sync.Mutex
 	names   map[uuid.UUID]string
+	checked map[uuid.UUID]bool
 	members map[uuid.UUID]uuid.UUID
 	err     error
 }
 
 // NewCampuses creates an empty directory.
 func NewCampuses() *Campuses {
-	return &Campuses{names: map[uuid.UUID]string{}, members: map[uuid.UUID]uuid.UUID{}}
+	return &Campuses{names: map[uuid.UUID]string{}, checked: map[uuid.UUID]bool{}, members: map[uuid.UUID]uuid.UUID{}}
 }
 
 // Add registers a campus organization and returns its ID.
@@ -30,6 +31,15 @@ func (c *Campuses) Add(name string) uuid.UUID {
 	defer c.mu.Unlock()
 	id := uuid.Must(uuid.NewV7())
 	c.names[id] = name
+	return id
+}
+
+// AddVerified registers a campus organization an admin verified.
+func (c *Campuses) AddVerified(name string) uuid.UUID {
+	id := c.Add(name)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.checked[id] = true
 	return id
 }
 
@@ -48,16 +58,16 @@ func (c *Campuses) Fail(err error) {
 }
 
 // Campuses implements profile.CampusDirectory.
-func (c *Campuses) Campuses(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+func (c *Campuses) Campuses(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]profile.CampusInfo, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.err != nil {
 		return nil, c.err
 	}
-	out := map[uuid.UUID]string{}
+	out := map[uuid.UUID]profile.CampusInfo{}
 	for _, id := range ids {
 		if n, ok := c.names[id]; ok {
-			out[id] = n
+			out[id] = profile.CampusInfo{Name: n, Verified: c.checked[id]}
 		}
 	}
 	return out, nil

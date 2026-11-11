@@ -481,7 +481,8 @@ func (q *Queries) ProfileAffiliationByNumber(ctx context.Context, arg ProfileAff
 const reopenAffiliation = `-- name: ReopenAffiliation :exec
 UPDATE student_affiliations
 SET status = 'pending', academic_email = $1, evidence_url = $2,
-    verified_by = NULL, verified_at = NULL, rejection_reason = NULL, updated_at = $3
+    verified_by = NULL, verified_at = NULL, rejection_reason = NULL,
+    created_at = $3, updated_at = $3
 WHERE id = $4 AND status = 'rejected'
 `
 
@@ -492,7 +493,8 @@ type ReopenAffiliationParams struct {
 	ID            uuid.UUID
 }
 
-// A rejected request sent again with the same student number.
+// A rejected request sent again with the same student number: a new
+// request, so it is dated (and queued) from now.
 func (q *Queries) ReopenAffiliation(ctx context.Context, arg ReopenAffiliationParams) error {
 	_, err := q.db.Exec(ctx, reopenAffiliation,
 		arg.AcademicEmail,

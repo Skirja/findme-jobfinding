@@ -70,7 +70,7 @@ type Service struct {
 }
 
 type cachedName struct {
-	name string
+	info CampusInfo
 	exp  time.Time
 }
 

@@ -118,7 +118,8 @@ func TestAffiliationSubmit_TC_CAMPUS_803(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again.ID != v.ID || again.Status != domain.AffiliationPending || again.RejectionReason != nil || again.VerifiedAt != nil {
+	if again.ID != v.ID || again.Status != domain.AffiliationPending || again.RejectionReason != nil || again.VerifiedAt != nil ||
+		!again.CreatedAt.After(v.CreatedAt) {
 		t.Fatalf("reopened = %+v", again)
 	}
 	if !slices.Contains(e.objects.Deleted, *v.EvidenceKey) {
@@ -333,7 +334,7 @@ func TestVerifiedStudentBadge_TC_CAMPUS_804(t *testing.T) {
 	// Names are not reused here, so the Job outage below is seen.
 	e := newEnv(t, func(c *profile.Config) { c.CampusNameTTL = 0 })
 	ctx := t.Context()
-	ui, itb := e.campuses.Add("Universitas Indonesia"), e.campuses.Add("ITB")
+	ui, itb := e.campuses.AddVerified("Universitas Indonesia"), e.campuses.Add("ITB")
 	seeker := e.register(t, domain.RoleSeeker, "Sari")
 	emp := e.register(t, domain.RoleEmployer, "HR")
 
@@ -357,7 +358,8 @@ func TestVerifiedStudentBadge_TC_CAMPUS_804(t *testing.T) {
 	}
 	mine, err = e.svc.GetMine(ctx, seeker)
 	if err != nil || len(mine.VerifiedCampuses) != 1 || mine.VerifiedCampuses[0].CampusID != ui ||
-		*mine.VerifiedCampuses[0].Name != "Universitas Indonesia" || mine.VerifiedCampuses[0].VerifiedAt.IsZero() {
+		*mine.VerifiedCampuses[0].Name != "Universitas Indonesia" || mine.VerifiedCampuses[0].VerifiedAt.IsZero() ||
+		!mine.VerifiedCampuses[0].CampusVerified {
 		t.Fatalf("own badge = %+v, %v", mine.VerifiedCampuses, err)
 	}
 	pub, err := e.svc.PublicProfile(ctx, emp, seeker.UserID)
@@ -371,6 +373,20 @@ func TestVerifiedStudentBadge_TC_CAMPUS_804(t *testing.T) {
 		t.Fatalf("badge without job = %+v, %v", mine.VerifiedCampuses, err)
 	}
 	e.campuses.Fail(nil)
+	// A badge from a campus no admin verified says so.
+	self := e.campuses.Add("Kampus Mandiri")
+	other := e.register(t, domain.RoleSeeker, "Dodi")
+	sv, err := e.submit(t, other, self, "777")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.VerifyAffiliation(ctx, e.staff(t, self), sv.ID); err != nil {
+		t.Fatal(err)
+	}
+	ov, err := e.svc.GetMine(ctx, other)
+	if err != nil || len(ov.VerifiedCampuses) != 1 || ov.VerifiedCampuses[0].CampusVerified {
+		t.Fatalf("unverified campus badge = %+v, %v", ov.VerifiedCampuses, err)
+	}
 	// Other roles carry no badge.
 	empView, err := e.svc.GetMine(ctx, emp)
 	if err != nil || len(empView.VerifiedCampuses) != 0 {

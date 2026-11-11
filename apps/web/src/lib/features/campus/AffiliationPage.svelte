@@ -7,6 +7,7 @@
 	import AffiliationForm from './AffiliationForm.svelte';
 	import { statusLabel, statusVariant } from './labels';
 	import { createMyAffiliationsQuery } from './queries';
+	import { createProfileQuery } from '#lib/features/profile/queries.js';
 	import VerifiedStudentBadge from './VerifiedStudentBadge.svelte';
 
 	/**
@@ -20,15 +21,9 @@
 			.filter((a) => a.status !== 'rejected')
 			.map((a) => a.campus_organization_id)
 	);
-	const verified = $derived(
-		(affiliations.data ?? [])
-			.filter((a) => a.status === 'verified')
-			.map((a) => ({
-				organization_id: a.campus_organization_id,
-				name: a.campus_name,
-				verified_at: a.verified_at ?? a.updated_at
-			}))
-	);
+	// The badges come from the profile, which knows whether each campus is verified.
+	const profile = createProfileQuery();
+	const verified = $derived(profile.data?.verified_campuses ?? []);
 </script>
 
 <svelte:head>

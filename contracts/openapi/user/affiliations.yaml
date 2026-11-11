@@ -513,11 +513,16 @@ components:
       type: object
       additionalProperties: false
       description: FR-804. A campus that verified the student ("Verified Student" badge).
-      required: [organization_id, name, verified_at]
+      required: [organization_id, name, campus_verified, verified_at]
       properties:
         organization_id:
           type: string
           format: uuid
+        campus_verified:
+          type: boolean
+          description: >-
+            Whether an admin verified the campus organization itself (FR-228). A badge
+            from an unverified campus is shown as such (ADR-0022).
         name:
           type: [string, 'null']
           description: Null when Job could not be reached.

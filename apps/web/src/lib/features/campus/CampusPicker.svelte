@@ -73,6 +73,9 @@
 							onclick={() => onSelect({ id: c.id, name: c.name })}
 						>
 							{c.name}
+							{#if c.verification_status === 'verified'}
+								<span class="ml-1 text-xs text-primary">· {m.campus_picker_verified()}</span>
+							{/if}
 						</button>
 					</li>
 				{/each}

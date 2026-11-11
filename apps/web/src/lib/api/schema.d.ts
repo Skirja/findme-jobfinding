@@ -2312,6 +2312,8 @@ export interface components {
         VerifiedCampus: {
             /** Format: uuid */
             organization_id: string;
+            /** @description Whether an admin verified the campus organization itself (FR-228). A badge from an unverified campus is shown as such (ADR-0022). */
+            campus_verified: boolean;
             /** @description Null when Job could not be reached. */
             name: string | null;
             /** Format: date-time */

@@ -35,8 +35,8 @@ var _ profile.CampusDirectory = Campuses{}
 func unavailable(err error) error { return fmt.Errorf("%w: %w", domain.ErrUnavailable, err) }
 
 // Campuses implements profile.CampusDirectory.
-func (c Campuses) Campuses(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
-	out := make(map[uuid.UUID]string, len(ids))
+func (c Campuses) Campuses(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]profile.CampusInfo, error) {
+	out := make(map[uuid.UUID]profile.CampusInfo, len(ids))
 	for start := 0; start < len(ids); start += batch {
 		part := ids[start:min(start+batch, len(ids))]
 		strs := make([]string, len(part))
@@ -59,7 +59,7 @@ func (c Campuses) Campuses(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 			if err != nil {
 				return nil, unavailable(err)
 			}
-			out[id] = o.GetName()
+			out[id] = profile.CampusInfo{Name: o.GetName(), Verified: o.GetVerified()}
 		}
 	}
 	return out, nil

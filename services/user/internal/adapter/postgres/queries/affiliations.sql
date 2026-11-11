@@ -26,10 +26,12 @@ VALUES (@id, @profile_id, @campus_organization_id, @student_number, @academic_em
     'pending', @created_at, @created_at);
 
 -- name: ReopenAffiliation :exec
--- A rejected request sent again with the same student number.
+-- A rejected request sent again with the same student number: a new
+-- request, so it is dated (and queued) from now.
 UPDATE student_affiliations
 SET status = 'pending', academic_email = @academic_email, evidence_url = @evidence_url,
-    verified_by = NULL, verified_at = NULL, rejection_reason = NULL, updated_at = @updated_at
+    verified_by = NULL, verified_at = NULL, rejection_reason = NULL,
+    created_at = @updated_at, updated_at = @updated_at
 WHERE id = @id AND status = 'rejected';
 
 -- name: CampusAffiliation :one

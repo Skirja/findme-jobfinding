@@ -24,11 +24,13 @@ type AffiliationView struct {
 	CampusName *string
 }
 
-// VerifiedCampus is one "Verified Student" badge (FR-804).
+// VerifiedCampus is one "Verified Student" badge (FR-804). CampusVerified
+// tells a campus an admin verified from a self-declared one.
 type VerifiedCampus struct {
-	CampusID   uuid.UUID
-	Name       *string
-	VerifiedAt time.Time
+	CampusID       uuid.UUID
+	Name           *string
+	CampusVerified bool
+	VerifiedAt     time.Time
 }
 
 // CampusStudentView is an affiliation as campus staff see it.
@@ -76,8 +78,8 @@ func (s *Service) ListAffiliations(ctx context.Context, a Actor) ([]AffiliationV
 	out := make([]AffiliationView, len(list))
 	for i, af := range list {
 		out[i] = AffiliationView{Affiliation: af}
-		if n, ok := names[af.CampusOrgID]; ok {
-			out[i].CampusName = &n
+		if c, ok := names[af.CampusOrgID]; ok {
+			out[i].CampusName = &c.Name
 		}
 	}
 	return out, nil
@@ -86,17 +88,17 @@ func (s *Service) ListAffiliations(ctx context.Context, a Actor) ([]AffiliationV
 // campusNames resolves campus names for display, reusing names read in the
 // last CampusNameTTL so profile reads rarely wait on Job; a failure leaves
 // the missing names out instead of failing the read.
-func (s *Service) campusNames(ctx context.Context, ids []uuid.UUID) map[uuid.UUID]string {
+func (s *Service) campusNames(ctx context.Context, ids []uuid.UUID) map[uuid.UUID]CampusInfo {
 	if len(ids) == 0 {
 		return nil
 	}
 	now := s.now()
-	out := make(map[uuid.UUID]string, len(ids))
+	out := make(map[uuid.UUID]CampusInfo, len(ids))
 	var missing []uuid.UUID
 	s.mu.Lock()
 	for _, id := range uniqueIDs(ids) {
 		if c, ok := s.nameCache[id]; ok && now.Before(c.exp) {
-			out[id] = c.name
+			out[id] = c.info
 		} else {
 			missing = append(missing, id)
 		}
@@ -111,9 +113,9 @@ func (s *Service) campusNames(ctx context.Context, ids []uuid.UUID) map[uuid.UUI
 		return out
 	}
 	s.mu.Lock()
-	for id, n := range names {
-		out[id] = n
-		s.nameCache[id] = cachedName{name: n, exp: now.Add(s.cfg.CampusNameTTL)}
+	for id, c := range names {
+		out[id] = c
+		s.nameCache[id] = cachedName{info: c, exp: now.Add(s.cfg.CampusNameTTL)}
 	}
 	s.mu.Unlock()
 	return out
@@ -146,7 +148,8 @@ func (s *Service) CreateAffiliation(ctx context.Context, a Actor, in domain.Affi
 	if err != nil {
 		return AffiliationView{}, err
 	}
-	name, ok := campuses[in.CampusOrgID]
+	campus, ok := campuses[in.CampusOrgID]
+	name := campus.Name
 	if !ok {
 		return AffiliationView{}, domain.Invalid("campus_organization_id", "not_found")
 	}
@@ -182,6 +185,7 @@ func (s *Service) CreateAffiliation(ctx context.Context, a Actor, in domain.Affi
 			out = *prev
 			out.Status, out.AcademicEmail, out.EvidenceKey = domain.AffiliationPending, in.AcademicEmail, &key
 			out.VerifiedBy, out.VerifiedAt, out.RejectionReason, out.UpdatedAt = nil, nil, nil, now
+			out.CreatedAt = now
 			return tx.ReopenAffiliation(ctx, out)
 		}
 		out = domain.Affiliation{
@@ -385,8 +389,8 @@ func (s *Service) nameCampuses(ctx context.Context, refs []VerifiedCampusRef) []
 	names := s.campusNames(ctx, ids)
 	for i, r := range refs {
 		out[i] = VerifiedCampus{CampusID: r.CampusID, VerifiedAt: r.VerifiedAt}
-		if n, ok := names[r.CampusID]; ok {
-			out[i].Name = &n
+		if c, ok := names[r.CampusID]; ok {
+			out[i].Name, out[i].CampusVerified = &c.Name, c.Verified
 		}
 	}
 	return out

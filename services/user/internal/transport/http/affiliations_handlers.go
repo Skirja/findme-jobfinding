@@ -58,7 +58,9 @@ func toCampusStudent(v profile.CampusStudentView) gen.CampusStudent {
 func toVerifiedCampuses(list []profile.VerifiedCampus) []gen.VerifiedCampus {
 	out := make([]gen.VerifiedCampus, len(list))
 	for i, c := range list {
-		out[i] = gen.VerifiedCampus{OrganizationId: c.CampusID, Name: nstr(c.Name), VerifiedAt: c.VerifiedAt}
+		out[i] = gen.VerifiedCampus{
+			OrganizationId: c.CampusID, Name: nstr(c.Name), CampusVerified: c.CampusVerified, VerifiedAt: c.VerifiedAt,
+		}
 	}
 	return out
 }

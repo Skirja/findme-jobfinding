@@ -87,13 +87,20 @@ type Campus struct {
 	Name string
 }
 
+// CampusInfo is what the badges show of a campus: its name and whether an
+// admin verified the organization (FR-228).
+type CampusInfo struct {
+	Name     string
+	Verified bool
+}
+
 // CampusDirectory reads campus organizations from the Job service
 // (GetOrganizationSummaries, GetMemberOrganization; TDD §4.2). Every method
 // fails with domain.ErrUnavailable when Job cannot be reached.
 type CampusDirectory interface {
 	// Campuses returns the live campus organizations among ids; unknown,
 	// deleted and company organizations are absent.
-	Campuses(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
+	Campuses(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]CampusInfo, error)
 	// MemberCampus is the campus organization userID belongs to;
 	// domain.ErrOrganizationNotFound when the user has none or belongs to a
 	// company.
