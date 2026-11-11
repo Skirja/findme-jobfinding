@@ -168,18 +168,18 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-605 | Should | dismiss recommendation (seeker hides a recommendation) | S13 | `TC-AI-605` | ⬜ |
 | FR-606 | Must | cache recommendations in the database (regenerated every 24 hours or when the profile changes) | S13 | `TC-AI-606` | ⬜ |
 | FR-607 | Must | use an OpenAI-compatible endpoint for semantic assistance/matching as needed, without requi… | S13 | `TC-AI-607` | ⬜ |
-| FR-611 | Must | a resume analyzer that accepts a resume_id, downloads the file, and extracts text | S12 | `TC-AI-611` | ⬜ |
-| FR-612 | Must | compute an ATS score (0–100) based on keyword relevance, format, length, and section comp… | S12 | `TC-AI-612` | ⬜ |
-| FR-613 | Must | return suggestions (array: type, severity, message, suggestion) for improving the resume | S12 | `TC-AI-613` | ⬜ |
-| FR-614 | Must | display keywords_found and keywords_missing | S12 | `TC-AI-614` | ⬜ |
-| FR-615 | Should | display format_issues (resume formatting problems) | S12 | `TC-AI-615` | ⬜ |
-| FR-616 | Must | store resume analysis history (seeker can view previous analyses) | S12 | `TC-AI-616` | ⬜ |
-| FR-617 | Must | use AI (OpenAI-compatible) to analyze resume context | S12 | `TC-AI-617` | ⬜ |
-| FR-621 | Must | a career guide that accepts a target_role, analyzes current skills, and generates a… | S12 | `TC-AI-621` | ⬜ |
-| FR-622 | Must | display current_skills and gap_skills (with priority and estimated_time) | S12 | `TC-AI-622` | ⬜ |
-| FR-623 | Must | display a suggested_path (array of steps: step, title, description, resources, estimated_time) | S12 | `TC-AI-623` | ⬜ |
-| FR-624 | Should | display resources (courses, books, docs) for learning missing skills | S12 | `TC-AI-624` | ⬜ |
-| FR-625 | Must | store career path history (seeker can view previous suggestions) | S12 | `TC-AI-625` | ⬜ |
+| FR-611 | Must | a resume analyzer that accepts a resume_id, downloads the file, and extracts text | S12 | `TC-AI-611` | ✅ |
+| FR-612 | Must | compute an ATS score (0–100) based on keyword relevance, format, length, and section comp… | S12 | `TC-AI-612` | ✅ |
+| FR-613 | Must | return suggestions (array: type, severity, message, suggestion) for improving the resume | S12 | `TC-AI-613` | ✅ |
+| FR-614 | Must | display keywords_found and keywords_missing | S12 | `TC-AI-614` | ✅ |
+| FR-615 | Should | display format_issues (resume formatting problems) | S12 | `TC-AI-615` | ✅ |
+| FR-616 | Must | store resume analysis history (seeker can view previous analyses) | S12 | `TC-AI-616` | ✅ |
+| FR-617 | Must | use AI (OpenAI-compatible) to analyze resume context | S12 | `TC-AI-617` | ✅ |
+| FR-621 | Must | a career guide that accepts a target_role, analyzes current skills, and generates a… | S12 | `TC-AI-621` | ✅ |
+| FR-622 | Must | display current_skills and gap_skills (with priority and estimated_time) | S12 | `TC-AI-622` | ✅ |
+| FR-623 | Must | display a suggested_path (array of steps: step, title, description, resources, estimated_time) | S12 | `TC-AI-623` | ✅ |
+| FR-624 | Should | display resources (courses, books, docs) for learning missing skills | S12 | `TC-AI-624` | ✅ |
+| FR-625 | Must | store career path history (seeker can view previous suggestions) | S12 | `TC-AI-625` | ✅ |
 | FR-631 | Must | list skill assessments (filter by skill) | S14 | `TC-AI-631` | ⬜ |
 | FR-632 | Must | start assessment (generate questions, set time_limit) | S14 | `TC-AI-632` | ⬜ |
 | FR-633 | Must | submit assessment (grade answers, calculate score) | S14 | `TC-AI-633` | ⬜ |

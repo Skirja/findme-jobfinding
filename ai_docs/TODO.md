@@ -458,12 +458,14 @@ Tasks
 - **Data:** `ai.resume_analyses`, `ai.career_paths`
 - **Events:** `findme.resume.analysis_completed.v1` (consumed by Job for the applicant projection, wired in S14)
 
+Delivered note (2026-11-12): owner delegated the open decisions to the agent; recorded in ADR-0024 and API §9, §15, ERD §9.1–9.2, TDD §6.4. LLM client on `net/http` (OpenAI-compatible, JSON-schema output validated with one retry, Valkey input-hash cache 24 h, `AI_PROVIDER` required: `stub` or `openai`); timeout/overload `503` + `Retry-After: 30`, provider rejection or invalid JSON twice `502 AI_SERVICE_ERROR`. Deterministic ATS score (keywords 40 from LLM keywords + profile skills checked in the text, sections 25, format 20, length 15). History page-based with detail endpoints added. `ai.resume_analyses` stores file name + checksum instead of an object key. `POST /ai/skill-gap` takes only `target_role` (`target_job_id` deferred). AI erases its data on `findme.user.deleted.v1`. Additions outside *Owns*, kept minimal: AI service wiring (`cmd`, `config`, `domain`, `adapter/{user,postgres}`, `transport/{http,events}`), `contracts/openapi/ai/schemas.yaml`, `apps/web/src/lib/features/ai/**`, the two dashboard links, compose/.env.
+
 Tasks
-- [ ] LLM client (OpenAI-compatible, configurable base URL and model, JSON-schema structured output, timeout, retry, cost/size limits) and a deterministic stub provider for tests.
-- [ ] Contract: analyze resume, analysis history, career guide (target role), career path history, skill gap analysis.
-- [ ] ATS scoring: deterministic sub-scores (keywords, format, length, sections) combined with LLM suggestions. The algorithm is documented in code docs.
-- [ ] Tests: ownership is enforced through `GetResumeForAnalysis`; an LLM timeout returns a graceful `503` with a retry hint; the output is schema-validated (an invalid LLM JSON is retried once, then fails cleanly); history is scoped to its owner.
-- [ ] Web: the ATS analyzer (pick a resume → score gauge, suggestions by severity, found/missing keywords, format issues, history) and the career guide (target role → gap skills with priority/time, step path, resources, history).
+- [x] LLM client (OpenAI-compatible, configurable base URL and model, JSON-schema structured output, timeout, retry, cost/size limits) and a deterministic stub provider for tests.
+- [x] Contract: analyze resume, analysis history, career guide (target role), career path history, skill gap analysis.
+- [x] ATS scoring: deterministic sub-scores (keywords, format, length, sections) combined with LLM suggestions. The algorithm is documented in code docs.
+- [x] Tests: ownership is enforced through `GetResumeForAnalysis`; an LLM timeout returns a graceful `503` with a retry hint; the output is schema-validated (an invalid LLM JSON is retried once, then fails cleanly); history is scoped to its owner.
+- [x] Web: the ATS analyzer (pick a resume → score gauge, suggestions by severity, found/missing keywords, format issues, history) and the career guide (target role → gap skills with priority/time, step path, resources, history).
 
 ---
 
