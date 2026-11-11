@@ -76,7 +76,10 @@
 		<ErrorState title={recommendationErrorMessage(list.error)} retry={() => list.refetch()} />
 	{:else if items.length === 0}
 		{#if minScore > 0}
-			<Empty title={m.rec_empty_title()} description={m.rec_empty_filtered({ score: minScore })}>
+			<Empty
+				title={m.rec_empty_filtered_title()}
+				description={m.rec_empty_filtered({ score: minScore })}
+			>
 				{#snippet action()}
 					<Button variant="outline" onclick={() => setMinScore(0)}>{m.rec_show_all_scores()}</Button
 					>
