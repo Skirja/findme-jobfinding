@@ -20,6 +20,7 @@
 	import { typeAndLevel } from '#lib/features/jobs-manage/labels.js';
 	import { ago, placeLabel, salaryRange } from './format';
 	import ApplyPanel from '#lib/features/applications/ApplyPanel.svelte';
+	import SaveJobButton from '#lib/features/saved/SaveJobButton.svelte';
 	import OrgLogo from './OrgLogo.svelte';
 	import type { JobDetail } from './types';
 
@@ -193,6 +194,7 @@
 	<aside class="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
 		<div class="flex flex-col gap-3 rounded-xl border p-4">
 			<ApplyPanel jobId={job.id} jobTitle={job.title} {open} />
+			<SaveJobButton jobId={job.id} title={job.title} saved={job.is_saved} />
 			<Button variant="outline" onclick={share}>
 				<Share2Icon aria-hidden="true" />
 				{m.search_share()}

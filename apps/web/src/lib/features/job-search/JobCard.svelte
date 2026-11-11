@@ -9,6 +9,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { typeAndLevel } from '#lib/features/jobs-manage/labels.js';
 	import { ago, placeLabel, salaryRange } from './format';
+	import SaveJobButton from '#lib/features/saved/SaveJobButton.svelte';
 	import OrgLogo from './OrgLogo.svelte';
 	import type { JobListItem } from './types';
 
@@ -65,5 +66,8 @@
 		<p class="text-xs text-muted-foreground">
 			{m.search_posted({ when: ago(job.posted_at, locale) })}
 		</p>
+	</div>
+	<div class="shrink-0 self-start">
+		<SaveJobButton jobId={job.id} title={job.title} saved={job.is_saved} compact />
 	</div>
 </article>

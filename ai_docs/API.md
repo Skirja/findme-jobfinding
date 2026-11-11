@@ -1658,8 +1658,8 @@ Saved search request:
   "name": "Frontend Intern in Jakarta",
   "filter_params": {
     "q": "frontend",
-    "employment_type": "internship",
-    "experience_level": "internship",
+    "employment_type": ["internship"],
+    "experience_level": ["internship"],
     "location_city": "Jakarta",
     "salary_min": 3000000
   },
@@ -1667,7 +1667,9 @@ Saved search request:
 }
 ```
 
-The Job Service evaluates saved-search criteria and frequency and publishes `findme.job.alert_triggered.v1`; the Notification Service only delivers it.
+`filter_params` holds the filters of `GET /jobs` (§6.3) with the same names, bounds and meaning (multi-selects are arrays); `alert_frequency` is `instant`, `daily`, `weekly` or `off` (default). A seeker keeps at most 20 saved searches (`422 LIMIT_REACHED`). `POST /jobs/{job_id}/save` is idempotent (`201` new, `200` already saved) and works for a job whose public page exists; `DELETE` is idempotent. Search results and the public job detail carry `is_saved` (ADR-0021).
+
+The Job Service evaluates saved-search criteria and frequency and publishes `findme.job.alert_triggered.v1`; the Notification Service only delivers it. Instant alerts follow `findme.job.posted.v1`; daily and weekly digests are sent at most once per 24 hours / 7 days, with at most 20 jobs, and a job is never alerted twice to the same saved search (ADR-0021).
 
 Categories response `200`:
 
@@ -3049,7 +3051,7 @@ Payload columns summarize the `data` fields; the JSON Schema is authoritative.
 | `findme.auth.session_revoked.v1` | Auth | Chat (close WebSocket connections of that `sid`) | Logout, revoke-all, suspension, or ban | `user_id`, `sid` (one event per revoked session), `reason` (`logout`, `revoke_all`, `refresh_reuse`, `password_changed`, `suspended`, `banned`), `revoked_at` | |
 | `findme.user.skill_profile_updated.v1` | User | Job (applicant projection) | User skills or verification changed (add, level change, remove, resume parse) | `user_id`, `profile_version`, `skill_ids`, `verified_skill_ids` (full current set) | |
 | `findme.job.posted.v1` | Job | AI (recommendation refresh), Job alert matcher (internal) | Job published | `job_id`, `organization_id`, `visibility`, `audience_organization_id`, `posted_at` | FR-304 |
-| `findme.job.alert_triggered.v1` | Job | Notification | Saved search matched per its frequency | `saved_search_id`, `user_id`, matching `job_ids`, `alert_frequency` | |
+| `findme.job.alert_triggered.v1` | Job | Notification | Saved search matched per its frequency | `saved_search_id`, `user_id`, matching `job_ids`, `alert_frequency`, `saved_search_name`, `jobs` (`id`, `slug`, `title`, `organization_name`) | FR-355, ADR-0021 |
 | `findme.application.submitted.v1` | Job | Notification (in-app to the seeker and the organization owner) | Seeker applied | `application_id`, `job_id`, `organization_id`, `user_id`, `applied_at`, `job_title`, `organization_name`, `organization_owner_user_id` (ADR-0020) | FR-331, FR-332 |
 | `findme.application.status_changed.v1` | Job | Notification (in-app and email to the seeker) | Organization updated application status | `application_id`, `job_id`, `user_id`, `status`, `status_updated_at`, `job_title`, `organization_name` (ADR-0020) | FR-337, FR-338 |
 | `findme.organization.verification_updated.v1` | Job | Notification | Admin verification decision on an organization | `organization_id`, `type` (`company` or `campus`), `owner_user_id`, `status` (`verified` or `rejected`), `reason`, `reviewed_at` | FR-709, FR-710 |

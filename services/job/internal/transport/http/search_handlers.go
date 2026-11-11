@@ -84,6 +84,11 @@ func (s *Server) SearchJobs(ctx context.Context, req gen.SearchJobsRequestObject
 	if err != nil {
 		return nil, mapErr(err)
 	}
+	ids := make([]uuid.UUID, len(res.Items))
+	for i, h := range res.Items {
+		ids[i] = h.Job.ID
+	}
+	flags := s.savedFlags(ctx, ids)
 	items := make([]gen.JobListItem, len(res.Items))
 	for i, h := range res.Items {
 		j := h.Job
@@ -95,6 +100,7 @@ func (s *Server) SearchJobs(ctx context.Context, req gen.SearchJobsRequestObject
 			DurationMonths: nval(j.DurationMonths), ApplicationDeadline: toDate(j.Deadline),
 			IsFeatured: j.IsFeatured, IsSponsored: j.IsSponsored,
 			ViewCount: j.ViewCount, ApplicationCount: j.ApplicationCount, PostedAt: postedAt(j),
+			IsSaved: flags[j.ID],
 		}
 	}
 	return gen.SearchJobs200JSONResponse(gen.JobListEnvelope{
@@ -110,6 +116,7 @@ func (s *Server) GetPublicJob(ctx context.Context, req gen.GetPublicJobRequestOb
 		return nil, mapErr(err)
 	}
 	j := v.Job
+	flags := s.savedFlags(ctx, []uuid.UUID{j.ID})
 	cat := nullable.NewNullNullable[gen.JobCategoryRef]()
 	if v.Category != nil {
 		cat = nullable.NewNullableWithValue(gen.JobCategoryRef{Id: v.Category.ID, Name: v.Category.Name, Slug: v.Category.Slug})
@@ -134,7 +141,7 @@ func (s *Server) GetPublicJob(ctx context.Context, req gen.GetPublicJobRequestOb
 		RequiredSkills: skillRefs(j.RequiredSkills, v.SkillNames), NiceToHaveSkills: skillRefs(j.NiceSkills, v.SkillNames),
 		IsFeatured: j.IsFeatured, IsSponsored: j.IsSponsored, Status: gen.JobDetailStatus(j.Status),
 		ViewCount: j.ViewCount, ApplicationCount: j.ApplicationCount, PostedAt: postedAt(j),
-		ClosedAt: nval(j.ClosedAt), UpdatedAt: j.UpdatedAt, SimilarJobs: similar,
+		ClosedAt: nval(j.ClosedAt), UpdatedAt: j.UpdatedAt, SimilarJobs: similar, IsSaved: flags[j.ID],
 	}
 	return gen.GetPublicJob200JSONResponse(gen.JobDetailEnvelope{Success: true, Data: d}), nil
 }

@@ -47,6 +47,12 @@
 				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/seeker/applications')))}>
 					{m.apps_nav_my()}
 				</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/seeker/saved')))}>
+					{m.saved_nav_jobs()}
+				</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/seeker/saved/searches')))}>
+					{m.saved_nav_searches()}
+				</DropdownMenu.Item>
 			{/if}
 			{#if session.role === 'employer' || session.role === 'campus'}
 				<DropdownMenu.Item

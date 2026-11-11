@@ -73,7 +73,7 @@ func (s *Service) Dispatch(ctx context.Context, tx Tx, r Request) error {
 // queueEmail queues an email to the user's contact; it reports false when
 // the user has none.
 func (s *Service) queueEmail(ctx context.Context, tx Tx, userID uuid.UUID, e EmailRequest) (bool, error) {
-	subject, err := mail.Subject(e.Template)
+	subject, err := mail.Subject(e.Template, e.Data)
 	if err != nil {
 		return false, errUnknownTemplate
 	}

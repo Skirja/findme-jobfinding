@@ -23,6 +23,20 @@ function uuid(v: unknown): string | null {
 	return typeof v === 'string' && UUID.test(v) ? v : null;
 }
 
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** The jobs of a job alert's data (S9): titles for the text, slugs for the link. */
+function alertJobs(v: unknown): { title: string; slug: string | null }[] {
+	if (!Array.isArray(v)) return [];
+	return v.flatMap((j: unknown) => {
+		if (typeof j !== 'object' || j === null) return [];
+		const r = j as Record<string, unknown>;
+		const title = str(r.title);
+		const slug = typeof r.slug === 'string' && SLUG.test(r.slug) ? r.slug : null;
+		return title ? [{ title, slug }] : [];
+	});
+}
+
 function applicationStatus(v: unknown): ApplicationStatus | null {
 	return STATUSES.find((s) => s === v) ?? null;
 }
@@ -95,6 +109,18 @@ export function notificationText(n: Notification): NotificationText {
 					: n.body
 			};
 		}
+		case 'job_alert': {
+			const jobs = alertJobs(n.data.jobs);
+			if (jobs.length === 0) return { title: n.title, body: n.body };
+			return {
+				title: m.notif_job_alert_title(),
+				body: m.notif_job_alert_body({
+					count: jobs.length,
+					name: str(n.data.saved_search_name) ?? '-',
+					jobs: jobs.map((j) => j.title).join(', ')
+				})
+			};
+		}
 		default:
 			return { title: n.title, body: n.body };
 	}
@@ -138,6 +164,11 @@ export function notificationTarget(n: Notification, role: Role): string | null {
 		case 'application_received': {
 			const id = uuid(n.data.job_id);
 			return role === 'employer' && id ? `/employer/applicants/${id}` : null;
+		}
+		case 'job_alert': {
+			if (role !== 'seeker') return null;
+			const jobs = alertJobs(n.data.jobs);
+			return jobs.length === 1 && jobs[0].slug ? `/jobs/${jobs[0].slug}` : '/seeker/saved/searches';
 		}
 		default:
 			return null;

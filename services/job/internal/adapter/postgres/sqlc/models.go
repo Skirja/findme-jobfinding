@@ -84,6 +84,14 @@ type Job struct {
 	DeletedAt              *time.Time
 }
 
+type JobAlert struct {
+	ID            uuid.UUID
+	SavedSearchID uuid.UUID
+	JobsSnapshot  []byte
+	SentAt        time.Time
+	CreatedAt     time.Time
+}
+
 type JobCategory struct {
 	ID        uuid.UUID
 	Name      string
@@ -160,4 +168,25 @@ type ProcessedEvent struct {
 	EventID     uuid.UUID
 	Subject     string
 	ProcessedAt time.Time
+}
+
+type SavedJob struct {
+	ID uuid.UUID
+	// logical ref auth.users.id
+	UserID    uuid.UUID
+	JobID     uuid.UUID
+	SavedAt   time.Time
+	CreatedAt time.Time
+}
+
+type SavedSearch struct {
+	ID uuid.UUID
+	// logical ref auth.users.id
+	UserID         uuid.UUID
+	Name           string
+	FilterParams   []byte
+	AlertFrequency string
+	LastAlertAt    *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }

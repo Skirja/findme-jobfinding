@@ -1,0 +1,39 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:job:alert_triggered.v1",
+	"title": "findme.job.alert_triggered.v1",
+	"description": "New jobs matched a saved search, per its alert frequency (API.md §14, FR-355). Producer: Job, in the transaction that records the alert (job.job_alerts): the instant matcher on findme.job.posted.v1 or the daily/weekly digest. A job is never alerted twice to the same saved search. Consumer: Notification (in-app notice and email to the seeker). saved_search_name and jobs let Notification write the message without reading Job (ADR-0021).",
+	"type": "object",
+	"required": ["saved_search_id", "user_id", "job_ids", "alert_frequency", "saved_search_name", "jobs"],
+	"properties": {
+		"saved_search_id": { "type": "string", "format": "uuid" },
+		"user_id": { "type": "string", "format": "uuid" },
+		"job_ids": {
+			"type": "array",
+			"minItems": 1,
+			"maxItems": 20,
+			"uniqueItems": true,
+			"items": { "type": "string", "format": "uuid" }
+		},
+		"alert_frequency": { "type": "string", "enum": ["instant", "daily", "weekly"] },
+		"saved_search_name": { "type": "string", "minLength": 1, "maxLength": 100 },
+		"jobs": {
+			"type": "array",
+			"description": "The jobs of job_ids, in the same order, newest first.",
+			"minItems": 1,
+			"maxItems": 20,
+			"items": {
+				"type": "object",
+				"required": ["id", "slug", "title", "organization_name"],
+				"properties": {
+					"id": { "type": "string", "format": "uuid" },
+					"slug": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+					"title": { "type": "string", "minLength": 1, "maxLength": 255 },
+					"organization_name": { "type": "string", "minLength": 1, "maxLength": 255 }
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	"additionalProperties": false
+}

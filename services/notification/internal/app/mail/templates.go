@@ -18,6 +18,7 @@ const (
 	TemplateSubscriptionExpiring = "subscription_expiring"
 	TemplateSubscriptionExpired  = "subscription_expired"
 	TemplateApplicationStatus    = "application_status"
+	TemplateJobAlert             = "job_alert"
 )
 
 // copyText is the wording of one template in one language. Lines may hold
@@ -126,9 +127,30 @@ var eventTemplates = map[string]eventTemplate{
 		},
 		path: func(data map[string]string) string { return "/seeker/applications/" + data["application_id"] },
 	},
+	TemplateJobAlert: {
+		id: copyText{
+			Subject: "Lowongan baru untuk pencarian kamu: {headline_id}",
+			Lines:   []string{"Lowongan baru yang cocok dengan pencarian tersimpan \"{saved_search_name}\" ({count}):", "{job_list}"},
+			Action:  "Lihat lowongan",
+		},
+		en: copyText{
+			Subject: "New jobs for your saved search: {headline_en}",
+			Lines:   []string{"New jobs match your saved search \"{saved_search_name}\" ({count}):", "{job_list}"},
+			Action:  "View on FINDME",
+		},
+		path: jobAlertPath,
+	},
 }
 
 func billingPath(map[string]string) string { return "/employer/billing" }
+
+// jobAlertPath opens the job of a one-job alert, else the saved searches.
+func jobAlertPath(data map[string]string) string {
+	if slug := data["job_slug"]; slug != "" {
+		return "/jobs/" + slug
+	}
+	return "/seeker/saved/searches"
+}
 
 func organizationPath(data map[string]string) string {
 	if data["organization_type"] == "campus" {
@@ -137,13 +159,14 @@ func organizationPath(data map[string]string) string {
 	return "/employer/organization"
 }
 
-// Subject is the subject line of template name.
-func Subject(name string) (string, error) {
+// Subject is the subject line of template name, its {placeholders}
+// filled from data (a missing value is "-").
+func Subject(name string, data map[string]string) (string, error) {
 	t, ok := eventTemplates[name]
 	if !ok {
 		return "", errUnknown
 	}
-	return t.id.Subject + " / " + t.en.Subject, nil
+	return fill(t.id.Subject, data) + " / " + fill(t.en.Subject, data), nil
 }
 
 var errUnknown = errors.New("mail: unknown template")
@@ -184,7 +207,7 @@ func Render(name string, data map[string]string, origin string) (Message, error)
 	if !ok {
 		return Message{}, errUnknown
 	}
-	subject, _ := Subject(name)
+	subject, _ := Subject(name, data)
 	b := body{
 		ID:   section{Lines: fillAll(t.id.Lines, data), Action: t.id.Action},
 		EN:   section{Lines: fillAll(t.en.Lines, data), Action: t.en.Action},

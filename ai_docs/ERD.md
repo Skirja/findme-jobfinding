@@ -1164,7 +1164,7 @@ Job-owned read model used to filter and sort applicants before pagination. It is
 | `id` | UUID | PK, DEFAULT uuidv7() | ID |
 | `user_id` | UUID | NOT NULL, logical ref → `auth.users.id` | User |
 | `name` | VARCHAR(100) | NOT NULL | Search name |
-| `filter_params` | JSONB | NOT NULL | `{keyword, location, employment_type, experience_level, salary_min, salary_max, remote, category}` |
+| `filter_params` | JSONB | NOT NULL | The `GET /jobs` filters: `{q, employment_type[], experience_level[], location_city, location_province, is_remote, salary_min, salary_max, category_id, organization_id, experience_years_min}` (ADR-0021) |
 | `alert_frequency` | VARCHAR(10) | NOT NULL DEFAULT 'off', CHECK IN ('instant','daily','weekly','off') | Alert frequency |
 | `last_alert_at` | TIMESTAMPTZ | NULL | Last alert time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
@@ -1181,6 +1181,8 @@ Job-owned read model used to filter and sort applicants before pagination. It is
 | `jobs_snapshot` | JSONB | NOT NULL | Jobs matched in this alert |
 | `sent_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Time the alert event was emitted |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
+
+**Indexes**: `idx_job_alerts_search` (`saved_search_id`, `sent_at`); `idx_job_alerts_snapshot` GIN (`jobs_snapshot` `jsonb_path_ops`) for the "never alert a job twice to a search" check (ADR-0021). `jobs_snapshot` is an array of `{id, slug, title, organization_name}`.
 
 Job Service emits an alert event through its outbox; Notification Service delivers it.
 
