@@ -1,19 +1,19 @@
 # Current State
 
-**Diperbarui:** 2026-11-12 WIB (sesi 16)
+**Diperbarui:** 2026-11-12 WIB (sesi 17)
 
 ## Sedang dikerjakan
-- **S12** (AI resume analyzer + career guide): **completed lokal**, PR dibuka di akhir sesi.
-  - Branch `slice/S12-ai-resume-career` di atas `4b1e83e` (S11 sudah di-merge lewat PR #22).
-  - `/code-review xhigh` 2×: 12 temuan (6 fixed, 6 dilewati), lalu 5 temuan (4 fixed, 1 dilewati).
-  - Tes browser: demo 10/10 → 1 perbaikan (heading inline); tes akhir 11/11. E2E `TC-AI` 2/2.
+- **S13** (AI job recommendations): **completed lokal**, PR dibuka di akhir sesi.
+  - Branch `slice/S13-ai-recommendations` di atas `037da67` (S12 sudah di-merge lewat PR #23).
+  - `/code-review xhigh` 2×: 11 temuan (9 fixed, 2 dilewati), lalu 7 temuan (5 fixed, 2 dilewati).
+  - Tes browser: demo 12/13 + 1 parsial → 1 perbaikan (judul empty state filter); tes akhir 16/17 + 1 PASS parsial. E2E `TC-AI` 4/4.
 
 ## Terakhir selesai
-- **S12:** FR-611..617, FR-621..625 ✅ di TRACEABILITY.
-  - AI REST: `POST /ai/resume-analyze`, `GET /ai/resume-analyses[/{id}]`, `POST /ai/career-guide`, `GET /ai/career-paths[/{id}]`, `POST /ai/skill-gap`.
-  - Event `findme.resume.analysis_completed.v1` lewat outbox (consumer Job di S14). Consumer `ai-user-deleted` (FINDME_AUTH). Purge `ai_raw_response` > 90 hari tiap jam.
-  - Web: `/seeker/ai/resume`, `/seeker/ai/career`, `#lib/features/ai/**`, link di dasbor seeker.
-- **Kode tersentuh:** `services/ai/**`, kontrak `openapi/ai/**` + event `resume/`, `apps/web/src/{lib/features/ai,routes/seeker/ai,routes/seeker/+page.svelte}`, `apps/web/messages/*`, `tests/e2e/stack/ai-journey.e2e.ts`, `compose.yaml`, `.env.example`, `ai_docs/*`, `adr/0024`.
+- **S13:** FR-601..607 ✅ di TRACEABILITY.
+  - AI REST: `GET /ai/recommendations` (limit/min_score/cursor), `POST /ai/recommendations/{id}/dismiss`.
+  - Tabel `ai.job_recommendations` (+`job_snapshot`, UNIQUE user+job) dan `ai.recommendation_runs`. Consumer `ai-job-posted` (FINDME_JOB). Retensi rekomendasi 90 hari tiap jam.
+  - Web: `/seeker/recommendations`, widget dasbor, `#lib/features/recommendations/**`, shadcn `popover`.
+- **Kode tersentuh:** `services/ai/**` (recommend*, adapter job/logo/user/postgres, config, main), allowlist gRPC Job/User, kontrak `openapi/ai/recommendations.yaml`, `apps/web/src/{lib/features/recommendations,routes/seeker/recommendations,routes/seeker/+page.svelte,lib/components/ui/popover}`, `apps/web/messages/*`, `tests/e2e/stack/recommendations-journey.e2e.ts`, `compose.yaml`, `ai_docs/*`, `adr/0025`.
 
 ## Keputusan yang dikunci
 
@@ -479,6 +479,14 @@
 - Rate limit per user: analyze 10, career guide 10, skill gap 20 per menit.
 - Web: `?analysis=` / `?path=` di URL (replaceState); tanpa param tampil hasil terbaru (query halaman 1 terpisah dari halaman riwayat).
 
+### AI recommendations (S13) — agent decided 2026-11-12 (ADR-0025, Proposed)
+- Skor rule (`app/recommend/score.go`): skill 45 (wajib ×2, nice ×1, per id; skill di dua daftar dihitung sekali; job tanpa skill 22.5), pengalaman 20 (level 10/5/0 + tahun 10, overlap dihitung sekali), lokasi 15 (remote 15 kalau preferensi remote, else 10; kota 15, provinsi 10, profil tanpa lokasi 5), tipe 10/5/0, gaji 5/2.5/0, pendidikan 5/2/0 (kata ≥4 huruf, kata generik diabaikan).
+- Semantic assist: prompt `job_match` tanpa bahasa untuk 20 teratas, 0.8×rule + 0.2×relevance, deadline 10 dtk, gagal → rule. Stub deterministik (30 + 15/term, maks 95).
+- Cache: ≤50 baris (skor >0), `recommendation_runs` (profile hash, `invalidated_at`). Regenerasi lazy hanya di halaman pertama (tanpa cursor). Upsert run mempertahankan `invalidated_at` yang lebih baru dari awal regenerasi. Id baris stabil per (user, job); dismissed tidak pernah ditimpa; dismissal dihapus hanya kalau scan tidak terpotong (<2000) tidak memuat job-nya.
+- Liveness saat baca: `GetJobSummaries` + `GetApplications`, baris mati dihapus. User/Job down: list tersimpan disajikan, tanpa list → 503 + Retry-After 30.
+- Respons: org `{id,type,name,logo_url,verified}` (tanpa slug), logo presign 1 jam dari `findme-media` (AI kini punya env `FINDME_S3_*` dan `FINDME_JOB_GRPC_ADDR`). Reason disimpan terstruktur, dirender sesuai `Accept-Language`.
+- Rate limit per user: list 30/menit, dismiss 60/menit. Web: filter `?min_score=` hanya 0/50/70 (nilai lain → 50).
+
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -521,7 +529,9 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **S12:** ADR-0024 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (hasil terbaru vs halaman riwayat, kode validator, key i18n, `z.uuid`) belum direview ulang. Temuan dilewati: log 500 saat klien batal, cache Valkey `ai:llm:*` tidak dihapus saat user.deleted (TTL 24 jam), e2e mengisi ulang input karena superforms menulis balik nilai submit, count+list dua query, markup riwayat ganda, ekstraksi teks duplikat dari User, batas kata stub per byte.
+- **S13:** ADR-0025 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (id stabil + upsert batch, skill dua daftar, kata studi generik, filter URL) belum direview ulang. Temuan dilewati: race dismiss vs regenerasi (jendela ms), seed S13 (data turunan), purge dismissed seeker tidak aktif (bertentangan FR-605), paralelisasi Run+Profile.
+- **Tindak lanjut S13 (belum dikerjakan):** rekomendasi `campus_only` untuk mahasiswa terverifikasi; warm-up background bila baca pertama lambat; `target_job_id` skill gap kini bisa memakai `GetJobSummaries`-style read; retry TanStack membuat error state baru tampil ±8 dtk.
+- **S12:** (PR #23 sudah di-merge) ADR-0024 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (hasil terbaru vs halaman riwayat, kode validator, key i18n, `z.uuid`) belum direview ulang. Temuan dilewati: log 500 saat klien batal, cache Valkey `ai:llm:*` tidak dihapus saat user.deleted (TTL 24 jam), e2e mengisi ulang input karena superforms menulis balik nilai submit, count+list dua query, markup riwayat ganda, ekstraksi teks duplikat dari User, batas kata stub per byte.
 - **Tindak lanjut S12 (belum dikerjakan):** `target_job_id` skill gap (bersama Job reads S13); pindahkan ekstraksi teks PDF/DOCX ke go-kit; parser User tidak menambahkan skill dari baris "Skills: Go, SQL"; polling notifikasi terlihat sering di tes browser.
 - **S11:** ADR-0023 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 dan perbaikan tes akhir (tinggi kotak percakapan/komposer mobile, teks blokir kosong, e2e fallback) belum direview ulang. Temuan dilewati: invalidasi list per pesan (unread count tetap dari server), Unsubscribe di bawah mutex gateway (mencegah race), tes web tidak red-first, duplikat saat retry setelah socket putus (butuh kunci idempotensi di kontrak), cache job 10 menit untuk validasi create.
 - **Tindak lanjut S11 (belum dikerjakan):** unblock dan arsip per peserta; push perubahan status (blokir) ke pihak lain; cara seeker memulai percakapan tanpa user id employer (mis. lewat lowongan/S16); permintaan hapus pesan (retensi SRS).
@@ -550,6 +560,11 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **AI recommendations (S13):**
+  - hanya 2000 job aktif terbaru di-scan; `campus_only` tidak direkomendasikan; `industries` tidak dipakai;
+  - seed job tanpa skill; di stack dev skill job `…0701`, `…0714`, `…0716`, `01a1c91e-cb20-…` diisi manual via SQL (tidak di-commit);
+  - data dev: seeker demo men-dismiss "Frontend kolibri73035 Magang"; akun QA `qa-1794425952244@example.test` dan seeker `e2e-rec-*` tertinggal. Reset: `DELETE FROM ai.job_recommendations/ai.recommendation_runs WHERE user_id=…`;
+  - e2e `recommendations-journey` mengandalkan seeker baru tanpa skill tidak pernah mencapai skor 70.
 - **AI (S12):**
   - stub rule-based; LLM asli belum diuji dengan kunci;
   - dropdown resume memilih resume utama, hasil yang tampil adalah analisis terbaru (bisa resume lain);
@@ -626,7 +641,7 @@
 
 
 ## Next action
-- Owner review dan merge PR S12 (termasuk keputusan ADR-0024; ADR-0020..0023 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR S13 (termasuk keputusan ADR-0025; ADR-0020..0024 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/16-s12-ai-resume-analyzer-career-guide.md
+- ai_docs/steps_done/17-s13-ai-job-recommendations.md
