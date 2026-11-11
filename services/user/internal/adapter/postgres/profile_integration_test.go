@@ -38,7 +38,9 @@ type env struct {
 	objects *profiletest.Objects
 	tickets *profiletest.Tickets
 	parser  *profiletest.Parser
-	kicks   int
+	// campuses is the Job campus directory (S10).
+	campuses *profiletest.Campuses
+	kicks    int
 }
 
 func newEnv(t *testing.T, tweak ...func(*profile.Config)) *env {
@@ -54,13 +56,13 @@ func newEnv(t *testing.T, tweak ...func(*profile.Config)) *env {
 	}
 	t.Cleanup(pool.Close)
 	e := &env{dsn: pgDSN, pool: pool, store: postgres.NewStore(pool), objects: profiletest.NewObjects(),
-		tickets: profiletest.NewTickets(), parser: &profiletest.Parser{}}
+		tickets: profiletest.NewTickets(), parser: &profiletest.Parser{}, campuses: profiletest.NewCampuses()}
 	cfg := profile.DefaultConfig()
 	for _, f := range tweak {
 		f(&cfg)
 	}
 	e.svc = profile.New(cfg, profile.Deps{
-		Store: e.store, Objects: e.objects, Tickets: e.tickets, Parser: e.parser,
+		Store: e.store, Objects: e.objects, Tickets: e.tickets, Parser: e.parser, Campuses: e.campuses,
 		Clock: time.Now, Kick: func() { e.kicks++ },
 	})
 	return e
