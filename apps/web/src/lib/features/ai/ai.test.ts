@@ -98,3 +98,11 @@ describe('safeUrl', () => {
 		expect(safeUrl('not a url')).toBeNull();
 	});
 });
+
+// TC-AI-621 (web): the request validator's codes are translated too.
+describe('careerFormMessages validator codes', () => {
+	it('words maxLength and minLength', () => {
+		expect(careerFormMessages.field('maxLength', 'x')).toBe(m.ai_v_role_long({ max: 100 }));
+		expect(careerFormMessages.field('minLength', 'x')).toBe(m.ai_v_role_required());
+	});
+});

@@ -35,9 +35,11 @@
 
 	let historyPage = $state(1);
 	const history = createAnalysesQuery(() => historyPage);
+	/** The first history page, for the newest analysis whatever page the history shows. */
+	const latest = createAnalysesQuery(() => 1);
 	let picked = $state<string | null>(untrack(() => appPage.url.searchParams.get('analysis')));
 	/** The shown analysis: the one picked (or linked), else the newest. */
-	const shown = $derived(picked ?? history.data?.items[0]?.id ?? null);
+	const shown = $derived(picked ?? latest.data?.items[0]?.id ?? null);
 	const analysis = createAnalysisQuery(() => shown);
 
 	function show(id: string) {
@@ -139,7 +141,7 @@
 		<div class="min-w-0">
 			{#if analyze.isPending}
 				<Loading rows={6} label={m.ai_resume_analyzing()} />
-			{:else if shown === null && history.isPending}
+			{:else if shown === null && latest.isPending}
 				<Loading rows={6} />
 			{:else if shown === null}
 				<Empty title={m.ai_result_empty_title()} description={m.ai_result_empty_body()} />

@@ -36,7 +36,10 @@ const ROLE_CODES: Record<string, () => string> = {
 	required: m.ai_v_role_required,
 	too_short: () => m.ai_v_role_short({ min: ROLE_MIN }),
 	too_long: () => m.ai_v_role_long({ max: ROLE_MAX }),
-	invalid: m.ai_v_role_invalid
+	invalid: m.ai_v_role_invalid,
+	// Codes of the OpenAPI request validator (the schema keyword that failed).
+	minLength: m.ai_v_role_required,
+	maxLength: () => m.ai_v_role_long({ max: ROLE_MAX })
 };
 
 /** How the career guide form words server errors. */

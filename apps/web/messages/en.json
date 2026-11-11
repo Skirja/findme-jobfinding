@@ -1435,7 +1435,6 @@
 	"ai_format_none": "No format issues found.",
 	"ai_history_title": "History",
 	"ai_history_empty": "No history yet.",
-	"ai_history_current": "Showing",
 	"ai_result_empty_title": "No analysis yet",
 	"ai_result_empty_body": "Choose a resume and press Analyze to see the result.",
 	"ai_item_not_found": "This result does not exist or is not yours.",

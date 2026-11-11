@@ -38,7 +38,7 @@ export type CareerForm = z.infer<typeof careerSchema>;
 
 /** The analyzer form (FR-611): the resume to analyze. */
 export const analyzeSchema = z.object({
-	resume_id: z.string().uuid({ error: () => m.ai_v_resume_required() })
+	resume_id: z.uuid({ error: () => m.ai_v_resume_required() })
 });
 
 export type AnalyzeForm = z.infer<typeof analyzeSchema>;

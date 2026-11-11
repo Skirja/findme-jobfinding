@@ -32,9 +32,11 @@
 
 	let historyPage = $state(1);
 	const history = createCareerPathsQuery(() => historyPage);
+	/** The first history page, for the newest guide whatever page the history shows. */
+	const latest = createCareerPathsQuery(() => 1);
 	let picked = $state<string | null>(untrack(() => appPage.url.searchParams.get('path')));
 	/** The shown guide: the one picked (or linked), else the newest. */
-	const shown = $derived(picked ?? history.data?.items[0]?.id ?? null);
+	const shown = $derived(picked ?? latest.data?.items[0]?.id ?? null);
 	const current = createCareerPathQuery(() => shown);
 
 	function show(id: string) {
@@ -120,7 +122,7 @@
 		<div class="min-w-0">
 			{#if guide.isPending}
 				<Loading rows={6} label={m.ai_career_generating()} />
-			{:else if shown === null && history.isPending}
+			{:else if shown === null && latest.isPending}
 				<Loading rows={6} />
 			{:else if shown === null}
 				<Empty
