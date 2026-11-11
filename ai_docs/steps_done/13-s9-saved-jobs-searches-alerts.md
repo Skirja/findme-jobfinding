@@ -90,16 +90,34 @@ ADR-0021 berstatus Proposed (keputusan agen; owner boleh membatalkan):
   1 dilewati: transaksi per lookup `is_saved` (semua read store memakai `InTx`).
 - **Kode final memuat fix putaran 2 yang tidak direview ulang.** Penjaganya hanya tes otomatis dan tes browser akhir.
 
+## Tindak lanjut setelah PR dibuka (permintaan owner, 2026-11-11)
+- **Subjek email notifikasi lowongan** sekarang menyebut lowongan pertama, plus jumlah sisanya ("… dan N lainnya" / "… and N more").
+  - `mail.Subject` sekarang menerima data placeholder.
+  - Tombol email en diganti jadi "View on FINDME".
+  - Tes consumer memeriksa subjek persis.
+  - Mailpit menampilkan "Lowongan baru untuk pencarian kamu: Frontend merak10495 Magang / New jobs for your saved search: …".
+- **Target sentuh:** tombol bookmark dan "Simpan pencarian" jadi 44px di layar < 640px.
+  - Diukur di browser pada 375px: bookmark 44×44, simpan pencarian 164×44, tanpa scroll horizontal.
+  - Tombol lain di proyek tetap 32px (ukuran default shadcn), di luar slice ini.
+- **Label field "Nama":** dicek di DOM, `input.labels = ["Nama"]` (`for` mengarah ke id formsnap). Tidak perlu diubah; laporan sebelumnya berasal dari alat accessibility-tree subagent.
+- **Label tombol bookmark ringkas** sengaja tidak diubah. Label tetap ditambah `aria-pressed` adalah pola toggle ARIA yang benar.
+- **Data QA S9 di stack dev dibersihkan** (DB dev, bukan migrasi):
+  - 3 lowongan `kenari58217`/`camar48213` dan 2 organisasi QA di-soft-delete;
+  - pencarian `camar48213` dihapus;
+  - 3 akun QA S9 di-`suspended` (tidak ada alur hapus akun, jadi baris user tidak dihapus supaya tidak ada data yatim lintas skema);
+  - akun QA dari sesi S4/S8 dibiarkan.
+- **Verifikasi:**
+  - `pnpm gen && pnpm lint && pnpm typecheck && pnpm test`: gen tanpa drift; lint 22/22, typecheck 21/21, test 21/21;
+  - integrasi `services/notification` (events, mail, notify) ok;
+  - e2e `saved-journey`, `notification-journey`, `search-journey` 3/3 setelah rebuild notification dan web;
+  - perubahan ini tidak lewat code review.
+
 ## Batasan saat ini
-- Digest me-query ulang pencarian due tanpa match setiap 15 menit, jadi biayanya linear terhadap jumlah pencarian.
+- Digest me-query ulang pencarian due tanpa match setiap 15 menit, jadi biayanya linear terhadap jumlah pencarian (desain di ADR-0021).
 - Kalau lebih dari 20 match baru per window, match yang lebih lama bisa tidak pernah terkirim.
 - Pindah dari off ke daily/weekly ikut mengirim backfill: match aktif sejak pencarian dibuat, maksimal 20.
-- Subject email tidak menyebut nama lowongan. Tombol email en tertulis "View jobs" juga untuk satu lowongan.
-- Temuan a11y kecil dari tes browser:
-  - tombol bookmark ringkas memakai label tetap "Simpan …" dengan `aria-pressed`;
-  - target sentuh 32px;
-  - field nama di dialog terbaca dari placeholder oleh screen reader (belum diperiksa).
-- Data QA tertinggal di stack dev: akun employer QA, lowongan `kenari58217`/`camar48213`, dan pencarian tersimpan QA.
+- `campus_only` belum di-alert; ini bagian S10.
+- E2E stack selalu meninggalkan data `e2e-*@example.test` dan lowongan `merak*`/`kolibri*`. Ini perilaku semua journey sejak slice sebelumnya.
 
 ## Next action
 Owner mereview PR S9 dan memutuskan ADR-0021 (serta ADR-0020 kalau belum). Setelah merge, cek CI `main` dan jalankan e2e manual.

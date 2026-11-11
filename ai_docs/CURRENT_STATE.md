@@ -1,12 +1,13 @@
 # Current State
 
-**Diperbarui:** 2026-11-11 WIB (sesi 13)
+**Diperbarui:** 2026-11-11 WIB (sesi 13, tindak lanjut PR #20)
 
 ## Sedang dikerjakan
 - **S9** (saved jobs, saved searches, job alerts): **completed lokal**, PR dibuat di akhir sesi.
   - Branch `slice/S9-saved-jobs-alerts` di atas `7c67f2b` (S8 sudah di-merge lewat PR #19; status ADR-0020 setelah merge belum tercatat).
   - `/code-review xhigh` 2×: 10 temuan (7 fixed, 3 dilewati dengan alasan), lalu 5 temuan (4 fixed, 1 dilewati).
   - Tes browser: demo 9/9, tes akhir 10/10.
+  - PR #20 terbuka. Tindak lanjut sesudahnya (tanpa review): subjek email alert menyebut lowongan, target sentuh 44px di mobile, data QA S9 dev dibersihkan.
 
 ## Terakhir selesai
 - **S9:** FR-351..356 ✅ di TRACEABILITY.
@@ -441,6 +442,7 @@
 - `filter_params` = filter `GET /jobs` (array untuk multi-select); sort/page tidak disimpan.
 - Matching SQL mencerminkan WHERE clause S7 (`queries/alerts.sql`, dua salinan: instant dan digest) — ubah keduanya bersama search.sql.
 - Dedup lewat `job_alerts.jobs_snapshot @>` + GIN; satu lowongan tidak pernah di-alert dua kali ke pencarian yang sama. Matcher instant mengunci baris pencarian (`FOR UPDATE OF s`), digest `FOR UPDATE SKIP LOCKED`.
+- Subjek email `job_alert` menyebut lowongan pertama (`headline_id`/`headline_en`); `mail.Subject(name, data)` mengisi placeholder subjek.
 - Event alert membawa `saved_search_name` dan `jobs` (`id`, `slug` berpola slug, `title`, `organization_name`).
 - `is_saved` di `JobListItem`/`JobDetail`; lookup gagal → `false`, bukan 500.
 - Save hanya untuk lowongan berhalaman publik (active/closed/expired); `201` baru, `200` sudah ada; unsave selalu `200`. Maks 20 pencarian (`422 LIMIT_REACHED`). `alert_frequency` default `off`.
@@ -488,7 +490,7 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **S9:** ADR-0021 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S9 (`a322c97`) belum direview ulang. Temuan dilewati: duplikasi predikat matcher, re-query pencarian tanpa match tiap tick, `signedLogo` duplikat, transaksi per lookup `is_saved`.
+- **S9:** ADR-0021 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S9 (`a322c97`) dan tindak lanjut sesudah PR (subjek email, target sentuh) belum direview ulang. Temuan dilewati: duplikasi predikat matcher, re-query pencarian tanpa match tiap tick, `signedLogo` duplikat, transaksi per lookup `is_saved`.
 - **Untuk S10:** alert untuk lowongan `campus_only` bagi mahasiswa terverifikasi (matcher saat ini hanya `public`).
 - **S8:** ADR-0020 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S8 (`92b518b`) dan sweeper salinan yatim (ditambahkan setelah PR dibuka) belum direview ulang.
 - **Untuk S10:** halaman pipeline pelamar untuk role campus (API sudah mengizinkan); link notifikasi `application_received` untuk campus masih null.
@@ -564,9 +566,9 @@
 - **garage-init:** bisa gagal saat `apk add` (jaringan); jalankan ulang `docker compose --profile all up garage-init`.
 - **Anggota organisasi:** daftar anggota hanya punya email undangan; owner tanpa email/nama. Template invite tidak memakai `inviter_name`.
 - **Web S3:** saran autofixer (attachment ganti `use:enhance`/`bind:this`) tidak diterapkan demi konsistensi pola S2.
-- **S9 digest:** pencarian due tanpa match di-query ulang tiap 15 menit (biaya linear); >20 match baru per window bisa membuat match lama tidak terkirim; off→daily/weekly mengirim backfill maks 20. Subject email alert tidak menyebut lowongan; tombol en "View jobs" juga untuk satu lowongan.
-- **S9 a11y kecil:** tombol bookmark ringkas berlabel tetap + `aria-pressed`, target sentuh 32px.
-- **Data QA dev:** akun employer QA, lowongan `kenari58217`/`camar48213` dan pencarian QA tertinggal di stack dev.
+- **S9 digest:** pencarian due tanpa match di-query ulang tiap 15 menit (biaya linear); >20 match baru per window bisa membuat match lama tidak terkirim; off→daily/weekly mengirim backfill maks 20.
+- **Tombol 32px:** tombol shadcn di seluruh proyek berukuran 32px; hanya kontrol simpan S9 yang dinaikkan ke 44px di mobile.
+- **Data dev:** akun QA S9 di-`suspended` (tidak ada alur hapus akun), lowongan dan organisasi QA di-soft-delete. Akun QA sesi S4/S8 dan data `e2e-*` dari journey e2e masih ada.
 
 
 ## Next action
