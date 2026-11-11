@@ -51,10 +51,10 @@ func TestTransactionalTemplates(t *testing.T) {
 
 // TC-NOTIF-906: event email subjects and the company organization link.
 func TestEventSubjectsAndLinks(t *testing.T) {
-	if s, err := mail.Subject(mail.TemplateWelcome); err != nil || s != "Selamat datang di FINDME / Welcome to FINDME" {
+	if s, err := mail.Subject(mail.TemplateWelcome, nil); err != nil || s != "Selamat datang di FINDME / Welcome to FINDME" {
 		t.Fatalf("subject = %q, %v", s, err)
 	}
-	if _, err := mail.Subject("nope"); err == nil {
+	if _, err := mail.Subject("nope", nil); err == nil {
 		t.Fatal("unknown template must fail")
 	}
 	m, err := mail.Render(mail.TemplateOrganizationVerified, map[string]string{"organization_type": "company"}, "https://findme.test")

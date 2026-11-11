@@ -60,6 +60,12 @@ func TestTC_JOB_355_JobAlertConsumer(t *testing.T) {
 	if n := e.count(t, `SELECT count(*) FROM notification.email_logs WHERE template_name = $1 AND recipient_email = 'budi@example.com'`, mail.TemplateJobAlert); n != 1 {
 		t.Fatalf("alert emails = %d, want 1", n)
 	}
+	// The subject names the first job and counts the others (both languages).
+	if n := e.count(t, `SELECT count(*) FROM notification.email_logs WHERE template_name = $1 AND recipient_email = 'budi@example.com'
+		AND subject = 'Lowongan baru untuk pencarian kamu: Frontend Intern dan 1 lainnya / New jobs for your saved search: Frontend Intern and 1 more'`,
+		mail.TemplateJobAlert); n != 1 {
+		t.Fatalf("alert subject not as expected")
+	}
 
 	// The job_alerts preference turns the notice and the email off.
 	off := false

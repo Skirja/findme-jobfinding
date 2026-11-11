@@ -91,6 +91,13 @@ func jobAlert(raw []byte) (notify.Request, error) {
 	email := map[string]string{
 		"saved_search_name": d.SavedSearchName, "count": count, "job_list": strings.Join(titles, "; "),
 	}
+	// The subject names the first job; more jobs are counted.
+	first := d.Jobs[0].Title
+	email["headline_id"], email["headline_en"] = first, first
+	if more := len(d.Jobs) - 1; more > 0 {
+		email["headline_id"] = first + " dan " + strconv.Itoa(more) + " lainnya"
+		email["headline_en"] = first + " and " + strconv.Itoa(more) + " more"
+	}
 	if len(d.Jobs) == 1 {
 		email["job_slug"] = d.Jobs[0].Slug
 	}

@@ -129,14 +129,14 @@ var eventTemplates = map[string]eventTemplate{
 	},
 	TemplateJobAlert: {
 		id: copyText{
-			Subject: "Lowongan baru untuk pencarian kamu",
+			Subject: "Lowongan baru untuk pencarian kamu: {headline_id}",
 			Lines:   []string{"Lowongan baru yang cocok dengan pencarian tersimpan \"{saved_search_name}\" ({count}):", "{job_list}"},
 			Action:  "Lihat lowongan",
 		},
 		en: copyText{
-			Subject: "New jobs for your saved search",
+			Subject: "New jobs for your saved search: {headline_en}",
 			Lines:   []string{"New jobs match your saved search \"{saved_search_name}\" ({count}):", "{job_list}"},
-			Action:  "View jobs",
+			Action:  "View on FINDME",
 		},
 		path: jobAlertPath,
 	},
@@ -159,13 +159,14 @@ func organizationPath(data map[string]string) string {
 	return "/employer/organization"
 }
 
-// Subject is the subject line of template name.
-func Subject(name string) (string, error) {
+// Subject is the subject line of template name, its {placeholders}
+// filled from data (a missing value is "-").
+func Subject(name string, data map[string]string) (string, error) {
 	t, ok := eventTemplates[name]
 	if !ok {
 		return "", errUnknown
 	}
-	return t.id.Subject + " / " + t.en.Subject, nil
+	return fill(t.id.Subject, data) + " / " + fill(t.en.Subject, data), nil
 }
 
 var errUnknown = errors.New("mail: unknown template")
@@ -206,7 +207,7 @@ func Render(name string, data map[string]string, origin string) (Message, error)
 	if !ok {
 		return Message{}, errUnknown
 	}
-	subject, _ := Subject(name)
+	subject, _ := Subject(name, data)
 	b := body{
 		ID:   section{Lines: fillAll(t.id.Lines, data), Action: t.id.Action},
 		EN:   section{Lines: fillAll(t.en.Lines, data), Action: t.en.Action},
