@@ -173,3 +173,29 @@ func TestRecommendationRetentionAndErasure(t *testing.T) {
 		t.Fatalf("rows left after erasure: %d", left)
 	}
 }
+
+// TC-AI-606: a job posted while a regeneration runs keeps the run stale: the
+// regeneration started before the post, so it may have missed the job.
+func TestTC_AI_606_InvalidationSurvivesConcurrentRegeneration(t *testing.T) {
+	pool, store := setup(t)
+	u := uuid.New()
+	t0 := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Hour)
+	saveRun(t, store, u, t0)
+	posted := t0.Add(30 * time.Minute)
+	if err := applyPosted(t, pool, eventstransport.JobPostedHandler(store), map[string]any{
+		"job_id": uuid.New(), "organization_id": uuid.New(), "visibility": "public",
+		"audience_organization_id": nil, "posted_at": posted,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// A regeneration that started before the post commits after it.
+	saveRun(t, store, u, posted.Add(-time.Minute))
+	if !runOf(t, store, u).Invalidated {
+		t.Fatal("a regeneration started before the post cleared the invalidation")
+	}
+	// One that started after the post clears it.
+	saveRun(t, store, u, posted.Add(time.Minute))
+	if runOf(t, store, u).Invalidated {
+		t.Fatal("a regeneration started after the post must clear the invalidation")
+	}
+}

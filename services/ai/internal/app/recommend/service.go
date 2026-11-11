@@ -19,9 +19,12 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/domain"
 )
 
-// maxCandidates caps the active jobs scored per regeneration
-// (ADR-0025 §1).
-const maxCandidates = 2000
+// Defaults of the regeneration (ADR-0025 §1, §3): at most 2000 active
+// jobs are scored, and the semantic assist gets 10 seconds.
+const (
+	defaultMaxJobs         = 2000
+	defaultSemanticTimeout = 10 * time.Second
+)
 
 // Service serves job recommendations.
 type Service struct{ d Deps }
@@ -33,6 +36,12 @@ func New(d Deps) *Service {
 	}
 	if d.Logger == nil {
 		d.Logger = slog.Default()
+	}
+	if d.MaxJobs <= 0 {
+		d.MaxJobs = defaultMaxJobs
+	}
+	if d.SemanticTimeout <= 0 {
+		d.SemanticTimeout = defaultSemanticTimeout
 	}
 	return &Service{d: d}
 }
@@ -143,12 +152,15 @@ func (s *Service) List(ctx context.Context, a domain.Actor, q Query) (Page, erro
 		return Page{Items: []View{}, Limit: q.Limit}, nil
 	}
 
+	// A continuation page (cursor) never regenerates: new rows would get new
+	// ids and scores and the cursor would skip or repeat jobs. It is served
+	// from the stored list, checked for liveness.
 	fresh := false
-	if perr == nil {
+	if perr == nil && after == nil {
 		hash := ProfileHash(profile)
 		now := s.d.Clock()
 		if !found || run.Invalidated || run.ProfileHash != hash || now.Sub(run.GeneratedAt) >= domain.RecommendationMaxAge {
-			err := s.regenerate(ctx, a.UserID, profile, hash, q.Lang)
+			err := s.regenerate(ctx, a.UserID, profile, hash)
 			switch {
 			case err == nil:
 				fresh = true
@@ -255,9 +267,9 @@ type candidate struct {
 
 // regenerate scores the active jobs and replaces the cached list
 // (ADR-0025 §1–§5, §7).
-func (s *Service) regenerate(ctx context.Context, user uuid.UUID, p Profile, hash string, lang domain.Language) error {
+func (s *Service) regenerate(ctx context.Context, user uuid.UUID, p Profile, hash string) error {
 	now := s.d.Clock().UTC().Truncate(time.Microsecond)
-	jobs, err := s.d.Jobs.ActiveJobs(ctx, maxCandidates)
+	jobs, err := s.d.Jobs.ActiveJobs(ctx, s.d.MaxJobs)
 	if err != nil {
 		return err
 	}
@@ -273,16 +285,20 @@ func (s *Service) regenerate(ctx context.Context, user uuid.UUID, p Profile, has
 	for _, j := range jobs {
 		active[j.ID] = true
 	}
+	hidden := make(map[uuid.UUID]bool, len(dismissed))
 	var drop []uuid.UUID
 	for _, id := range dismissed {
-		if !active[id] {
+		hidden[id] = true
+		// A capped scan does not prove a job is gone: an older active job
+		// outside the window may come back into it, so its dismissal stays.
+		if !active[id] && len(jobs) < s.d.MaxJobs {
 			drop = append(drop, id)
 		}
 	}
 
 	var cands []candidate
 	for _, j := range jobs {
-		if applied[j.ID] || slices.Contains(dismissed, j.ID) {
+		if applied[j.ID] || hidden[j.ID] {
 			continue
 		}
 		m := Score(p, j, now)
@@ -303,11 +319,11 @@ func (s *Service) regenerate(ctx context.Context, user uuid.UUID, p Profile, has
 	if err != nil {
 		return err
 	}
-	s.assist(ctx, p, cands, names, lang)
+	s.assist(ctx, p, cands, names)
 	slices.SortFunc(cands, byScore)
 
 	orgIDs := []uuid.UUID{}
-	for _, c := range cands[:min(len(cands), domain.RecommendationKeep)] {
+	for _, c := range cands {
 		if !slices.Contains(orgIDs, c.job.OrganizationID) {
 			orgIDs = append(orgIDs, c.job.OrganizationID)
 		}
@@ -374,7 +390,7 @@ func (s *Service) skillNames(ctx context.Context, p Profile, cands []candidate) 
 // assist lets the LLM rate the best candidates and blends the relevance
 // into their score (FR-607, ADR-0025 §3). Any LLM failure keeps the rule
 // scores.
-func (s *Service) assist(ctx context.Context, p Profile, cands []candidate, names map[uuid.UUID]string, lang domain.Language) {
+func (s *Service) assist(ctx context.Context, p Profile, cands []candidate, names map[uuid.UUID]string) {
 	top := cands[:min(len(cands), semanticCandidates)]
 	if len(top) == 0 {
 		return
@@ -383,12 +399,16 @@ func (s *Service) assist(ctx context.Context, p Profile, cands []candidate, name
 	for i, c := range top {
 		jobs[i] = c.job
 	}
-	prompt, err := JobMatchPrompt(p, jobs, names, lang)
+	prompt, err := JobMatchPrompt(p, jobs, names)
 	if err != nil {
 		s.d.Logger.WarnContext(ctx, "recommendations: semantic prompt failed", "error", err.Error())
 		return
 	}
-	raw, err := s.d.LLM.Generate(ctx, prompt)
+	// The assist is optional: it gets its own short deadline so a slow
+	// provider cannot hold the page.
+	actx, cancel := context.WithTimeout(ctx, s.d.SemanticTimeout)
+	defer cancel()
+	raw, err := s.d.LLM.Generate(actx, prompt)
 	if err != nil {
 		s.d.Logger.WarnContext(ctx, "recommendations: semantic assist unavailable, using rule scores", "error", err.Error())
 		return

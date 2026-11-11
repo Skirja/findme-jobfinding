@@ -221,3 +221,17 @@ func TestTC_AI_606_ProfileHash(t *testing.T) {
 		}
 	}
 }
+
+// TC-AI-602: overlapping experiences count once toward the years of
+// experience.
+func TestTC_AI_602_OverlappingExperienceCountsOnce(t *testing.T) {
+	p := fixtureProfile()
+	// Two overlapping half-year roles cover 184 days, not 368.
+	p.Experiences = []recommend.Experience{
+		{Position: "A", Start: date(2025, 5, 1), End: date(2025, 11, 1)},
+		{Position: "B", Start: date(2025, 5, 1), End: date(2025, 11, 1)},
+	}
+	if got := round2(recommend.Score(p, jobB(), now).Rule); got != 32.04 {
+		t.Fatalf("score %v, want 32.04", got)
+	}
+}

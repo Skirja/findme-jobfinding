@@ -154,4 +154,8 @@ type Deps struct {
 	Store    Store
 	Clock    func() time.Time
 	Logger   *slog.Logger
+	// MaxJobs caps the active jobs scored per regeneration (default 2000).
+	MaxJobs int
+	// SemanticTimeout bounds the optional LLM assist (default 10 s).
+	SemanticTimeout time.Duration
 }

@@ -24,9 +24,18 @@ type fakeLLM struct {
 	err       error
 	calls     int
 	last      domain.Prompt
+	// block makes Generate wait for the context to end.
+	block bool
 }
 
-func (f *fakeLLM) Generate(_ context.Context, p domain.Prompt) (json.RawMessage, error) {
+func (f *fakeLLM) Generate(ctx context.Context, p domain.Prompt) (json.RawMessage, error) {
+	f.mu.Lock()
+	block := f.block
+	f.mu.Unlock()
+	if block {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
@@ -168,12 +177,18 @@ func newFixture(t *testing.T, jobs ...recommend.Job) *fixture {
 	f.profiles.Set(seeker.UserID, fixtureProfile())
 	f.jobs.SetOrg(domain.JobOrganization{ID: orgA, Type: "company", Name: "Acme", LogoKey: "orgs/a/logo.png", Verified: true})
 	f.jobs.SetOrg(domain.JobOrganization{ID: orgB, Type: "company", Name: "Beta"})
-	skills := recommendtest.Skills{skSvelteKit: "SvelteKit", skTailwind: "Tailwind", skPostgres: "PostgreSQL", skGo: "Go"}
-	f.svc = recommend.New(recommend.Deps{
-		Profiles: f.profiles, Jobs: f.jobs, Skills: skills, Logos: recommendtest.Logos{}, LLM: f.llm, Store: f.store,
-		Clock: func() time.Time { return *f.clock },
-	})
+	f.svc = f.service(0, 0)
 	return f
+}
+
+// service builds a Service over the fixture's fakes with the given job cap
+// and semantic deadline (0 keeps the defaults).
+func (f *fixture) service(maxJobs int, semantic time.Duration) *recommend.Service {
+	skills := recommendtest.Skills{skSvelteKit: "SvelteKit", skTailwind: "Tailwind", skPostgres: "PostgreSQL", skGo: "Go"}
+	return recommend.New(recommend.Deps{
+		Profiles: f.profiles, Jobs: f.jobs, Skills: skills, Logos: recommendtest.Logos{}, LLM: f.llm, Store: f.store,
+		Clock: func() time.Time { return *f.clock }, MaxJobs: maxJobs, SemanticTimeout: semantic,
+	})
 }
 
 func (f *fixture) list(t *testing.T, q recommend.Query) recommend.Page {
@@ -400,5 +415,72 @@ func TestTC_AI_607_SemanticAssist(t *testing.T) {
 	q := g.list(t, all)
 	if len(q.Items) != 1 || q.Items[0].Score != round2(rule) {
 		t.Fatalf("fallback %+v", q.Items)
+	}
+}
+
+// TC-AI-602, TC-AI-606: a continuation page never regenerates, so the cursor
+// stays consistent with the list it came from; the next first page does.
+func TestTC_AI_606_CursorPageServesStoredList(t *testing.T) {
+	f := newFixture(t, jobA(), jobB(), jobC())
+	p1 := f.list(t, recommend.Query{Limit: 1, Lang: domain.LangEN})
+	f.store.invalidate(f.seeker.UserID)
+	p2 := f.list(t, recommend.Query{Limit: 1, Cursor: p1.NextCursor, Lang: domain.LangEN})
+	if f.jobs.Scans() != 1 {
+		t.Fatalf("a cursor page regenerated: %d scans", f.jobs.Scans())
+	}
+	if len(p2.Items) != 1 || p2.Items[0].JobID == p1.Items[0].JobID {
+		t.Fatalf("page 2 %+v", p2.Items)
+	}
+	f.list(t, recommend.Query{Limit: 1, Lang: domain.LangEN})
+	if f.jobs.Scans() != 2 {
+		t.Fatal("the first page must regenerate a stale list")
+	}
+}
+
+// TC-AI-605: a capped scan does not drop a dismissal; an uncapped scan that
+// no longer returns the job does.
+func TestTC_AI_605_DismissalSurvivesCappedScan(t *testing.T) {
+	f := newFixture(t, jobB(), jobA())
+	var a recommend.View
+	for _, it := range f.list(t, all).Items {
+		if it.JobID == jobA().ID {
+			a = it
+		}
+	}
+	if err := f.svc.Dismiss(t.Context(), f.seeker, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	capped := f.service(1, 0)
+	f.store.invalidate(f.seeker.UserID)
+	if _, err := capped.List(t.Context(), f.seeker, all); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := f.store.DismissedJobIDs(t.Context(), f.seeker.UserID); !slices.Equal(d, []uuid.UUID{jobA().ID}) {
+		t.Fatalf("dismissal dropped by a capped scan: %v", d)
+	}
+	f.jobs.Close(jobA().ID)
+	f.store.invalidate(f.seeker.UserID)
+	f.list(t, all)
+	if d, _ := f.store.DismissedJobIDs(t.Context(), f.seeker.UserID); len(d) != 0 {
+		t.Fatalf("dismissal of a gone job kept: %v", d)
+	}
+}
+
+// TC-AI-607: a slow LLM cannot hold the list: the assist has its own
+// deadline and the rule score is served.
+func TestTC_AI_607_SemanticDeadline(t *testing.T) {
+	f := newFixture(t, jobA())
+	f.llm.block = true
+	svc := f.service(0, 20*time.Millisecond)
+	start := time.Now()
+	p, err := svc.List(t.Context(), f.seeker, all)
+	if err != nil || len(p.Items) != 1 {
+		t.Fatalf("list %v %+v", err, p)
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("assist not bounded: %v", time.Since(start))
+	}
+	if want := round2(recommend.Score(fixtureProfile(), jobA(), now).Rule); p.Items[0].Score != want {
+		t.Fatalf("score %v, want rule %v", p.Items[0].Score, want)
 	}
 }

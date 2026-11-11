@@ -64,9 +64,8 @@ type jobMatchJob struct {
 }
 
 type jobMatchInput struct {
-	Language string          `json:"language"`
-	Profile  jobMatchProfile `json:"profile"`
-	Jobs     []jobMatchJob   `json:"jobs"`
+	Profile jobMatchProfile `json:"profile"`
+	Jobs    []jobMatchJob   `json:"jobs"`
 }
 
 type jobMatchAnswer struct {
@@ -93,8 +92,10 @@ func nonNil(s []string) []string {
 
 // JobMatchPrompt builds the semantic assist prompt for candidate jobs
 // (FR-607). names resolves the jobs' skill ids; unknown ids are left out.
-func JobMatchPrompt(p Profile, jobs []Job, names map[uuid.UUID]string, lang domain.Language) (domain.Prompt, error) {
-	in := jobMatchInput{Language: string(lang), Jobs: make([]jobMatchJob, len(jobs))}
+// The answer is numeric, so the prompt carries no language and one cached
+// answer serves every UI language.
+func JobMatchPrompt(p Profile, jobs []Job, names map[uuid.UUID]string) (domain.Prompt, error) {
+	in := jobMatchInput{Jobs: make([]jobMatchJob, len(jobs))}
 	in.Profile = jobMatchProfile{
 		Headline: clip(p.Headline, 200), Positions: []string{}, FieldsOfStudy: []string{}, Skills: []string{},
 		PreferredTypes: nonNil(p.Preferences.EmploymentTypes),

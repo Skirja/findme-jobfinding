@@ -15,8 +15,7 @@
 		band === 'medium' && 'bg-secondary text-secondary-foreground',
 		band === 'low' && 'border text-muted-foreground'
 	]}
-	aria-label={m.rec_match_aria({ score: text })}
-	data-testid="rec-score"
 >
-	{m.rec_match({ score: text })}
+	<span aria-hidden="true" data-testid="rec-score">{m.rec_match({ score: text })}</span>
+	<span class="sr-only">{m.rec_match_aria({ score: text })}</span>
 </span>

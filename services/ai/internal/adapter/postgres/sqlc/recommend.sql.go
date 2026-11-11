@@ -244,7 +244,11 @@ const upsertRecommendationRun = `-- name: UpsertRecommendationRun :exec
 INSERT INTO recommendation_runs (user_id, profile_hash, generated_at, invalidated_at)
 VALUES ($1, $2, $3, NULL)
 ON CONFLICT (user_id) DO UPDATE
-SET profile_hash = EXCLUDED.profile_hash, generated_at = EXCLUDED.generated_at, invalidated_at = NULL
+SET profile_hash = EXCLUDED.profile_hash, generated_at = EXCLUDED.generated_at,
+    -- A job posted after this regeneration started keeps the run stale.
+    invalidated_at = CASE
+        WHEN recommendation_runs.invalidated_at > EXCLUDED.generated_at THEN recommendation_runs.invalidated_at
+    END
 `
 
 type UpsertRecommendationRunParams struct {

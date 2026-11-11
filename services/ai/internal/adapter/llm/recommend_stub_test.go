@@ -9,7 +9,6 @@ import (
 
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/llm"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend"
-	"github.com/Skirja/findme-jobfinding/services/ai/internal/domain"
 )
 
 // TC-AI-607: the stub provider answers the job_match prompt with a
@@ -25,7 +24,7 @@ func TestTC_AI_607_StubJobMatch(t *testing.T) {
 	fit := recommend.Job{ID: uuid.New(), Title: "Frontend Intern", Description: "Svelte UI", RequiredSkills: []uuid.UUID{svelte}}
 	other := recommend.Job{ID: uuid.New(), Title: "Accounting Staff", Description: "Laporan keuangan", RequiredSkills: []uuid.UUID{excel}}
 	names := map[uuid.UUID]string{svelte: "Svelte", excel: "Excel"}
-	p, err := recommend.JobMatchPrompt(profile, []recommend.Job{fit, other}, names, domain.LangID)
+	p, err := recommend.JobMatchPrompt(profile, []recommend.Job{fit, other}, names)
 	if err != nil {
 		t.Fatal(err)
 	}
