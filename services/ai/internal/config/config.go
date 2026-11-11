@@ -2,7 +2,12 @@
 // environment variables and validated at startup (TDD §17).
 package config
 
-import kitconfig "github.com/Skirja/findme-jobfinding/packages/go-kit/config"
+import (
+	"fmt"
+	"time"
+
+	kitconfig "github.com/Skirja/findme-jobfinding/packages/go-kit/config"
+)
 
 // Name is the service name; it is also its NATS user.
 const Name = "ai"
@@ -18,13 +23,52 @@ type Config struct {
 	NATSURL      string `env:"FINDME_NATS_URL" required:"true"`
 	NATSPassword string `env:"FINDME_NATS_AI_PASSWORD" required:"true"`
 	LogLevel     string `env:"FINDME_LOG_LEVEL" default:"info"`
+	// ServiceToken authenticates AI to User (TDD §4.2).
+	ServiceToken string `env:"FINDME_AI_SERVICE_TOKEN" required:"true"`
+	// UserGRPCAddr serves resumes and profile skills (FR-611, FR-621).
+	UserGRPCAddr string `env:"FINDME_USER_GRPC_ADDR" required:"true"`
+	// JWKSURL is where access-token keys are fetched (ADR-0009).
+	JWKSURL string `env:"FINDME_JWKS_URL" required:"true"`
+	// Provider is stub (deterministic, for development and tests) or openai
+	// (any OpenAI-compatible endpoint: OpenAI, Gemini, Ollama), ADR-0024 §1.
+	// It has no default, so a deployment cannot fall back to the stub
+	// without saying so.
+	Provider string `env:"AI_PROVIDER" required:"true"`
+	// BaseURL, APIKey and Model address the OpenAI-compatible provider.
+	// An empty key sends no Authorization header (Ollama).
+	BaseURL string `env:"FINDME_AI_BASE_URL" default:"http://localhost:11434/v1"`
+	APIKey  string `env:"FINDME_AI_API_KEY"`
+	Model   string `env:"FINDME_AI_MODEL"`
+	// Timeout bounds one provider attempt; MaxOutputTokens caps the answer.
+	Timeout         time.Duration `env:"FINDME_AI_TIMEOUT" default:"30s"`
+	MaxOutputTokens int           `env:"FINDME_AI_MAX_OUTPUT_TOKENS" default:"2000"`
 }
+
+// Providers.
+const (
+	ProviderStub   = "stub"
+	ProviderOpenAI = "openai"
+)
 
 // Load reads and validates the configuration.
 func Load() (Config, error) {
 	var c Config
-	err := kitconfig.Load(&c)
-	return c, err
+	if err := kitconfig.Load(&c); err != nil {
+		return c, err
+	}
+	switch c.Provider {
+	case ProviderStub:
+	case ProviderOpenAI:
+		if c.Model == "" || c.BaseURL == "" {
+			return c, fmt.Errorf("config: AI_PROVIDER=openai needs FINDME_AI_BASE_URL and FINDME_AI_MODEL")
+		}
+	default:
+		return c, fmt.Errorf("config: AI_PROVIDER must be stub or openai, got %q", c.Provider)
+	}
+	if c.Timeout <= 0 || c.MaxOutputTokens <= 0 {
+		return c, fmt.Errorf("config: FINDME_AI_TIMEOUT and FINDME_AI_MAX_OUTPUT_TOKENS must be positive")
+	}
+	return c, nil
 }
 
 // LoadDatabaseURL reads only the DSN, for migrate and seed: the one-shot

@@ -1,0 +1,251 @@
+# AI resume analyzer (API.md §9.2; FR-611–FR-617; ADR-0024). Seeker only:
+# any other role is `403 ROLE_NOT_ALLOWED`. A resume or analysis of another
+# seeker is `404 NOT_FOUND`.
+paths:
+  analyze:
+    post:
+      operationId: analyzeResume
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+      tags: [ai]
+      summary: Analyze a resume (ATS score)
+      description: >-
+        FR-611–FR-615, FR-617. AI fetches the resume through User
+        `GetResumeForAnalysis` (owner-checked), extracts its text, asks the
+        LLM for the role it targets, its expected keywords, suggestions and
+        format issues, and scores it deterministically (ADR-0024 §5). The
+        analysis is stored (FR-616) and `findme.resume.analysis_completed.v1`
+        is published. A file without extractable text is `422`
+        (field `resume_id`, code `unreadable`).
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyzeResumeRequest'
+      responses:
+        '200':
+          description: The analysis.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumeAnalysisEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '502':
+          $ref: './schemas.yaml#/components/responses/AiBadGateway'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AiServiceUnavailable'
+
+  analyses:
+    get:
+      operationId: listResumeAnalyses
+      tags: [ai]
+      summary: List my resume analyses
+      description: >-
+        FR-616. The caller's analyses, newest first, page-based (API.md §1.6),
+        optionally for one resume.
+      parameters:
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: './schemas.yaml#/components/parameters/HistoryPerPage'
+        - name: resume_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: A page of analyses.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumeAnalysisListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  analysis:
+    parameters:
+      - name: analysis_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getResumeAnalysis
+      tags: [ai]
+      summary: Get one of my resume analyses
+      description: FR-616. Another seeker's analysis is `404 NOT_FOUND`.
+      responses:
+        '200':
+          description: The analysis.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumeAnalysisEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+components:
+  schemas:
+    AnalyzeResumeRequest:
+      type: object
+      additionalProperties: false
+      required: [resume_id]
+      properties:
+        resume_id:
+          type: string
+          format: uuid
+
+    SuggestionType:
+      type: string
+      enum: [keyword, format, length, section, content]
+
+    Suggestion:
+      type: object
+      additionalProperties: false
+      required: [type, severity, message, suggestion]
+      properties:
+        type:
+          $ref: '#/components/schemas/SuggestionType'
+        severity:
+          $ref: './schemas.yaml#/components/schemas/Priority'
+        message:
+          type: string
+        suggestion:
+          type: string
+
+    ScoreBreakdown:
+      type: object
+      additionalProperties: false
+      description: The deterministic sub-scores that add up to `ats_score` (ADR-0024 §5).
+      required: [keywords, sections, format, length]
+      properties:
+        keywords:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 40
+        sections:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 25
+        format:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 20
+        length:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 15
+
+    ResumeAnalysis:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - resume_id
+        - resume_file_name
+        - ats_score
+        - score_breakdown
+        - suggestions
+        - keywords_found
+        - keywords_missing
+        - format_issues
+        - language
+        - analyzed_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        resume_id:
+          type: string
+          format: uuid
+        resume_file_name:
+          type: string
+        ats_score:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+        score_breakdown:
+          $ref: '#/components/schemas/ScoreBreakdown'
+        suggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Suggestion'
+        keywords_found:
+          type: array
+          items:
+            type: string
+        keywords_missing:
+          type: array
+          items:
+            type: string
+        format_issues:
+          type: array
+          items:
+            type: string
+        language:
+          $ref: './schemas.yaml#/components/schemas/Language'
+        analyzed_at:
+          type: string
+          format: date-time
+
+    ResumeAnalysisEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/ResumeAnalysis'
+
+    ResumeAnalysisListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResumeAnalysis'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'

@@ -8,23 +8,582 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for CareerPathEnvelopeSuccess.
+const (
+	CareerPathEnvelopeSuccessTrue CareerPathEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the CareerPathEnvelopeSuccess enum.
+func (e CareerPathEnvelopeSuccess) Valid() bool {
+	switch e {
+	case CareerPathEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CareerPathListEnvelopeSuccess.
+const (
+	CareerPathListEnvelopeSuccessTrue CareerPathListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the CareerPathListEnvelopeSuccess enum.
+func (e CareerPathListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case CareerPathListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ErrorEnvelopeSuccess.
+const (
+	False ErrorEnvelopeSuccess = false
+)
+
+// Valid indicates whether the value is a known member of the ErrorEnvelopeSuccess enum.
+func (e ErrorEnvelopeSuccess) Valid() bool {
+	switch e {
+	case False:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Language.
+const (
+	En Language = "en"
+	Id Language = "id"
+)
+
+// Valid indicates whether the value is a known member of the Language enum.
+func (e Language) Valid() bool {
+	switch e {
+	case En:
+		return true
+	case Id:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Priority.
+const (
+	High   Priority = "high"
+	Low    Priority = "low"
+	Medium Priority = "medium"
+)
+
+// Valid indicates whether the value is a known member of the Priority enum.
+func (e Priority) Valid() bool {
+	switch e {
+	case High:
+		return true
+	case Low:
+		return true
+	case Medium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResourceType.
+const (
+	Article ResourceType = "article"
+	Book    ResourceType = "book"
+	Course  ResourceType = "course"
+	Doc     ResourceType = "doc"
+	Video   ResourceType = "video"
+)
+
+// Valid indicates whether the value is a known member of the ResourceType enum.
+func (e ResourceType) Valid() bool {
+	switch e {
+	case Article:
+		return true
+	case Book:
+		return true
+	case Course:
+		return true
+	case Doc:
+		return true
+	case Video:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResumeAnalysisEnvelopeSuccess.
+const (
+	ResumeAnalysisEnvelopeSuccessTrue ResumeAnalysisEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ResumeAnalysisEnvelopeSuccess enum.
+func (e ResumeAnalysisEnvelopeSuccess) Valid() bool {
+	switch e {
+	case ResumeAnalysisEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResumeAnalysisListEnvelopeSuccess.
+const (
+	ResumeAnalysisListEnvelopeSuccessTrue ResumeAnalysisListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ResumeAnalysisListEnvelopeSuccess enum.
+func (e ResumeAnalysisListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case ResumeAnalysisListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SkillGapEnvelopeSuccess.
+const (
+	SkillGapEnvelopeSuccessTrue SkillGapEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the SkillGapEnvelopeSuccess enum.
+func (e SkillGapEnvelopeSuccess) Valid() bool {
+	switch e {
+	case SkillGapEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SkillLevel.
+const (
+	Advanced     SkillLevel = "advanced"
+	Beginner     SkillLevel = "beginner"
+	Expert       SkillLevel = "expert"
+	Intermediate SkillLevel = "intermediate"
+)
+
+// Valid indicates whether the value is a known member of the SkillLevel enum.
+func (e SkillLevel) Valid() bool {
+	switch e {
+	case Advanced:
+		return true
+	case Beginner:
+		return true
+	case Expert:
+		return true
+	case Intermediate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SuggestionType.
+const (
+	Content SuggestionType = "content"
+	Format  SuggestionType = "format"
+	Keyword SuggestionType = "keyword"
+	Length  SuggestionType = "length"
+	Section SuggestionType = "section"
+)
+
+// Valid indicates whether the value is a known member of the SuggestionType enum.
+func (e SuggestionType) Valid() bool {
+	switch e {
+	case Content:
+		return true
+	case Format:
+		return true
+	case Keyword:
+		return true
+	case Length:
+		return true
+	case Section:
+		return true
+	default:
+		return false
+	}
+}
+
+// AnalyzeResumeRequest defines model for AnalyzeResumeRequest.
+type AnalyzeResumeRequest struct {
+	ResumeId openapi_types.UUID `json:"resume_id"`
+}
+
+// CareerPath defines model for CareerPath.
+type CareerPath struct {
+	CurrentSkills []CurrentSkill     `json:"current_skills"`
+	GapSkills     []GapSkill         `json:"gap_skills"`
+	GeneratedAt   time.Time          `json:"generated_at"`
+	Id            openapi_types.UUID `json:"id"`
+
+	// Language Language the free text was generated in.
+	Language      Language   `json:"language"`
+	Resources     []Resource `json:"resources"`
+	SuggestedPath []PathStep `json:"suggested_path"`
+	TargetRole    string     `json:"target_role"`
+}
+
+// CareerPathEnvelope defines model for CareerPathEnvelope.
+type CareerPathEnvelope struct {
+	Data    CareerPath                `json:"data"`
+	Success CareerPathEnvelopeSuccess `json:"success"`
+}
+
+// CareerPathEnvelopeSuccess defines model for CareerPathEnvelope.Success.
+type CareerPathEnvelopeSuccess bool
+
+// CareerPathListEnvelope defines model for CareerPathListEnvelope.
+type CareerPathListEnvelope struct {
+	Data []CareerPath `json:"data"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta                      `json:"meta"`
+	Success CareerPathListEnvelopeSuccess `json:"success"`
+}
+
+// CareerPathListEnvelopeSuccess defines model for CareerPathListEnvelope.Success.
+type CareerPathListEnvelopeSuccess bool
+
+// CurrentSkill defines model for CurrentSkill.
+type CurrentSkill struct {
+	Level SkillLevel `json:"level"`
+	Name  string     `json:"name"`
+}
+
+// ErrorDetail defines model for ErrorDetail.
+type ErrorDetail struct {
+	// Code Error code from API.md §15, for example `VALIDATION_FAILED`.
+	Code string `json:"code"`
+}
+
+// ErrorEnvelope Body of every non-2xx response.
+type ErrorEnvelope struct {
+	Error   ErrorDetail          `json:"error"`
+	Errors  *[]ValidationError   `json:"errors,omitempty"`
+	Message string               `json:"message"`
+	Success ErrorEnvelopeSuccess `json:"success"`
+}
+
+// ErrorEnvelopeSuccess defines model for ErrorEnvelope.Success.
+type ErrorEnvelopeSuccess bool
+
+// GapSkill defines model for GapSkill.
+type GapSkill struct {
+	// EstimatedTime Free text, for example "2 weeks" or "2 minggu".
+	EstimatedTime string   `json:"estimated_time"`
+	Name          string   `json:"name"`
+	Priority      Priority `json:"priority"`
+}
+
+// Language Language the free text was generated in.
+type Language string
+
+// PageMeta Meta of a page-based list (API.md §1.6).
+type PageMeta struct {
+	Page       int32 `json:"page"`
+	PerPage    int32 `json:"per_page"`
+	Total      int64 `json:"total"`
+	TotalPages int32 `json:"total_pages"`
+}
+
+// PathStep defines model for PathStep.
+type PathStep struct {
+	Description   string     `json:"description"`
+	EstimatedTime string     `json:"estimated_time"`
+	Resources     []Resource `json:"resources"`
+	Step          int32      `json:"step"`
+	Title         string     `json:"title"`
+}
+
+// Priority defines model for Priority.
+type Priority string
+
+// Resource defines model for Resource.
+type Resource struct {
+	Title string       `json:"title"`
+	Type  ResourceType `json:"type"`
+
+	// Url An http(s) URL.
+	Url string `json:"url"`
+}
+
+// ResourceType defines model for ResourceType.
+type ResourceType string
+
+// ResumeAnalysis defines model for ResumeAnalysis.
+type ResumeAnalysis struct {
+	AnalyzedAt      time.Time          `json:"analyzed_at"`
+	AtsScore        int32              `json:"ats_score"`
+	FormatIssues    []string           `json:"format_issues"`
+	Id              openapi_types.UUID `json:"id"`
+	KeywordsFound   []string           `json:"keywords_found"`
+	KeywordsMissing []string           `json:"keywords_missing"`
+
+	// Language Language the free text was generated in.
+	Language       Language           `json:"language"`
+	ResumeFileName string             `json:"resume_file_name"`
+	ResumeId       openapi_types.UUID `json:"resume_id"`
+
+	// ScoreBreakdown The deterministic sub-scores that add up to `ats_score` (ADR-0024 §5).
+	ScoreBreakdown ScoreBreakdown `json:"score_breakdown"`
+	Suggestions    []Suggestion   `json:"suggestions"`
+}
+
+// ResumeAnalysisEnvelope defines model for ResumeAnalysisEnvelope.
+type ResumeAnalysisEnvelope struct {
+	Data    ResumeAnalysis                `json:"data"`
+	Success ResumeAnalysisEnvelopeSuccess `json:"success"`
+}
+
+// ResumeAnalysisEnvelopeSuccess defines model for ResumeAnalysisEnvelope.Success.
+type ResumeAnalysisEnvelopeSuccess bool
+
+// ResumeAnalysisListEnvelope defines model for ResumeAnalysisListEnvelope.
+type ResumeAnalysisListEnvelope struct {
+	Data []ResumeAnalysis `json:"data"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta                          `json:"meta"`
+	Success ResumeAnalysisListEnvelopeSuccess `json:"success"`
+}
+
+// ResumeAnalysisListEnvelopeSuccess defines model for ResumeAnalysisListEnvelope.Success.
+type ResumeAnalysisListEnvelopeSuccess bool
+
+// ScoreBreakdown The deterministic sub-scores that add up to `ats_score` (ADR-0024 §5).
+type ScoreBreakdown struct {
+	Format   int32 `json:"format"`
+	Keywords int32 `json:"keywords"`
+	Length   int32 `json:"length"`
+	Sections int32 `json:"sections"`
+}
+
+// SkillGap defines model for SkillGap.
+type SkillGap struct {
+	CurrentSkills     []string       `json:"current_skills"`
+	GapSkills         []SkillGapItem `json:"gap_skills"`
+	MatchedPercentage float64        `json:"matched_percentage"`
+	RequiredSkills    []string       `json:"required_skills"`
+	TargetRole        string         `json:"target_role"`
+}
+
+// SkillGapEnvelope defines model for SkillGapEnvelope.
+type SkillGapEnvelope struct {
+	Data    SkillGap                `json:"data"`
+	Success SkillGapEnvelopeSuccess `json:"success"`
+}
+
+// SkillGapEnvelopeSuccess defines model for SkillGapEnvelope.Success.
+type SkillGapEnvelopeSuccess bool
+
+// SkillGapItem defines model for SkillGapItem.
+type SkillGapItem struct {
+	EstimatedTime string   `json:"estimated_time"`
+	Priority      Priority `json:"priority"`
+	Skill         string   `json:"skill"`
+}
+
+// SkillLevel defines model for SkillLevel.
+type SkillLevel string
+
+// Suggestion defines model for Suggestion.
+type Suggestion struct {
+	Message    string         `json:"message"`
+	Severity   Priority       `json:"severity"`
+	Suggestion string         `json:"suggestion"`
+	Type       SuggestionType `json:"type"`
+}
+
+// SuggestionType defines model for SuggestionType.
+type SuggestionType string
+
+// TargetRoleRequest defines model for TargetRoleRequest.
+type TargetRoleRequest struct {
+	// TargetRole 2–100 characters after trimming, without control characters.
+	TargetRole string `json:"target_role"`
+}
+
+// ValidationError One field-level validation failure.
+type ValidationError struct {
+	// Code Machine-readable reason, for example `required` or `too_long`.
+	Code string `json:"code"`
+
+	// Field Field path in the request, for example `email` or `educations[0].start_date`.
+	Field string `json:"field"`
+
+	// Message Human-readable message.
+	Message string `json:"message"`
+}
+
+// AcceptLanguage defines model for AcceptLanguage.
+type AcceptLanguage = string
+
+// HistoryPerPage defines model for HistoryPerPage.
+type HistoryPerPage = int32
+
+// Page defines model for Page.
+type Page = int32
+
+// AiBadGateway Body of every non-2xx response.
+type AiBadGateway = ErrorEnvelope
+
+// AiServiceUnavailable Body of every non-2xx response.
+type AiServiceUnavailable = ErrorEnvelope
+
+// BadRequest Body of every non-2xx response.
+type BadRequest = ErrorEnvelope
+
+// Forbidden Body of every non-2xx response.
+type Forbidden = ErrorEnvelope
+
+// NotFound Body of every non-2xx response.
+type NotFound = ErrorEnvelope
+
+// TooManyRequests Body of every non-2xx response.
+type TooManyRequests = ErrorEnvelope
+
+// Unauthorized Body of every non-2xx response.
+type Unauthorized = ErrorEnvelope
+
+// UnprocessableEntity Body of every non-2xx response.
+type UnprocessableEntity = ErrorEnvelope
+
+// CreateCareerGuideParams defines parameters for CreateCareerGuide.
+type CreateCareerGuideParams struct {
+	// AcceptLanguage Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6.
+	AcceptLanguage *AcceptLanguage `json:"Accept-Language,omitempty"`
+}
+
+// ListCareerPathsParams defines parameters for ListCareerPaths.
+type ListCareerPathsParams struct {
+	Page    *Page           `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *HistoryPerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// ListResumeAnalysesParams defines parameters for ListResumeAnalyses.
+type ListResumeAnalysesParams struct {
+	Page     *Page               `form:"page,omitempty" json:"page,omitempty"`
+	PerPage  *HistoryPerPage     `form:"per_page,omitempty" json:"per_page,omitempty"`
+	ResumeId *openapi_types.UUID `form:"resume_id,omitempty" json:"resume_id,omitempty"`
+}
+
+// AnalyzeResumeParams defines parameters for AnalyzeResume.
+type AnalyzeResumeParams struct {
+	// AcceptLanguage Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6.
+	AcceptLanguage *AcceptLanguage `json:"Accept-Language,omitempty"`
+}
+
+// AnalyzeSkillGapParams defines parameters for AnalyzeSkillGap.
+type AnalyzeSkillGapParams struct {
+	// AcceptLanguage Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6.
+	AcceptLanguage *AcceptLanguage `json:"Accept-Language,omitempty"`
+}
+
+// CreateCareerGuideJSONRequestBody defines body for CreateCareerGuide for application/json ContentType.
+type CreateCareerGuideJSONRequestBody = TargetRoleRequest
+
+// AnalyzeResumeJSONRequestBody defines body for AnalyzeResume for application/json ContentType.
+type AnalyzeResumeJSONRequestBody = AnalyzeResumeRequest
+
+// AnalyzeSkillGapJSONRequestBody defines body for AnalyzeSkillGap for application/json ContentType.
+type AnalyzeSkillGapJSONRequestBody = TargetRoleRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// CreateCareerGuide Generate a career guide for a target role
+	// (POST /ai/career-guide)
+	CreateCareerGuide(w http.ResponseWriter, r *http.Request, params CreateCareerGuideParams)
+	// ListCareerPaths List my career paths
+	// (GET /ai/career-paths)
+	ListCareerPaths(w http.ResponseWriter, r *http.Request, params ListCareerPathsParams)
+	// GetCareerPath Get one of my career paths
+	// (GET /ai/career-paths/{career_path_id})
+	GetCareerPath(w http.ResponseWriter, r *http.Request, careerPathId openapi_types.UUID)
+	// ListResumeAnalyses List my resume analyses
+	// (GET /ai/resume-analyses)
+	ListResumeAnalyses(w http.ResponseWriter, r *http.Request, params ListResumeAnalysesParams)
+	// GetResumeAnalysis Get one of my resume analyses
+	// (GET /ai/resume-analyses/{analysis_id})
+	GetResumeAnalysis(w http.ResponseWriter, r *http.Request, analysisId openapi_types.UUID)
+	// AnalyzeResume Analyze a resume (ATS score)
+	// (POST /ai/resume-analyze)
+	AnalyzeResume(w http.ResponseWriter, r *http.Request, params AnalyzeResumeParams)
+	// AnalyzeSkillGap Skill gap analysis for a target role
+	// (POST /ai/skill-gap)
+	AnalyzeSkillGap(w http.ResponseWriter, r *http.Request, params AnalyzeSkillGapParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// CreateCareerGuide Generate a career guide for a target role
+// (POST /ai/career-guide)
+func (_ Unimplemented) CreateCareerGuide(w http.ResponseWriter, r *http.Request, params CreateCareerGuideParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCareerPaths List my career paths
+// (GET /ai/career-paths)
+func (_ Unimplemented) ListCareerPaths(w http.ResponseWriter, r *http.Request, params ListCareerPathsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCareerPath Get one of my career paths
+// (GET /ai/career-paths/{career_path_id})
+func (_ Unimplemented) GetCareerPath(w http.ResponseWriter, r *http.Request, careerPathId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListResumeAnalyses List my resume analyses
+// (GET /ai/resume-analyses)
+func (_ Unimplemented) ListResumeAnalyses(w http.ResponseWriter, r *http.Request, params ListResumeAnalysesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetResumeAnalysis Get one of my resume analyses
+// (GET /ai/resume-analyses/{analysis_id})
+func (_ Unimplemented) GetResumeAnalysis(w http.ResponseWriter, r *http.Request, analysisId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AnalyzeResume Analyze a resume (ATS score)
+// (POST /ai/resume-analyze)
+func (_ Unimplemented) AnalyzeResume(w http.ResponseWriter, r *http.Request, params AnalyzeResumeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AnalyzeSkillGap Skill gap analysis for a target role
+// (POST /ai/skill-gap)
+func (_ Unimplemented) AnalyzeSkillGap(w http.ResponseWriter, r *http.Request, params AnalyzeSkillGapParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
@@ -34,6 +593,286 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// CreateCareerGuide operation middleware
+func (siw *ServerInterfaceWrapper) CreateCareerGuide(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateCareerGuideParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Accept-Language" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Accept-Language")]; found {
+		var AcceptLanguage AcceptLanguage
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Accept-Language", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Accept-Language", valueList[0], &AcceptLanguage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Accept-Language", Err: err})
+			return
+		}
+
+		params.AcceptLanguage = &AcceptLanguage
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCareerGuide(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCareerPaths operation middleware
+func (siw *ServerInterfaceWrapper) ListCareerPaths(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCareerPathsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCareerPaths(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCareerPath operation middleware
+func (siw *ServerInterfaceWrapper) GetCareerPath(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "career_path_id" -------------
+	var careerPathId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "career_path_id", chi.URLParam(r, "career_path_id"), &careerPathId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "career_path_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCareerPath(w, r, careerPathId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListResumeAnalyses operation middleware
+func (siw *ServerInterfaceWrapper) ListResumeAnalyses(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListResumeAnalysesParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "resume_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "resume_id", r.URL.Query(), &params.ResumeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resume_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resume_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListResumeAnalyses(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetResumeAnalysis operation middleware
+func (siw *ServerInterfaceWrapper) GetResumeAnalysis(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "analysis_id" -------------
+	var analysisId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "analysis_id", chi.URLParam(r, "analysis_id"), &analysisId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "analysis_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetResumeAnalysis(w, r, analysisId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnalyzeResume operation middleware
+func (siw *ServerInterfaceWrapper) AnalyzeResume(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AnalyzeResumeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Accept-Language" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Accept-Language")]; found {
+		var AcceptLanguage AcceptLanguage
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Accept-Language", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Accept-Language", valueList[0], &AcceptLanguage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Accept-Language", Err: err})
+			return
+		}
+
+		params.AcceptLanguage = &AcceptLanguage
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnalyzeResume(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnalyzeSkillGap operation middleware
+func (siw *ServerInterfaceWrapper) AnalyzeSkillGap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AnalyzeSkillGapParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Accept-Language" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Accept-Language")]; found {
+		var AcceptLanguage AcceptLanguage
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Accept-Language", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Accept-Language", valueList[0], &AcceptLanguage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Accept-Language", Err: err})
+			return
+		}
+
+		params.AcceptLanguage = &AcceptLanguage
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnalyzeSkillGap(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 type UnescapedCookieParamError struct {
 	ParamName string
@@ -142,12 +981,833 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		}
 	}
+	wrapper := ServerInterfaceWrapper{
+		Handler:            si,
+		HandlerMiddlewares: options.Middlewares,
+		ErrorHandlerFunc:   options.ErrorHandlerFunc,
+	}
+
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/resume-analyze", wrapper.AnalyzeResume)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/resume-analyses", wrapper.ListResumeAnalyses)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/resume-analyses/{analysis_id}", wrapper.GetResumeAnalysis)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/career-guide", wrapper.CreateCareerGuide)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/career-paths", wrapper.ListCareerPaths)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/career-paths/{career_path_id}", wrapper.GetCareerPath)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/skill-gap", wrapper.AnalyzeSkillGap)
+	})
 
 	return r
 }
 
+type AiBadGatewayJSONResponse ErrorEnvelope
+
+type AiServiceUnavailableResponseHeaders struct {
+	RetryAfter int32
+}
+type AiServiceUnavailableJSONResponse struct {
+	Body ErrorEnvelope
+
+	Headers AiServiceUnavailableResponseHeaders
+}
+
+type BadRequestJSONResponse ErrorEnvelope
+
+type ForbiddenJSONResponse ErrorEnvelope
+
+type NotFoundJSONResponse ErrorEnvelope
+
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter int32
+}
+type TooManyRequestsJSONResponse struct {
+	Body ErrorEnvelope
+
+	Headers TooManyRequestsResponseHeaders
+}
+
+type UnauthorizedJSONResponse ErrorEnvelope
+
+type UnprocessableEntityJSONResponse ErrorEnvelope
+
+type CreateCareerGuideRequestObject struct {
+	Params CreateCareerGuideParams
+	Body   *CreateCareerGuideJSONRequestBody
+}
+
+type CreateCareerGuideResponseObject interface {
+	VisitCreateCareerGuideResponse(w http.ResponseWriter) error
+}
+
+type CreateCareerGuide200JSONResponse CareerPathEnvelope
+
+func (response CreateCareerGuide200JSONResponse) VisitCreateCareerGuideResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCareerGuide400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateCareerGuide400JSONResponse) VisitCreateCareerGuideResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCareerGuide401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateCareerGuide401JSONResponse) VisitCreateCareerGuideResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCareerGuide403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateCareerGuide403JSONResponse) VisitCreateCareerGuideResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCareerGuide422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response CreateCareerGuide422JSONResponse) VisitCreateCareerGuideResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCareerGuide429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateCareerGuide429JSONResponse) VisitCreateCareerGuideResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCareerGuide502JSONResponse struct{ AiBadGatewayJSONResponse }
+
+func (response CreateCareerGuide502JSONResponse) VisitCreateCareerGuideResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCareerGuide503JSONResponse struct {
+	AiServiceUnavailableJSONResponse
+}
+
+func (response CreateCareerGuide503JSONResponse) VisitCreateCareerGuideResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCareerPathsRequestObject struct {
+	Params ListCareerPathsParams
+}
+
+type ListCareerPathsResponseObject interface {
+	VisitListCareerPathsResponse(w http.ResponseWriter) error
+}
+
+type ListCareerPaths200JSONResponse CareerPathListEnvelope
+
+func (response ListCareerPaths200JSONResponse) VisitListCareerPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCareerPaths400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListCareerPaths400JSONResponse) VisitListCareerPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCareerPaths401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListCareerPaths401JSONResponse) VisitListCareerPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCareerPaths403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListCareerPaths403JSONResponse) VisitListCareerPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCareerPaths422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ListCareerPaths422JSONResponse) VisitListCareerPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCareerPathRequestObject struct {
+	CareerPathId openapi_types.UUID `json:"career_path_id"`
+}
+
+type GetCareerPathResponseObject interface {
+	VisitGetCareerPathResponse(w http.ResponseWriter) error
+}
+
+type GetCareerPath200JSONResponse CareerPathEnvelope
+
+func (response GetCareerPath200JSONResponse) VisitGetCareerPathResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCareerPath400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetCareerPath400JSONResponse) VisitGetCareerPathResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCareerPath401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetCareerPath401JSONResponse) VisitGetCareerPathResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCareerPath403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetCareerPath403JSONResponse) VisitGetCareerPathResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCareerPath404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetCareerPath404JSONResponse) VisitGetCareerPathResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCareerPath422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response GetCareerPath422JSONResponse) VisitGetCareerPathResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListResumeAnalysesRequestObject struct {
+	Params ListResumeAnalysesParams
+}
+
+type ListResumeAnalysesResponseObject interface {
+	VisitListResumeAnalysesResponse(w http.ResponseWriter) error
+}
+
+type ListResumeAnalyses200JSONResponse ResumeAnalysisListEnvelope
+
+func (response ListResumeAnalyses200JSONResponse) VisitListResumeAnalysesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListResumeAnalyses400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListResumeAnalyses400JSONResponse) VisitListResumeAnalysesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListResumeAnalyses401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListResumeAnalyses401JSONResponse) VisitListResumeAnalysesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListResumeAnalyses403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListResumeAnalyses403JSONResponse) VisitListResumeAnalysesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListResumeAnalyses422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ListResumeAnalyses422JSONResponse) VisitListResumeAnalysesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResumeAnalysisRequestObject struct {
+	AnalysisId openapi_types.UUID `json:"analysis_id"`
+}
+
+type GetResumeAnalysisResponseObject interface {
+	VisitGetResumeAnalysisResponse(w http.ResponseWriter) error
+}
+
+type GetResumeAnalysis200JSONResponse ResumeAnalysisEnvelope
+
+func (response GetResumeAnalysis200JSONResponse) VisitGetResumeAnalysisResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResumeAnalysis400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetResumeAnalysis400JSONResponse) VisitGetResumeAnalysisResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResumeAnalysis401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetResumeAnalysis401JSONResponse) VisitGetResumeAnalysisResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResumeAnalysis403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetResumeAnalysis403JSONResponse) VisitGetResumeAnalysisResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResumeAnalysis404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetResumeAnalysis404JSONResponse) VisitGetResumeAnalysisResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResumeAnalysis422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response GetResumeAnalysis422JSONResponse) VisitGetResumeAnalysisResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeResumeRequestObject struct {
+	Params AnalyzeResumeParams
+	Body   *AnalyzeResumeJSONRequestBody
+}
+
+type AnalyzeResumeResponseObject interface {
+	VisitAnalyzeResumeResponse(w http.ResponseWriter) error
+}
+
+type AnalyzeResume200JSONResponse ResumeAnalysisEnvelope
+
+func (response AnalyzeResume200JSONResponse) VisitAnalyzeResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeResume400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AnalyzeResume400JSONResponse) VisitAnalyzeResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeResume401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AnalyzeResume401JSONResponse) VisitAnalyzeResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeResume403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AnalyzeResume403JSONResponse) VisitAnalyzeResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeResume404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AnalyzeResume404JSONResponse) VisitAnalyzeResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeResume422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AnalyzeResume422JSONResponse) VisitAnalyzeResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeResume429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AnalyzeResume429JSONResponse) VisitAnalyzeResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeResume502JSONResponse struct{ AiBadGatewayJSONResponse }
+
+func (response AnalyzeResume502JSONResponse) VisitAnalyzeResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeResume503JSONResponse struct {
+	AiServiceUnavailableJSONResponse
+}
+
+func (response AnalyzeResume503JSONResponse) VisitAnalyzeResumeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeSkillGapRequestObject struct {
+	Params AnalyzeSkillGapParams
+	Body   *AnalyzeSkillGapJSONRequestBody
+}
+
+type AnalyzeSkillGapResponseObject interface {
+	VisitAnalyzeSkillGapResponse(w http.ResponseWriter) error
+}
+
+type AnalyzeSkillGap200JSONResponse SkillGapEnvelope
+
+func (response AnalyzeSkillGap200JSONResponse) VisitAnalyzeSkillGapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeSkillGap400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AnalyzeSkillGap400JSONResponse) VisitAnalyzeSkillGapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeSkillGap401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AnalyzeSkillGap401JSONResponse) VisitAnalyzeSkillGapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeSkillGap403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AnalyzeSkillGap403JSONResponse) VisitAnalyzeSkillGapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeSkillGap422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AnalyzeSkillGap422JSONResponse) VisitAnalyzeSkillGapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeSkillGap429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AnalyzeSkillGap429JSONResponse) VisitAnalyzeSkillGapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeSkillGap502JSONResponse struct{ AiBadGatewayJSONResponse }
+
+func (response AnalyzeSkillGap502JSONResponse) VisitAnalyzeSkillGapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnalyzeSkillGap503JSONResponse struct {
+	AiServiceUnavailableJSONResponse
+}
+
+func (response AnalyzeSkillGap503JSONResponse) VisitAnalyzeSkillGapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// CreateCareerGuide Generate a career guide for a target role
+	// (POST /ai/career-guide)
+	CreateCareerGuide(ctx context.Context, request CreateCareerGuideRequestObject) (CreateCareerGuideResponseObject, error)
+	// ListCareerPaths List my career paths
+	// (GET /ai/career-paths)
+	ListCareerPaths(ctx context.Context, request ListCareerPathsRequestObject) (ListCareerPathsResponseObject, error)
+	// GetCareerPath Get one of my career paths
+	// (GET /ai/career-paths/{career_path_id})
+	GetCareerPath(ctx context.Context, request GetCareerPathRequestObject) (GetCareerPathResponseObject, error)
+	// ListResumeAnalyses List my resume analyses
+	// (GET /ai/resume-analyses)
+	ListResumeAnalyses(ctx context.Context, request ListResumeAnalysesRequestObject) (ListResumeAnalysesResponseObject, error)
+	// GetResumeAnalysis Get one of my resume analyses
+	// (GET /ai/resume-analyses/{analysis_id})
+	GetResumeAnalysis(ctx context.Context, request GetResumeAnalysisRequestObject) (GetResumeAnalysisResponseObject, error)
+	// AnalyzeResume Analyze a resume (ATS score)
+	// (POST /ai/resume-analyze)
+	AnalyzeResume(ctx context.Context, request AnalyzeResumeRequestObject) (AnalyzeResumeResponseObject, error)
+	// AnalyzeSkillGap Skill gap analysis for a target role
+	// (POST /ai/skill-gap)
+	AnalyzeSkillGap(ctx context.Context, request AnalyzeSkillGapRequestObject) (AnalyzeSkillGapResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -189,17 +1849,272 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// CreateCareerGuide operation middleware
+func (sh *strictHandler) CreateCareerGuide(w http.ResponseWriter, r *http.Request, params CreateCareerGuideParams) {
+	var request CreateCareerGuideRequestObject
+
+	request.Params = params
+
+	var body CreateCareerGuideJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateCareerGuide(ctx, request.(CreateCareerGuideRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCareerGuide")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCareerGuideResponseObject); ok {
+		if err := validResponse.VisitCreateCareerGuideResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCareerPaths operation middleware
+func (sh *strictHandler) ListCareerPaths(w http.ResponseWriter, r *http.Request, params ListCareerPathsParams) {
+	var request ListCareerPathsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListCareerPaths(ctx, request.(ListCareerPathsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCareerPaths")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCareerPathsResponseObject); ok {
+		if err := validResponse.VisitListCareerPathsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCareerPath operation middleware
+func (sh *strictHandler) GetCareerPath(w http.ResponseWriter, r *http.Request, careerPathId openapi_types.UUID) {
+	var request GetCareerPathRequestObject
+
+	request.CareerPathId = careerPathId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetCareerPath(ctx, request.(GetCareerPathRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCareerPath")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCareerPathResponseObject); ok {
+		if err := validResponse.VisitGetCareerPathResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListResumeAnalyses operation middleware
+func (sh *strictHandler) ListResumeAnalyses(w http.ResponseWriter, r *http.Request, params ListResumeAnalysesParams) {
+	var request ListResumeAnalysesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListResumeAnalyses(ctx, request.(ListResumeAnalysesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListResumeAnalyses")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListResumeAnalysesResponseObject); ok {
+		if err := validResponse.VisitListResumeAnalysesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetResumeAnalysis operation middleware
+func (sh *strictHandler) GetResumeAnalysis(w http.ResponseWriter, r *http.Request, analysisId openapi_types.UUID) {
+	var request GetResumeAnalysisRequestObject
+
+	request.AnalysisId = analysisId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetResumeAnalysis(ctx, request.(GetResumeAnalysisRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetResumeAnalysis")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetResumeAnalysisResponseObject); ok {
+		if err := validResponse.VisitGetResumeAnalysisResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AnalyzeResume operation middleware
+func (sh *strictHandler) AnalyzeResume(w http.ResponseWriter, r *http.Request, params AnalyzeResumeParams) {
+	var request AnalyzeResumeRequestObject
+
+	request.Params = params
+
+	var body AnalyzeResumeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AnalyzeResume(ctx, request.(AnalyzeResumeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AnalyzeResume")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AnalyzeResumeResponseObject); ok {
+		if err := validResponse.VisitAnalyzeResumeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AnalyzeSkillGap operation middleware
+func (sh *strictHandler) AnalyzeSkillGap(w http.ResponseWriter, r *http.Request, params AnalyzeSkillGapParams) {
+	var request AnalyzeSkillGapRequestObject
+
+	request.Params = params
+
+	var body AnalyzeSkillGapJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AnalyzeSkillGap(ctx, request.(AnalyzeSkillGapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AnalyzeSkillGap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AnalyzeSkillGapResponseObject); ok {
+		if err := validResponse.VisitAnalyzeSkillGapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"XJFBi9swEIX/yjBn1bvZ0h50c+kuuLQlJIEeQg6KPK6HOJKQxi4m6L8XOSFp9zhvHm++4V3Q+nPwjpwk",
-	"1BdMZMfIMm9tT2dapCOZSLEepX9Mbz6ejaDGb792qLClZCMHYe9Q42b78ukzGGspJRB/Igec0kgtHGeQ",
-	"nqBkQaI4sSUwroWJIndMLQzemmGYi5GMvZsqVJgWItQ3AlQocyhzLxIw56yQXecL4zuc1+0O6nUDvluu",
-	"vzU/v/54hbq5p8MXkwiCkR6eTOCnaQVH6tm1i38XDXV8gt9G6I+ZC8vAllyicotbclLgI2r8ftU31H1Y",
-	"Rx8ik5g4o0JnFvR/xaxQWIYiP4jqdYMKJ4rpyr6qnqvnYvWBnAmMGj9Wq+oFFRbc0k9W99JQ7/+va3/I",
-	"h7KOJXHZjnFAjbcvMR/y3wEA",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

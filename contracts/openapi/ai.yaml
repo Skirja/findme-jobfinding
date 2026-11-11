@@ -13,7 +13,21 @@ servers:
   - url: /api/v1
 security:
   - bearerAuth: []
-paths: {}
+paths:
+  /ai/resume-analyze:
+    $ref: ./ai/resume.yaml#/paths/analyze
+  /ai/resume-analyses:
+    $ref: ./ai/resume.yaml#/paths/analyses
+  /ai/resume-analyses/{analysis_id}:
+    $ref: ./ai/resume.yaml#/paths/analysis
+  /ai/career-guide:
+    $ref: ./ai/career.yaml#/paths/guide
+  /ai/career-paths:
+    $ref: ./ai/career.yaml#/paths/paths
+  /ai/career-paths/{career_path_id}:
+    $ref: ./ai/career.yaml#/paths/path
+  /ai/skill-gap:
+    $ref: ./ai/career.yaml#/paths/skillGap
 components:
   securitySchemes:
     bearerAuth:

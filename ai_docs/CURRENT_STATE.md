@@ -1,20 +1,19 @@
 # Current State
 
-**Diperbarui:** 2026-11-11 WIB (sesi 15)
+**Diperbarui:** 2026-11-12 WIB (sesi 16)
 
 ## Sedang dikerjakan
-- **S11** (chat realtime): **completed lokal**, PR dibuka di akhir sesi.
-  - Branch `slice/S11-chat` di atas `f8315e9` (S10 sudah di-merge lewat PR #21).
-  - `/code-review xhigh` 2×: 15 temuan (12 fixed, 3 dilewati), lalu 8 temuan (6 fixed, 2 dilewati).
-  - Tes browser: demo 13/15 → perbaikan → retest 6/6; tes akhir 17/19 (1 dilewati, 2 catatan UI) → perbaikan → retest 3/3. E2E `TC-CHAT` 3/3.
+- **S12** (AI resume analyzer + career guide): **completed lokal**, PR dibuka di akhir sesi.
+  - Branch `slice/S12-ai-resume-career` di atas `4b1e83e` (S11 sudah di-merge lewat PR #22).
+  - `/code-review xhigh` 2×: 12 temuan (6 fixed, 6 dilewati), lalu 5 temuan (4 fixed, 1 dilewati).
+  - Tes browser: demo 10/10 → 1 perbaikan (heading inline); tes akhir 11/11. E2E `TC-AI` 2/2.
 
 ## Terakhir selesai
-- **S11:** FR-401..415 ✅ di TRACEABILITY.
-  - Chat: REST `/chat/*` (ws-ticket, conversations list/get/create, messages cursor, kirim REST, attachments, read, archive, block, presence), gateway `/ws` (coder/websocket), sweep email unread tiap menit, consumer `chat-session-revoked` dan `chat-user-deleted`.
-  - User `GetUserSummaries` (caller chat); Job `GetJobSummaries` (caller chat); Chat boleh `GetMemberOrganization`.
-  - Notification: durable `notification-messages` (FINDME_CHAT), template `message_unread`, `data.kind` `message_unread` → `/messages/<id>`.
-  - Web: `/messages`, `/messages/[id]` (grup `(auth)`, seeker+employer), `#lib/features/chat/**`, link header "Pesan", tombol "Kirim pesan" di `ApplicantsPage` (area employer).
-- **Kode tersentuh:** `services/chat/**`, `services/user/internal/{adapter/postgres,app/profile/skills.go,transport/grpc/profile.go}`, `services/job/internal/{adapter/postgres,app/jobs/publish.go,transport/grpc}`, `services/notification/{cmd,internal/app/mail/templates.go,internal/transport/events/message_unread.go}`, `apps/web/src/lib/features/{chat,notifications/text.ts,applications/ApplicantsPage.svelte}`, `SiteHeader.svelte`, routes `(auth)/messages`, kontrak chat/websocket/event/proto, `infra/garage/init.sh`, `compose.yaml`, `.env.example`, `ai_docs/*`, `adr/0023`.
+- **S12:** FR-611..617, FR-621..625 ✅ di TRACEABILITY.
+  - AI REST: `POST /ai/resume-analyze`, `GET /ai/resume-analyses[/{id}]`, `POST /ai/career-guide`, `GET /ai/career-paths[/{id}]`, `POST /ai/skill-gap`.
+  - Event `findme.resume.analysis_completed.v1` lewat outbox (consumer Job di S14). Consumer `ai-user-deleted` (FINDME_AUTH). Purge `ai_raw_response` > 90 hari tiap jam.
+  - Web: `/seeker/ai/resume`, `/seeker/ai/career`, `#lib/features/ai/**`, link di dasbor seeker.
+- **Kode tersentuh:** `services/ai/**`, kontrak `openapi/ai/**` + event `resume/`, `apps/web/src/{lib/features/ai,routes/seeker/ai,routes/seeker/+page.svelte}`, `apps/web/messages/*`, `tests/e2e/stack/ai-journey.e2e.ts`, `compose.yaml`, `.env.example`, `ai_docs/*`, `adr/0024`.
 
 ## Keputusan yang dikunci
 
@@ -468,6 +467,18 @@
 - gRPC Chat dibuka eager (`Connect()`) saat start agar RPC pertama tidak habis waktu di dial.
 - Web: satu route bersama `/messages`; `ChatProvider` di layout membuat `ChatLive` (socket + penerapan frame ke cache TanStack); fallback REST + polling 5 s saat socket tidak `open`; tiket 401/403 → socket berhenti.
 
+### AI (S12) — agent decided 2026-11-12 (ADR-0024, Proposed)
+- Klien LLM `adapter/llm`: OpenAI-compatible di `net/http` (`/chat/completions`, `response_format: json_schema` strict), timeout per percobaan `FINDME_AI_TIMEOUT` (30s, tidak di-retry), 429/5xx/jaringan retry 3× (500ms/1s), body ≤1 MiB, `FINDME_AI_MAX_OUTPUT_TOKENS` 2000. `Generator`: validasi JSON Schema (santhosh-tekuri), 1× retry dengan catatan error, cache Valkey `ai:llm:<sha256>` 24 jam.
+- `AI_PROVIDER` **wajib** (`stub|openai`); compose dev dan `.env.example` memakai `stub`. Stub deterministik: katalog peran (frontend, backend, data, mobile, design, marketing, devops, fullstack, umum).
+- Error: timeout/overload/User/storage → `503 SERVICE_UNAVAILABLE` + `Retry-After: 30`; provider 4xx atau JSON invalid 2× → `502 AI_SERVICE_ERROR`; bukan seeker → `403 ROLE_NOT_ALLOWED`; resume/riwayat orang lain → `404`; file tanpa teks → `422` field `resume_id` code `unreadable`.
+- Analyzer: `GetResumeForAnalysis` → unduh presigned (≤5MB, 15s) → cek SHA-256 (beda → 503) + magic byte → ekstraksi (PDF ledongthuc, DOCX stdlib; disalin dari parser User) → teks ≤12.000 karakter ke LLM.
+- Skor ATS (`app/resume/score.go`): keyword 40 (keyword LLM ≤20 ∪ skill profil, ≤30, dicek di teks dengan batas kata; `+`/`#` setelahnya bukan batas), section 25 (kontak + 4 heading ID/EN, sendiri atau "Heading: isi"), format 20 (−4 per isu: tanpa email, tanpa telepon `+`/`0`/`62` 9–15 digit satu baris, tanpa bullet, huruf kapital ≥30%, tanggal nama bulan bercampur angka), panjang 15 (250–900 kata). Saran: deterministik + ≤8 LLM, urut severity, ≤12.
+- Teks bebas mengikuti `Accept-Language` (`en` atau Indonesia); kolom `language` di kedua tabel. Profil skill gagal dibaca → analyzer tetap jalan; career guide → 503.
+- Career guide: role 2–100 karakter (spasi diringkas, tanpa kontrol); gap = skill wajib LLM yang tidak ada di profil; langkah 1–8, resource http(s) unik per daftar. Skill gap tidak disimpan; `target_job_id` ditunda.
+- Riwayat page-based (`per_page` ≤50, default 10), endpoint detail. `resume_analyses` menyimpan `resume_file_name` + `resume_checksum_sha256` + `score_breakdown` (bukan object key).
+- Rate limit per user: analyze 10, career guide 10, skill gap 20 per menit.
+- Web: `?analysis=` / `?path=` di URL (replaceState); tanpa param tampil hasil terbaru (query halaman 1 terpisah dari halaman riwayat).
+
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -510,6 +521,8 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
+- **S12:** ADR-0024 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (hasil terbaru vs halaman riwayat, kode validator, key i18n, `z.uuid`) belum direview ulang. Temuan dilewati: log 500 saat klien batal, cache Valkey `ai:llm:*` tidak dihapus saat user.deleted (TTL 24 jam), e2e mengisi ulang input karena superforms menulis balik nilai submit, count+list dua query, markup riwayat ganda, ekstraksi teks duplikat dari User, batas kata stub per byte.
+- **Tindak lanjut S12 (belum dikerjakan):** `target_job_id` skill gap (bersama Job reads S13); pindahkan ekstraksi teks PDF/DOCX ke go-kit; parser User tidak menambahkan skill dari baris "Skills: Go, SQL"; polling notifikasi terlihat sering di tes browser.
 - **S11:** ADR-0023 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 dan perbaikan tes akhir (tinggi kotak percakapan/komposer mobile, teks blokir kosong, e2e fallback) belum direview ulang. Temuan dilewati: invalidasi list per pesan (unread count tetap dari server), Unsubscribe di bawah mutex gateway (mencegah race), tes web tidak red-first, duplikat saat retry setelah socket putus (butuh kunci idempotensi di kontrak), cache job 10 menit untuk validasi create.
 - **Tindak lanjut S11 (belum dikerjakan):** unblock dan arsip per peserta; push perubahan status (blokir) ke pihak lain; cara seeker memulai percakapan tanpa user id employer (mis. lewat lowongan/S16); permintaan hapus pesan (retensi SRS).
 - **S9:** ADR-0021 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 S9 (`a322c97`) dan tindak lanjut sesudah PR (subjek email, target sentuh) belum direview ulang. Temuan dilewati: duplikasi predikat matcher, re-query pencarian tanpa match tiap tick, `signedLogo` duplikat, transaksi per lookup `is_saved`.
@@ -537,6 +550,11 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **AI (S12):**
+  - stub rule-based; LLM asli belum diuji dengan kunci;
+  - dropdown resume memilih resume utama, hasil yang tampil adalah analisis terbaru (bisa resume lain);
+  - hasil lama tampil dalam bahasa saat dibuat; paging riwayat >10 item belum diuji di browser;
+  - service ai kini wajib `AI_PROVIDER` (container lama tanpa env akan gagal start).
 - **Chat (S11):**
   - presence multi-instance eventually consistent; tab tersembunyi yang di-throttle browser bisa tampil offline di antara ping;
   - blokir tidak dipush live (pihak lain melihatnya saat refetch atau saat kirim → 409);
@@ -608,7 +626,7 @@
 
 
 ## Next action
-- Owner review dan merge PR S11 (termasuk keputusan ADR-0023; ADR-0020/0021/0022 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR S12 (termasuk keputusan ADR-0024; ADR-0020..0023 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/15-s11-chat-realtime.md
+- ai_docs/steps_done/16-s12-ai-resume-analyzer-career-guide.md

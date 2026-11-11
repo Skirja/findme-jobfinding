@@ -2262,6 +2262,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/resume-analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyze a resume (ATS score)
+         * @description FR-611–FR-615, FR-617. AI fetches the resume through User `GetResumeForAnalysis` (owner-checked), extracts its text, asks the LLM for the role it targets, its expected keywords, suggestions and format issues, and scores it deterministically (ADR-0024 §5). The analysis is stored (FR-616) and `findme.resume.analysis_completed.v1` is published. A file without extractable text is `422` (field `resume_id`, code `unreadable`).
+         */
+        post: operations["analyzeResume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/resume-analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my resume analyses
+         * @description FR-616. The caller's analyses, newest first, page-based (API.md §1.6), optionally for one resume.
+         */
+        get: operations["listResumeAnalyses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/resume-analyses/{analysis_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                analysis_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one of my resume analyses
+         * @description FR-616. Another seeker's analysis is `404 NOT_FOUND`.
+         */
+        get: operations["getResumeAnalysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/career-guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate a career guide for a target role
+         * @description FR-621–FR-624. Compares the caller's profile skills (User `GetUserProfile`) with the skills the LLM names for the target role, and returns the gap skills (with priority and estimated time), a step path with resources and general learning resources. The result is stored (FR-625).
+         */
+        post: operations["createCareerGuide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/career-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my career paths
+         * @description FR-625. The caller's career paths, newest first, page-based (API.md §1.6).
+         */
+        get: operations["listCareerPaths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/career-paths/{career_path_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                career_path_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one of my career paths
+         * @description FR-625. Another seeker's career path is `404 NOT_FOUND`.
+         */
+        get: operations["getCareerPath"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/skill-gap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skill gap analysis for a target role
+         * @description FR-621. The skills the target role needs, those the caller's profile already has, and the gap with priority and estimated time. Nothing is stored. `target_job_id` is not supported yet (ADR-0024 §8).
+         */
+        post: operations["analyzeSkillGap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -4396,6 +4540,138 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        AnalyzeResumeRequest: {
+            /** Format: uuid */
+            resume_id: string;
+        };
+        /** @description The deterministic sub-scores that add up to `ats_score` (ADR-0024 §5). */
+        ScoreBreakdown: {
+            /** Format: int32 */
+            keywords: number;
+            /** Format: int32 */
+            sections: number;
+            /** Format: int32 */
+            format: number;
+            /** Format: int32 */
+            length: number;
+        };
+        /** @enum {string} */
+        SuggestionType: "keyword" | "format" | "length" | "section" | "content";
+        /** @enum {string} */
+        Priority: "high" | "medium" | "low";
+        Suggestion: {
+            type: components["schemas"]["SuggestionType"];
+            severity: components["schemas"]["Priority"];
+            message: string;
+            suggestion: string;
+        };
+        /**
+         * @description Language the free text was generated in.
+         * @enum {string}
+         */
+        Language: "id" | "en";
+        ResumeAnalysis: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            resume_id: string;
+            resume_file_name: string;
+            /** Format: int32 */
+            ats_score: number;
+            score_breakdown: components["schemas"]["ScoreBreakdown"];
+            suggestions: components["schemas"]["Suggestion"][];
+            keywords_found: string[];
+            keywords_missing: string[];
+            format_issues: string[];
+            language: components["schemas"]["Language"];
+            /** Format: date-time */
+            analyzed_at: string;
+        };
+        ResumeAnalysisEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["ResumeAnalysis"];
+        };
+        ResumeAnalysisListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["ResumeAnalysis"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        TargetRoleRequest: {
+            /** @description 2–100 characters after trimming, without control characters. */
+            target_role: string;
+        };
+        CurrentSkill: {
+            name: string;
+            level: components["schemas"]["SkillLevel"];
+        };
+        GapSkill: {
+            name: string;
+            priority: components["schemas"]["Priority"];
+            /** @description Free text, for example "2 weeks" or "2 minggu". */
+            estimated_time: string;
+        };
+        /** @enum {string} */
+        ResourceType: "course" | "book" | "doc" | "article" | "video";
+        Resource: {
+            type: components["schemas"]["ResourceType"];
+            title: string;
+            /**
+             * Format: uri
+             * @description An http(s) URL.
+             */
+            url: string;
+        };
+        PathStep: {
+            /** Format: int32 */
+            step: number;
+            title: string;
+            description: string;
+            resources: components["schemas"]["Resource"][];
+            estimated_time: string;
+        };
+        CareerPath: {
+            /** Format: uuid */
+            id: string;
+            target_role: string;
+            current_skills: components["schemas"]["CurrentSkill"][];
+            gap_skills: components["schemas"]["GapSkill"][];
+            suggested_path: components["schemas"]["PathStep"][];
+            resources: components["schemas"]["Resource"][];
+            language: components["schemas"]["Language"];
+            /** Format: date-time */
+            generated_at: string;
+        };
+        CareerPathEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["CareerPath"];
+        };
+        CareerPathListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["CareerPath"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        SkillGapItem: {
+            skill: string;
+            priority: components["schemas"]["Priority"];
+            estimated_time: string;
+        };
+        SkillGap: {
+            target_role: string;
+            current_skills: string[];
+            required_skills: string[];
+            gap_skills: components["schemas"]["SkillGapItem"][];
+            /** Format: double */
+            matched_percentage: number;
+        };
+        SkillGapEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["SkillGap"];
+        };
         /**
          * @description Kind of in-app notification (FR-901, ERD §11.1).
          * @enum {string}
@@ -4633,6 +4909,25 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description The AI provider rejected the request or kept answering invalid JSON (`AI_SERVICE_ERROR`). */
+        AiBadGateway: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description The AI provider timed out or is overloaded, or a service AI depends on is unreachable (`SERVICE_UNAVAILABLE`). Retry after `Retry-After` seconds. */
+        AiServiceUnavailable: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
     };
     parameters: {
         /** @description Opaque refresh token. A missing cookie is `401 UNAUTHORIZED`. */
@@ -4697,6 +4992,9 @@ export interface components {
         /** @description Client-generated key that makes a mutation safe to retry (API.md §1.5, error `IDEMPOTENCY_KEY_REUSED`). */
         IdempotencyKey: string;
         InvoiceId: string;
+        /** @description Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6. */
+        AcceptLanguage: string;
+        HistoryPerPage: number;
         NotificationId: string;
     };
     requestBodies: never;
@@ -8527,6 +8825,218 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    analyzeResume: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyzeResumeRequest"];
+            };
+        };
+        responses: {
+            /** @description The analysis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeAnalysisEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["AiBadGateway"];
+            503: components["responses"]["AiServiceUnavailable"];
+        };
+    };
+    listResumeAnalyses: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["HistoryPerPage"];
+                resume_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of analyses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeAnalysisListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getResumeAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                analysis_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The analysis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeAnalysisEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    createCareerGuide: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description The career path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareerPathEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["AiBadGateway"];
+            503: components["responses"]["AiServiceUnavailable"];
+        };
+    };
+    listCareerPaths: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["HistoryPerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of career paths. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareerPathListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getCareerPath: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                career_path_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The career path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareerPathEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    analyzeSkillGap: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description The gap analysis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillGapEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["AiBadGateway"];
+            503: components["responses"]["AiServiceUnavailable"];
         };
     };
     listNotifications: {

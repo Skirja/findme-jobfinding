@@ -8,7 +8,22 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type CareerPath struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	TargetRole    string
+	CurrentSkills []byte
+	GapSkills     []byte
+	SuggestedPath []byte
+	Resources     []byte
+	Language      string
+	AiRawResponse *string
+	GeneratedAt   time.Time
+	CreatedAt     time.Time
+}
 
 type OutboxEvent struct {
 	ID            uuid.UUID
@@ -28,4 +43,22 @@ type ProcessedEvent struct {
 	EventID     uuid.UUID
 	Subject     string
 	ProcessedAt time.Time
+}
+
+type ResumeAnalysis struct {
+	ID                   uuid.UUID
+	UserID               uuid.UUID
+	ResumeID             pgtype.UUID
+	ResumeFileName       string
+	ResumeChecksumSha256 string
+	AtsScore             int32
+	ScoreBreakdown       []byte
+	Suggestions          []byte
+	KeywordsFound        []byte
+	KeywordsMissing      []byte
+	FormatIssues         []byte
+	Language             string
+	AiRawResponse        *string
+	AnalyzedAt           time.Time
+	CreatedAt            time.Time
 }

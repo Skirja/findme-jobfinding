@@ -1,0 +1,339 @@
+# AI career guide and skill gap analysis (API.md §9.3–9.4; FR-621–FR-625;
+# ADR-0024). Seeker only: any other role is `403 ROLE_NOT_ALLOWED`. Another
+# seeker's career path is `404 NOT_FOUND`.
+paths:
+  guide:
+    post:
+      operationId: createCareerGuide
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+      tags: [ai]
+      summary: Generate a career guide for a target role
+      description: >-
+        FR-621–FR-624. Compares the caller's profile skills (User
+        `GetUserProfile`) with the skills the LLM names for the target role,
+        and returns the gap skills (with priority and estimated time), a step
+        path with resources and general learning resources. The result is
+        stored (FR-625).
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetRoleRequest'
+      responses:
+        '200':
+          description: The career path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareerPathEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '502':
+          $ref: './schemas.yaml#/components/responses/AiBadGateway'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AiServiceUnavailable'
+
+  paths:
+    get:
+      operationId: listCareerPaths
+      tags: [ai]
+      summary: List my career paths
+      description: FR-625. The caller's career paths, newest first, page-based (API.md §1.6).
+      parameters:
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: './schemas.yaml#/components/parameters/HistoryPerPage'
+      responses:
+        '200':
+          description: A page of career paths.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareerPathListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  path:
+    parameters:
+      - name: career_path_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getCareerPath
+      tags: [ai]
+      summary: Get one of my career paths
+      description: FR-625. Another seeker's career path is `404 NOT_FOUND`.
+      responses:
+        '200':
+          description: The career path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CareerPathEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  skillGap:
+    post:
+      operationId: analyzeSkillGap
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      tags: [ai]
+      summary: Skill gap analysis for a target role
+      description: >-
+        FR-621. The skills the target role needs, those the caller's profile
+        already has, and the gap with priority and estimated time. Nothing is
+        stored. `target_job_id` is not supported yet (ADR-0024 §8).
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetRoleRequest'
+      responses:
+        '200':
+          description: The gap analysis.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillGapEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '502':
+          $ref: './schemas.yaml#/components/responses/AiBadGateway'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AiServiceUnavailable'
+
+components:
+  schemas:
+    TargetRoleRequest:
+      type: object
+      additionalProperties: false
+      required: [target_role]
+      properties:
+        target_role:
+          type: string
+          description: 2–100 characters after trimming, without control characters.
+          minLength: 1
+          maxLength: 255
+
+    SkillLevel:
+      type: string
+      enum: [beginner, intermediate, advanced, expert]
+
+    CurrentSkill:
+      type: object
+      additionalProperties: false
+      required: [name, level]
+      properties:
+        name:
+          type: string
+        level:
+          $ref: '#/components/schemas/SkillLevel'
+
+    GapSkill:
+      type: object
+      additionalProperties: false
+      required: [name, priority, estimated_time]
+      properties:
+        name:
+          type: string
+        priority:
+          $ref: './schemas.yaml#/components/schemas/Priority'
+        estimated_time:
+          type: string
+          description: Free text, for example "2 weeks" or "2 minggu".
+
+    ResourceType:
+      type: string
+      enum: [course, book, doc, article, video]
+
+    Resource:
+      type: object
+      additionalProperties: false
+      required: [type, title, url]
+      properties:
+        type:
+          $ref: '#/components/schemas/ResourceType'
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+          description: An http(s) URL.
+
+    PathStep:
+      type: object
+      additionalProperties: false
+      required: [step, title, description, resources, estimated_time]
+      properties:
+        step:
+          type: integer
+          format: int32
+          minimum: 1
+        title:
+          type: string
+        description:
+          type: string
+        resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Resource'
+        estimated_time:
+          type: string
+
+    CareerPath:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - target_role
+        - current_skills
+        - gap_skills
+        - suggested_path
+        - resources
+        - language
+        - generated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        target_role:
+          type: string
+        current_skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurrentSkill'
+        gap_skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/GapSkill'
+        suggested_path:
+          type: array
+          items:
+            $ref: '#/components/schemas/PathStep'
+        resources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Resource'
+        language:
+          $ref: './schemas.yaml#/components/schemas/Language'
+        generated_at:
+          type: string
+          format: date-time
+
+    CareerPathEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/CareerPath'
+
+    CareerPathListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CareerPath'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    SkillGapItem:
+      type: object
+      additionalProperties: false
+      required: [skill, priority, estimated_time]
+      properties:
+        skill:
+          type: string
+        priority:
+          $ref: './schemas.yaml#/components/schemas/Priority'
+        estimated_time:
+          type: string
+
+    SkillGap:
+      type: object
+      additionalProperties: false
+      required: [target_role, current_skills, required_skills, gap_skills, matched_percentage]
+      properties:
+        target_role:
+          type: string
+        current_skills:
+          type: array
+          items:
+            type: string
+        required_skills:
+          type: array
+          items:
+            type: string
+        gap_skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillGapItem'
+        matched_percentage:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+
+    SkillGapEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/SkillGap'

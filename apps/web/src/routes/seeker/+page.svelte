@@ -25,6 +25,18 @@
 		>
 			{m.saved_nav_searches()}
 		</a>
+		<a
+			href={resolve(localized('/seeker/ai/resume'))}
+			class={buttonVariants({ variant: 'outline' })}
+		>
+			{m.ai_nav_resume()}
+		</a>
+		<a
+			href={resolve(localized('/seeker/ai/career'))}
+			class={buttonVariants({ variant: 'outline' })}
+		>
+			{m.ai_nav_career()}
+		</a>
 		<a href={resolve(localized('/jobs'))} class={buttonVariants({ variant: 'outline' })}>
 			{m.apps_find_jobs()}
 		</a>

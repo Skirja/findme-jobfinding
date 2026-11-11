@@ -1,0 +1,16 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:resume:analysis_completed.v1",
+	"title": "findme.resume.analysis_completed.v1",
+	"description": "An ATS analysis of a seeker's resume finished (API.md §14, FR-611, FR-612, ADR-0024 §11). Producer: AI, in the transaction that stores the analysis. Consumer: Job (applicant search projection, S14).",
+	"type": "object",
+	"required": ["user_id", "resume_id", "analysis_id", "ats_score", "analyzed_at"],
+	"properties": {
+		"user_id": { "type": "string", "format": "uuid" },
+		"resume_id": { "type": "string", "format": "uuid" },
+		"analysis_id": { "type": "string", "format": "uuid" },
+		"ats_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+		"analyzed_at": { "type": "string", "format": "date-time" }
+	},
+	"additionalProperties": false
+}

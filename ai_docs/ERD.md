@@ -1675,12 +1675,15 @@ erDiagram
         uuid id PK
         uuid user_id "logical ref auth.users.id"
         uuid resume_id "logical ref user_profile.resumes.id"
-        varchar resume_url "object key"
+        varchar resume_file_name
+        char resume_checksum_sha256
         int ats_score "0-100"
+        jsonb score_breakdown
         jsonb suggestions
         jsonb keywords_found
         jsonb keywords_missing
         jsonb format_issues
+        varchar language
         text ai_raw_response
         timestamptz analyzed_at
         timestamptz created_at
@@ -1694,6 +1697,7 @@ erDiagram
         jsonb gap_skills
         jsonb suggested_path
         jsonb resources
+        varchar language
         text ai_raw_response
         timestamptz generated_at
         timestamptz created_at
@@ -1748,12 +1752,15 @@ erDiagram
 | `id` | UUID | PK, DEFAULT uuidv7() | ID |
 | `user_id` | UUID | NOT NULL, logical ref → `auth.users.id` | User |
 | `resume_id` | UUID | NULL, logical ref → `user_profile.resumes.id` | Analyzed resume |
-| `resume_url` | VARCHAR(500) | NOT NULL | Object key of the analyzed file |
+| `resume_file_name` | VARCHAR(255) | NOT NULL | File name of the analyzed resume (S12, ADR-0024 §10: AI never sees the object key) |
+| `resume_checksum_sha256` | CHAR(64) | NOT NULL | SHA-256 of the analyzed file, identifies the exact version |
 | `ats_score` | INT | NOT NULL, CHECK BETWEEN 0 AND 100 | ATS score |
+| `score_breakdown` | JSONB | NOT NULL | Sub-scores `{keywords, sections, format, length}` adding up to `ats_score` |
 | `suggestions` | JSONB | NULL | Array of improvement suggestions |
 | `keywords_found` | JSONB | NULL | Keywords found |
 | `keywords_missing` | JSONB | NULL | Keywords missing |
 | `format_issues` | JSONB | NULL | Formatting issues |
+| `language` | VARCHAR(2) | NOT NULL DEFAULT 'id', CHECK IN ('id','en') | Language of the free text |
 | `ai_raw_response` | TEXT | NULL | Raw model response (subject to retention, Section 15) |
 | `analyzed_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Analysis time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
@@ -1771,6 +1778,7 @@ erDiagram
 | `gap_skills` | JSONB | NULL | Missing skills |
 | `suggested_path` | JSONB | NULL | Array of career steps |
 | `resources` | JSONB | NULL | Learning resources (courses, articles) |
+| `language` | VARCHAR(2) | NOT NULL DEFAULT 'id', CHECK IN ('id','en') | Language of the free text (S12) |
 | `ai_raw_response` | TEXT | NULL | Raw model response (subject to retention, Section 15) |
 | `generated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Generation time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |

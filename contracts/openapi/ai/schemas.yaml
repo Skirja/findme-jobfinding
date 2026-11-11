@@ -1,0 +1,63 @@
+# Shared components of the AI service (API.md §9, ADR-0024).
+openapi: 3.1.2
+info:
+  title: FINDME AI shared components
+  version: 1.0.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /api/v1
+paths: {}
+components:
+  parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: >-
+        Language of the generated free text (`en` when it starts with `en`,
+        otherwise Indonesian). ADR-0024 §6.
+      schema:
+        type: string
+    HistoryPerPage:
+      name: per_page
+      in: query
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 50
+        default: 10
+
+  schemas:
+    Language:
+      type: string
+      enum: [id, en]
+      description: Language the free text was generated in.
+    Priority:
+      type: string
+      enum: [high, medium, low]
+
+  responses:
+    AiBadGateway:
+      description: >-
+        The AI provider rejected the request or kept answering invalid JSON
+        (`AI_SERVICE_ERROR`).
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+    AiServiceUnavailable:
+      description: >-
+        The AI provider timed out or is overloaded, or a service AI depends on
+        is unreachable (`SERVICE_UNAVAILABLE`). Retry after `Retry-After`
+        seconds.
+      headers:
+        Retry-After:
+          $ref: '../shared/components.yaml#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
