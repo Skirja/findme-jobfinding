@@ -23,7 +23,8 @@ import (
 //   - sections: 5 each for contact details (an email address or a phone
 //     number of 9–15 digits) and for an experience, education, skills and
 //     summary/profile heading (a line that is only the heading, Indonesian or
-//     English, optionally followed by a colon).
+//     English, optionally followed by a colon and the section's content on
+//     the same line, as in "Skills: Go, SQL").
 //   - format: 20 − 4 per issue, at least 0. Issues: no email, no phone, no
 //     bullet points, three or more lines longer than 160 characters, at least
 //     30 % of the words of three or more letters in capitals (10 such words at
@@ -119,6 +120,10 @@ func Score(text string, keywords []string, lang domain.Language) Scored {
 	present := map[section]bool{}
 	for _, l := range lines {
 		key := strings.ToLower(strings.TrimRight(strings.TrimSpace(strings.Join(strings.Fields(l), " ")), ":"))
+		if head, _, ok := strings.Cut(key, ":"); ok {
+			// "Skills: Go, SQL" — a heading with its content on one line.
+			key = strings.TrimSpace(head)
+		}
 		if sec, ok := headings[key]; ok {
 			present[sec] = true
 		}

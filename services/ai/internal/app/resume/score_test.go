@@ -134,3 +134,15 @@ func TestTC_AI_613_DeterministicSuggestions(t *testing.T) {
 		t.Fatalf("suggestions %+v", s.Suggestions)
 	}
 }
+
+// TC-AI-612: a heading followed by a colon and its content on the same line
+// ("Skills: Go, SQL") counts as the section.
+func TestTC_AI_612_InlineHeadings(t *testing.T) {
+	text := "budi@example.com\nSummary: Backend intern\nWork Experience: Intern at X\nPendidikan: S1 Informatika\nSkills: Go, SQL"
+	if got := resume.Score(text, nil, domain.LangEN).Breakdown.Sections; got != 25 {
+		t.Fatalf("sections %d, want 25", got)
+	}
+	if got := resume.Score("Experienced in Go", nil, domain.LangEN).Breakdown.Sections; got != 0 {
+		t.Fatalf("a sentence starting with a heading word counted: %d", got)
+	}
+}
