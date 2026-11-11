@@ -18,19 +18,24 @@
 	import { statusLabel, statusVariant } from './labels';
 	import PublishDialog from './PublishDialog.svelte';
 	import { createJobQuery } from './queries';
+	import type { JobArea } from './types';
 
 	/**
 	 * Create (no `jobId`) or edit a job (FR-301, FR-302), with its lifecycle actions. A job of
 	 * another organization reads as not found.
 	 */
-	let { jobId }: { jobId?: string } = $props();
+	let { jobId, area = 'employer' }: { jobId?: string; area?: JobArea } = $props();
 
 	const org = createMyOrganizationQuery();
 	const job = createJobQuery(() => jobId ?? '');
 	let publishing = $state<{ id: string; title: string } | null>(null);
-	const listHref = resolve(localized('/employer/jobs'));
+	const listHref = $derived(resolve(localized(`/${area}/jobs`)));
 	const editable = $derived(job.data?.status === 'draft' || job.data?.status === 'active');
 	const notFound = $derived(isApiError(job.error) && job.error.status === 404);
+	// A campus posts campus-only jobs for itself (FR-802): the editor fixes the audience.
+	const campusAudience = $derived(
+		area === 'campus' && org.data ? { id: org.data.id, name: org.data.name } : undefined
+	);
 </script>
 
 <svelte:head>
@@ -54,7 +59,7 @@
 	{:else if org.isError && isNoOrganization(org.error)}
 		<div class="flex flex-col items-start gap-3 rounded-xl border px-6 py-8">
 			<p>{m.jobs_err_no_organization()}</p>
-			<a href={resolve(localized('/employer/organization'))} class={buttonVariants()}>
+			<a href={resolve(localized(`/${area}/organization`))} class={buttonVariants()}>
 				{m.jobs_create_organization()}
 			</a>
 		</div>
@@ -63,7 +68,10 @@
 	{:else if !jobId}
 		<h1 class="text-3xl font-extrabold tracking-tight">{m.jobs_new_title()}</h1>
 		<p class="text-muted-foreground">{m.jobs_new_body()}</p>
-		<JobEditor onSaved={(saved) => goto(resolve(localized(`/employer/jobs/${saved.id}`)))} />
+		<JobEditor
+			campus={campusAudience}
+			onSaved={(saved) => goto(resolve(localized(`/${area}/jobs/${saved.id}`)))}
+		/>
 	{:else if notFound}
 		<Empty title={m.jobs_err_not_found()}>
 			{#snippet action()}
@@ -87,7 +95,7 @@
 				{#if j.status !== 'draft'}
 					<a
 						class={buttonVariants({ variant: 'outline' })}
-						href={resolve(localized(`/employer/applicants/${j.id}`))}
+						href={resolve(localized(`/${area}/applicants/${j.id}`))}
 						data-testid="applicants-link"
 					>
 						{m.apps_applicants_link({ count: j.application_count })}
@@ -100,6 +108,7 @@
 				{/if}
 				<JobActions
 					job={j}
+					{area}
 					showEdit={false}
 					onPublish={() => (publishing = { id: j.id, title: j.title })}
 					onDeleted={() => goto(listHref)}
@@ -111,7 +120,7 @@
 		{/if}
 		{#if editable}
 			{#key j.id}
-				<JobEditor job={j} onSaved={() => undefined} />
+				<JobEditor job={j} campus={campusAudience} onSaved={() => undefined} />
 			{/key}
 		{:else}
 			<p class="rounded-lg border bg-muted/50 px-4 py-3 text-sm">{m.jobs_readonly_note()}</p>

@@ -6,7 +6,8 @@ import type {
 	Job,
 	JobCreate,
 	JobUpdate,
-	PickedSkill
+	PickedSkill,
+	Visibility
 } from './types';
 
 /**
@@ -27,6 +28,9 @@ export const EXPERIENCE_LEVELS = [
 	'internship',
 	'entry_level'
 ] as const satisfies readonly ExperienceLevel[];
+
+/** Who sees a job (FR-802): everyone, or the verified students of one campus. */
+export const VISIBILITIES = ['public', 'campus_only'] as const satisfies readonly Visibility[];
 
 /** Character and list limits of the contract. */
 export const LIMITS = {
@@ -112,7 +116,15 @@ export const jobSchema = z
 		required_skills: skills,
 		nice_to_have_skills: skills,
 		is_featured: z.boolean(),
-		is_sponsored: z.boolean()
+		is_sponsored: z.boolean(),
+		// FR-802: a campus_only job names its audience campus (set at creation).
+		visibility: z.enum(VISIBILITIES),
+		audience_organization_id: z.string(),
+		audience_name: z.string()
+	})
+	.refine((v) => v.visibility === 'public' || v.audience_organization_id !== '', {
+		path: ['audience_organization_id'],
+		error: () => m.jobs_v_audience_required()
 	})
 	.refine((v) => v.salary_min === null || v.salary_max === null || v.salary_min <= v.salary_max, {
 		path: ['salary_min'],
@@ -129,9 +141,21 @@ function picked(list: Job['required_skills'] | undefined): PickedSkill[] {
 	return (list ?? []).map((s) => ({ id: s.id, name: s.name ?? '' }));
 }
 
-/** The editor's starting values: an empty draft, or the job being edited. */
-export function jobInitial(job?: Job): JobForm {
+/** A campus that a campus_only job is aimed at. */
+export interface Audience {
+	id: string;
+	name: string;
+}
+
+/**
+ * The editor's starting values: an empty draft, or the job being edited. `campus` fixes a new
+ * job to campus_only for that campus (a campus organization posts only for itself, FR-802).
+ */
+export function jobInitial(job?: Job, campus?: Audience): JobForm {
 	return {
+		visibility: job?.visibility ?? (campus ? 'campus_only' : 'public'),
+		audience_organization_id: job?.audience_organization_id ?? campus?.id ?? '',
+		audience_name: campus?.name ?? '',
 		title: job?.title ?? '',
 		description: job?.description ?? '',
 		requirements: job?.requirements ?? '',
@@ -184,10 +208,16 @@ function fields(f: JobForm) {
 }
 
 /**
- * `POST /jobs` body. The employer editor posts public jobs; campus-only targeting comes with
- * the campus flow (S10).
+ * `POST /jobs` body: a public job, or a campus_only job with its audience campus (FR-802).
  */
 export function createBody(f: JobForm): JobCreate {
+	if (f.visibility === 'campus_only') {
+		return {
+			...fields(f),
+			visibility: 'campus_only',
+			audience_organization_id: f.audience_organization_id
+		};
+	}
 	return { ...fields(f), visibility: 'public' };
 }
 

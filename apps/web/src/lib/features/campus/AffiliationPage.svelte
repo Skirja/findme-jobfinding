@@ -1,0 +1,99 @@
+<script lang="ts">
+	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { formatLocalDate } from '#lib/features/jobs-manage/labels.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import AffiliationForm from './AffiliationForm.svelte';
+	import { statusLabel, statusVariant } from './labels';
+	import { createMyAffiliationsQuery } from './queries';
+	import VerifiedStudentBadge from './VerifiedStudentBadge.svelte';
+
+	/**
+	 * The seeker's student affiliations (FR-803, FR-804): the requests and their status, the
+	 * "Verified Student" badge a verified one gives, and the form to request one.
+	 */
+	const affiliations = createMyAffiliationsQuery();
+	const locale = getLocale();
+	const verified = $derived(
+		(affiliations.data ?? [])
+			.filter((a) => a.status === 'verified')
+			.map((a) => ({
+				organization_id: a.campus_organization_id,
+				name: a.campus_name,
+				verified_at: a.verified_at ?? a.updated_at
+			}))
+	);
+</script>
+
+<svelte:head>
+	<title>{m.campus_affiliation_title()} | FINDME</title>
+</svelte:head>
+
+<div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+	<div class="flex flex-col gap-1">
+		<h1 class="text-3xl font-extrabold tracking-tight">{m.campus_affiliation_title()}</h1>
+		<p class="text-muted-foreground">{m.campus_affiliation_subtitle()}</p>
+	</div>
+
+	<section class="flex flex-col gap-3" aria-labelledby="my-affiliations">
+		<h2 id="my-affiliations" class="text-lg font-semibold">{m.campus_my_affiliations()}</h2>
+		{#if affiliations.isPending}
+			<Loading rows={2} />
+		{:else if affiliations.isError}
+			<ErrorState error={affiliations.error} retry={() => affiliations.refetch()} />
+		{:else if affiliations.data.length === 0}
+			<Empty
+				title={m.campus_affiliation_empty_title()}
+				description={m.campus_affiliation_empty_body()}
+			/>
+		{:else}
+			{#if verified.length > 0}
+				<div class="flex flex-wrap gap-2">
+					<VerifiedStudentBadge campuses={verified} />
+				</div>
+			{/if}
+			<ul class="flex flex-col divide-y rounded-xl border" data-testid="my-affiliations">
+				{#each affiliations.data as a (a.id)}
+					<li class="flex flex-col gap-1 p-4" data-testid="my-affiliation">
+						<div class="flex flex-wrap items-center gap-2">
+							<span class="font-semibold break-words">{a.campus_name ?? m.campus_unknown()}</span>
+							<Badge variant={statusVariant(a.status)}>{statusLabel(a.status)}</Badge>
+						</div>
+						<p class="text-sm text-muted-foreground">
+							{m.campus_student_number()}: {a.student_number}
+							{#if a.academic_email}
+								· {a.academic_email}
+							{/if}
+						</p>
+						<p class="text-xs text-muted-foreground">
+							{m.campus_requested_at({ date: formatLocalDate(a.created_at, locale) })}
+							{#if a.verified_at}
+								· {m.campus_decided_at({ date: formatLocalDate(a.verified_at, locale) })}
+							{/if}
+						</p>
+						{#if a.status === 'pending'}
+							<p class="text-sm">{m.campus_pending_note()}</p>
+						{:else if a.status === 'verified'}
+							<p class="text-sm">{m.campus_verified_note()}</p>
+						{:else if a.rejection_reason}
+							<p class="text-sm break-words">
+								{m.campus_reason()}: {a.rejection_reason}
+							</p>
+							<p class="text-sm text-muted-foreground">{m.campus_rejected_note()}</p>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+
+	<section
+		class="flex flex-col gap-3 rounded-xl border p-4 sm:p-6"
+		aria-labelledby="new-affiliation"
+	>
+		<h2 id="new-affiliation" class="text-lg font-semibold">{m.campus_new_affiliation()}</h2>
+		<p class="text-sm text-muted-foreground">{m.campus_new_affiliation_body()}</p>
+		<AffiliationForm />
+	</section>
+</div>

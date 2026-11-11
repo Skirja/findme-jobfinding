@@ -8,6 +8,7 @@
 	import { initialsOf, periodOf } from './form';
 	import { employmentLabel, levelLabel, portfolioLabel } from './labels';
 	import SectionCard from './SectionCard.svelte';
+	import VerifiedStudentBadge from '#lib/features/campus/VerifiedStudentBadge.svelte';
 	import type { PublicProfile } from './types';
 
 	/**
@@ -34,6 +35,11 @@
 		</Avatar.Root>
 		<div class="flex flex-col gap-1">
 			<h1 class="text-3xl font-extrabold tracking-tight">{profile.full_name}</h1>
+			{#if profile.verified_campuses.length > 0}
+				<div class="flex flex-wrap gap-2">
+					<VerifiedStudentBadge campuses={profile.verified_campuses} />
+				</div>
+			{/if}
 			{#if profile.headline}
 				<p class="text-lg text-muted-foreground">{profile.headline}</p>
 			{/if}

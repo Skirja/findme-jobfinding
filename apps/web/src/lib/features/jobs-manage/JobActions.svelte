@@ -10,7 +10,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { jobErrorMessage } from './errors';
 	import { createCloseJob, createDeleteJob, createDuplicateJob } from './queries';
-	import type { JobStatus } from './types';
+	import type { JobStatus, JobArea } from './types';
 
 	/**
 	 * The lifecycle actions of one job (FR-303, FR-304, FR-305, FR-309): edit, publish (asks the
@@ -19,11 +19,13 @@
 	 */
 	let {
 		job,
+		area = 'employer',
 		showEdit = true,
 		onPublish,
 		onDeleted
 	}: {
 		job: { id: string; title: string; status: JobStatus };
+		area?: JobArea;
 		showEdit?: boolean;
 		onPublish: () => void;
 		onDeleted?: () => void;
@@ -36,7 +38,7 @@
 	const busy = $derived(closeJob.isPending || duplicate.isPending || remove.isPending);
 
 	function editHref(id: string) {
-		return resolve(localized(`/employer/jobs/${id}`));
+		return resolve(localized(`/${area}/jobs/${id}`));
 	}
 
 	async function run(action: () => Promise<void>) {

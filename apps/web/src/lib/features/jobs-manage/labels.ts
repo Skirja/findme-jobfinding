@@ -1,5 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
-import type { EmploymentType, ExperienceLevel, JobStatus } from './types';
+import type { EmploymentType, ExperienceLevel, JobStatus, Visibility } from './types';
 
 /** Type and level, once when both read the same (an internship is both). */
 export function typeAndLevel(t: EmploymentType, l: ExperienceLevel): string {
@@ -38,6 +38,11 @@ export function employmentLabel(t: EmploymentType): string {
 
 export function levelLabel(l: ExperienceLevel): string {
 	return l === 'internship' ? m.jobs_level_internship() : m.jobs_level_entry();
+}
+
+/** Who sees a job (FR-802). */
+export function visibilityLabel(v: Visibility): string {
+	return v === 'campus_only' ? m.jobs_visibility_campus_only() : m.jobs_visibility_public();
 }
 
 /** Badge look of a status. */

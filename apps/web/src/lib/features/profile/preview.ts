@@ -23,6 +23,7 @@ export function toPublicProfile(
 		educations,
 		experiences,
 		portfolios,
-		skill_badges: []
+		skill_badges: [],
+		verified_campuses: p.verified_campuses
 	};
 }

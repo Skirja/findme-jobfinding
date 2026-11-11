@@ -53,6 +53,9 @@
 				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/seeker/saved/searches')))}>
 					{m.saved_nav_searches()}
 				</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/seeker/campus')))}>
+					{m.campus_nav_affiliation()}
+				</DropdownMenu.Item>
 			{/if}
 			{#if session.role === 'employer' || session.role === 'campus'}
 				<DropdownMenu.Item
@@ -70,6 +73,14 @@
 				</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/employer/billing')))}>
 					{m.billing_nav()}
+				</DropdownMenu.Item>
+			{/if}
+			{#if session.role === 'campus'}
+				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/campus/students')))}>
+					{m.campus_nav_students()}
+				</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/campus/jobs')))}>
+					{m.jobs_nav()}
 				</DropdownMenu.Item>
 			{/if}
 			<DropdownMenu.Item onSelect={() => goto(resolve(localized('/account')))}>

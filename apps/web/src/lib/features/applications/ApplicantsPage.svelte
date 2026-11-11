@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { JobArea } from '#lib/features/jobs-manage/types.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import { toast } from 'svelte-sonner';
 	import { resolve } from '$app/paths';
@@ -39,7 +40,7 @@
 	 * A job's applicant pipeline (FR-336, FR-337, FR-339): filters, per-applicant status changes
 	 * with only the valid targets, and bulk changes of the selected applicants (all or nothing).
 	 */
-	let { jobId }: { jobId: string } = $props();
+	let { jobId, area = 'employer' }: { jobId: string; area?: JobArea } = $props();
 
 	const org = createMyOrganizationQuery();
 	const job = createJobQuery(() => jobId);
@@ -56,7 +57,7 @@
 	const update = createUpdateStatus();
 	const bulk = createBulkStatus();
 	const locale = getLocale();
-	const jobsHref = resolve(localized('/employer/jobs'));
+	const jobsHref = $derived(resolve(localized(`/${area}/jobs`)));
 
 	let selected = $state<string[]>([]);
 	let failed = $state<string[]>([]);
@@ -206,7 +207,7 @@
 	{:else if org.isError && isNoOrganization(org.error)}
 		<div class="flex flex-col items-start gap-3 rounded-xl border px-6 py-8">
 			<p>{m.jobs_err_no_organization()}</p>
-			<a href={resolve(localized('/employer/organization'))} class={buttonVariants()}>
+			<a href={resolve(localized(`/${area}/organization`))} class={buttonVariants()}>
 				{m.jobs_create_organization()}
 			</a>
 		</div>

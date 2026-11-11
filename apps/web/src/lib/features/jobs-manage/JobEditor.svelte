@@ -15,7 +15,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { listErrors, submitError } from './errors';
 	import JobDescription from './JobDescription.svelte';
-	import { employmentLabel, levelLabel } from './labels';
+	import { employmentLabel, levelLabel, visibilityLabel } from './labels';
 	import {
 		createCategoriesQuery,
 		createCreateJob,
@@ -30,8 +30,11 @@
 		jobInitial,
 		jobSchema,
 		LIMITS,
-		updateBody
+		updateBody,
+		VISIBILITIES,
+		type Audience
 	} from './schemas';
+	import CampusPicker from '#lib/features/campus/CampusPicker.svelte';
 	import SkillPicker from './SkillPicker.svelte';
 	import type { Job } from './types';
 
@@ -40,7 +43,16 @@
 	 * salary range, internship duration and dates, skills and the premium flags the plan allows.
 	 * Without `job` it creates a draft; with it, it edits that job.
 	 */
-	let { job, onSaved }: { job?: Job; onSaved: (job: Job, created: boolean) => void } = $props();
+	let {
+		job,
+		campus,
+		onSaved
+	}: {
+		job?: Job;
+		/** Fixes a new job to campus_only for this campus (a campus organization, FR-802). */
+		campus?: Audience;
+		onSaved: (job: Job, created: boolean) => void;
+	} = $props();
 
 	const create = createCreateJob();
 	const update = createUpdateJob();
@@ -53,7 +65,7 @@
 	// The form is seeded once from the job loaded by the page.
 	const form = superForm(
 		defaults(
-			untrack(() => jobInitial(job)),
+			untrack(() => jobInitial(job, campus)),
 			zod4(jobSchema)
 		),
 		{
@@ -85,6 +97,13 @@
 	const featuredAllowed = $derived(entitlements.data?.featured ?? false);
 	const sponsoredAllowed = $derived(entitlements.data?.sponsored ?? false);
 	const descriptionLength = $derived($formData.description.trim().length);
+	// The audience is chosen once, on a new job of a company; a campus's job is fixed to it.
+	const audienceEditable = $derived(!job && !campus);
+	const picked = $derived(
+		$formData.audience_organization_id
+			? { id: $formData.audience_organization_id, name: $formData.audience_name }
+			: null
+	);
 </script>
 
 <FormAlert message={formError ?? listErrors($errors._errors)[0] ?? null} />
@@ -172,6 +191,63 @@
 				<Form.FieldErrors />
 			</Form.Field>
 		</div>
+	</section>
+
+	<section class="flex flex-col gap-4" aria-labelledby="job-audience">
+		<h2 id="job-audience" class="text-lg font-semibold">{m.jobs_section_audience()}</h2>
+		{#if audienceEditable}
+			<Form.Field {form} name="visibility">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>{m.jobs_field_visibility()}</Form.Label>
+						<select
+							{...props}
+							class={selectClass}
+							bind:value={$formData.visibility}
+							onchange={() => {
+								if ($formData.visibility === 'public') {
+									$formData.audience_organization_id = '';
+									$formData.audience_name = '';
+								}
+							}}
+						>
+							{#each VISIBILITIES as v (v)}
+								<option value={v}>{visibilityLabel(v)}</option>
+							{/each}
+						</select>
+					{/snippet}
+				</Form.Control>
+				<Form.Description>{m.jobs_field_visibility_hint()}</Form.Description>
+				<Form.FieldErrors />
+			</Form.Field>
+			{#if $formData.visibility === 'campus_only'}
+				<Form.Field {form} name="audience_organization_id">
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label>{m.jobs_field_audience()}</Form.Label>
+							<CampusPicker
+								id={props.id}
+								value={picked}
+								invalid={!!$errors.audience_organization_id}
+								onSelect={(c) => {
+									$formData.audience_organization_id = c?.id ?? '';
+									$formData.audience_name = c?.name ?? '';
+								}}
+							/>
+						{/snippet}
+					</Form.Control>
+					<Form.FieldErrors />
+				</Form.Field>
+			{/if}
+		{:else if $formData.visibility === 'campus_only'}
+			<p class="rounded-lg border bg-muted/50 px-4 py-3 text-sm" data-testid="job-audience">
+				{campus ? m.jobs_audience_fixed({ campus: campus.name }) : m.jobs_audience_campus_only()}
+			</p>
+		{:else}
+			<p class="text-sm text-muted-foreground" data-testid="job-audience">
+				{visibilityLabel('public')}
+			</p>
+		{/if}
 	</section>
 
 	<section class="flex flex-col gap-4" aria-labelledby="job-content">
