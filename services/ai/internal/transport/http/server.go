@@ -32,12 +32,12 @@ const codeAIServiceError = "AI_SERVICE_ERROR"
 
 // Options wires the transport.
 type Options struct {
-	Resume   *resume.Service
+	Resume    *resume.Service
 	Career    *career.Service
 	Recommend *recommend.Service
 	Verifier  *authjwt.Verifier
-	Limiter  ratelimit.Limiter
-	Logger   *slog.Logger
+	Limiter   ratelimit.Limiter
+	Logger    *slog.Logger
 }
 
 // Server implements gen.StrictServerInterface.

@@ -34,8 +34,8 @@ func date(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0
 func fixtureProfile() recommend.Profile {
 	return recommend.Profile{
 		Exists: true, Headline: "Frontend developer", City: "Jakarta", Province: "DKI Jakarta",
-		Skills: []recommend.Skill{{ID: skSvelte, Name: "Svelte"}, {ID: skTS, Name: "TypeScript"}, {ID: skGo, Name: "Go"}},
-		Educations: []recommend.Education{{Degree: "S1", FieldOfStudy: "Teknik Informatika"}},
+		Skills:      []recommend.Skill{{ID: skSvelte, Name: "Svelte"}, {ID: skTS, Name: "TypeScript"}, {ID: skGo, Name: "Go"}},
+		Educations:  []recommend.Education{{Degree: "S1", FieldOfStudy: "Teknik Informatika"}},
 		Experiences: []recommend.Experience{{Position: "Frontend Intern", Start: date(2025, 5, 1), End: date(2025, 11, 1)}},
 		Preferences: recommend.Preferences{
 			EmploymentTypes: []string{"internship"}, ExperienceLevels: []string{"internship"}, SalaryMin: 3_000_000,

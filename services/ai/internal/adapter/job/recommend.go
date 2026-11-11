@@ -71,7 +71,7 @@ func (c Client) ActiveJobs(ctx context.Context, maxJobs int) ([]recommend.Job, e
 	token := ""
 	for len(out) < maxJobs {
 		page := &commonv1.PageRequest{}
-		page.SetPageSize(int32(min(pageSize, maxJobs-len(out))))
+		page.SetPageSize(int32(min(max(maxJobs-len(out), 1), pageSize)))
 		page.SetPageToken(token)
 		req := &jobv1.ListActiveJobsRequest{}
 		req.SetPage(page)

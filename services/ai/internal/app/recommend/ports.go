@@ -99,8 +99,8 @@ type Profiles interface {
 // Jobs reads Job. Every method returns domain.ErrUnavailable when Job
 // cannot answer.
 type Jobs interface {
-	// ActiveJobs returns the newest active public jobs (at most max).
-	ActiveJobs(ctx context.Context, max int) ([]Job, error)
+	// ActiveJobs returns the newest active public jobs (at most limit).
+	ActiveJobs(ctx context.Context, limit int) ([]Job, error)
 	// AppliedJobIDs returns the jobs the seeker applied to.
 	AppliedJobIDs(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]bool, error)
 	// LiveJobs returns the current state of jobs; unknown ones are omitted.
