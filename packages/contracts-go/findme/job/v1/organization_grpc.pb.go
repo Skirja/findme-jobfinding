@@ -39,7 +39,9 @@ const (
 // OrganizationService exposes organization data to other services.
 type OrganizationServiceClient interface {
 	// GetOrganizationSummaries returns display data for a batch of
-	// organizations (FR-402; caller: Chat). Unknown or deleted ids are omitted.
+	// organizations (FR-402; callers: Chat, User for campus names and the
+	// campus check of a student affiliation, S10). Unknown or deleted ids are
+	// omitted.
 	GetOrganizationSummaries(ctx context.Context, in *GetOrganizationSummariesRequest, opts ...grpc.CallOption) (*GetOrganizationSummariesResponse, error)
 	// GetOrganizationBillingInfo returns the billing identity of one
 	// organization (FR-503, FR-517; caller: Payment). The billing contact is
@@ -47,8 +49,8 @@ type OrganizationServiceClient interface {
 	GetOrganizationBillingInfo(ctx context.Context, in *GetOrganizationBillingInfoRequest, opts ...grpc.CallOption) (*GetOrganizationBillingInfoResponse, error)
 	// GetMemberOrganization returns the organization a user belongs to and the
 	// user's role in it, so Payment can scope and authorize billing requests
-	// (FR-502, FR-508; caller: Payment). A user without a live organization is
-	// NotFound.
+	// (FR-502, FR-508; callers: Payment, User for the campus staff checks of
+	// FR-801/FR-803, S10). A user without a live organization is NotFound.
 	GetMemberOrganization(ctx context.Context, in *GetMemberOrganizationRequest, opts ...grpc.CallOption) (*GetMemberOrganizationResponse, error)
 	// ListOrganizationsForAdmin lists organizations by verification status and
 	// type (FR-708; caller: Admin; implemented in S17).
@@ -124,7 +126,9 @@ func (c *organizationServiceClient) ReviewOrganization(ctx context.Context, in *
 // OrganizationService exposes organization data to other services.
 type OrganizationServiceServer interface {
 	// GetOrganizationSummaries returns display data for a batch of
-	// organizations (FR-402; caller: Chat). Unknown or deleted ids are omitted.
+	// organizations (FR-402; callers: Chat, User for campus names and the
+	// campus check of a student affiliation, S10). Unknown or deleted ids are
+	// omitted.
 	GetOrganizationSummaries(context.Context, *GetOrganizationSummariesRequest) (*GetOrganizationSummariesResponse, error)
 	// GetOrganizationBillingInfo returns the billing identity of one
 	// organization (FR-503, FR-517; caller: Payment). The billing contact is
@@ -132,8 +136,8 @@ type OrganizationServiceServer interface {
 	GetOrganizationBillingInfo(context.Context, *GetOrganizationBillingInfoRequest) (*GetOrganizationBillingInfoResponse, error)
 	// GetMemberOrganization returns the organization a user belongs to and the
 	// user's role in it, so Payment can scope and authorize billing requests
-	// (FR-502, FR-508; caller: Payment). A user without a live organization is
-	// NotFound.
+	// (FR-502, FR-508; callers: Payment, User for the campus staff checks of
+	// FR-801/FR-803, S10). A user without a live organization is NotFound.
 	GetMemberOrganization(context.Context, *GetMemberOrganizationRequest) (*GetMemberOrganizationResponse, error)
 	// ListOrganizationsForAdmin lists organizations by verification status and
 	// type (FR-708; caller: Admin; implemented in S17).

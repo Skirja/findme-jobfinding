@@ -1,0 +1,188 @@
+# Campus integration on the Job side (API.md §6.1, §6.3, §6.6, FR-801, FR-802,
+# FR-805; decisions in ADR-0022). The campus directory lets a seeker pick the
+# campus of an affiliation request and a company target a campus with a
+# campus_only job; the statistics aggregate the applications of a campus's
+# verified students (User `ListCampusStudentIds`).
+paths:
+  campuses:
+    get:
+      operationId: listCampuses
+      security: []
+      tags: [campus-stats]
+      summary: List campus organizations
+      description: >-
+        Public directory of live campus organizations, by name. `q` matches
+        the name (prefix and typo tolerant). Page-based, name order.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of campuses.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data, meta]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CampusSummary'
+                  meta:
+                    $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  campusStats:
+    get:
+      operationId: getCampusStats
+      tags: [campus-stats]
+      summary: Application and internship statistics of the campus's students
+      description: >-
+        FR-801, FR-805. Any member of a campus organization. Counts cover the
+        applications of the students that campus verified, created within
+        `start_date`..`end_date` (Asia/Jakarta dates, both optional and
+        inclusive). Internship figures look at applications to `internship`
+        jobs: `total` students who applied to one, `active` students with an
+        `offered` internship application. `completed` and `dropped_out` are
+        `null`: FINDME does not track an internship after the offer (ADR-0022).
+        A seeker, employer or admin is `403 ROLE_NOT_ALLOWED`; a campus user
+        without an organization `404 ORGANIZATION_NOT_FOUND`; User unreachable
+        `503 SERVICE_UNAVAILABLE`.
+      parameters:
+        - name: start_date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The statistics.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/CampusStats'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: '#/components/responses/UserUnavailable'
+
+components:
+  responses:
+    UserUnavailable:
+      description: >-
+        `SERVICE_UNAVAILABLE`: the User service could not be reached.
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    CampusSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, logo_url, verification_status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        logo_url:
+          type: [string, 'null']
+        verification_status:
+          $ref: './organizations-schemas.yaml#/components/schemas/VerificationStatus'
+
+    CampusStats:
+      type: object
+      additionalProperties: false
+      required: [verified_students, students_with_applications, applications_by_status, campus_only_jobs_active, internship]
+      properties:
+        verified_students:
+          type: integer
+          format: int64
+        students_with_applications:
+          type: integer
+          format: int64
+        applications_by_status:
+          type: object
+          additionalProperties: false
+          required: [submitted, reviewed, shortlisted, interview, offered, rejected]
+          properties:
+            submitted:
+              type: integer
+              format: int64
+            reviewed:
+              type: integer
+              format: int64
+            shortlisted:
+              type: integer
+              format: int64
+            interview:
+              type: integer
+              format: int64
+            offered:
+              type: integer
+              format: int64
+            rejected:
+              type: integer
+              format: int64
+        campus_only_jobs_active:
+          type: integer
+          format: int64
+          description: Active campus_only jobs aimed at this campus (by any organization).
+        internship:
+          type: object
+          additionalProperties: false
+          required: [total, active, completed, dropped_out]
+          properties:
+            total:
+              type: integer
+              format: int64
+            active:
+              type: integer
+              format: int64
+            completed:
+              type: [integer, 'null']
+              format: int64
+            dropped_out:
+              type: [integer, 'null']
+              format: int64

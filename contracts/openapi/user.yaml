@@ -56,6 +56,20 @@ paths:
     $ref: ./user/profile-video-cvs.yaml#/paths/videoCvs
   /users/profile/video-cvs/{id}:
     $ref: ./user/profile-video-cvs.yaml#/paths/videoCv
+  /users/student-affiliations/evidence/uploads:
+    $ref: ./user/affiliations.yaml#/paths/evidenceUploads
+  /users/student-affiliations:
+    $ref: ./user/affiliations.yaml#/paths/affiliations
+  /campus/dashboard:
+    $ref: ./user/affiliations.yaml#/paths/campusDashboard
+  /campus/students:
+    $ref: ./user/affiliations.yaml#/paths/campusStudents
+  /campus/student-affiliations/{affiliation_id}/evidence:
+    $ref: ./user/affiliations.yaml#/paths/affiliationEvidence
+  /campus/student-affiliations/{affiliation_id}/verify:
+    $ref: ./user/affiliations.yaml#/paths/verifyAffiliation
+  /campus/student-affiliations/{affiliation_id}/reject:
+    $ref: ./user/affiliations.yaml#/paths/rejectAffiliation
 components:
   securitySchemes:
     bearerAuth:

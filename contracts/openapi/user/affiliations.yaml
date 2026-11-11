@@ -1,0 +1,537 @@
+# Student affiliations and the campus dashboard (API.md §5.11, ERD §5.10,
+# FR-801, FR-803, FR-804; decisions in ADR-0022). A seeker asks to be
+# recognised as a student of a campus organization (student number, optional
+# academic email, a student ID card or other evidence file); a member of that
+# campus organization verifies or rejects it. Campus organizations belong to
+# the Job service: User checks the campus through Job `GetOrganizationSummaries`
+# and the caller's membership through Job `GetMemberOrganization`. Job
+# unreachable is `503 SERVICE_UNAVAILABLE`.
+paths:
+  evidenceUploads:
+    post:
+      operationId: createAffiliationEvidenceUpload
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      tags: [affiliations]
+      summary: Get a presigned evidence upload
+      description: >-
+        FR-803. Issues a presigned PUT for the student ID card or other
+        evidence: JPG, PNG, WebP or PDF of at most 5 MB. A wrong type or size
+        is `422 INVALID_FILE`. Seeker only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './profile-schemas.yaml#/components/schemas/UploadRequest'
+      responses:
+        '201':
+          description: Upload ticket.
+          content:
+            application/json:
+              schema:
+                $ref: './profile-schemas.yaml#/components/schemas/UploadTicketEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  affiliations:
+    get:
+      operationId: listMyAffiliations
+      tags: [affiliations]
+      summary: List my student affiliations
+      description: >-
+        FR-803. The caller's affiliation requests with their status, newest
+        first. Seeker only.
+      responses:
+        '200':
+          description: The caller's affiliations.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudentAffiliation'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+    post:
+      operationId: createAffiliation
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+      tags: [affiliations]
+      summary: Request a student affiliation
+      description: >-
+        FR-803. Submits an affiliation with a campus organization for
+        verification; it starts `pending`. The evidence file is confirmed here
+        (size, type, magic bytes). `campus_organization_id` that is not a live
+        campus organization is `422` (field `campus_organization_id`,
+        `not_found`). A pending or verified affiliation with the same campus
+        is `409 DUPLICATE_RESOURCE`. A rejected request may be sent again: the
+        same student number reopens it as `pending` with the new evidence. A
+        seeker keeps at most 10 affiliation requests (`422 LIMIT_REACHED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AffiliationCreate'
+      responses:
+        '201':
+          description: Submitted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentAffiliationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './profile-schemas.yaml#/components/responses/ProfileNotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/JobUnavailable'
+
+  campusDashboard:
+    get:
+      operationId: getCampusDashboard
+      tags: [affiliations]
+      summary: Campus dashboard
+      description: >-
+        FR-801. The caller's campus organization and the number of
+        affiliations by status. Any member of a campus organization (owner,
+        campus_admin, staff). Another role is `403 ROLE_NOT_ALLOWED`; a campus
+        user without an organization `404 ORGANIZATION_NOT_FOUND`. Application
+        and internship statistics come from Job `GET
+        /organizations/me/campus-stats`.
+      responses:
+        '200':
+          description: The dashboard.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/CampusDashboard'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/JobUnavailable'
+
+  campusStudents:
+    get:
+      operationId: listCampusStudents
+      tags: [affiliations]
+      summary: List the campus's student affiliations
+      description: >-
+        FR-801, FR-803. Affiliations with the caller's campus organization,
+        page-based. `status=pending` is the verification queue (oldest first);
+        other lists are newest first. `q` matches the student's name or
+        student number. Any member of the campus organization.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AffiliationStatus'
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of affiliations.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data, meta]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CampusStudent'
+                  meta:
+                    $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: '#/components/responses/JobUnavailable'
+
+  affiliationEvidence:
+    parameters:
+      - $ref: '#/components/parameters/AffiliationId'
+    get:
+      operationId: getAffiliationEvidence
+      tags: [affiliations]
+      summary: Download an affiliation's evidence
+      description: >-
+        FR-803. A presigned GET of the evidence file, valid for 5 minutes. An
+        affiliation of another campus is `404 NOT_FOUND`; evidence removed by
+        retention (30 days after the decision) is `404 NOT_FOUND`.
+      responses:
+        '200':
+          description: The download URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/Download'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/JobUnavailable'
+
+  verifyAffiliation:
+    parameters:
+      - $ref: '#/components/parameters/AffiliationId'
+    post:
+      operationId: verifyAffiliation
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [affiliations]
+      summary: Verify a student affiliation
+      description: >-
+        FR-803, FR-804. Any member of the affiliation's campus organization
+        verifies a `pending` affiliation; the student then sees that campus's
+        `campus_only` jobs and carries the "Verified Student" badge. An
+        affiliation that is not pending is `409 INVALID_STATE`; one of another
+        campus `404 NOT_FOUND`.
+      responses:
+        '200':
+          description: Verified.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampusStudentEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/JobUnavailable'
+
+  rejectAffiliation:
+    parameters:
+      - $ref: '#/components/parameters/AffiliationId'
+    post:
+      operationId: rejectAffiliation
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [affiliations]
+      summary: Reject a student affiliation
+      description: >-
+        FR-803. Rejects a `pending` affiliation with a reason the student
+        sees. Same rules as verify.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AffiliationReject'
+      responses:
+        '200':
+          description: Rejected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampusStudentEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/JobUnavailable'
+
+components:
+  parameters:
+    AffiliationId:
+      name: affiliation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    JobUnavailable:
+      description: >-
+        `SERVICE_UNAVAILABLE`: the Job service could not be reached to check
+        the campus organization; nothing changed.
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    AffiliationStatus:
+      type: string
+      enum: [pending, verified, rejected]
+
+    AffiliationCreate:
+      type: object
+      additionalProperties: false
+      required: [campus_organization_id, student_number, evidence_object_key]
+      properties:
+        campus_organization_id:
+          type: string
+          format: uuid
+        student_number:
+          type: string
+          minLength: 3
+          maxLength: 50
+          description: Student ID number (NIM), trimmed; letters, digits, `.`, `-` and `/`.
+        academic_email:
+          type: [string, 'null']
+          format: email
+          maxLength: 255
+        evidence_object_key:
+          $ref: './profile-schemas.yaml#/components/schemas/ObjectKey'
+
+    AffiliationReject:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Shown to the student; 5–500 characters after trimming.
+
+    StudentAffiliation:
+      type: object
+      additionalProperties: false
+      description: An affiliation as its student sees it.
+      required: [id, campus_organization_id, campus_name, student_number, academic_email, has_evidence, status, rejection_reason, verified_at, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        campus_organization_id:
+          type: string
+          format: uuid
+        campus_name:
+          type: [string, 'null']
+          description: Null when the campus was deleted or Job could not be reached.
+        student_number:
+          type: string
+        academic_email:
+          type: [string, 'null']
+        has_evidence:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/AffiliationStatus'
+        rejection_reason:
+          type: [string, 'null']
+        verified_at:
+          type: [string, 'null']
+          format: date-time
+          description: Time of the decision (verified or rejected).
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    StudentAffiliationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/StudentAffiliation'
+
+    CampusStudent:
+      type: object
+      additionalProperties: false
+      description: An affiliation as campus staff see it.
+      required: [id, user_id, full_name, avatar_url, student_number, academic_email, has_evidence, status, rejection_reason, verified_at, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Affiliation ID.
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        avatar_url:
+          type: [string, 'null']
+        student_number:
+          type: string
+        academic_email:
+          type: [string, 'null']
+        has_evidence:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/AffiliationStatus'
+        rejection_reason:
+          type: [string, 'null']
+        verified_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    CampusStudentEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/CampusStudent'
+
+    CampusDashboard:
+      type: object
+      additionalProperties: false
+      required: [campus_organization_id, campus_name, affiliations]
+      properties:
+        campus_organization_id:
+          type: string
+          format: uuid
+        campus_name:
+          type: string
+        affiliations:
+          type: object
+          additionalProperties: false
+          required: [pending, verified, rejected]
+          properties:
+            pending:
+              type: integer
+              format: int64
+            verified:
+              type: integer
+              format: int64
+            rejected:
+              type: integer
+              format: int64
+
+    VerifiedCampus:
+      type: object
+      additionalProperties: false
+      description: FR-804. A campus that verified the student ("Verified Student" badge).
+      required: [organization_id, name, verified_at]
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        name:
+          type: [string, 'null']
+          description: Null when Job could not be reached.
+        verified_at:
+          type: string
+          format: date-time
+
+    Download:
+      type: object
+      additionalProperties: false
+      required: [url, expires_at]
+      properties:
+        url:
+          type: string
+        expires_at:
+          type: string
+          format: date-time

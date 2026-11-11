@@ -750,6 +750,156 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/student-affiliations/evidence/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a presigned evidence upload
+         * @description FR-803. Issues a presigned PUT for the student ID card or other evidence: JPG, PNG, WebP or PDF of at most 5 MB. A wrong type or size is `422 INVALID_FILE`. Seeker only.
+         */
+        post: operations["createAffiliationEvidenceUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/student-affiliations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my student affiliations
+         * @description FR-803. The caller's affiliation requests with their status, newest first. Seeker only.
+         */
+        get: operations["listMyAffiliations"];
+        put?: never;
+        /**
+         * Request a student affiliation
+         * @description FR-803. Submits an affiliation with a campus organization for verification; it starts `pending`. The evidence file is confirmed here (size, type, magic bytes). `campus_organization_id` that is not a live campus organization is `422` (field `campus_organization_id`, `not_found`). A pending or verified affiliation with the same campus is `409 DUPLICATE_RESOURCE`. A rejected request may be sent again: the same student number reopens it as `pending` with the new evidence. A seeker keeps at most 10 affiliation requests (`422 LIMIT_REACHED`).
+         */
+        post: operations["createAffiliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campus/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Campus dashboard
+         * @description FR-801. The caller's campus organization and the number of affiliations by status. Any member of a campus organization (owner, campus_admin, staff). Another role is `403 ROLE_NOT_ALLOWED`; a campus user without an organization `404 ORGANIZATION_NOT_FOUND`. Application and internship statistics come from Job `GET /organizations/me/campus-stats`.
+         */
+        get: operations["getCampusDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campus/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the campus's student affiliations
+         * @description FR-801, FR-803. Affiliations with the caller's campus organization, page-based. `status=pending` is the verification queue (oldest first); other lists are newest first. `q` matches the student's name or student number. Any member of the campus organization.
+         */
+        get: operations["listCampusStudents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campus/student-affiliations/{affiliation_id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliation_id: components["parameters"]["AffiliationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download an affiliation's evidence
+         * @description FR-803. A presigned GET of the evidence file, valid for 5 minutes. An affiliation of another campus is `404 NOT_FOUND`; evidence removed by retention (30 days after the decision) is `404 NOT_FOUND`.
+         */
+        get: operations["getAffiliationEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campus/student-affiliations/{affiliation_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliation_id: components["parameters"]["AffiliationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a student affiliation
+         * @description FR-803, FR-804. Any member of the affiliation's campus organization verifies a `pending` affiliation; the student then sees that campus's `campus_only` jobs and carries the "Verified Student" badge. An affiliation that is not pending is `409 INVALID_STATE`; one of another campus `404 NOT_FOUND`.
+         */
+        post: operations["verifyAffiliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campus/student-affiliations/{affiliation_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliation_id: components["parameters"]["AffiliationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a student affiliation
+         * @description FR-803. Rejects a `pending` affiliation with a reason the student sees. Same rules as verify.
+         */
+        post: operations["rejectAffiliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organizations/me": {
         parameters: {
             query?: never;
@@ -1024,6 +1174,46 @@ export interface paths {
          * @description FR-226. Holding the emailed token is the proof of the address. The account role must match the organization type (employer → company, campus → campus; otherwise `403 ROLE_NOT_ALLOWED`) and the caller must not belong to an organization (`409 DUPLICATE_RESOURCE`). An unknown, used, revoked or expired token is `422 INVITE_INVALID`.
          */
         post: operations["acceptOrganizationInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/campuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List campus organizations
+         * @description Public directory of live campus organizations, by name. `q` matches the name (prefix and typo tolerant). Page-based, name order.
+         */
+        get: operations["listCampuses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/me/campus-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Application and internship statistics of the campus's students
+         * @description FR-801, FR-805. Any member of a campus organization. Counts cover the applications of the students that campus verified, created within `start_date`..`end_date` (Asia/Jakarta dates, both optional and inclusive). Internship figures look at applications to `internship` jobs: `total` students who applied to one, `active` students with an `offered` internship application. `completed` and `dropped_out` are `null`: FINDME does not track an internship after the offer (ADR-0022). A seeker, employer or admin is `403 ROLE_NOT_ALLOWED`; a campus user without an organization `404 ORGANIZATION_NOT_FOUND`; User unreachable `503 SERVICE_UNAVAILABLE`.
+         */
+        get: operations["getCampusStats"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2118,6 +2308,15 @@ export interface components {
             remote?: boolean | null;
             industries?: string[];
         };
+        /** @description FR-804. A campus that verified the student ("Verified Student" badge). */
+        VerifiedCampus: {
+            /** Format: uuid */
+            organization_id: string;
+            /** @description Null when Job could not be reached. */
+            name: string | null;
+            /** Format: date-time */
+            verified_at: string;
+        };
         Profile: {
             /** Format: uuid */
             id: string;
@@ -2139,6 +2338,8 @@ export interface components {
             profile_completeness: number;
             social_links: components["schemas"]["SocialLinks"];
             preferences: components["schemas"]["Preferences"];
+            /** @description Campuses that verified the seeker's student affiliation (FR-804, "Verified Student" badge); empty for other roles. */
+            verified_campuses: components["schemas"]["VerifiedCampus"][];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -2254,6 +2455,8 @@ export interface components {
             portfolios: components["schemas"]["Portfolio"][];
             /** @description Skill badges (FR-638); filled from S14, empty until then. */
             skill_badges: Record<string, never>[];
+            /** @description Campuses that verified the seeker's student affiliation (FR-804, "Verified Student" badge); empty for other roles. */
+            verified_campuses: components["schemas"]["VerifiedCampus"][];
         };
         /** @description `end_date` is required unless `is_current`, must be null when `is_current`, and is not before `start_date` (`422 date_range`). GPA is 0.00–4.00. */
         EducationInput: {
@@ -2392,6 +2595,93 @@ export interface components {
             file_type: "mp4" | "webm";
             /** Format: date-time */
             uploaded_at: string;
+        };
+        /** @enum {string} */
+        AffiliationStatus: "pending" | "verified" | "rejected";
+        /** @description An affiliation as its student sees it. */
+        StudentAffiliation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            campus_organization_id: string;
+            /** @description Null when the campus was deleted or Job could not be reached. */
+            campus_name: string | null;
+            student_number: string;
+            academic_email: string | null;
+            has_evidence: boolean;
+            status: components["schemas"]["AffiliationStatus"];
+            rejection_reason: string | null;
+            /**
+             * Format: date-time
+             * @description Time of the decision (verified or rejected).
+             */
+            verified_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AffiliationCreate: {
+            /** Format: uuid */
+            campus_organization_id: string;
+            /** @description Student ID number (NIM), trimmed; letters, digits, `.`, `-` and `/`. */
+            student_number: string;
+            /** Format: email */
+            academic_email?: string | null;
+            evidence_object_key: components["schemas"]["ObjectKey"];
+        };
+        StudentAffiliationEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["StudentAffiliation"];
+        };
+        CampusDashboard: {
+            /** Format: uuid */
+            campus_organization_id: string;
+            campus_name: string;
+            affiliations: {
+                /** Format: int64 */
+                pending: number;
+                /** Format: int64 */
+                verified: number;
+                /** Format: int64 */
+                rejected: number;
+            };
+        };
+        /** @description An affiliation as campus staff see it. */
+        CampusStudent: {
+            /**
+             * Format: uuid
+             * @description Affiliation ID.
+             */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            avatar_url: string | null;
+            student_number: string;
+            academic_email: string | null;
+            has_evidence: boolean;
+            status: components["schemas"]["AffiliationStatus"];
+            rejection_reason: string | null;
+            /** Format: date-time */
+            verified_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        Download: {
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        CampusStudentEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["CampusStudent"];
+        };
+        AffiliationReject: {
+            /** @description Shown to the student; 5–500 characters after trimming. */
+            reason: string;
         };
         /** @enum {string} */
         OrganizationType: "company" | "campus";
@@ -2548,6 +2838,49 @@ export interface components {
         };
         AcceptInviteRequest: {
             token: string;
+        };
+        CampusSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            logo_url: string | null;
+            verification_status: components["schemas"]["VerificationStatus"];
+        };
+        CampusStats: {
+            /** Format: int64 */
+            verified_students: number;
+            /** Format: int64 */
+            students_with_applications: number;
+            applications_by_status: {
+                /** Format: int64 */
+                submitted: number;
+                /** Format: int64 */
+                reviewed: number;
+                /** Format: int64 */
+                shortlisted: number;
+                /** Format: int64 */
+                interview: number;
+                /** Format: int64 */
+                offered: number;
+                /** Format: int64 */
+                rejected: number;
+            };
+            /**
+             * Format: int64
+             * @description Active campus_only jobs aimed at this campus (by any organization).
+             */
+            campus_only_jobs_active: number;
+            internship: {
+                /** Format: int64 */
+                total: number;
+                /** Format: int64 */
+                active: number;
+                /** Format: int64 */
+                completed: number | null;
+                /** Format: int64 */
+                dropped_out: number | null;
+            };
         };
         /** @description An active job of the organization visible to the caller (filled from S6). */
         PublicJobSummary: {
@@ -3795,8 +4128,26 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description `SERVICE_UNAVAILABLE`: the Job service could not be reached to check the campus organization; nothing changed. */
+        JobUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
         /** @description `ORGANIZATION_NOT_FOUND`: the caller does not belong to an organization yet (the web app starts the onboarding wizard). */
         OrganizationNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description `SERVICE_UNAVAILABLE`: the User service could not be reached. */
+        UserUnavailable: {
             headers: {
                 [name: string]: unknown;
             };
@@ -3823,7 +4174,7 @@ export interface components {
             };
         };
         /** @description `SERVICE_UNAVAILABLE`: the User service could not be reached; nothing changed. */
-        UserUnavailable: {
+        "UserUnavailable-2": {
             headers: {
                 [name: string]: unknown;
             };
@@ -3860,6 +4211,7 @@ export interface components {
         ResourceId: string;
         Page: number;
         PerPage: number;
+        AffiliationId: string;
         PhotoId: string;
         MemberId: string;
         InvitationId: string;
@@ -5372,6 +5724,253 @@ export interface operations {
             422: components["responses"]["UnprocessableEntity"];
         };
     };
+    createAffiliationEvidenceUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Upload ticket. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listMyAffiliations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's affiliations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["StudentAffiliation"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+        };
+    };
+    createAffiliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AffiliationCreate"];
+            };
+        };
+        responses: {
+            /** @description Submitted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentAffiliationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProfileNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["JobUnavailable"];
+        };
+    };
+    getCampusDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["CampusDashboard"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["JobUnavailable"];
+        };
+    };
+    listCampusStudents: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AffiliationStatus"];
+                q?: string;
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of affiliations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["CampusStudent"][];
+                        meta: components["schemas"]["PageMeta"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            503: components["responses"]["JobUnavailable"];
+        };
+    };
+    getAffiliationEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliation_id: components["parameters"]["AffiliationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["Download"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["JobUnavailable"];
+        };
+    };
+    verifyAffiliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliation_id: components["parameters"]["AffiliationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampusStudentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["JobUnavailable"];
+        };
+    };
+    rejectAffiliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                affiliation_id: components["parameters"]["AffiliationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AffiliationReject"];
+            };
+        };
+        responses: {
+            /** @description Rejected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampusStudentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["JobUnavailable"];
+        };
+    };
     getMyOrganization: {
         parameters: {
             query?: never;
@@ -5827,6 +6426,70 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listCampuses: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of campuses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["CampusSummary"][];
+                        meta: components["schemas"]["PageMeta"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    getCampusStats: {
+        parameters: {
+            query?: {
+                start_date?: string;
+                end_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statistics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        data: components["schemas"]["CampusStats"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            503: components["responses"]["UserUnavailable"];
+        };
+    };
     getPublicOrganization: {
         parameters: {
             query?: never;
@@ -6185,7 +6848,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
-            503: components["responses"]["UserUnavailable"];
+            503: components["responses"]["UserUnavailable-2"];
         };
     };
     quickApplyToJob: {
@@ -6218,7 +6881,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
-            503: components["responses"]["UserUnavailable"];
+            503: components["responses"]["UserUnavailable-2"];
         };
     };
     saveJob: {
@@ -6438,7 +7101,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["JobNotFound"];
             422: components["responses"]["UnprocessableEntity"];
-            503: components["responses"]["UserUnavailable"];
+            503: components["responses"]["UserUnavailable-2"];
         };
     };
     listMyApplications: {
