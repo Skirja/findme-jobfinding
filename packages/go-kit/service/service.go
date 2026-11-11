@@ -17,6 +17,7 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -162,14 +163,46 @@ func (a App) seed(ctx context.Context) error {
 	return Seed(ctx, dsn, a.Seeds, a.Out)
 }
 
-// Seed runs every *.sql file of seeds in name order inside one
-// transaction. Seed files must be idempotent (ON CONFLICT DO NOTHING).
+// compareSeedNames orders seed files by slice: the letter prefix, then the
+// slice number as a number, so S2 runs before S10 (a later slice builds on
+// the rows of an earlier one).
+func compareSeedNames(a, b string) int {
+	pa, na, ra := splitSeedName(a)
+	pb, nb, rb := splitSeedName(b)
+	if c := strings.Compare(pa, pb); c != 0 {
+		return c
+	}
+	if na != nb {
+		return na - nb
+	}
+	return strings.Compare(ra, rb)
+}
+
+// splitSeedName splits "S10.sql" into "S", 10 and ".sql"; a name without
+// a number has number -1.
+func splitSeedName(name string) (string, int, string) {
+	i := strings.IndexFunc(name, func(r rune) bool { return r >= '0' && r <= '9' })
+	if i < 0 {
+		return name, -1, ""
+	}
+	j := i
+	n := 0
+	for j < len(name) && name[j] >= '0' && name[j] <= '9' {
+		n = n*10 + int(name[j]-'0')
+		j++
+	}
+	return name[:i], n, name[j:]
+}
+
+// Seed runs every *.sql file of seeds in slice order (compareSeedNames)
+// inside one transaction. Seed files must be idempotent (ON CONFLICT DO
+// NOTHING).
 func Seed(ctx context.Context, dsn string, seeds fs.FS, out io.Writer) error {
 	files, err := fs.Glob(seeds, "*.sql")
 	if err != nil {
 		return err
 	}
-	slices.Sort(files)
+	slices.SortFunc(files, compareSeedNames)
 	if len(files) == 0 {
 		_, _ = fmt.Fprintln(out, "no seed files")
 		return nil

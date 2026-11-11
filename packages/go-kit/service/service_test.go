@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -144,5 +145,15 @@ func TestHTTP_ShutsDownOnCancel(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("server did not stop")
+	}
+}
+
+// Seed files run in slice order: S2 before S10.
+func TestCompareSeedNames(t *testing.T) {
+	files := []string{"S10.sql", "S2.sql", "S9.sql", "F3.sql", "S1.sql", "S10b.sql"}
+	slices.SortFunc(files, compareSeedNames)
+	want := []string{"F3.sql", "S1.sql", "S2.sql", "S9.sql", "S10.sql", "S10b.sql"}
+	if !slices.Equal(files, want) {
+		t.Fatalf("order = %v, want %v", files, want)
 	}
 }
