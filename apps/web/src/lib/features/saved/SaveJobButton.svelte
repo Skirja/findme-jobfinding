@@ -28,6 +28,8 @@
 		`${localized('/login')}?next=${encodeURIComponent(page.url.pathname + page.url.search)}` as LocalizedPath
 	);
 	const label = $derived(saved ? m.saved_unsave_label({ title }) : m.saved_save_label({ title }));
+	/** A 44px touch target on phones (WCAG 2.5.5); the desktop size elsewhere. */
+	const touch = $derived(compact ? 'max-sm:size-11' : 'max-sm:h-11');
 
 	async function flip() {
 		const save = !saved;
@@ -45,7 +47,8 @@
 		href={resolve(loginHref)}
 		class={[
 			buttonVariants({ variant: 'outline', size: compact ? 'icon' : 'default' }),
-			'relative z-10'
+			'relative z-10',
+			touch
 		]}
 		aria-label={compact ? m.saved_login_to_save() : undefined}
 		title={m.saved_login_to_save()}
@@ -58,7 +61,7 @@
 	<Button
 		variant={saved ? 'secondary' : 'outline'}
 		size={compact ? 'icon' : 'default'}
-		class="relative z-10"
+		class={['relative z-10', touch]}
 		aria-pressed={saved}
 		aria-label={compact ? m.saved_save_label({ title }) : undefined}
 		title={label}

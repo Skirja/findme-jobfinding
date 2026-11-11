@@ -47,14 +47,19 @@
 {#if session.status === 'anonymous'}
 	<a
 		href={resolve(loginHref)}
-		class={buttonVariants({ variant: 'outline' })}
+		class={[buttonVariants({ variant: 'outline' }), 'max-sm:h-11']}
 		data-testid="save-search-login"
 	>
 		<BellPlusIcon aria-hidden="true" />
 		{m.saved_save_search()}
 	</a>
 {:else if isSeeker}
-	<Button variant="outline" onclick={() => (open = true)} data-testid="save-search">
+	<Button
+		variant="outline"
+		class="max-sm:h-11"
+		onclick={() => (open = true)}
+		data-testid="save-search"
+	>
 		<BellPlusIcon aria-hidden="true" />
 		{m.saved_save_search()}
 	</Button>
