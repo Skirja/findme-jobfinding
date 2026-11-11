@@ -25,7 +25,7 @@ var _ campus.Store = (*CampusStore)(nil)
 func NewCampusStore(pool *pgxpool.Pool) *CampusStore { return &CampusStore{s: NewStore(pool)} }
 
 func (c *CampusStore) read(ctx context.Context, fn func(q *sqlc.Queries) error) error {
-	return c.s.tx.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error { return fn(sqlc.New(tx)) })
+	return c.s.tx.InTx(ctx, func(_ context.Context, tx pgx.Tx) error { return fn(sqlc.New(tx)) })
 }
 
 // campusLike makes LIKE wildcards in a search term literal.

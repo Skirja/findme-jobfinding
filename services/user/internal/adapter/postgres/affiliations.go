@@ -119,7 +119,7 @@ func (r *txRepo) ListCampusStudents(ctx context.Context, q profile.CampusStudent
 	}
 	term := likeEscaper.Replace(q.Q)
 	rows, err := r.q.ListCampusAffiliations(ctx, sqlc.ListCampusAffiliationsParams{
-		CampusOrganizationID: q.CampusID, Status: status, Q: term, PageLimit: int32(q.Limit), PageOffset: int32(q.Offset),
+		CampusOrganizationID: q.CampusID, Status: status, Q: term, PageLimit: domain.Int32(q.Limit), PageOffset: domain.Int32(q.Offset),
 	})
 	if err != nil {
 		return nil, 0, err
@@ -168,11 +168,11 @@ func (r *txRepo) VerifiedCampuses(ctx context.Context, userID uuid.UUID) ([]prof
 }
 
 func (r *txRepo) CampusStudentIDs(ctx context.Context, campusID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	return r.q.CampusStudentIDs(ctx, sqlc.CampusStudentIDsParams{CampusOrganizationID: campusID, After: after, PageLimit: int32(limit)})
+	return r.q.CampusStudentIDs(ctx, sqlc.CampusStudentIDsParams{CampusOrganizationID: campusID, After: after, PageLimit: domain.Int32(limit)})
 }
 
 func (r *txRepo) DueEvidence(ctx context.Context, cutoff time.Time, limit int) ([]profile.EvidenceRef, error) {
-	rows, err := r.q.AffiliationsWithDueEvidence(ctx, sqlc.AffiliationsWithDueEvidenceParams{Cutoff: &cutoff, PageLimit: int32(limit)})
+	rows, err := r.q.AffiliationsWithDueEvidence(ctx, sqlc.AffiliationsWithDueEvidenceParams{Cutoff: &cutoff, PageLimit: domain.Int32(limit)})
 	if err != nil {
 		return nil, err
 	}

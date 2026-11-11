@@ -33,7 +33,7 @@ func (e *env) student(t *testing.T, campus uuid.UUID, status string) uuid.UUID {
 }
 
 // TC-CAMPUS-802, TC-CAMPUS-801: CheckCampusAudienceAccess and
-// ListCampusStudentIds answer Job only, from verified affiliations.
+// ListCampusStudentIDs answer Job only, from verified affiliations.
 func TestTC_CAMPUS_802_AudienceRPCs(t *testing.T) {
 	e := newEnv(t)
 	srv := grpctransport.NewServer(e.svc)
@@ -70,13 +70,13 @@ func TestTC_CAMPUS_802_AudienceRPCs(t *testing.T) {
 	var got []string
 	token := ""
 	for range 5 {
-		req := &userv1.ListCampusStudentIdsRequest{}
+		req := &userv1.ListCampusStudentIDsRequest{}
 		req.SetCampusOrganizationId(ui.String())
 		page := &commonv1.PageRequest{}
 		page.SetPageSize(2)
 		page.SetPageToken(token)
 		req.SetPage(page)
-		res, err := srv.ListCampusStudentIds(ctx, req)
+		res, err := srv.ListCampusStudentIDs(ctx, req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func TestTC_CAMPUS_802_AudienceRPCs(t *testing.T) {
 		t.Fatalf("ids = %v, want %v", got, want)
 	}
 
-	for _, m := range []string{userv1.ProfileService_CheckCampusAudienceAccess_FullMethodName, userv1.ProfileService_ListCampusStudentIds_FullMethodName} {
+	for _, m := range []string{userv1.ProfileService_CheckCampusAudienceAccess_FullMethodName, userv1.ProfileService_ListCampusStudentIDs_FullMethodName} {
 		if got := grpctransport.Allowlist[m]; !slices.Equal(got, []string{"job"}) {
 			t.Fatalf("allowlist %s = %v", m, got)
 		}

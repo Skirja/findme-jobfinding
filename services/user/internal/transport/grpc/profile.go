@@ -26,7 +26,7 @@ var Allowlist = grpcx.Allowlist{
 	userv1.ProfileService_GetResumeForAnalysis_FullMethodName:      {"ai"},
 	userv1.ProfileService_GetSkills_FullMethodName:                 {"job"},
 	userv1.ProfileService_CheckCampusAudienceAccess_FullMethodName: {"job"},
-	userv1.ProfileService_ListCampusStudentIds_FullMethodName:      {"job"},
+	userv1.ProfileService_ListCampusStudentIDs_FullMethodName:      {"job"},
 }
 
 // Server implements userv1.ProfileServiceServer.

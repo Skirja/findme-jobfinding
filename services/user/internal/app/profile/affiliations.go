@@ -352,16 +352,8 @@ func (s *Service) decide(ctx context.Context, a Actor, id uuid.UUID, status doma
 	return s.campusStudentView(ctx, row), nil
 }
 
-// verifiedCampuses lists the badges of a user (FR-804); names that cannot
-// be resolved stay nil.
-func (s *Service) verifiedCampuses(ctx context.Context, tx Tx, userID uuid.UUID) ([]VerifiedCampus, error) {
-	refs, err := tx.VerifiedCampuses(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	return s.nameCampuses(ctx, refs), nil
-}
-
+// nameCampuses resolves the names of the "Verified Student" badges
+// (FR-804); names that cannot be resolved stay nil.
 func (s *Service) nameCampuses(ctx context.Context, refs []VerifiedCampusRef) []VerifiedCampus {
 	out := make([]VerifiedCampus, len(refs))
 	ids := make([]uuid.UUID, len(refs))
@@ -402,13 +394,13 @@ func (s *Service) CampusAudience(ctx context.Context, userID, audience uuid.UUID
 	return allowed, uniqueIDs(ids), nil
 }
 
-// Campus student id paging (ListCampusStudentIds).
+// Campus student id paging (ListCampusStudentIDs).
 const (
 	DefaultStudentIDPage = 500
 	MaxStudentIDPage     = 1000
 )
 
-// CampusStudentIDs answers Job's ListCampusStudentIds (FR-801, FR-805): a
+// CampusStudentIDs answers Job's ListCampusStudentIDs (FR-801, FR-805): a
 // page of verified students after the given user id, and whether more may
 // follow.
 func (s *Service) CampusStudentIDs(ctx context.Context, campusID, after uuid.UUID, size int) ([]uuid.UUID, bool, error) {

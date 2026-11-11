@@ -40,9 +40,9 @@ func (s *Server) CheckCampusAudienceAccess(ctx context.Context, req *userv1.Chec
 	return out, nil
 }
 
-// ListCampusStudentIds pages the verified students of a campus. The page
+// ListCampusStudentIDs pages the verified students of a campus. The page
 // token is the last user id of the previous page.
-func (s *Server) ListCampusStudentIds(ctx context.Context, req *userv1.ListCampusStudentIdsRequest) (*userv1.ListCampusStudentIdsResponse, error) {
+func (s *Server) ListCampusStudentIDs(ctx context.Context, req *userv1.ListCampusStudentIDsRequest) (*userv1.ListCampusStudentIDsResponse, error) {
 	campus, err := parseID(req.GetCampusOrganizationId())
 	if err != nil {
 		return nil, err
@@ -57,7 +57,7 @@ func (s *Server) ListCampusStudentIds(ctx context.Context, req *userv1.ListCampu
 	if err != nil {
 		return nil, err
 	}
-	out := &userv1.ListCampusStudentIdsResponse{}
+	out := &userv1.ListCampusStudentIDsResponse{}
 	strs := make([]string, len(ids))
 	for i, id := range ids {
 		strs[i] = id.String()

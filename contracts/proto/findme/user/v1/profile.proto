@@ -30,9 +30,9 @@ service ProfileService {
   // so one call filters a whole search page (FR-802; caller: Job; S10,
   // ADR-0022).
   rpc CheckCampusAudienceAccess(CheckCampusAudienceAccessRequest) returns (CheckCampusAudienceAccessResponse);
-  // ListCampusStudentIds pages through the users with a verified affiliation
+  // ListCampusStudentIDs pages through the users with a verified affiliation
   // to a campus organization (FR-801, FR-805; caller: Job; S10).
-  rpc ListCampusStudentIds(ListCampusStudentIdsRequest) returns (ListCampusStudentIdsResponse);
+  rpc ListCampusStudentIDs(ListCampusStudentIDsRequest) returns (ListCampusStudentIDsResponse);
   // GetSkills resolves master-list skills by id, so Job can check the skills
   // of a job posting and show their names (FR-301; caller: Job; added in S6).
   // Unknown ids are omitted.
@@ -174,13 +174,13 @@ message CheckCampusAudienceAccessResponse {
   repeated string verified_organization_ids = 2;
 }
 
-message ListCampusStudentIdsRequest {
+message ListCampusStudentIDsRequest {
   string campus_organization_id = 1;
   // page_size is capped at 1000 (default 500).
   findme.common.v1.PageRequest page = 2;
 }
 
-message ListCampusStudentIdsResponse {
+message ListCampusStudentIDsResponse {
   // Distinct user ids, in a stable order.
   repeated string user_ids = 1;
   findme.common.v1.PageResponse page = 2;

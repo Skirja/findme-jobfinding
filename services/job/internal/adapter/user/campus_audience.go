@@ -1,7 +1,7 @@
 package user
 
 // Campus audience reads through the User gRPC API
-// (CheckCampusAudienceAccess, ListCampusStudentIds; TDD §4.2, S10,
+// (CheckCampusAudienceAccess, ListCampusStudentIDs; TDD §4.2, S10,
 // ADR-0022).
 
 import (
@@ -21,7 +21,7 @@ import (
 // campusTimeout is the default deadline of an internal call (TDD §4.2).
 const campusTimeout = 2 * time.Second
 
-// studentPage is the page size asked of ListCampusStudentIds.
+// studentPage is the page size asked of ListCampusStudentIDs.
 const studentPage = 1000
 
 // CampusAudience implements jobs.CampusAudience, the applications and
@@ -72,14 +72,14 @@ func (c CampusAudience) CampusStudentIDs(ctx context.Context, id uuid.UUID) ([]u
 	var out []uuid.UUID
 	token := ""
 	for {
-		req := &userv1.ListCampusStudentIdsRequest{}
+		req := &userv1.ListCampusStudentIDsRequest{}
 		req.SetCampusOrganizationId(id.String())
 		page := &commonv1.PageRequest{}
 		page.SetPageSize(studentPage)
 		page.SetPageToken(token)
 		req.SetPage(page)
 		cctx, cancel := context.WithTimeout(ctx, campusTimeout)
-		res, err := c.Client.ListCampusStudentIds(cctx, req)
+		res, err := c.Client.ListCampusStudentIDs(cctx, req)
 		cancel()
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", domain.ErrUnavailable, err)

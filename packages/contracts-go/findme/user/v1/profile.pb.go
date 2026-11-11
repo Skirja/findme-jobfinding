@@ -2695,7 +2695,7 @@ func (b0 CheckCampusAudienceAccessResponse_builder) Build() *CheckCampusAudience
 	return m0
 }
 
-type ListCampusStudentIdsRequest struct {
+type ListCampusStudentIDsRequest struct {
 	state                           protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_CampusOrganizationId *string                `protobuf:"bytes,1,opt,name=campus_organization_id,json=campusOrganizationId"`
 	xxx_hidden_Page                 *v1.PageRequest        `protobuf:"bytes,2,opt,name=page"`
@@ -2705,20 +2705,20 @@ type ListCampusStudentIdsRequest struct {
 	sizeCache                       protoimpl.SizeCache
 }
 
-func (x *ListCampusStudentIdsRequest) Reset() {
-	*x = ListCampusStudentIdsRequest{}
+func (x *ListCampusStudentIDsRequest) Reset() {
+	*x = ListCampusStudentIDsRequest{}
 	mi := &file_findme_user_v1_profile_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListCampusStudentIdsRequest) String() string {
+func (x *ListCampusStudentIDsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListCampusStudentIdsRequest) ProtoMessage() {}
+func (*ListCampusStudentIDsRequest) ProtoMessage() {}
 
-func (x *ListCampusStudentIdsRequest) ProtoReflect() protoreflect.Message {
+func (x *ListCampusStudentIDsRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_findme_user_v1_profile_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2730,7 +2730,7 @@ func (x *ListCampusStudentIdsRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *ListCampusStudentIdsRequest) GetCampusOrganizationId() string {
+func (x *ListCampusStudentIDsRequest) GetCampusOrganizationId() string {
 	if x != nil {
 		if x.xxx_hidden_CampusOrganizationId != nil {
 			return *x.xxx_hidden_CampusOrganizationId
@@ -2740,46 +2740,46 @@ func (x *ListCampusStudentIdsRequest) GetCampusOrganizationId() string {
 	return ""
 }
 
-func (x *ListCampusStudentIdsRequest) GetPage() *v1.PageRequest {
+func (x *ListCampusStudentIDsRequest) GetPage() *v1.PageRequest {
 	if x != nil {
 		return x.xxx_hidden_Page
 	}
 	return nil
 }
 
-func (x *ListCampusStudentIdsRequest) SetCampusOrganizationId(v string) {
+func (x *ListCampusStudentIDsRequest) SetCampusOrganizationId(v string) {
 	x.xxx_hidden_CampusOrganizationId = &v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
 }
 
-func (x *ListCampusStudentIdsRequest) SetPage(v *v1.PageRequest) {
+func (x *ListCampusStudentIDsRequest) SetPage(v *v1.PageRequest) {
 	x.xxx_hidden_Page = v
 }
 
-func (x *ListCampusStudentIdsRequest) HasCampusOrganizationId() bool {
+func (x *ListCampusStudentIDsRequest) HasCampusOrganizationId() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
 }
 
-func (x *ListCampusStudentIdsRequest) HasPage() bool {
+func (x *ListCampusStudentIDsRequest) HasPage() bool {
 	if x == nil {
 		return false
 	}
 	return x.xxx_hidden_Page != nil
 }
 
-func (x *ListCampusStudentIdsRequest) ClearCampusOrganizationId() {
+func (x *ListCampusStudentIDsRequest) ClearCampusOrganizationId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_CampusOrganizationId = nil
 }
 
-func (x *ListCampusStudentIdsRequest) ClearPage() {
+func (x *ListCampusStudentIDsRequest) ClearPage() {
 	x.xxx_hidden_Page = nil
 }
 
-type ListCampusStudentIdsRequest_builder struct {
+type ListCampusStudentIDsRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	CampusOrganizationId *string
@@ -2787,8 +2787,8 @@ type ListCampusStudentIdsRequest_builder struct {
 	Page *v1.PageRequest
 }
 
-func (b0 ListCampusStudentIdsRequest_builder) Build() *ListCampusStudentIdsRequest {
-	m0 := &ListCampusStudentIdsRequest{}
+func (b0 ListCampusStudentIDsRequest_builder) Build() *ListCampusStudentIDsRequest {
+	m0 := &ListCampusStudentIDsRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.CampusOrganizationId != nil {
@@ -2799,7 +2799,7 @@ func (b0 ListCampusStudentIdsRequest_builder) Build() *ListCampusStudentIdsReque
 	return m0
 }
 
-type ListCampusStudentIdsResponse struct {
+type ListCampusStudentIDsResponse struct {
 	state              protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_UserIds []string               `protobuf:"bytes,1,rep,name=user_ids,json=userIds"`
 	xxx_hidden_Page    *v1.PageResponse       `protobuf:"bytes,2,opt,name=page"`
@@ -2807,20 +2807,20 @@ type ListCampusStudentIdsResponse struct {
 	sizeCache          protoimpl.SizeCache
 }
 
-func (x *ListCampusStudentIdsResponse) Reset() {
-	*x = ListCampusStudentIdsResponse{}
+func (x *ListCampusStudentIDsResponse) Reset() {
+	*x = ListCampusStudentIDsResponse{}
 	mi := &file_findme_user_v1_profile_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListCampusStudentIdsResponse) String() string {
+func (x *ListCampusStudentIDsResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListCampusStudentIdsResponse) ProtoMessage() {}
+func (*ListCampusStudentIDsResponse) ProtoMessage() {}
 
-func (x *ListCampusStudentIdsResponse) ProtoReflect() protoreflect.Message {
+func (x *ListCampusStudentIDsResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_findme_user_v1_profile_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2832,40 +2832,40 @@ func (x *ListCampusStudentIdsResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *ListCampusStudentIdsResponse) GetUserIds() []string {
+func (x *ListCampusStudentIDsResponse) GetUserIds() []string {
 	if x != nil {
 		return x.xxx_hidden_UserIds
 	}
 	return nil
 }
 
-func (x *ListCampusStudentIdsResponse) GetPage() *v1.PageResponse {
+func (x *ListCampusStudentIDsResponse) GetPage() *v1.PageResponse {
 	if x != nil {
 		return x.xxx_hidden_Page
 	}
 	return nil
 }
 
-func (x *ListCampusStudentIdsResponse) SetUserIds(v []string) {
+func (x *ListCampusStudentIDsResponse) SetUserIds(v []string) {
 	x.xxx_hidden_UserIds = v
 }
 
-func (x *ListCampusStudentIdsResponse) SetPage(v *v1.PageResponse) {
+func (x *ListCampusStudentIDsResponse) SetPage(v *v1.PageResponse) {
 	x.xxx_hidden_Page = v
 }
 
-func (x *ListCampusStudentIdsResponse) HasPage() bool {
+func (x *ListCampusStudentIDsResponse) HasPage() bool {
 	if x == nil {
 		return false
 	}
 	return x.xxx_hidden_Page != nil
 }
 
-func (x *ListCampusStudentIdsResponse) ClearPage() {
+func (x *ListCampusStudentIDsResponse) ClearPage() {
 	x.xxx_hidden_Page = nil
 }
 
-type ListCampusStudentIdsResponse_builder struct {
+type ListCampusStudentIDsResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// Distinct user ids, in a stable order.
@@ -2873,8 +2873,8 @@ type ListCampusStudentIdsResponse_builder struct {
 	Page    *v1.PageResponse
 }
 
-func (b0 ListCampusStudentIdsResponse_builder) Build() *ListCampusStudentIdsResponse {
-	m0 := &ListCampusStudentIdsResponse{}
+func (b0 ListCampusStudentIDsResponse_builder) Build() *ListCampusStudentIDsResponse {
+	m0 := &ListCampusStudentIDsResponse{}
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_UserIds = b.UserIds
@@ -3247,10 +3247,10 @@ const file_findme_user_v1_profile_proto_rawDesc = "" +
 	"!CheckCampusAudienceAccessResponse\x12\x18\n" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x12:\n" +
 	"\x19verified_organization_ids\x18\x02 \x03(\tR\x17verifiedOrganizationIds\"\x86\x01\n" +
-	"\x1bListCampusStudentIdsRequest\x124\n" +
+	"\x1bListCampusStudentIDsRequest\x124\n" +
 	"\x16campus_organization_id\x18\x01 \x01(\tR\x14campusOrganizationId\x121\n" +
 	"\x04page\x18\x02 \x01(\v2\x1d.findme.common.v1.PageRequestR\x04page\"m\n" +
-	"\x1cListCampusStudentIdsResponse\x12\x19\n" +
+	"\x1cListCampusStudentIDsResponse\x12\x19\n" +
 	"\buser_ids\x18\x01 \x03(\tR\auserIds\x122\n" +
 	"\x04page\x18\x02 \x01(\v2\x1e.findme.common.v1.PageResponseR\x04page\"R\n" +
 	"\x05Skill\x12\x19\n" +
@@ -3267,7 +3267,7 @@ const file_findme_user_v1_profile_proto_rawDesc = "" +
 	"\x14GetResumeForAnalysis\x12+.findme.user.v1.GetResumeForAnalysisRequest\x1a,.findme.user.v1.GetResumeForAnalysisResponse\x12t\n" +
 	"\x15MarkUserSkillVerified\x12,.findme.user.v1.MarkUserSkillVerifiedRequest\x1a-.findme.user.v1.MarkUserSkillVerifiedResponse\x12\x80\x01\n" +
 	"\x19CheckCampusAudienceAccess\x120.findme.user.v1.CheckCampusAudienceAccessRequest\x1a1.findme.user.v1.CheckCampusAudienceAccessResponse\x12q\n" +
-	"\x14ListCampusStudentIds\x12+.findme.user.v1.ListCampusStudentIdsRequest\x1a,.findme.user.v1.ListCampusStudentIdsResponse\x12P\n" +
+	"\x14ListCampusStudentIDs\x12+.findme.user.v1.ListCampusStudentIDsRequest\x1a,.findme.user.v1.ListCampusStudentIDsResponse\x12P\n" +
 	"\tGetSkills\x12 .findme.user.v1.GetSkillsRequest\x1a!.findme.user.v1.GetSkillsResponseB\xcb\x01\n" +
 	"\x12com.findme.user.v1B\fProfileProtoZOgithub.com/Skirja/findme-jobfinding/packages/contracts-go/findme/user/v1;userv1\xa2\x02\x03FUX\xaa\x02\x0eFindme.User.V1\xca\x02\x0eFindme\\User\\V1\xe2\x02\x1aFindme\\User\\V1\\GPBMetadata\xea\x02\x10Findme::User::V1b\beditionsp\xe9\a"
 
@@ -3288,8 +3288,8 @@ var file_findme_user_v1_profile_proto_goTypes = []any{
 	(*MarkUserSkillVerifiedResponse)(nil),     // 12: findme.user.v1.MarkUserSkillVerifiedResponse
 	(*CheckCampusAudienceAccessRequest)(nil),  // 13: findme.user.v1.CheckCampusAudienceAccessRequest
 	(*CheckCampusAudienceAccessResponse)(nil), // 14: findme.user.v1.CheckCampusAudienceAccessResponse
-	(*ListCampusStudentIdsRequest)(nil),       // 15: findme.user.v1.ListCampusStudentIdsRequest
-	(*ListCampusStudentIdsResponse)(nil),      // 16: findme.user.v1.ListCampusStudentIdsResponse
+	(*ListCampusStudentIDsRequest)(nil),       // 15: findme.user.v1.ListCampusStudentIDsRequest
+	(*ListCampusStudentIDsResponse)(nil),      // 16: findme.user.v1.ListCampusStudentIDsResponse
 	(*Skill)(nil),                             // 17: findme.user.v1.Skill
 	(*GetSkillsRequest)(nil),                  // 18: findme.user.v1.GetSkillsRequest
 	(*GetSkillsResponse)(nil),                 // 19: findme.user.v1.GetSkillsResponse
@@ -3306,22 +3306,22 @@ var file_findme_user_v1_profile_proto_depIdxs = []int32{
 	6,  // 5: findme.user.v1.GetApplicationResumeResponse.resume:type_name -> findme.user.v1.ResumeFile
 	6,  // 6: findme.user.v1.GetResumeForAnalysisResponse.resume:type_name -> findme.user.v1.ResumeFile
 	20, // 7: findme.user.v1.MarkUserSkillVerifiedResponse.verified_at:type_name -> google.protobuf.Timestamp
-	21, // 8: findme.user.v1.ListCampusStudentIdsRequest.page:type_name -> findme.common.v1.PageRequest
-	22, // 9: findme.user.v1.ListCampusStudentIdsResponse.page:type_name -> findme.common.v1.PageResponse
+	21, // 8: findme.user.v1.ListCampusStudentIDsRequest.page:type_name -> findme.common.v1.PageRequest
+	22, // 9: findme.user.v1.ListCampusStudentIDsResponse.page:type_name -> findme.common.v1.PageResponse
 	17, // 10: findme.user.v1.GetSkillsResponse.skills:type_name -> findme.user.v1.Skill
 	4,  // 11: findme.user.v1.ProfileService.GetUserProfile:input_type -> findme.user.v1.GetUserProfileRequest
 	7,  // 12: findme.user.v1.ProfileService.GetApplicationResume:input_type -> findme.user.v1.GetApplicationResumeRequest
 	9,  // 13: findme.user.v1.ProfileService.GetResumeForAnalysis:input_type -> findme.user.v1.GetResumeForAnalysisRequest
 	11, // 14: findme.user.v1.ProfileService.MarkUserSkillVerified:input_type -> findme.user.v1.MarkUserSkillVerifiedRequest
 	13, // 15: findme.user.v1.ProfileService.CheckCampusAudienceAccess:input_type -> findme.user.v1.CheckCampusAudienceAccessRequest
-	15, // 16: findme.user.v1.ProfileService.ListCampusStudentIds:input_type -> findme.user.v1.ListCampusStudentIdsRequest
+	15, // 16: findme.user.v1.ProfileService.ListCampusStudentIDs:input_type -> findme.user.v1.ListCampusStudentIDsRequest
 	18, // 17: findme.user.v1.ProfileService.GetSkills:input_type -> findme.user.v1.GetSkillsRequest
 	5,  // 18: findme.user.v1.ProfileService.GetUserProfile:output_type -> findme.user.v1.GetUserProfileResponse
 	8,  // 19: findme.user.v1.ProfileService.GetApplicationResume:output_type -> findme.user.v1.GetApplicationResumeResponse
 	10, // 20: findme.user.v1.ProfileService.GetResumeForAnalysis:output_type -> findme.user.v1.GetResumeForAnalysisResponse
 	12, // 21: findme.user.v1.ProfileService.MarkUserSkillVerified:output_type -> findme.user.v1.MarkUserSkillVerifiedResponse
 	14, // 22: findme.user.v1.ProfileService.CheckCampusAudienceAccess:output_type -> findme.user.v1.CheckCampusAudienceAccessResponse
-	16, // 23: findme.user.v1.ProfileService.ListCampusStudentIds:output_type -> findme.user.v1.ListCampusStudentIdsResponse
+	16, // 23: findme.user.v1.ProfileService.ListCampusStudentIDs:output_type -> findme.user.v1.ListCampusStudentIDsResponse
 	19, // 24: findme.user.v1.ProfileService.GetSkills:output_type -> findme.user.v1.GetSkillsResponse
 	18, // [18:25] is the sub-list for method output_type
 	11, // [11:18] is the sub-list for method input_type

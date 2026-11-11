@@ -423,7 +423,7 @@ Tasks
 
 Tasks
 - [ ] Contract: the seeker requests affiliation (student ID, campus organization, evidence upload); campus staff list, approve and reject affiliation; the campus dashboard; campus internship statistics; creating campus-only jobs.
-- [ ] Implement User `CheckCampusAudienceAccess` and `ListCampusStudentIds`. Job search and detail enforce `campus_only` visibility, and campus statistics in Job use `ListCampusStudentIds`.
+- [ ] Implement User `CheckCampusAudienceAccess` and `ListCampusStudentIDs`. Job search and detail enforce `campus_only` visibility, and campus statistics in Job use `ListCampusStudentIDs`.
 - [ ] Tests: anonymous users and non-affiliated seekers never see campus-only jobs in list, detail or sitemap; only staff of that campus can verify; the verified badge shows on the profile (FR-804).
 - [ ] Web: the seeker affiliation request page, the campus dashboard (students, verification queue, internship stats) and the campus job creation flow (reuses the S6 editor with visibility fixed).
 

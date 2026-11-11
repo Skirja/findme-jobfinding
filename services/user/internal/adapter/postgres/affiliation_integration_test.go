@@ -265,7 +265,7 @@ func TestCampusDashboard_TC_CAMPUS_801(t *testing.T) {
 	mustErr(t, err, domain.ErrUnavailable)
 	e.campuses.Fail(nil)
 
-	// ListCampusStudentIds: the verified students only, paged.
+	// ListCampusStudentIDs: the verified students only, paged.
 	more := e.register(t, domain.RoleSeeker, "Eka")
 	v, err := e.submit(t, more, ui, "21eka")
 	if err != nil {

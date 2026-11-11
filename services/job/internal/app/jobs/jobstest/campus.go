@@ -9,7 +9,7 @@ import (
 )
 
 // Campus is an in-memory User campus directory: the verified student
-// affiliations behind CheckCampusAudienceAccess and ListCampusStudentIds.
+// affiliations behind CheckCampusAudienceAccess and ListCampusStudentIDs.
 type Campus struct {
 	mu       sync.Mutex
 	verified map[uuid.UUID][]uuid.UUID

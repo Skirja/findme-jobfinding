@@ -2,7 +2,7 @@
 // FR-802, FR-805, API.md §6.1, ADR-0022): the public directory of campus
 // organizations and the application and internship statistics of a
 // campus's verified students. The verified students come from User
-// (ListCampusStudentIds); their applications live here.
+// (ListCampusStudentIDs); their applications live here.
 package campus
 
 import (
@@ -81,7 +81,7 @@ type Store interface {
 	CampusOnlyJobsActive(ctx context.Context, campus uuid.UUID, today time.Time) (int64, error)
 }
 
-// Students lists the users a campus verified (User ListCampusStudentIds);
+// Students lists the users a campus verified (User ListCampusStudentIDs);
 // domain.ErrUnavailable when User cannot be reached.
 type Students interface {
 	CampusStudentIDs(ctx context.Context, campus uuid.UUID) ([]uuid.UUID, error)

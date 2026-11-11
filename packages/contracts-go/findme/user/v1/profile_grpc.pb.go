@@ -30,7 +30,7 @@ const (
 	ProfileService_GetResumeForAnalysis_FullMethodName      = "/findme.user.v1.ProfileService/GetResumeForAnalysis"
 	ProfileService_MarkUserSkillVerified_FullMethodName     = "/findme.user.v1.ProfileService/MarkUserSkillVerified"
 	ProfileService_CheckCampusAudienceAccess_FullMethodName = "/findme.user.v1.ProfileService/CheckCampusAudienceAccess"
-	ProfileService_ListCampusStudentIds_FullMethodName      = "/findme.user.v1.ProfileService/ListCampusStudentIds"
+	ProfileService_ListCampusStudentIDs_FullMethodName      = "/findme.user.v1.ProfileService/ListCampusStudentIDs"
 	ProfileService_GetSkills_FullMethodName                 = "/findme.user.v1.ProfileService/GetSkills"
 )
 
@@ -58,9 +58,9 @@ type ProfileServiceClient interface {
 	// so one call filters a whole search page (FR-802; caller: Job; S10,
 	// ADR-0022).
 	CheckCampusAudienceAccess(ctx context.Context, in *CheckCampusAudienceAccessRequest, opts ...grpc.CallOption) (*CheckCampusAudienceAccessResponse, error)
-	// ListCampusStudentIds pages through the users with a verified affiliation
+	// ListCampusStudentIDs pages through the users with a verified affiliation
 	// to a campus organization (FR-801, FR-805; caller: Job; S10).
-	ListCampusStudentIds(ctx context.Context, in *ListCampusStudentIdsRequest, opts ...grpc.CallOption) (*ListCampusStudentIdsResponse, error)
+	ListCampusStudentIDs(ctx context.Context, in *ListCampusStudentIDsRequest, opts ...grpc.CallOption) (*ListCampusStudentIDsResponse, error)
 	// GetSkills resolves master-list skills by id, so Job can check the skills
 	// of a job posting and show their names (FR-301; caller: Job; added in S6).
 	// Unknown ids are omitted.
@@ -125,10 +125,10 @@ func (c *profileServiceClient) CheckCampusAudienceAccess(ctx context.Context, in
 	return out, nil
 }
 
-func (c *profileServiceClient) ListCampusStudentIds(ctx context.Context, in *ListCampusStudentIdsRequest, opts ...grpc.CallOption) (*ListCampusStudentIdsResponse, error) {
+func (c *profileServiceClient) ListCampusStudentIDs(ctx context.Context, in *ListCampusStudentIDsRequest, opts ...grpc.CallOption) (*ListCampusStudentIDsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListCampusStudentIdsResponse)
-	err := c.cc.Invoke(ctx, ProfileService_ListCampusStudentIds_FullMethodName, in, out, cOpts...)
+	out := new(ListCampusStudentIDsResponse)
+	err := c.cc.Invoke(ctx, ProfileService_ListCampusStudentIDs_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -169,9 +169,9 @@ type ProfileServiceServer interface {
 	// so one call filters a whole search page (FR-802; caller: Job; S10,
 	// ADR-0022).
 	CheckCampusAudienceAccess(context.Context, *CheckCampusAudienceAccessRequest) (*CheckCampusAudienceAccessResponse, error)
-	// ListCampusStudentIds pages through the users with a verified affiliation
+	// ListCampusStudentIDs pages through the users with a verified affiliation
 	// to a campus organization (FR-801, FR-805; caller: Job; S10).
-	ListCampusStudentIds(context.Context, *ListCampusStudentIdsRequest) (*ListCampusStudentIdsResponse, error)
+	ListCampusStudentIDs(context.Context, *ListCampusStudentIDsRequest) (*ListCampusStudentIDsResponse, error)
 	// GetSkills resolves master-list skills by id, so Job can check the skills
 	// of a job posting and show their names (FR-301; caller: Job; added in S6).
 	// Unknown ids are omitted.
@@ -201,8 +201,8 @@ func (UnimplementedProfileServiceServer) MarkUserSkillVerified(context.Context, 
 func (UnimplementedProfileServiceServer) CheckCampusAudienceAccess(context.Context, *CheckCampusAudienceAccessRequest) (*CheckCampusAudienceAccessResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckCampusAudienceAccess not implemented")
 }
-func (UnimplementedProfileServiceServer) ListCampusStudentIds(context.Context, *ListCampusStudentIdsRequest) (*ListCampusStudentIdsResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListCampusStudentIds not implemented")
+func (UnimplementedProfileServiceServer) ListCampusStudentIDs(context.Context, *ListCampusStudentIDsRequest) (*ListCampusStudentIDsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCampusStudentIDs not implemented")
 }
 func (UnimplementedProfileServiceServer) GetSkills(context.Context, *GetSkillsRequest) (*GetSkillsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSkills not implemented")
@@ -318,20 +318,20 @@ func _ProfileService_CheckCampusAudienceAccess_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
-func _ProfileService_ListCampusStudentIds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListCampusStudentIdsRequest)
+func _ProfileService_ListCampusStudentIDs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCampusStudentIDsRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ProfileServiceServer).ListCampusStudentIds(ctx, in)
+		return srv.(ProfileServiceServer).ListCampusStudentIDs(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ProfileService_ListCampusStudentIds_FullMethodName,
+		FullMethod: ProfileService_ListCampusStudentIDs_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProfileServiceServer).ListCampusStudentIds(ctx, req.(*ListCampusStudentIdsRequest))
+		return srv.(ProfileServiceServer).ListCampusStudentIDs(ctx, req.(*ListCampusStudentIDsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -382,8 +382,8 @@ var ProfileService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _ProfileService_CheckCampusAudienceAccess_Handler,
 		},
 		{
-			MethodName: "ListCampusStudentIds",
-			Handler:    _ProfileService_ListCampusStudentIds_Handler,
+			MethodName: "ListCampusStudentIDs",
+			Handler:    _ProfileService_ListCampusStudentIDs_Handler,
 		},
 		{
 			MethodName: "GetSkills",

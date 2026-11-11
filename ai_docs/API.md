@@ -1181,7 +1181,7 @@ Invite member request:
 }
 ```
 
-Campus statistics (`GET /organizations/me/campus-stats`, Bearer: campus member; FR-801, FR-805): Job resolves the campus's verified student IDs with User `ListCampusStudentIds` and aggregates its own application data. Query `start_date`, `end_date` (optional). Response `200`:
+Campus statistics (`GET /organizations/me/campus-stats`, Bearer: campus member; FR-801, FR-805): Job resolves the campus's verified student IDs with User `ListCampusStudentIDs` and aggregates its own application data. Query `start_date`, `end_date` (optional). Response `200`:
 
 ```json
 {
@@ -2943,7 +2943,7 @@ Contracts: `contracts/proto/`, managed with `buf`; packages `findme.<service>.v1
 
 Chat, AI, and Admin provide no gRPC API; they are clients only. The caller-to-RPC pairs in 13.2 are the complete allowlist; any pair not listed is rejected.
 
-Shared messages live in `contracts/proto/findme/common/v1/context.proto` (package `findme.common.v1`): `ActorContext` (`user_id`, `role`) for the acting end user, and `PageRequest` (`page_size`, `page_token`) / `PageResponse` (`next_page_token`) for token-paginated RPCs such as `ListCampusStudentIds`. An RPC may still declare its own actor fields (for example `admin_user_id`) as listed in 13.2.
+Shared messages live in `contracts/proto/findme/common/v1/context.proto` (package `findme.common.v1`): `ActorContext` (`user_id`, `role`) for the acting end user, and `PageRequest` (`page_size`, `page_token`) / `PageResponse` (`next_page_token`) for token-paginated RPCs such as `ListCampusStudentIDs`. An RPC may still declare its own actor fields (for example `admin_user_id`) as listed in 13.2.
 
 ### 13.1 Caller authorization
 
@@ -2974,7 +2974,7 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | User | `GetApplicationResume` | Job | `user_id`, `resume_id` or `use_primary`; owner-checked immutable resume snapshot metadata (name, type, size, SHA-256, download URL signed for the services' storage endpoint) for apply/quick apply. Another user's or an unknown resume is `PermissionDenied`; `use_primary` for a user with no resume is `FailedPrecondition` | FR-209, FR-331, FR-332, FR-341 |
 | User | `GetSkills` | Job | Request: `skill_ids` (at most 100). Response: per known skill `skill_id`, `name`, `category`; unknown ids are omitted (S6) | FR-301 |
 | User | `CheckCampusAudienceAccess` | Job | `user_id`, `audience_organization_id`; verified student affiliation check for `campus_only` reads | FR-802 |
-| User | `ListCampusStudentIds` | Job | Request: `campus_organization_id`, page token. Response: page of `user_id`s with a `verified` affiliation to that campus, next page token | FR-801, FR-805 |
+| User | `ListCampusStudentIDs` | Job | Request: `campus_organization_id`, page token. Response: page of `user_id`s with a `verified` affiliation to that campus, next page token | FR-801, FR-805 |
 | User | `GetUserSummaries` | Chat | Request: `user_ids` (batch). Response: per user `user_id`, display name, avatar object key; Chat caches results in Redis for 10 minutes | FR-402 |
 | User | `GetResumeForAnalysis` | AI | `user_id`, `resume_id`; owner-checked metadata + short-lived download URL | FR-611 |
 | User | `MarkUserSkillVerified` | AI | `user_id`, `skill_id`, `assessment_id`, `score`, `idempotency_key`; idempotent skill verification | FR-635 |
