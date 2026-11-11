@@ -53,6 +53,36 @@ func (e CareerPathListEnvelopeSuccess) Valid() bool {
 	}
 }
 
+// Defines values for DismissEnvelopeSuccess.
+const (
+	DismissEnvelopeSuccessTrue DismissEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the DismissEnvelopeSuccess enum.
+func (e DismissEnvelopeSuccess) Valid() bool {
+	switch e {
+	case DismissEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DismissedRecommendationIsDismissed.
+const (
+	DismissedRecommendationIsDismissedTrue DismissedRecommendationIsDismissed = true
+)
+
+// Valid indicates whether the value is a known member of the DismissedRecommendationIsDismissed enum.
+func (e DismissedRecommendationIsDismissed) Valid() bool {
+	switch e {
+	case DismissedRecommendationIsDismissedTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorEnvelopeSuccess.
 const (
 	False ErrorEnvelopeSuccess = false
@@ -101,6 +131,99 @@ func (e Priority) Valid() bool {
 	case Low:
 		return true
 	case Medium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecommendationListEnvelopeSuccess.
+const (
+	RecommendationListEnvelopeSuccessTrue RecommendationListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the RecommendationListEnvelopeSuccess enum.
+func (e RecommendationListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case RecommendationListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecommendationOrganizationType.
+const (
+	Campus  RecommendationOrganizationType = "campus"
+	Company RecommendationOrganizationType = "company"
+)
+
+// Valid indicates whether the value is a known member of the RecommendationOrganizationType enum.
+func (e RecommendationOrganizationType) Valid() bool {
+	switch e {
+	case Campus:
+		return true
+	case Company:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecommendedJobEmploymentType.
+const (
+	RecommendedJobEmploymentTypeContract   RecommendedJobEmploymentType = "contract"
+	RecommendedJobEmploymentTypeFreelance  RecommendedJobEmploymentType = "freelance"
+	RecommendedJobEmploymentTypeFullTime   RecommendedJobEmploymentType = "full_time"
+	RecommendedJobEmploymentTypeInternship RecommendedJobEmploymentType = "internship"
+	RecommendedJobEmploymentTypePartTime   RecommendedJobEmploymentType = "part_time"
+)
+
+// Valid indicates whether the value is a known member of the RecommendedJobEmploymentType enum.
+func (e RecommendedJobEmploymentType) Valid() bool {
+	switch e {
+	case RecommendedJobEmploymentTypeContract:
+		return true
+	case RecommendedJobEmploymentTypeFreelance:
+		return true
+	case RecommendedJobEmploymentTypeFullTime:
+		return true
+	case RecommendedJobEmploymentTypeInternship:
+		return true
+	case RecommendedJobEmploymentTypePartTime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecommendedJobExperienceLevel.
+const (
+	RecommendedJobExperienceLevelEntryLevel RecommendedJobExperienceLevel = "entry_level"
+	RecommendedJobExperienceLevelInternship RecommendedJobExperienceLevel = "internship"
+)
+
+// Valid indicates whether the value is a known member of the RecommendedJobExperienceLevel enum.
+func (e RecommendedJobExperienceLevel) Valid() bool {
+	switch e {
+	case RecommendedJobExperienceLevelEntryLevel:
+		return true
+	case RecommendedJobExperienceLevelInternship:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecommendedJobStatus.
+const (
+	Active RecommendedJobStatus = "active"
+)
+
+// Valid indicates whether the value is a known member of the RecommendedJobStatus enum.
+func (e RecommendedJobStatus) Valid() bool {
+	switch e {
+	case Active:
 		return true
 	default:
 		return false
@@ -276,6 +399,33 @@ type CurrentSkill struct {
 	Name  string     `json:"name"`
 }
 
+// CursorMeta Meta of a cursor-based list (API.md §1.6).
+type CursorMeta struct {
+	HasMore bool  `json:"has_more"`
+	Limit   int32 `json:"limit"`
+
+	// NextCursor Opaque cursor for the next page; null on the last page.
+	NextCursor *string `json:"next_cursor"`
+}
+
+// DismissEnvelope defines model for DismissEnvelope.
+type DismissEnvelope struct {
+	Data    DismissedRecommendation `json:"data"`
+	Success DismissEnvelopeSuccess  `json:"success"`
+}
+
+// DismissEnvelopeSuccess defines model for DismissEnvelope.Success.
+type DismissEnvelopeSuccess bool
+
+// DismissedRecommendation defines model for DismissedRecommendation.
+type DismissedRecommendation struct {
+	Id          openapi_types.UUID                 `json:"id"`
+	IsDismissed DismissedRecommendationIsDismissed `json:"is_dismissed"`
+}
+
+// DismissedRecommendationIsDismissed defines model for DismissedRecommendation.IsDismissed.
+type DismissedRecommendationIsDismissed bool
+
 // ErrorDetail defines model for ErrorDetail.
 type ErrorDetail struct {
 	// Code Error code from API.md §15, for example `VALIDATION_FAILED`.
@@ -323,6 +473,79 @@ type PathStep struct {
 
 // Priority defines model for Priority.
 type Priority string
+
+// Recommendation defines model for Recommendation.
+type Recommendation struct {
+	// GapSkills FR-604, the job's skills the caller lacks (required first).
+	GapSkills   []string           `json:"gap_skills"`
+	GeneratedAt time.Time          `json:"generated_at"`
+	Id          openapi_types.UUID `json:"id"`
+	Job         RecommendedJob     `json:"job"`
+
+	// MatchReasons FR-603, why the job fits, in the request language.
+	MatchReasons []string `json:"match_reasons"`
+
+	// MatchScore FR-602, two decimals (ADR-0025 §2–§3).
+	MatchScore float64 `json:"match_score"`
+
+	// MatchedSkills FR-604, the job's skills the caller has.
+	MatchedSkills []string `json:"matched_skills"`
+}
+
+// RecommendationListEnvelope defines model for RecommendationListEnvelope.
+type RecommendationListEnvelope struct {
+	Data []Recommendation `json:"data"`
+
+	// Meta Meta of a cursor-based list (API.md §1.6).
+	Meta    CursorMeta                        `json:"meta"`
+	Success RecommendationListEnvelopeSuccess `json:"success"`
+}
+
+// RecommendationListEnvelopeSuccess defines model for RecommendationListEnvelope.Success.
+type RecommendationListEnvelopeSuccess bool
+
+// RecommendationOrganization defines model for RecommendationOrganization.
+type RecommendationOrganization struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// LogoUrl Presigned logo URL, valid for one hour; null without a logo.
+	LogoUrl  *string                        `json:"logo_url"`
+	Name     string                         `json:"name"`
+	Type     RecommendationOrganizationType `json:"type"`
+	Verified bool                           `json:"verified"`
+}
+
+// RecommendationOrganizationType defines model for RecommendationOrganization.Type.
+type RecommendationOrganizationType string
+
+// RecommendedJob defines model for RecommendedJob.
+type RecommendedJob struct {
+	EmploymentType   RecommendedJobEmploymentType  `json:"employment_type"`
+	ExperienceLevel  RecommendedJobExperienceLevel `json:"experience_level"`
+	Id               openapi_types.UUID            `json:"id"`
+	IsRemote         bool                          `json:"is_remote"`
+	LocationCity     *string                       `json:"location_city"`
+	LocationProvince *string                       `json:"location_province"`
+	Organization     RecommendationOrganization    `json:"organization"`
+
+	// SalaryMax Monthly IDR.
+	SalaryMax *int64 `json:"salary_max"`
+
+	// SalaryMin Monthly IDR.
+	SalaryMin *int64               `json:"salary_min"`
+	Slug      string               `json:"slug"`
+	Status    RecommendedJobStatus `json:"status"`
+	Title     string               `json:"title"`
+}
+
+// RecommendedJobEmploymentType defines model for RecommendedJob.EmploymentType.
+type RecommendedJobEmploymentType string
+
+// RecommendedJobExperienceLevel defines model for RecommendedJob.ExperienceLevel.
+type RecommendedJobExperienceLevel string
+
+// RecommendedJobStatus defines model for RecommendedJob.Status.
+type RecommendedJobStatus string
 
 // Resource defines model for Resource.
 type Resource struct {
@@ -444,6 +667,9 @@ type ValidationError struct {
 // AcceptLanguage defines model for AcceptLanguage.
 type AcceptLanguage = string
 
+// Cursor defines model for Cursor.
+type Cursor = string
+
 // HistoryPerPage defines model for HistoryPerPage.
 type HistoryPerPage = int32
 
@@ -486,6 +712,20 @@ type ListCareerPathsParams struct {
 	PerPage *HistoryPerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
 
+// ListRecommendationsParams defines parameters for ListRecommendations.
+type ListRecommendationsParams struct {
+	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// MinScore Minimum match score.
+	MinScore *float64 `form:"min_score,omitempty" json:"min_score,omitempty"`
+
+	// Cursor Opaque cursor from the previous `meta.next_cursor`.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// AcceptLanguage Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6.
+	AcceptLanguage *AcceptLanguage `json:"Accept-Language,omitempty"`
+}
+
 // ListResumeAnalysesParams defines parameters for ListResumeAnalyses.
 type ListResumeAnalysesParams struct {
 	Page     *Page               `form:"page,omitempty" json:"page,omitempty"`
@@ -525,6 +765,12 @@ type ServerInterface interface {
 	// GetCareerPath Get one of my career paths
 	// (GET /ai/career-paths/{career_path_id})
 	GetCareerPath(w http.ResponseWriter, r *http.Request, careerPathId openapi_types.UUID)
+	// ListRecommendations List my job recommendations
+	// (GET /ai/recommendations)
+	ListRecommendations(w http.ResponseWriter, r *http.Request, params ListRecommendationsParams)
+	// DismissRecommendation Dismiss a recommendation
+	// (POST /ai/recommendations/{recommendation_id}/dismiss)
+	DismissRecommendation(w http.ResponseWriter, r *http.Request, recommendationId openapi_types.UUID)
 	// ListResumeAnalyses List my resume analyses
 	// (GET /ai/resume-analyses)
 	ListResumeAnalyses(w http.ResponseWriter, r *http.Request, params ListResumeAnalysesParams)
@@ -558,6 +804,18 @@ func (_ Unimplemented) ListCareerPaths(w http.ResponseWriter, r *http.Request, p
 // GetCareerPath Get one of my career paths
 // (GET /ai/career-paths/{career_path_id})
 func (_ Unimplemented) GetCareerPath(w http.ResponseWriter, r *http.Request, careerPathId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRecommendations List my job recommendations
+// (GET /ai/recommendations)
+func (_ Unimplemented) ListRecommendations(w http.ResponseWriter, r *http.Request, params ListRecommendationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DismissRecommendation Dismiss a recommendation
+// (POST /ai/recommendations/{recommendation_id}/dismiss)
+func (_ Unimplemented) DismissRecommendation(w http.ResponseWriter, r *http.Request, recommendationId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -698,6 +956,112 @@ func (siw *ServerInterfaceWrapper) GetCareerPath(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCareerPath(w, r, careerPathId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRecommendations operation middleware
+func (siw *ServerInterfaceWrapper) ListRecommendations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRecommendationsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "min_score" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "min_score", r.URL.Query(), &params.MinScore, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "min_score"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "min_score", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Accept-Language" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Accept-Language")]; found {
+		var AcceptLanguage AcceptLanguage
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Accept-Language", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Accept-Language", valueList[0], &AcceptLanguage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Accept-Language", Err: err})
+			return
+		}
+
+		params.AcceptLanguage = &AcceptLanguage
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRecommendations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissRecommendation operation middleware
+func (siw *ServerInterfaceWrapper) DismissRecommendation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "recommendation_id" -------------
+	var recommendationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recommendation_id", chi.URLParam(r, "recommendation_id"), &recommendationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recommendation_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissRecommendation(w, r, recommendationId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1007,6 +1371,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ai/skill-gap", wrapper.AnalyzeSkillGap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/recommendations", wrapper.ListRecommendations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/recommendations/{recommendation_id}/dismiss", wrapper.DismissRecommendation)
 	})
 
 	return r
@@ -1339,6 +1709,227 @@ func (response GetCareerPath422JSONResponse) VisitGetCareerPathResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecommendationsRequestObject struct {
+	Params ListRecommendationsParams
+}
+
+type ListRecommendationsResponseObject interface {
+	VisitListRecommendationsResponse(w http.ResponseWriter) error
+}
+
+type ListRecommendations200JSONResponse RecommendationListEnvelope
+
+func (response ListRecommendations200JSONResponse) VisitListRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecommendations400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListRecommendations400JSONResponse) VisitListRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecommendations401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListRecommendations401JSONResponse) VisitListRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecommendations403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListRecommendations403JSONResponse) VisitListRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecommendations422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response ListRecommendations422JSONResponse) VisitListRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecommendations429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ListRecommendations429JSONResponse) VisitListRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecommendations503JSONResponse struct {
+	AiServiceUnavailableJSONResponse
+}
+
+func (response ListRecommendations503JSONResponse) VisitListRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissRecommendationRequestObject struct {
+	RecommendationId openapi_types.UUID `json:"recommendation_id"`
+}
+
+type DismissRecommendationResponseObject interface {
+	VisitDismissRecommendationResponse(w http.ResponseWriter) error
+}
+
+type DismissRecommendation200JSONResponse DismissEnvelope
+
+func (response DismissRecommendation200JSONResponse) VisitDismissRecommendationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissRecommendation400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DismissRecommendation400JSONResponse) VisitDismissRecommendationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissRecommendation401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DismissRecommendation401JSONResponse) VisitDismissRecommendationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissRecommendation403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DismissRecommendation403JSONResponse) VisitDismissRecommendationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissRecommendation404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DismissRecommendation404JSONResponse) VisitDismissRecommendationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissRecommendation422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response DismissRecommendation422JSONResponse) VisitDismissRecommendationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissRecommendation429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response DismissRecommendation429JSONResponse) VisitDismissRecommendationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1796,6 +2387,12 @@ type StrictServerInterface interface {
 	// GetCareerPath Get one of my career paths
 	// (GET /ai/career-paths/{career_path_id})
 	GetCareerPath(ctx context.Context, request GetCareerPathRequestObject) (GetCareerPathResponseObject, error)
+	// ListRecommendations List my job recommendations
+	// (GET /ai/recommendations)
+	ListRecommendations(ctx context.Context, request ListRecommendationsRequestObject) (ListRecommendationsResponseObject, error)
+	// DismissRecommendation Dismiss a recommendation
+	// (POST /ai/recommendations/{recommendation_id}/dismiss)
+	DismissRecommendation(ctx context.Context, request DismissRecommendationRequestObject) (DismissRecommendationResponseObject, error)
 	// ListResumeAnalyses List my resume analyses
 	// (GET /ai/resume-analyses)
 	ListResumeAnalyses(ctx context.Context, request ListResumeAnalysesRequestObject) (ListResumeAnalysesResponseObject, error)
@@ -1934,6 +2531,58 @@ func (sh *strictHandler) GetCareerPath(w http.ResponseWriter, r *http.Request, c
 	}
 }
 
+// ListRecommendations operation middleware
+func (sh *strictHandler) ListRecommendations(w http.ResponseWriter, r *http.Request, params ListRecommendationsParams) {
+	var request ListRecommendationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListRecommendations(ctx, request.(ListRecommendationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRecommendations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRecommendationsResponseObject); ok {
+		if err := validResponse.VisitListRecommendationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DismissRecommendation operation middleware
+func (sh *strictHandler) DismissRecommendation(w http.ResponseWriter, r *http.Request, recommendationId openapi_types.UUID) {
+	var request DismissRecommendationRequestObject
+
+	request.RecommendationId = recommendationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DismissRecommendation(ctx, request.(DismissRecommendationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DismissRecommendation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DismissRecommendationResponseObject); ok {
+		if err := validResponse.VisitDismissRecommendationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListResumeAnalyses operation middleware
 func (sh *strictHandler) ListResumeAnalyses(w http.ResponseWriter, r *http.Request, params ListResumeAnalysesParams) {
 	var request ListResumeAnalysesRequestObject
@@ -2057,64 +2706,81 @@ func (sh *strictHandler) AnalyzeSkillGap(w http.ResponseWriter, r *http.Request,
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

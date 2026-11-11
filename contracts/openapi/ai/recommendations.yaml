@@ -1,0 +1,245 @@
+# AI job recommendations (API.md §9.1; FR-601–FR-607; ADR-0025). Seeker
+# only: any other role is `403 ROLE_NOT_ALLOWED`. Another seeker's
+# recommendation is `404 NOT_FOUND`.
+paths:
+  recommendations:
+    get:
+      operationId: listRecommendations
+      x-rate-limit:
+        per: user
+        limit: 30
+        window: 60
+      tags: [ai]
+      summary: List my job recommendations
+      description: >-
+        FR-601–FR-604, FR-606, FR-607. The caller's recommended jobs, best
+        match first (score, then id), cursor-based. The list is cached and
+        regenerated on read when it is older than 24 hours, the matching
+        profile changed or a job was published since (ADR-0025 §5). Jobs that
+        are no longer active, or that the caller applied to, are left out.
+        `match_reasons` are written in the `Accept-Language` language.
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/AcceptLanguage'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: min_score
+          in: query
+          required: false
+          description: Minimum match score.
+          schema:
+            type: number
+            format: double
+            minimum: 0
+            maximum: 100
+            default: 50
+        - $ref: '../shared/components.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of recommendations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AiServiceUnavailable'
+
+  dismiss:
+    parameters:
+      - name: recommendation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: dismissRecommendation
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [ai]
+      summary: Dismiss a recommendation
+      description: >-
+        FR-605. Hides the recommendation; its job is never recommended to the
+        caller again. Idempotent. Another seeker's or an unknown id is
+        `404 NOT_FOUND`.
+      responses:
+        '200':
+          description: The recommendation is dismissed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DismissEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    RecommendationOrganization:
+      type: object
+      additionalProperties: false
+      required: [id, type, name, logo_url, verified]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [company, campus]
+        name:
+          type: string
+        logo_url:
+          type: [string, 'null']
+          description: Presigned logo URL, valid for one hour; null without a logo.
+        verified:
+          type: boolean
+
+    RecommendedJob:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - slug
+        - title
+        - organization
+        - employment_type
+        - experience_level
+        - location_city
+        - location_province
+        - is_remote
+        - salary_min
+        - salary_max
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        organization:
+          $ref: '#/components/schemas/RecommendationOrganization'
+        employment_type:
+          type: string
+          enum: [internship, full_time, part_time, contract, freelance]
+        experience_level:
+          type: string
+          enum: [internship, entry_level]
+        location_city:
+          type: [string, 'null']
+        location_province:
+          type: [string, 'null']
+        is_remote:
+          type: boolean
+        salary_min:
+          type: [integer, 'null']
+          format: int64
+          description: Monthly IDR.
+        salary_max:
+          type: [integer, 'null']
+          format: int64
+          description: Monthly IDR.
+        status:
+          type: string
+          enum: [active]
+
+    Recommendation:
+      type: object
+      additionalProperties: false
+      required: [id, job, match_score, match_reasons, matched_skills, gap_skills, generated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        job:
+          $ref: '#/components/schemas/RecommendedJob'
+        match_score:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: FR-602, two decimals (ADR-0025 §2–§3).
+        match_reasons:
+          type: array
+          description: FR-603, why the job fits, in the request language.
+          items:
+            type: string
+        matched_skills:
+          type: array
+          description: FR-604, the job's skills the caller has.
+          items:
+            type: string
+        gap_skills:
+          type: array
+          description: FR-604, the job's skills the caller lacks (required first).
+          items:
+            type: string
+        generated_at:
+          type: string
+          format: date-time
+
+    RecommendationListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recommendation'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/CursorMeta'
+
+    DismissedRecommendation:
+      type: object
+      additionalProperties: false
+      required: [id, is_dismissed]
+      properties:
+        id:
+          type: string
+          format: uuid
+        is_dismissed:
+          type: boolean
+          const: true
+
+    DismissEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/DismissedRecommendation'

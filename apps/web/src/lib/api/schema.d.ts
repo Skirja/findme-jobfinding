@@ -2406,6 +2406,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my job recommendations
+         * @description FR-601–FR-604, FR-606, FR-607. The caller's recommended jobs, best match first (score, then id), cursor-based. The list is cached and regenerated on read when it is older than 24 hours, the matching profile changed or a job was published since (ADR-0025 §5). Jobs that are no longer active, or that the caller applied to, are left out. `match_reasons` are written in the `Accept-Language` language.
+         */
+        get: operations["listRecommendations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/recommendations/{recommendation_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recommendation_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a recommendation
+         * @description FR-605. Hides the recommendation; its job is never recommended to the caller again. Idempotent. Another seeker's or an unknown id is `404 NOT_FOUND`.
+         */
+        post: operations["dismissRecommendation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -4671,6 +4713,77 @@ export interface components {
             /** @constant */
             success: true;
             data: components["schemas"]["SkillGap"];
+        };
+        RecommendationOrganization: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "company" | "campus";
+            name: string;
+            /** @description Presigned logo URL, valid for one hour; null without a logo. */
+            logo_url: string | null;
+            verified: boolean;
+        };
+        RecommendedJob: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            organization: components["schemas"]["RecommendationOrganization"];
+            /** @enum {string} */
+            employment_type: "internship" | "full_time" | "part_time" | "contract" | "freelance";
+            /** @enum {string} */
+            experience_level: "internship" | "entry_level";
+            location_city: string | null;
+            location_province: string | null;
+            is_remote: boolean;
+            /**
+             * Format: int64
+             * @description Monthly IDR.
+             */
+            salary_min: number | null;
+            /**
+             * Format: int64
+             * @description Monthly IDR.
+             */
+            salary_max: number | null;
+            /** @enum {string} */
+            status: "active";
+        };
+        Recommendation: {
+            /** Format: uuid */
+            id: string;
+            job: components["schemas"]["RecommendedJob"];
+            /**
+             * Format: double
+             * @description FR-602, two decimals (ADR-0025 §2–§3).
+             */
+            match_score: number;
+            /** @description FR-603, why the job fits, in the request language. */
+            match_reasons: string[];
+            /** @description FR-604, the job's skills the caller has. */
+            matched_skills: string[];
+            /** @description FR-604, the job's skills the caller lacks (required first). */
+            gap_skills: string[];
+            /** Format: date-time */
+            generated_at: string;
+        };
+        RecommendationListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Recommendation"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        DismissedRecommendation: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            is_dismissed: true;
+        };
+        DismissEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["DismissedRecommendation"];
         };
         /**
          * @description Kind of in-app notification (FR-901, ERD §11.1).
@@ -9037,6 +9150,69 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             502: components["responses"]["AiBadGateway"];
             503: components["responses"]["AiServiceUnavailable"];
+        };
+    };
+    listRecommendations: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Minimum match score. */
+                min_score?: number;
+                /** @description Opaque cursor from the previous `meta.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of recommendations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AiServiceUnavailable"];
+        };
+    };
+    dismissRecommendation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recommendation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recommendation is dismissed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DismissEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listNotifications: {
