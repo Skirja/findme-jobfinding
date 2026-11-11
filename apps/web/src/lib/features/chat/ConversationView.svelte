@@ -252,7 +252,7 @@
 </script>
 
 <section
-	class="flex h-full min-h-[60vh] min-w-0 flex-col rounded-xl border"
+	class="flex h-[calc(100dvh-9rem)] min-h-96 min-w-0 flex-col rounded-xl border md:h-[calc(100dvh-10rem)]"
 	aria-label={m.chat_conversation_label()}
 >
 	{#if conversation.isPending}
@@ -361,7 +361,9 @@
 			{:else if history.isError}
 				<ErrorState error={history.error} retry={() => history.refetch()} />
 			{:else if messages.length === 0}
-				<p class="m-auto text-sm text-muted-foreground">{m.chat_start_hint()}</p>
+				<p class="m-auto text-sm text-muted-foreground">
+					{blocked ? m.chat_no_messages_yet() : m.chat_start_hint()}
+				</p>
 			{:else}
 				<ol class="flex flex-col gap-2" aria-live="polite">
 					{#each messages as msg (msg.id)}
