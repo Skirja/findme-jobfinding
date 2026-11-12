@@ -133,7 +133,7 @@ func mapErr(err error) error {
 		return httpx.NewError(http.StatusUnprocessableEntity, httpx.CodeValidationFailed, "validation failed",
 			httpx.FieldError{Field: fe.Field, Code: fe.Code, Message: fieldMessage(fe.Code)})
 	case errors.Is(err, domain.ErrRoleNotAllowed):
-		return httpx.NewError(http.StatusForbidden, httpx.CodeRoleNotAllowed, "your role cannot use this AI tool")
+		return httpx.NewError(http.StatusForbidden, httpx.CodeRoleNotAllowed, "only seekers can use the AI tools")
 	case errors.Is(err, domain.ErrNotFound):
 		return httpx.NewError(http.StatusNotFound, httpx.CodeNotFound, "resource not found")
 	case errors.Is(err, domain.ErrAssessmentPassed):

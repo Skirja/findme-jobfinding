@@ -73,6 +73,23 @@ func TestTC_AI_641_GenerateJobDescriptionRefusals(t *testing.T) {
 	if r := e.do(t, "POST", generateJobDesc, tok, blank); r.Code != 422 || firstField(r) != "keywords:required" {
 		t.Fatalf("blank keyword %d %v", r.Code, r.Body)
 	}
+	// The limits apply after normalizing: a padded 255-character title and
+	// 22 keywords that are 20 once duplicates are dropped are accepted.
+	padded := jobDescBody()
+	padded["title"] = "   " + strings.Repeat("t", 255) + "   "
+	dupes := make([]string, 0, 22)
+	for i := range 20 {
+		dupes = append(dupes, "kw"+strings.Repeat("x", i))
+	}
+	padded["keywords"] = append(dupes, "KW", "kwX")
+	if r := e.do(t, "POST", generateJobDesc, tok, padded); r.Code != 200 {
+		t.Fatalf("normalized limits %d %v", r.Code, r.Body)
+	}
+	empty := jobDescBody()
+	empty["keywords"] = []string{""}
+	if r := e.do(t, "POST", generateJobDesc, tok, empty); r.Code != 422 || firstField(r) != "keywords:required" {
+		t.Fatalf("empty keyword %d %v", r.Code, r.Body)
+	}
 	many := jobDescBody()
 	kws := make([]string, 21)
 	for i := range kws {

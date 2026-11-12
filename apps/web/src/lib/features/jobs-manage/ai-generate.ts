@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { api } from '#lib/api/index.js';
 import { isApiError } from '#lib/api/errors.js';
 import type { components } from '#lib/api/schema.js';
+import { aiErrorMessage } from '#lib/features/ai/errors.js';
 import type { ErrorMessages } from '#lib/forms/submit.js';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -18,15 +19,18 @@ import type { EmploymentType, ExperienceLevel, PickedSkill } from './types';
 export type JobDescriptionRequest = components['schemas']['JobDescriptionRequest'];
 export type JobDescriptionDraft = components['schemas']['JobDescriptionDraft'];
 
-/** Keyword limits of `JobDescriptionRequest`. */
+/** Keyword limits of `JobDescriptionRequest` (after normalizing). */
 export const AI_KEYWORDS_MAX = 20;
 export const AI_KEYWORD_MAX = 50;
 
-/** True when s has a C0 control character or DEL (the server refuses them). */
+/**
+ * True when s has a control character (C0, DEL or C1), as Go's `unicode.IsControl` that the
+ * server uses.
+ */
 const hasControl = (s: string) =>
 	[...s].some((c) => {
 		const code = c.codePointAt(0) ?? 0;
-		return code < 0x20 || code === 0x7f;
+		return code < 0x20 || (code >= 0x7f && code <= 0x9f);
 	});
 
 /** Spaces collapsed and trimmed, as the server normalizes the texts. */
@@ -49,6 +53,7 @@ export function parseKeywords(text: string): string[] {
 }
 
 const titleLength = (s: string) => [...collapse(s)].length;
+const keywordFits = (k: string) => [...k].length <= AI_KEYWORD_MAX && !hasControl(k);
 
 /** The generator form, mirroring `JobDescriptionRequest` (title 5–255, ≤20 keywords ≤50). */
 export const aiGenerateSchema = z.object({
@@ -62,10 +67,10 @@ export const aiGenerateSchema = z.object({
 	keywords: z
 		.string()
 		.refine(
-			(s) =>
-				parseKeywords(s).length <= AI_KEYWORDS_MAX &&
-				parseKeywords(s).every((k) => [...k].length <= AI_KEYWORD_MAX && !hasControl(k)),
-			{ error: () => m.jobs_ai_v_keywords({ max: AI_KEYWORDS_MAX, length: AI_KEYWORD_MAX }) }
+			(s) => parseKeywords(s).length <= AI_KEYWORDS_MAX && parseKeywords(s).every(keywordFits),
+			{
+				error: () => m.jobs_ai_v_keywords({ max: AI_KEYWORDS_MAX, length: AI_KEYWORD_MAX })
+			}
 		)
 });
 
@@ -78,9 +83,12 @@ export interface AiGenerateContext {
 	company_name: string;
 }
 
-/** The form's starting values: the editor title and the named skills as keywords (≤20). */
+/**
+ * The form's starting values: the editor title and the names of the chosen skills as keywords
+ * (at most 20; a name longer than a keyword may be is left out).
+ */
 export function aiGenerateInitial(title: string, skills: readonly PickedSkill[]): AiGenerateForm {
-	const names = skills.map((s) => s.name.trim()).filter((n) => n !== '');
+	const names = skills.map((s) => collapse(s.name)).filter((n) => n !== '' && keywordFits(n));
 	return { title, keywords: parseKeywords(names.join(',')).slice(0, AI_KEYWORDS_MAX).join(', ') };
 }
 
@@ -96,27 +104,10 @@ export function generateBody(f: AiGenerateForm, ctx: AiGenerateContext): JobDesc
 	};
 }
 
-/** A message for a failed generation (ADR-0024 §3, ADR-0027). */
+/** A message for a failed generation: the AI errors of ADR-0024 §3, employer-only 403. */
 export function aiGenerateErrorMessage(err: unknown): string {
-	if (!isApiError(err)) return m.ai_err_generic();
-	switch (err.code) {
-		case 'ROLE_NOT_ALLOWED':
-			return m.jobs_ai_err_role();
-		case 'RATE_LIMITED':
-			return err.retryAfter === null
-				? m.ai_err_rate_limited_short()
-				: m.ai_err_rate_limited({ seconds: err.retryAfter });
-		case 'SERVICE_UNAVAILABLE':
-			return err.retryAfter === null
-				? m.ai_err_busy_short()
-				: m.ai_err_busy({ seconds: err.retryAfter });
-		case 'AI_SERVICE_ERROR':
-			return m.ai_err_provider();
-		case 'NETWORK_ERROR':
-			return m.ai_err_network();
-		default:
-			return m.ai_err_generic();
-	}
+	if (isApiError(err) && err.code === 'ROLE_NOT_ALLOWED') return m.jobs_ai_err_role();
+	return aiErrorMessage(err);
 }
 
 const FIELD_CODES: Record<string, () => string> = {
@@ -141,13 +132,20 @@ export const aiGenerateMessages: ErrorMessages = {
 	request: aiGenerateErrorMessage
 };
 
+/** One generation; `signal` cancels it when the dialog closes. */
+export interface GenerateRequest {
+	body: JobDescriptionRequest;
+	signal: AbortSignal;
+}
+
 /** `POST /ai/generate-job-description` in the UI language (the draft is written in it). */
 export function createGenerateJobDescription() {
 	return createMutation(() => ({
-		mutationFn: async (body: JobDescriptionRequest): Promise<JobDescriptionDraft> => {
+		mutationFn: async ({ body, signal }: GenerateRequest): Promise<JobDescriptionDraft> => {
 			const res = await api.POST('/ai/generate-job-description', {
 				body,
-				params: { header: { 'Accept-Language': getLocale() } }
+				params: { header: { 'Accept-Language': getLocale() } },
+				signal
 			});
 			if (!res.data) throw new Error('empty AI response');
 			return res.data.data;

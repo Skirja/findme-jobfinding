@@ -2,10 +2,16 @@ package httptransport
 
 import (
 	"context"
+	"errors"
+	"net/http"
 
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/domain"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/transport/http/gen"
 )
+
+// errEmployerOnly is the 403 of the job description generator (ADR-0027 §1).
+var errEmployerOnly = httpx.NewError(http.StatusForbidden, httpx.CodeRoleNotAllowed, "only employers can generate job descriptions")
 
 func deref[T ~string](p *T) string {
 	if p == nil {
@@ -28,6 +34,9 @@ func (s *Server) GenerateJobDescription(ctx context.Context, req gen.GenerateJob
 		in.Keywords = *req.Body.Keywords
 	}
 	d, err := s.jobdesc.Generate(ctx, a, in, language(req.Params.AcceptLanguage))
+	if errors.Is(err, domain.ErrRoleNotAllowed) {
+		return nil, errEmployerOnly
+	}
 	if err != nil {
 		return nil, mapErr(err)
 	}

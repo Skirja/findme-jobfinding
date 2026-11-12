@@ -70,6 +70,7 @@
 		<p class="text-muted-foreground">{m.jobs_new_body()}</p>
 		<JobEditor
 			campus={campusAudience}
+			companyName={org.data?.name}
 			onSaved={(saved) => goto(resolve(localized(`/${area}/jobs/${saved.id}`)))}
 		/>
 	{:else if notFound}
@@ -120,7 +121,12 @@
 		{/if}
 		{#if editable}
 			{#key j.id}
-				<JobEditor job={j} campus={campusAudience} onSaved={() => undefined} />
+				<JobEditor
+					job={j}
+					campus={campusAudience}
+					companyName={org.data?.name}
+					onSaved={() => undefined}
+				/>
 			{/key}
 		{:else}
 			<p class="rounded-lg border bg-muted/50 px-4 py-3 text-sm">{m.jobs_readonly_note()}</p>

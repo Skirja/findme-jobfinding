@@ -31,6 +31,9 @@ describe('aiGenerateSchema', () => {
 		expect(fieldsOf({ ...valid, title: 'x'.repeat(255) })).toEqual([]);
 		expect(fieldsOf({ ...valid, title: 'x'.repeat(256) })).toContain('title');
 		expect(fieldsOf({ ...valid, title: 'Front\u0007end Intern' })).toContain('title');
+		// C1 controls too, as Go's unicode.IsControl on the server.
+		expect(fieldsOf({ ...valid, title: 'Frontend\u0085 Intern' })).toContain('title');
+		expect(fieldsOf({ ...valid, keywords: 'Go\u0096lang' })).toContain('keywords');
 	});
 
 	it('limits the keywords to 20 of at most 50 characters', () => {
@@ -83,6 +86,13 @@ describe('aiGenerateInitial', () => {
 		expect(init.title).toBe('Data Analyst');
 		expect(parseKeywords(init.keywords)).toHaveLength(AI_KEYWORDS_MAX);
 		expect(init.keywords.startsWith('S0, S1')).toBe(true);
+	});
+
+	it('leaves out skill names longer than a keyword, so the form opens valid', () => {
+		const long = { id: 'l', name: 'x'.repeat(AI_KEYWORD_MAX + 1) };
+		const init = aiGenerateInitial('Data Analyst', [long, { id: 'g', name: 'Go' }]);
+		expect(init.keywords).toBe('Go');
+		expect(fieldsOf(init)).toEqual([]);
 	});
 });
 

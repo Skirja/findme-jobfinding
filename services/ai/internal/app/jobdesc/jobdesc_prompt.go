@@ -2,8 +2,11 @@ package jobdesc
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/domain"
@@ -50,32 +53,62 @@ func languageName(l domain.Language) string {
 	return "Indonesian (Bahasa Indonesia)"
 }
 
-// clean trims a generated text and normalizes its line endings.
+// clean normalizes a generated text: line endings become "\n", control
+// characters other than "\n" and "\t" are dropped (the job service refuses
+// them, FR-310), and the result is trimmed.
 func clean(s string) string {
-	return strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n"))
+	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\t' {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.TrimSpace(s)
 }
 
-// check is the semantic check of an answer: the cleaned description is
-// 50–20000 characters and the requirements 1–10000 (the job limits of
-// FR-310 and the job contract), so a draft can be saved as it is.
-func check(raw json.RawMessage) error {
-	var a answer
-	if err := json.Unmarshal(raw, &a); err != nil {
-		return err
-	}
-	switch d := utf8.RuneCountInString(clean(a.Description)); {
-	case d < domain.JobDescriptionMin:
+// units is the length the editor counts: UTF-16 code units, never fewer
+// than the runes the job service counts.
+func units(s string) int { return len(utf16.Encode([]rune(s))) }
+
+// cleaned is the answer with both texts cleaned.
+func (a answer) cleaned() answer {
+	return answer{Description: clean(a.Description), Requirements: clean(a.Requirements)}
+}
+
+// validate checks a cleaned answer against the job limits (FR-310, job
+// contract): the description has at least 50 characters and at most 20000
+// UTF-16 units, the requirements at least 1 character and at most 10000
+// units, so a draft passes both the editor and the job service.
+func (a answer) validate() error {
+	switch {
+	case utf8.RuneCountInString(a.Description) < domain.JobDescriptionMin:
 		return fmt.Errorf("description must have at least %d characters", domain.JobDescriptionMin)
-	case d > domain.JobDescriptionMax:
+	case units(a.Description) > domain.JobDescriptionMax:
 		return fmt.Errorf("description must have at most %d characters", domain.JobDescriptionMax)
-	}
-	switch r := utf8.RuneCountInString(clean(a.Requirements)); {
-	case r == 0:
-		return fmt.Errorf("requirements must not be empty")
-	case r > domain.JobRequirementsMax:
+	case a.Requirements == "":
+		return errors.New("requirements must not be empty")
+	case units(a.Requirements) > domain.JobRequirementsMax:
 		return fmt.Errorf("requirements must have at most %d characters", domain.JobRequirementsMax)
 	}
 	return nil
+}
+
+// parse decodes, cleans and validates an answer.
+func parse(raw json.RawMessage) (answer, error) {
+	var a answer
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return answer{}, err
+	}
+	a = a.cleaned()
+	return a, a.validate()
+}
+
+// check is the semantic check of the prompt (Prompt.Check): an answer that
+// fails it is retried once with a note and never cached.
+func check(raw json.RawMessage) error {
+	_, err := parse(raw)
+	return err
 }
 
 // Prompt builds the job description prompt of a normalized input.

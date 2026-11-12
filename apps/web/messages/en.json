@@ -1638,5 +1638,6 @@
 	"jobs_ai_disclaimer": "AI can make mistakes. Check the draft before you publish the job.",
 	"jobs_ai_v_invalid": "Remove line breaks and special characters.",
 	"jobs_ai_v_keywords": "At most {max} keywords of up to {length} characters each.",
-	"jobs_ai_err_role": "Only employers can generate job descriptions with AI."
+	"jobs_ai_err_role": "Only employers can generate job descriptions with AI.",
+	"jobs_ai_title_warning": "Using this draft also changes the job title to “{title}”."
 }

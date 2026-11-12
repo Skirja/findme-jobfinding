@@ -173,10 +173,28 @@ func TestTC_AI_641_AnswerCheck(t *testing.T) {
 		{strings.Repeat("d", 20001), "- x", false},
 		{strings.Repeat("d", 60), "  \n ", false},
 		{strings.Repeat("d", 60), strings.Repeat("r", 10001), false},
+		// The editor counts UTF-16 units: 10001 emoji are 20002 units.
+		{strings.Repeat("😀", 10000), "- x", true},
+		{strings.Repeat("😀", 10001), "- x", false},
+		// Control characters are dropped before counting.
+		{strings.Repeat("d", 49) + "\u000b\u0000", "- x", false},
 	} {
 		if err := p.Check(ans(c.desc, c.req)); (err == nil) != c.ok {
 			t.Fatalf("desc %d req %d: err %v, want ok=%v", len(c.desc), len(c.req), err, c.ok)
 		}
+	}
+}
+
+// TC-AI-641: control characters the job service refuses (all but line
+// breaks and tabs) never reach the draft, so it always saves (FR-310).
+func TestTC_AI_641_DraftDropsControlCharacters(t *testing.T) {
+	f := &fakeLLM{answer: `{"description":"Kami mencari\u000b Frontend Intern\u001b yang bersemangat untuk membangun web.\r\n\tDetail\u0085","requirements":"- Paham\u0000 Svelte"}`}
+	d, err := jobdesc.New(jobdesc.Deps{LLM: f}).Generate(t.Context(), employer, input(), domain.LangID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Description != "Kami mencari Frontend Intern yang bersemangat untuk membangun web.\n\tDetail" || d.Requirements != "- Paham Svelte" {
+		t.Fatalf("draft %q / %q", d.Description, d.Requirements)
 	}
 }
 

@@ -2,7 +2,6 @@ package jobdesc
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/domain"
@@ -34,14 +33,11 @@ func (s *Service) Generate(ctx context.Context, a domain.Actor, in domain.JobDes
 	if err != nil {
 		return domain.JobDescriptionDraft{}, err
 	}
-	var ans answer
-	if err := json.Unmarshal(raw, &ans); err != nil {
+	// The Generator already ran the check; it runs again here so the use
+	// case holds for any LLM port.
+	ans, err := parse(raw)
+	if err != nil {
 		return domain.JobDescriptionDraft{}, fmt.Errorf("%w: %w", domain.ErrLLMFailed, err)
 	}
-	if err := check(raw); err != nil {
-		return domain.JobDescriptionDraft{}, fmt.Errorf("%w: %w", domain.ErrLLMFailed, err)
-	}
-	return domain.JobDescriptionDraft{
-		Description: clean(ans.Description), Requirements: clean(ans.Requirements), Language: lang,
-	}, nil
+	return domain.JobDescriptionDraft{Description: ans.Description, Requirements: ans.Requirements, Language: lang}, nil
 }

@@ -18,6 +18,7 @@
 		generateBody,
 		type JobDescriptionDraft
 	} from './ai-generate';
+	import { listErrors } from './errors';
 	import JobDescription from './JobDescription.svelte';
 	import { LIMITS } from './schemas';
 	import type { EmploymentType, ExperienceLevel, PickedSkill } from './types';
@@ -44,7 +45,7 @@
 		companyName: string;
 		/** True when the editor already has a description or requirements to replace. */
 		hasContent: boolean;
-		/** Receives the draft and the title it was generated for. */
+		/** Receives the draft and the title it was generated for (the editor takes both). */
 		onApply: (draft: JobDescriptionDraft, title: string) => void;
 	} = $props();
 
@@ -53,6 +54,13 @@
 	let draft = $state<JobDescriptionDraft | null>(null);
 	let draftTitle = $state('');
 	let formError = $state<string | null>(null);
+	// The running generation; closing the dialog cancels it, so a late answer never lands in a
+	// reopened dialog.
+	let running: AbortController | null = null;
+	// The editor title changes when the draft is used for another title.
+	const titleChanges = $derived(
+		draft !== null && title.trim() !== '' && title.trim().split(/\s+/).join(' ') !== draftTitle
+	);
 
 	const form = superForm(defaults(aiGenerateInitial('', []), zod4(aiGenerateSchema)), {
 		SPA: true,
@@ -61,23 +69,33 @@
 		async onUpdate({ form: f }) {
 			formError = null;
 			if (!f.valid) return;
+			const body = generateBody(f.data, {
+				employment_type: employmentType,
+				experience_level: experienceLevel,
+				company_name: companyName
+			});
+			running?.abort();
+			const call = new AbortController();
+			running = call;
 			try {
-				const body = generateBody(f.data, {
-					employment_type: employmentType,
-					experience_level: experienceLevel,
-					company_name: companyName
-				});
-				draft = await generate.mutateAsync(body);
+				const answer = await generate.mutateAsync({ body, signal: call.signal });
+				if (call.signal.aborted) return;
 				draftTitle = body.title;
+				draft = answer;
 			} catch (err) {
+				if (call.signal.aborted) return;
 				formError = submitError(f, err, aiGenerateMessages);
+			} finally {
+				if (running === call) running = null;
 			}
 		}
 	});
-	const { form: formData, enhance, submitting } = form;
+	const { form: formData, enhance, submitting, errors } = form;
 
 	function openChange(next: boolean) {
 		open = next;
+		running?.abort();
+		running = null;
 		if (next) {
 			draft = null;
 			formError = null;
@@ -120,13 +138,18 @@
 						{m.jobs_ai_replace_warning()}
 					</p>
 				{/if}
+				{#if titleChanges}
+					<p class="text-sm text-amber-700 dark:text-amber-400" data-testid="ai-title-warning">
+						{m.jobs_ai_title_warning({ title: draftTitle })}
+					</p>
+				{/if}
 			</section>
 			<Dialog.Footer class="gap-2">
 				<Button variant="outline" onclick={() => (draft = null)}>{m.jobs_ai_back()}</Button>
 				<Button onclick={apply} data-testid="ai-generate-use">{m.jobs_ai_use()}</Button>
 			</Dialog.Footer>
 		{:else}
-			<FormAlert message={formError} />
+			<FormAlert message={formError ?? listErrors($errors._errors)[0] ?? null} />
 			<form method="POST" use:enhance class="flex flex-col gap-4" novalidate>
 				<Form.Field {form} name="title">
 					<Form.Control>

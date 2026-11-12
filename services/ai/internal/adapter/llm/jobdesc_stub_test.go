@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -75,13 +77,18 @@ func TestTC_AI_641_StubDeterministic(t *testing.T) {
 // TC-AI-642: the generator uses the OpenAI-compatible chat completions
 // endpoint with a JSON schema response format named after the prompt.
 func TestTC_AI_642_OpenAICompatibleJobDescription(t *testing.T) {
-	var got map[string]any
-	var path string
+	var (
+		mu   sync.Mutex
+		got  map[string]any
+		path string
+	)
 	answer, _ := json.Marshal(map[string]string{
 		"description":  "Kami mencari Frontend Intern untuk membangun antarmuka web bersama tim produk kami.",
 		"requirements": "- Paham Svelte\n- Paham TypeScript",
 	})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
 		path = r.URL.Path
 		b, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(b, &got)
@@ -96,6 +103,8 @@ func TestTC_AI_642_OpenAICompatibleJobDescription(t *testing.T) {
 	if !strings.HasPrefix(d.Description, "Kami mencari Frontend Intern") || d.Requirements != "- Paham Svelte\n- Paham TypeScript" {
 		t.Fatalf("draft %+v", d)
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if path != "/v1/chat/completions" {
 		t.Fatalf("path %q", path)
 	}
@@ -117,15 +126,15 @@ func TestTC_AI_642_OpenAICompatibleJobDescription(t *testing.T) {
 // TC-AI-642: a provider answer too short for a job description is retried
 // once with a note, then fails cleanly.
 func TestTC_AI_642_ShortAnswerFails(t *testing.T) {
-	calls := 0
+	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		calls++
+		calls.Add(1)
 		_, _ = io.WriteString(w, completion(`{"description":"Too short","requirements":"- x"}`))
 	}))
 	defer srv.Close()
 	gen := &llm.Generator{Provider: newClient(srv.URL), Cache: llm.NewMemoryCache(), ID: "openai", TTL: time.Hour}
 	_, err := jobdesc.New(jobdesc.Deps{LLM: gen}).Generate(t.Context(), domain.Actor{UserID: uuid.New(), Role: domain.RoleEmployer}, jobdescInput(), domain.LangID)
-	if !errors.Is(err, domain.ErrLLMFailed) || calls != 2 {
-		t.Fatalf("err %v after %d calls, want a failure after 2", err, calls)
+	if !errors.Is(err, domain.ErrLLMFailed) || calls.Load() != 2 {
+		t.Fatalf("err %v after %d calls, want a failure after 2", err, calls.Load())
 	}
 }

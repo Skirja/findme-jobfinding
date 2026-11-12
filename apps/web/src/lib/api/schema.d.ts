@@ -5048,9 +5048,9 @@ export interface components {
             data: components["schemas"]["Badge"][];
         };
         JobDescriptionRequest: {
-            /** @description 5–255 characters after trimming and collapsing spaces, without control characters (the job title rule of FR-310). */
+            /** @description 5–255 characters after trimming and collapsing spaces, without control characters (the job title rule of FR-310; `422` with field codes). The schema bound is a raw size limit only. */
             title: string;
-            /** @description Up to 20 keywords (skills, tools, duties), each 1–50 characters after trimming, without control characters. Duplicates (ignoring case) are dropped. */
+            /** @description Up to 20 keywords (skills, tools, duties) once duplicates (ignoring case) are dropped, each 1–50 characters after trimming and collapsing spaces, without control characters (`422` with field codes). The schema bounds are raw size limits only. */
             keywords?: string[];
             /**
              * @description The job's employment type (same values as the job).
@@ -5062,7 +5062,7 @@ export interface components {
              * @enum {string}
              */
             experience_level?: "internship" | "entry_level";
-            /** @description The hiring company named in the text; at most 255 characters after trimming, without control characters. Empty means none. */
+            /** @description The hiring company named in the text; at most 255 characters after trimming and collapsing spaces, without control characters. Empty means none. The schema bound is a raw size limit only. */
             company_name?: string;
         };
         JobDescriptionDraft: {

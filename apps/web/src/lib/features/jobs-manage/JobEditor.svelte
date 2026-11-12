@@ -35,7 +35,6 @@
 		type Audience
 	} from './schemas';
 	import CampusPicker from '#lib/features/campus/CampusPicker.svelte';
-	import { createMyOrganizationQuery } from '#lib/features/organization/queries.js';
 	import { session } from '#lib/session.svelte.js';
 	import AiGenerate from './ai-generate.svelte';
 	import SkillPicker from './SkillPicker.svelte';
@@ -49,11 +48,14 @@
 	let {
 		job,
 		campus,
+		companyName = '',
 		onSaved
 	}: {
 		job?: Job;
 		/** Fixes a new job to campus_only for this campus (a campus organization, FR-802). */
 		campus?: Audience;
+		/** The caller's organization name, named in an AI draft (FR-641). */
+		companyName?: string;
 		onSaved: (job: Job, created: boolean) => void;
 	} = $props();
 
@@ -61,8 +63,6 @@
 	const update = createUpdateJob();
 	const categories = createCategoriesQuery();
 	const entitlements = createEntitlementsQuery();
-	// The company name of the AI draft (FR-641); the page has already loaded the organization.
-	const organization = createMyOrganizationQuery();
 	let formError = $state<string | null>(null);
 	let preview = $state(false);
 	const today = jakartaToday();
@@ -100,7 +100,7 @@
 	const { form: formData, enhance, submitting, errors } = form;
 
 	// Only employers generate job descriptions with AI (ADR-0027 §1).
-	const aiAllowed = $derived(session.role === 'employer' && !campus);
+	const aiAllowed = $derived(session.role === 'employer');
 	const featuredAllowed = $derived(entitlements.data?.featured ?? false);
 	const sponsoredAllowed = $derived(entitlements.data?.sponsored ?? false);
 	const descriptionLength = $derived($formData.description.trim().length);
@@ -267,11 +267,11 @@
 						skills={[...$formData.required_skills, ...$formData.nice_to_have_skills]}
 						employmentType={$formData.employment_type}
 						experienceLevel={$formData.experience_level}
-						companyName={organization.data?.name ?? ''}
+						{companyName}
 						hasContent={$formData.description.trim() !== '' || $formData.requirements.trim() !== ''}
 						onApply={(draft, title) => {
-							// An empty editor title takes the title the draft was written for.
-							if ($formData.title.trim() === '') $formData.title = title;
+							// The job takes the title the draft was written for (the dialog warns).
+							$formData.title = title;
 							$formData.description = draft.description;
 							$formData.requirements = draft.requirements;
 							toast.success(m.jobs_ai_applied());
