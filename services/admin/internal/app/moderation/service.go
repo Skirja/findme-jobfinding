@@ -303,16 +303,17 @@ var jobLogAction = map[domain.JobAction]string{
 	domain.JobRemove:  domain.ActionReject,
 }
 
-// moderate runs Job ModerateJob and logs the decision. The moderation RPC
-// returns only the job after the change and Admin has no single-job read,
-// so old_value stays null.
+// moderate runs Job ModerateJob and logs the decision. Job returns the
+// moderation_status before the change, read in the same transaction as the
+// update; it becomes old_value.
 func (s *Service) moderate(ctx context.Context, a domain.Actor, id uuid.UUID, action domain.JobAction, reason string, notify bool) (domain.Job, error) {
-	j, err := s.d.Jobs.Moderate(ctx, a.UserID, id, action, reason, notify)
+	j, prev, err := s.d.Jobs.Moderate(ctx, a.UserID, id, action, reason, notify)
 	if err != nil {
 		return domain.Job{}, err
 	}
 	err = s.log(ctx, domain.NewLog{
 		AdminID: a.UserID, Action: jobLogAction[action], EntityType: domain.EntityJob, EntityID: id,
+		OldValue: map[string]any{"moderation_status": prev},
 		NewValue: map[string]any{"moderation_status": j.ModerationStatus},
 		Note:     optional(reason),
 	})

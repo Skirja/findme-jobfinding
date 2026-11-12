@@ -40,7 +40,9 @@ type Organizations interface {
 type Jobs interface {
 	// List lists jobs newest first; an empty status and a nil orgID mean any.
 	List(ctx context.Context, adminID uuid.UUID, status string, orgID *uuid.UUID, offset int64, limit int32) ([]domain.Job, int64, error)
-	Moderate(ctx context.Context, adminID, jobID uuid.UUID, a domain.JobAction, reason string, notify bool) (domain.Job, error)
+	// Moderate applies the decision and returns the job after it and the
+	// moderation_status it had before it.
+	Moderate(ctx context.Context, adminID, jobID uuid.UUID, a domain.JobAction, reason string, notify bool) (domain.Job, string, error)
 	// Stats returns the live job, application and organization totals.
 	Stats(ctx context.Context, adminID uuid.UUID, date string) (domain.JobStats, error)
 }

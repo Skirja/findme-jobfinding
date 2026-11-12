@@ -416,6 +416,8 @@ func TestTC_ADMIN_711_ListJobsForModeration(t *testing.T) {
 	}
 	s.exec(t, `UPDATE jobs SET deleted_at = now() WHERE id = $1`, deleted.ID)
 	s.exec(t, `UPDATE jobs SET created_at = now() - interval '1 hour' WHERE id = $1`, first.ID)
+	// Newest first means by created_at: second was created after first but posted before it.
+	s.exec(t, `UPDATE jobs SET posted_at = now() - interval '2 hours' WHERE id = $1`, second.ID)
 	s.exec(t, `UPDATE jobs SET moderation_status = 'approved' WHERE id = $1`, otherJob.ID)
 
 	res, err := s.mod["admin"].GetAllJobs(ctx, listJobsReq(s.admin, "", "", page("", 2)))
@@ -460,7 +462,8 @@ func TestTC_ADMIN_712_ApproveJob(t *testing.T) {
 	job := s.publishedJob(t, org.Org.ID, org.Org.OwnerUserID, "Frontend Intern")
 	approve := moderateReq(s.admin, job.ID.String(), jobv1.ModerationAction_MODERATION_ACTION_APPROVE, "", true)
 	res, err := s.mod["admin"].ModerateJob(ctx, approve)
-	if err != nil || res.GetJob().GetModerationStatus() != "approved" || !res.GetJob().HasModeratedAt() || res.GetJob().GetOrganizationName() != "Tech Startup" {
+	if err != nil || res.GetJob().GetModerationStatus() != "approved" || res.GetPreviousModerationStatus() != "pending" ||
+		!res.GetJob().HasModeratedAt() || res.GetJob().GetOrganizationName() != "Tech Startup" {
 		t.Fatalf("approve = %v, %v", res, err)
 	}
 	var by *uuid.UUID
@@ -470,10 +473,12 @@ func TestTC_ADMIN_712_ApproveJob(t *testing.T) {
 	if _, err := s.mod["admin"].ModerateJob(ctx, approve); code(err) != codes.FailedPrecondition {
 		t.Fatalf("approve twice = %v", err)
 	}
-	if _, err := s.mod["admin"].ModerateJob(ctx, moderateReq(s.admin, job.ID.String(), jobv1.ModerationAction_MODERATION_ACTION_FLAG, "Gaji tidak wajar", false)); err != nil {
-		t.Fatal(err)
+	flag, err := s.mod["admin"].ModerateJob(ctx, moderateReq(s.admin, job.ID.String(), jobv1.ModerationAction_MODERATION_ACTION_FLAG, "Gaji tidak wajar", false))
+	if err != nil || flag.GetPreviousModerationStatus() != "approved" {
+		t.Fatalf("flag approved = %v, %v", flag, err)
 	}
-	if res, err = s.mod["admin"].ModerateJob(ctx, approve); err != nil || res.GetJob().GetModerationStatus() != "approved" || res.GetJob().GetModerationReason() != "" {
+	if res, err = s.mod["admin"].ModerateJob(ctx, approve); err != nil || res.GetJob().GetModerationStatus() != "approved" ||
+		res.GetPreviousModerationStatus() != "flagged" || res.GetJob().GetModerationReason() != "" {
 		t.Fatalf("approve flagged = %v, %v", res, err)
 	}
 	if n := s.count(t, `SELECT count(*) FROM outbox_events WHERE subject = $1`, admin.SubjectJobModerated); n != 0 {
@@ -510,7 +515,8 @@ func TestTC_ADMIN_713_RemoveJobNotifiesEmployer(t *testing.T) {
 		}
 	}
 	res, err := s.mod["admin"].ModerateJob(ctx, moderateReq(s.admin, job.ID.String(), jobv1.ModerationAction_MODERATION_ACTION_REMOVE, "Lowongan palsu", true))
-	if err != nil || res.GetJob().GetModerationStatus() != "rejected" || res.GetJob().GetModerationReason() != "Lowongan palsu" {
+	if err != nil || res.GetJob().GetModerationStatus() != "rejected" || res.GetPreviousModerationStatus() != "pending" ||
+		res.GetJob().GetModerationReason() != "Lowongan palsu" {
 		t.Fatalf("remove = %v, %v", res, err)
 	}
 	data := s.event(t, admin.SubjectJobModerated, job.ID)

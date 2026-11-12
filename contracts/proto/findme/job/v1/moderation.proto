@@ -17,7 +17,8 @@ import "google/protobuf/timestamp.proto";
 // JobModerationService lets Admin moderate job listings and read job,
 // application and organization totals (FR-701, FR-711–FR-713, FR-722).
 service JobModerationService {
-  // GetAllJobs lists jobs for the admin moderation table, newest first.
+  // GetAllJobs lists jobs for the admin moderation table, newest first
+  // (created_at descending, then job_id descending).
   // Drafts and deleted jobs are not listed (FR-711).
   rpc GetAllJobs(GetAllJobsRequest) returns (GetAllJobsResponse);
   // ModerateJob approves, flags or removes (rejects) a job. Approve applies
@@ -96,6 +97,9 @@ message ModerateJobRequest {
 
 message ModerateJobResponse {
   AdminJob job = 1;
+  // moderation_status of the job before this decision, read in the same
+  // transaction as the update (Admin logs it as the old value).
+  string previous_moderation_status = 2;
 }
 
 message GetDailyStatsRequest {

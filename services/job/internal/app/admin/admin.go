@@ -386,28 +386,34 @@ type moderatedEvent struct {
 // job stays listed; a removed one is rejected and hidden from every public
 // listing. An action that does not apply is domain.ErrConflict. With
 // Notify, flag and remove write findme.job.moderated.v1 for the
-// organization owner in the same transaction.
-func (s *Service) ModerateJob(ctx context.Context, a Actor, id uuid.UUID, in ModerateInput) (Job, error) {
+// organization owner in the same transaction. It also returns the
+// moderation status the job had before the decision, read under the same
+// row lock as the update.
+func (s *Service) ModerateJob(ctx context.Context, a Actor, id uuid.UUID, in ModerateInput) (Job, domain.Moderation, error) {
 	if err := authorize(a); err != nil {
-		return Job{}, err
+		return Job{}, "", err
 	}
 	if in.Action != ActionApprove && in.Action != ActionFlag && in.Action != ActionRemove {
-		return Job{}, domain.Invalid("action", domain.CodeInvalidValue)
+		return Job{}, "", domain.Invalid("action", domain.CodeInvalidValue)
 	}
 	var text *string
 	if in.Action != ActionApprove {
 		var err error
 		if text, err = reason("reason", in.Reason, true); err != nil {
-			return Job{}, err
+			return Job{}, "", err
 		}
 	}
 	now := s.now()
-	var j Job
+	var (
+		j    Job
+		prev domain.Moderation
+	)
 	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
 		var err error
 		if j, err = tx.LockJob(ctx, id); err != nil {
 			return err
 		}
+		prev = j.Moderation
 		next, ok := transition(j.Moderation, in.Action)
 		if !ok {
 			return domain.ErrConflict
@@ -429,9 +435,9 @@ func (s *Service) ModerateJob(ctx context.Context, a Actor, id uuid.UUID, in Mod
 		})
 	})
 	if err != nil {
-		return Job{}, err
+		return Job{}, "", err
 	}
-	return j, nil
+	return j, prev, nil
 }
 
 // Stats are the live totals and the counters of one UTC day (FR-701,

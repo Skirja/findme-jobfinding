@@ -1024,10 +1024,13 @@ func (b0 ModerateJobRequest_builder) Build() *ModerateJobRequest {
 }
 
 type ModerateJobResponse struct {
-	state          protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Job *AdminJob              `protobuf:"bytes,1,opt,name=job"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state                               protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Job                      *AdminJob              `protobuf:"bytes,1,opt,name=job"`
+	xxx_hidden_PreviousModerationStatus *string                `protobuf:"bytes,2,opt,name=previous_moderation_status,json=previousModerationStatus"`
+	XXX_raceDetectHookData              protoimpl.RaceDetectHookData
+	XXX_presence                        [1]uint32
+	unknownFields                       protoimpl.UnknownFields
+	sizeCache                           protoimpl.SizeCache
 }
 
 func (x *ModerateJobResponse) Reset() {
@@ -1062,8 +1065,23 @@ func (x *ModerateJobResponse) GetJob() *AdminJob {
 	return nil
 }
 
+func (x *ModerateJobResponse) GetPreviousModerationStatus() string {
+	if x != nil {
+		if x.xxx_hidden_PreviousModerationStatus != nil {
+			return *x.xxx_hidden_PreviousModerationStatus
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *ModerateJobResponse) SetJob(v *AdminJob) {
 	x.xxx_hidden_Job = v
+}
+
+func (x *ModerateJobResponse) SetPreviousModerationStatus(v string) {
+	x.xxx_hidden_PreviousModerationStatus = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
 }
 
 func (x *ModerateJobResponse) HasJob() bool {
@@ -1073,14 +1091,29 @@ func (x *ModerateJobResponse) HasJob() bool {
 	return x.xxx_hidden_Job != nil
 }
 
+func (x *ModerateJobResponse) HasPreviousModerationStatus() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
 func (x *ModerateJobResponse) ClearJob() {
 	x.xxx_hidden_Job = nil
+}
+
+func (x *ModerateJobResponse) ClearPreviousModerationStatus() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_PreviousModerationStatus = nil
 }
 
 type ModerateJobResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Job *AdminJob
+	// moderation_status of the job before this decision, read in the same
+	// transaction as the update (Admin logs it as the old value).
+	PreviousModerationStatus *string
 }
 
 func (b0 ModerateJobResponse_builder) Build() *ModerateJobResponse {
@@ -1088,6 +1121,10 @@ func (b0 ModerateJobResponse_builder) Build() *ModerateJobResponse {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Job = b.Job
+	if b.PreviousModerationStatus != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_PreviousModerationStatus = b.PreviousModerationStatus
+	}
 	return m0
 }
 
@@ -1521,9 +1558,10 @@ const file_findme_job_v1_moderation_proto_rawDesc = "" +
 	"\x06job_id\x18\x02 \x01(\tR\x05jobId\x127\n" +
 	"\x06action\x18\x03 \x01(\x0e2\x1f.findme.job.v1.ModerationActionR\x06action\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x12'\n" +
-	"\x0fnotify_employer\x18\x05 \x01(\bR\x0enotifyEmployer\"@\n" +
+	"\x0fnotify_employer\x18\x05 \x01(\bR\x0enotifyEmployer\"~\n" +
 	"\x13ModerateJobResponse\x12)\n" +
-	"\x03job\x18\x01 \x01(\v2\x17.findme.job.v1.AdminJobR\x03job\"`\n" +
+	"\x03job\x18\x01 \x01(\v2\x17.findme.job.v1.AdminJobR\x03job\x12<\n" +
+	"\x1aprevious_moderation_status\x18\x02 \x01(\tR\x18previousModerationStatus\"`\n" +
 	"\x14GetDailyStatsRequest\x124\n" +
 	"\x05actor\x18\x01 \x01(\v2\x1e.findme.common.v1.ActorContextR\x05actor\x12\x12\n" +
 	"\x04date\x18\x02 \x01(\tR\x04date\"\xf9\x02\n" +

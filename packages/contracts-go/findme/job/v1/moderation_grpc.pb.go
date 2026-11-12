@@ -41,7 +41,8 @@ const (
 // JobModerationService lets Admin moderate job listings and read job,
 // application and organization totals (FR-701, FR-711–FR-713, FR-722).
 type JobModerationServiceClient interface {
-	// GetAllJobs lists jobs for the admin moderation table, newest first.
+	// GetAllJobs lists jobs for the admin moderation table, newest first
+	// (created_at descending, then job_id descending).
 	// Drafts and deleted jobs are not listed (FR-711).
 	GetAllJobs(ctx context.Context, in *GetAllJobsRequest, opts ...grpc.CallOption) (*GetAllJobsResponse, error)
 	// ModerateJob approves, flags or removes (rejects) a job. Approve applies
@@ -100,7 +101,8 @@ func (c *jobModerationServiceClient) GetDailyStats(ctx context.Context, in *GetD
 // JobModerationService lets Admin moderate job listings and read job,
 // application and organization totals (FR-701, FR-711–FR-713, FR-722).
 type JobModerationServiceServer interface {
-	// GetAllJobs lists jobs for the admin moderation table, newest first.
+	// GetAllJobs lists jobs for the admin moderation table, newest first
+	// (created_at descending, then job_id descending).
 	// Drafts and deleted jobs are not listed (FR-711).
 	GetAllJobs(context.Context, *GetAllJobsRequest) (*GetAllJobsResponse, error)
 	// ModerateJob approves, flags or removes (rejects) a job. Approve applies

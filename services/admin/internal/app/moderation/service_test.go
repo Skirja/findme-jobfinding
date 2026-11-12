@@ -520,7 +520,7 @@ func TestTC_ADMIN_712_ApproveIsLogged(t *testing.T) {
 	}
 	l := lastLog(t, f)
 	wantLog(t, l, f.admin.UserID, domain.ActionApprove, domain.EntityJob, f.job)
-	if l.NewValue["moderation_status"] != "approved" || l.Note != nil {
+	if l.OldValue["moderation_status"] != "pending" || l.NewValue["moderation_status"] != "approved" || l.Note != nil {
 		t.Fatalf("log = %+v", l)
 	}
 	f = newFixture(t)
@@ -545,7 +545,7 @@ func TestTC_ADMIN_713_RemoveIsLoggedAsReject(t *testing.T) {
 	}
 	l := lastLog(t, f)
 	wantLog(t, l, f.admin.UserID, domain.ActionReject, domain.EntityJob, f.job)
-	if l.NewValue["moderation_status"] != "rejected" || *l.Note != "Spam content" {
+	if l.OldValue["moderation_status"] != "pending" || l.NewValue["moderation_status"] != "rejected" || *l.Note != "Spam content" {
 		t.Fatalf("log = %+v", l)
 	}
 }
@@ -560,7 +560,7 @@ func TestTC_ADMIN_713_FlagIsLoggedAsFlag(t *testing.T) {
 	}
 	l := lastLog(t, f)
 	wantLog(t, l, f.admin.UserID, domain.ActionFlag, domain.EntityJob, f.job)
-	if l.NewValue["moderation_status"] != "flagged" {
+	if l.OldValue["moderation_status"] != "pending" || l.NewValue["moderation_status"] != "flagged" {
 		t.Fatalf("log = %+v", l)
 	}
 }

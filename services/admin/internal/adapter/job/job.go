@@ -112,7 +112,7 @@ func (c Client) List(ctx context.Context, adminID uuid.UUID, status string, orgI
 }
 
 // Moderate implements moderation.Jobs.
-func (c Client) Moderate(ctx context.Context, adminID, jobID uuid.UUID, a domain.JobAction, reason string, notify bool) (domain.Job, error) {
+func (c Client) Moderate(ctx context.Context, adminID, jobID uuid.UUID, a domain.JobAction, reason string, notify bool) (domain.Job, string, error) {
 	var action jobv1.ModerationAction
 	switch a {
 	case domain.JobApprove:
@@ -122,7 +122,7 @@ func (c Client) Moderate(ctx context.Context, adminID, jobID uuid.UUID, a domain
 	case domain.JobRemove:
 		action = jobv1.ModerationAction_MODERATION_ACTION_REMOVE
 	default:
-		return domain.Job{}, fmt.Errorf("%w: job action %q", domain.ErrInvalidArgument, a)
+		return domain.Job{}, "", fmt.Errorf("%w: job action %q", domain.ErrInvalidArgument, a)
 	}
 	req := jobv1.ModerateJobRequest_builder{
 		Actor: actor(adminID), JobId: proto.String(jobID.String()), Action: action.Enum(), Reason: opt(reason),
@@ -132,9 +132,13 @@ func (c Client) Moderate(ctx context.Context, adminID, jobID uuid.UUID, a domain
 	defer cancel()
 	res, err := c.Jobs.ModerateJob(cctx, req)
 	if err != nil {
-		return domain.Job{}, rpcerr.Map(err)
+		return domain.Job{}, "", rpcerr.Map(err)
 	}
-	return job(res.GetJob())
+	j, err := job(res.GetJob())
+	if err != nil {
+		return domain.Job{}, "", err
+	}
+	return j, res.GetPreviousModerationStatus(), nil
 }
 
 // Stats implements moderation.Jobs.

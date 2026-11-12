@@ -64,7 +64,7 @@ func (f *fakeJobs) ModerateJob(_ context.Context, in *jobv1.ModerateJobRequest, 
 	if f.err != nil {
 		return nil, f.err
 	}
-	return jobv1.ModerateJobResponse_builder{Job: f.job}.Build(), nil
+	return jobv1.ModerateJobResponse_builder{Job: f.job, PreviousModerationStatus: proto.String("pending")}.Build(), nil
 }
 
 func (f *fakeJobs) GetDailyStats(_ context.Context, in *jobv1.GetDailyStatsRequest, _ ...grpc.CallOption) (*jobv1.GetDailyStatsResponse, error) {
@@ -167,8 +167,8 @@ func TestTC_ADMIN_711_JobClient(t *testing.T) {
 		domain.JobFlag:    jobv1.ModerationAction_MODERATION_ACTION_FLAG,
 		domain.JobRemove:  jobv1.ModerationAction_MODERATION_ACTION_REMOVE,
 	} {
-		if _, err := c.Moderate(context.Background(), admin, id, a, "spam", true); err != nil {
-			t.Fatal(err)
+		if _, prev, err := c.Moderate(context.Background(), admin, id, a, "spam", true); err != nil || prev != "pending" {
+			t.Fatalf("%s: previous = %q, %v", a, prev, err)
 		}
 		wantActor(t, jobs.moderate.GetActor(), admin)
 		if jobs.moderate.GetAction() != want || jobs.moderate.GetJobId() != id.String() || !jobs.moderate.GetNotifyEmployer() || jobs.moderate.GetReason() != "spam" {
@@ -186,7 +186,7 @@ func TestTC_ADMIN_711_JobClient(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	jobs.err = status.Error(codes.NotFound, "gone")
-	if _, err := c.Moderate(context.Background(), admin, id, domain.JobApprove, "", false); !errors.Is(err, domain.ErrNotFound) {
+	if _, _, err := c.Moderate(context.Background(), admin, id, domain.JobApprove, "", false); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("err = %v", err)
 	}
 }

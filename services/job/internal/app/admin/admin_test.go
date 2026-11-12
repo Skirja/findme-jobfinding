@@ -212,7 +212,7 @@ func TestTC_ADMIN_708_ActorMustBeAdmin(t *testing.T) {
 		if _, err := svc.ListJobs(ctx, a, admin.JobFilter{}, admin.Page{Limit: 10}); !errors.Is(err, domain.ErrRoleNotAllowed) {
 			t.Errorf("list jobs as %v = %v", a, err)
 		}
-		if _, err := svc.ModerateJob(ctx, a, job.ID, admin.ModerateInput{Action: admin.ActionApprove}); !errors.Is(err, domain.ErrRoleNotAllowed) {
+		if _, _, err := svc.ModerateJob(ctx, a, job.ID, admin.ModerateInput{Action: admin.ActionApprove}); !errors.Is(err, domain.ErrRoleNotAllowed) {
 			t.Errorf("moderate as %v = %v", a, err)
 		}
 		if _, err := svc.DailyStats(ctx, a, "2026-11-13"); !errors.Is(err, domain.ErrRoleNotAllowed) {
@@ -369,10 +369,10 @@ func TestTC_ADMIN_713_ModerationTransitions(t *testing.T) {
 		m := newMem()
 		svc := newSvc(m)
 		j := addJob(m, c.from, now.Add(-time.Hour))
-		got, err := svc.ModerateJob(t.Context(), adminAct, j.ID, admin.ModerateInput{Action: c.action, Reason: "Konten menyesatkan"})
+		got, prev, err := svc.ModerateJob(t.Context(), adminAct, j.ID, admin.ModerateInput{Action: c.action, Reason: "Konten menyesatkan"})
 		if c.ok {
 			stored := m.jobs[j.ID]
-			if err != nil || got.Moderation != c.want || stored.Moderation != c.want || stored.ModeratedBy == nil ||
+			if err != nil || got.Moderation != c.want || prev != c.from || stored.Moderation != c.want || stored.ModeratedBy == nil ||
 				*stored.ModeratedBy != adminAct.UserID || stored.ModeratedAt == nil || !stored.ModeratedAt.Equal(now) {
 				t.Errorf("%s %s = %+v, %v", c.from, c.action, stored, err)
 			}
@@ -393,18 +393,18 @@ func TestTC_ADMIN_713_ReasonRules(t *testing.T) {
 	j := addJob(m, domain.ModerationPending, now)
 	for _, a := range []admin.Action{admin.ActionFlag, admin.ActionRemove} {
 		for _, r := range []string{"", "  ", strings.Repeat("x", admin.MaxReason+1)} {
-			if _, err := svc.ModerateJob(ctx, adminAct, j.ID, admin.ModerateInput{Action: a, Reason: r}); !isValidation(err, "reason") {
+			if _, _, err := svc.ModerateJob(ctx, adminAct, j.ID, admin.ModerateInput{Action: a, Reason: r}); !isValidation(err, "reason") {
 				t.Fatalf("%s reason %q = %v", a, r, err)
 			}
 		}
 	}
-	if _, err := svc.ModerateJob(ctx, adminAct, j.ID, admin.ModerateInput{Action: admin.Action("hide"), Reason: "x"}); !isValidation(err, "action") {
+	if _, _, err := svc.ModerateJob(ctx, adminAct, j.ID, admin.ModerateInput{Action: admin.Action("hide"), Reason: "x"}); !isValidation(err, "action") {
 		t.Fatalf("bad action = %v", err)
 	}
-	if _, err := svc.ModerateJob(ctx, adminAct, uuid.Must(uuid.NewV7()), admin.ModerateInput{Action: admin.ActionApprove}); !errors.Is(err, domain.ErrNotFound) {
+	if _, _, err := svc.ModerateJob(ctx, adminAct, uuid.Must(uuid.NewV7()), admin.ModerateInput{Action: admin.ActionApprove}); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("unknown job = %v", err)
 	}
-	got, err := svc.ModerateJob(ctx, adminAct, j.ID, admin.ModerateInput{Action: admin.ActionApprove, Reason: "ignored", Notify: true})
+	got, _, err := svc.ModerateJob(ctx, adminAct, j.ID, admin.ModerateInput{Action: admin.ActionApprove, Reason: "ignored", Notify: true})
 	if err != nil || got.Reason != nil || len(m.events) != 0 {
 		t.Fatalf("approve = %+v, %v, events %d", got, err, len(m.events))
 	}
@@ -417,14 +417,14 @@ func TestTC_ADMIN_713_RemoveJobNotifiesEmployer(t *testing.T) {
 	svc := newSvc(m)
 	ctx := t.Context()
 	quiet := addJob(m, domain.ModerationPending, now)
-	if _, err := svc.ModerateJob(ctx, adminAct, quiet.ID, admin.ModerateInput{Action: admin.ActionFlag, Reason: "Cek gaji"}); err != nil {
+	if _, _, err := svc.ModerateJob(ctx, adminAct, quiet.ID, admin.ModerateInput{Action: admin.ActionFlag, Reason: "Cek gaji"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(m.events) != 0 {
 		t.Fatal("flag without notify_employer wrote an event")
 	}
 	j := addJob(m, domain.ModerationApproved, now)
-	got, err := svc.ModerateJob(ctx, adminAct, j.ID, admin.ModerateInput{Action: admin.ActionRemove, Reason: " Lowongan palsu ", Notify: true})
+	got, _, err := svc.ModerateJob(ctx, adminAct, j.ID, admin.ModerateInput{Action: admin.ActionRemove, Reason: " Lowongan palsu ", Notify: true})
 	if err != nil || got.Reason == nil || *got.Reason != "Lowongan palsu" {
 		t.Fatalf("remove = %+v, %v", got, err)
 	}

@@ -216,15 +216,16 @@ func (f *Jobs) List(_ context.Context, adminID uuid.UUID, status string, orgID *
 }
 
 // Moderate implements moderation.Jobs.
-func (f *Jobs) Moderate(_ context.Context, adminID, jobID uuid.UUID, a domain.JobAction, reason string, notify bool) (domain.Job, error) {
+func (f *Jobs) Moderate(_ context.Context, adminID, jobID uuid.UUID, a domain.JobAction, reason string, notify bool) (domain.Job, string, error) {
 	f.add(Call{Method: "Moderate", AdminID: adminID, ID: jobID, Action: string(a), Reason: reason, Notify: notify})
 	if err := f.Err["Moderate"]; err != nil {
-		return domain.Job{}, err
+		return domain.Job{}, "", err
 	}
 	j, ok := f.Items[jobID]
 	if !ok {
-		return j, domain.ErrNotFound
+		return j, "", domain.ErrNotFound
 	}
+	prev := j.ModerationStatus
 	switch a {
 	case domain.JobApprove:
 		j.ModerationStatus, j.ModerationReason = "approved", nil
@@ -234,7 +235,7 @@ func (f *Jobs) Moderate(_ context.Context, adminID, jobID uuid.UUID, a domain.Jo
 		j.ModerationStatus, j.ModerationReason = "rejected", &reason
 	}
 	f.Items[jobID] = j
-	return j, nil
+	return j, prev, nil
 }
 
 // Stats implements moderation.Jobs.

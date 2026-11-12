@@ -275,12 +275,13 @@ func (s *JobModerationServer) ModerateJob(ctx context.Context, req *jobv1.Modera
 	case jobv1.ModerationAction_MODERATION_ACTION_REMOVE:
 		in.Action = admin.ActionRemove
 	}
-	j, err := s.admin.ModerateJob(ctx, a, id, in)
+	j, prev, err := s.admin.ModerateJob(ctx, a, id, in)
 	if err != nil {
 		return nil, adminStatus(err)
 	}
 	res := &jobv1.ModerateJobResponse{}
 	res.SetJob(toAdminJob(j))
+	res.SetPreviousModerationStatus(string(prev))
 	return res, nil
 }
 
