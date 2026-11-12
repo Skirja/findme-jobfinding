@@ -15,5 +15,14 @@ VALUES
     ('01990000-0000-7000-8000-000000001702', 'banned@findme.local',
      '$2a$12$fUgOVnZ4nEGVUG.YgZVEdOqcxNKgz7yyL4PvdbMnNiXdMmuKQ2nyq', 'employer', 'banned', true, now(),
      now(), '2026-11-07', now(), NULL, now(), now(),
-     NULL, 'Lowongan palsu yang meminta biaya pendaftaran')
+     NULL, 'Lowongan palsu yang meminta biaya pendaftaran'),
+    -- Active owners of the pending organizations of the Job S17 seed.
+    ('01990000-0000-7000-8000-000000001711', 'pending.company@findme.local',
+     '$2a$12$fUgOVnZ4nEGVUG.YgZVEdOqcxNKgz7yyL4PvdbMnNiXdMmuKQ2nyq', 'employer', 'active', true, now(),
+     now(), '2026-11-07', now(), NULL, now(), now(),
+     NULL, NULL),
+    ('01990000-0000-7000-8000-000000001712', 'pending.campus@findme.local',
+     '$2a$12$fUgOVnZ4nEGVUG.YgZVEdOqcxNKgz7yyL4PvdbMnNiXdMmuKQ2nyq', 'campus', 'active', true, now(),
+     now(), '2026-11-07', now(), NULL, now(), now(),
+     NULL, NULL)
 ON CONFLICT (email) DO NOTHING;
