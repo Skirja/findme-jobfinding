@@ -1,0 +1,122 @@
+// Job gRPC API: admin job moderation and platform totals (API.md §13.2,
+// TDD §4.2, ADR-0029). Defined and implemented in S17; the only caller is
+// Admin. GetDailyStats returns the live totals for the admin dashboard in
+// S17; S18 reads its daily counters in the stats aggregator.
+//
+// Pagination: PageRequest.page_token is the decimal offset of the first row
+// ("" or "0" for the first page) and PageRequest.page_size is capped at 100;
+// PageResponse.next_page_token is the decimal offset of the next page, empty
+// on the last page.
+edition = "2024";
+
+package findme.job.v1;
+
+import "findme/common/v1/context.proto";
+import "google/protobuf/timestamp.proto";
+
+// JobModerationService lets Admin moderate job listings and read job,
+// application and organization totals (FR-701, FR-711–FR-713, FR-722).
+service JobModerationService {
+  // GetAllJobs lists jobs for the admin moderation table, newest first.
+  // Drafts and deleted jobs are not listed (FR-711).
+  rpc GetAllJobs(GetAllJobsRequest) returns (GetAllJobsResponse);
+  // ModerateJob approves, flags or removes (rejects) a job. Approve applies
+  // to a pending or flagged job; flag and remove to any job that is not
+  // rejected (FailedPrecondition otherwise). With notify_employer, flag and
+  // remove publish findme.job.moderated.v1 through the outbox (FR-712,
+  // FR-713).
+  rpc ModerateJob(ModerateJobRequest) returns (ModerateJobResponse);
+  // GetDailyStats returns the live job, application and organization totals
+  // and the counters of one UTC day (FR-701, FR-722).
+  rpc GetDailyStats(GetDailyStatsRequest) returns (GetDailyStatsResponse);
+}
+
+// AdminJob is one row of the admin moderation table. Empty strings mean the
+// field is not set.
+message AdminJob {
+  string job_id = 1;
+  string organization_id = 2;
+  string organization_name = 3;
+  string title = 4;
+  string slug = 5;
+  // Lifecycle: active, closed or expired (drafts are not listed).
+  string status = 6;
+  // pending, approved, flagged or rejected.
+  string moderation_status = 7;
+  // Reason of the last flag or removal; empty otherwise.
+  string moderation_reason = 8;
+  // internship, full_time, part_time, contract or freelance.
+  string employment_type = 9;
+  string location_city = 10;
+  google.protobuf.Timestamp posted_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  // Time of the last admin decision; unset before the first one.
+  google.protobuf.Timestamp moderated_at = 13;
+}
+
+message GetAllJobsRequest {
+  // actor.user_id is the acting admin, actor.role is admin.
+  findme.common.v1.ActorContext actor = 1;
+  // pending, approved, flagged or rejected; empty means any.
+  string moderation_status = 2;
+  // Empty means every organization.
+  string organization_id = 3;
+  findme.common.v1.PageRequest page = 4;
+}
+
+message GetAllJobsResponse {
+  repeated AdminJob jobs = 1;
+  findme.common.v1.PageResponse page = 2;
+  // Number of jobs matching the filters.
+  int64 total = 3;
+}
+
+// ModerationAction is the admin decision on a job.
+enum ModerationAction {
+  MODERATION_ACTION_UNSPECIFIED = 0;
+  // Sets moderation_status approved.
+  MODERATION_ACTION_APPROVE = 1;
+  // Sets moderation_status flagged; the job stays listed.
+  MODERATION_ACTION_FLAG = 2;
+  // Sets moderation_status rejected; the job is hidden from every public
+  // listing.
+  MODERATION_ACTION_REMOVE = 3;
+}
+
+message ModerateJobRequest {
+  // actor.user_id is the acting admin, actor.role is admin.
+  findme.common.v1.ActorContext actor = 1;
+  string job_id = 2;
+  ModerationAction action = 3;
+  // Required for flag and remove (1-500 characters); ignored for approve.
+  string reason = 4;
+  // Publish findme.job.moderated.v1 for flag and remove; ignored for approve.
+  bool notify_employer = 5;
+}
+
+message ModerateJobResponse {
+  AdminJob job = 1;
+}
+
+message GetDailyStatsRequest {
+  // actor.user_id is the acting admin, actor.role is admin.
+  findme.common.v1.ActorContext actor = 1;
+  // UTC day, YYYY-MM-DD.
+  string date = 2;
+}
+
+message GetDailyStatsResponse {
+  // Live totals at the time of the call. Jobs exclude drafts and deleted
+  // jobs; active jobs are active and not rejected by moderation.
+  int64 total_jobs = 1;
+  int64 active_jobs = 2;
+  int64 total_applications = 3;
+  // Live (not deleted) organizations.
+  int64 total_organizations = 4;
+  // Organizations whose verification_status is pending.
+  int64 pending_verifications = 5;
+  // Counters of the requested UTC day.
+  int64 jobs_posted = 6;
+  int64 applications_submitted = 7;
+  int64 organizations_created = 8;
+}

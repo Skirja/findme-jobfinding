@@ -1013,22 +1013,34 @@ func (b0 GetMemberOrganizationResponse_builder) Build() *GetMemberOrganizationRe
 	return m0
 }
 
-// AdminOrganization is one row of the admin verification queue.
+// AdminOrganization is one row of the admin verification queue, with the
+// profile material the owner submitted for review (ADR-0029 §4). Empty
+// strings mean the field is not set.
 type AdminOrganization struct {
-	state                         protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_OrganizationId     *string                `protobuf:"bytes,1,opt,name=organization_id,json=organizationId"`
-	xxx_hidden_Name               *string                `protobuf:"bytes,2,opt,name=name"`
-	xxx_hidden_Slug               *string                `protobuf:"bytes,3,opt,name=slug"`
-	xxx_hidden_Type               *string                `protobuf:"bytes,4,opt,name=type"`
-	xxx_hidden_OwnerUserId        *string                `protobuf:"bytes,5,opt,name=owner_user_id,json=ownerUserId"`
-	xxx_hidden_VerificationStatus *string                `protobuf:"bytes,6,opt,name=verification_status,json=verificationStatus"`
-	xxx_hidden_VerificationNote   *string                `protobuf:"bytes,7,opt,name=verification_note,json=verificationNote"`
-	xxx_hidden_CreatedAt          *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt"`
-	xxx_hidden_VerifiedAt         *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=verified_at,json=verifiedAt"`
-	XXX_raceDetectHookData        protoimpl.RaceDetectHookData
-	XXX_presence                  [1]uint32
-	unknownFields                 protoimpl.UnknownFields
-	sizeCache                     protoimpl.SizeCache
+	state                           protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_OrganizationId       *string                `protobuf:"bytes,1,opt,name=organization_id,json=organizationId"`
+	xxx_hidden_Name                 *string                `protobuf:"bytes,2,opt,name=name"`
+	xxx_hidden_Slug                 *string                `protobuf:"bytes,3,opt,name=slug"`
+	xxx_hidden_Type                 *string                `protobuf:"bytes,4,opt,name=type"`
+	xxx_hidden_OwnerUserId          *string                `protobuf:"bytes,5,opt,name=owner_user_id,json=ownerUserId"`
+	xxx_hidden_VerificationStatus   *string                `protobuf:"bytes,6,opt,name=verification_status,json=verificationStatus"`
+	xxx_hidden_VerificationNote     *string                `protobuf:"bytes,7,opt,name=verification_note,json=verificationNote"`
+	xxx_hidden_CreatedAt            *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt"`
+	xxx_hidden_VerifiedAt           *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=verified_at,json=verifiedAt"`
+	xxx_hidden_Description          *string                `protobuf:"bytes,10,opt,name=description"`
+	xxx_hidden_Industry             *string                `protobuf:"bytes,11,opt,name=industry"`
+	xxx_hidden_Website              *string                `protobuf:"bytes,12,opt,name=website"`
+	xxx_hidden_LocationCity         *string                `protobuf:"bytes,13,opt,name=location_city,json=locationCity"`
+	xxx_hidden_LocationProvince     *string                `protobuf:"bytes,14,opt,name=location_province,json=locationProvince"`
+	xxx_hidden_EmployeeCount        int32                  `protobuf:"varint,15,opt,name=employee_count,json=employeeCount"`
+	xxx_hidden_AcademicMetadataJson *string                `protobuf:"bytes,16,opt,name=academic_metadata_json,json=academicMetadataJson"`
+	xxx_hidden_LogoUrl              *string                `protobuf:"bytes,17,opt,name=logo_url,json=logoUrl"`
+	xxx_hidden_PhotoUrls            []string               `protobuf:"bytes,18,rep,name=photo_urls,json=photoUrls"`
+	xxx_hidden_UpdatedAt            *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=updated_at,json=updatedAt"`
+	XXX_raceDetectHookData          protoimpl.RaceDetectHookData
+	XXX_presence                    [1]uint32
+	unknownFields                   protoimpl.UnknownFields
+	sizeCache                       protoimpl.SizeCache
 }
 
 func (x *AdminOrganization) Reset() {
@@ -1140,39 +1152,130 @@ func (x *AdminOrganization) GetVerifiedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *AdminOrganization) GetDescription() string {
+	if x != nil {
+		if x.xxx_hidden_Description != nil {
+			return *x.xxx_hidden_Description
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *AdminOrganization) GetIndustry() string {
+	if x != nil {
+		if x.xxx_hidden_Industry != nil {
+			return *x.xxx_hidden_Industry
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *AdminOrganization) GetWebsite() string {
+	if x != nil {
+		if x.xxx_hidden_Website != nil {
+			return *x.xxx_hidden_Website
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *AdminOrganization) GetLocationCity() string {
+	if x != nil {
+		if x.xxx_hidden_LocationCity != nil {
+			return *x.xxx_hidden_LocationCity
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *AdminOrganization) GetLocationProvince() string {
+	if x != nil {
+		if x.xxx_hidden_LocationProvince != nil {
+			return *x.xxx_hidden_LocationProvince
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *AdminOrganization) GetEmployeeCount() int32 {
+	if x != nil {
+		return x.xxx_hidden_EmployeeCount
+	}
+	return 0
+}
+
+func (x *AdminOrganization) GetAcademicMetadataJson() string {
+	if x != nil {
+		if x.xxx_hidden_AcademicMetadataJson != nil {
+			return *x.xxx_hidden_AcademicMetadataJson
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *AdminOrganization) GetLogoUrl() string {
+	if x != nil {
+		if x.xxx_hidden_LogoUrl != nil {
+			return *x.xxx_hidden_LogoUrl
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *AdminOrganization) GetPhotoUrls() []string {
+	if x != nil {
+		return x.xxx_hidden_PhotoUrls
+	}
+	return nil
+}
+
+func (x *AdminOrganization) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_UpdatedAt
+	}
+	return nil
+}
+
 func (x *AdminOrganization) SetOrganizationId(v string) {
 	x.xxx_hidden_OrganizationId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 19)
 }
 
 func (x *AdminOrganization) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 19)
 }
 
 func (x *AdminOrganization) SetSlug(v string) {
 	x.xxx_hidden_Slug = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 19)
 }
 
 func (x *AdminOrganization) SetType(v string) {
 	x.xxx_hidden_Type = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 19)
 }
 
 func (x *AdminOrganization) SetOwnerUserId(v string) {
 	x.xxx_hidden_OwnerUserId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 19)
 }
 
 func (x *AdminOrganization) SetVerificationStatus(v string) {
 	x.xxx_hidden_VerificationStatus = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 19)
 }
 
 func (x *AdminOrganization) SetVerificationNote(v string) {
 	x.xxx_hidden_VerificationNote = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 19)
 }
 
 func (x *AdminOrganization) SetCreatedAt(v *timestamppb.Timestamp) {
@@ -1181,6 +1284,54 @@ func (x *AdminOrganization) SetCreatedAt(v *timestamppb.Timestamp) {
 
 func (x *AdminOrganization) SetVerifiedAt(v *timestamppb.Timestamp) {
 	x.xxx_hidden_VerifiedAt = v
+}
+
+func (x *AdminOrganization) SetDescription(v string) {
+	x.xxx_hidden_Description = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 19)
+}
+
+func (x *AdminOrganization) SetIndustry(v string) {
+	x.xxx_hidden_Industry = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 19)
+}
+
+func (x *AdminOrganization) SetWebsite(v string) {
+	x.xxx_hidden_Website = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 19)
+}
+
+func (x *AdminOrganization) SetLocationCity(v string) {
+	x.xxx_hidden_LocationCity = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 19)
+}
+
+func (x *AdminOrganization) SetLocationProvince(v string) {
+	x.xxx_hidden_LocationProvince = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 19)
+}
+
+func (x *AdminOrganization) SetEmployeeCount(v int32) {
+	x.xxx_hidden_EmployeeCount = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 19)
+}
+
+func (x *AdminOrganization) SetAcademicMetadataJson(v string) {
+	x.xxx_hidden_AcademicMetadataJson = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 19)
+}
+
+func (x *AdminOrganization) SetLogoUrl(v string) {
+	x.xxx_hidden_LogoUrl = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 19)
+}
+
+func (x *AdminOrganization) SetPhotoUrls(v []string) {
+	x.xxx_hidden_PhotoUrls = v
+}
+
+func (x *AdminOrganization) SetUpdatedAt(v *timestamppb.Timestamp) {
+	x.xxx_hidden_UpdatedAt = v
 }
 
 func (x *AdminOrganization) HasOrganizationId() bool {
@@ -1246,6 +1397,69 @@ func (x *AdminOrganization) HasVerifiedAt() bool {
 	return x.xxx_hidden_VerifiedAt != nil
 }
 
+func (x *AdminOrganization) HasDescription() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
+func (x *AdminOrganization) HasIndustry() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
+func (x *AdminOrganization) HasWebsite() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
+}
+
+func (x *AdminOrganization) HasLocationCity() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
+}
+
+func (x *AdminOrganization) HasLocationProvince() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
+}
+
+func (x *AdminOrganization) HasEmployeeCount() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 14)
+}
+
+func (x *AdminOrganization) HasAcademicMetadataJson() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
+}
+
+func (x *AdminOrganization) HasLogoUrl() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
+}
+
+func (x *AdminOrganization) HasUpdatedAt() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_UpdatedAt != nil
+}
+
 func (x *AdminOrganization) ClearOrganizationId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_OrganizationId = nil
@@ -1289,18 +1503,80 @@ func (x *AdminOrganization) ClearVerifiedAt() {
 	x.xxx_hidden_VerifiedAt = nil
 }
 
+func (x *AdminOrganization) ClearDescription() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_Description = nil
+}
+
+func (x *AdminOrganization) ClearIndustry() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	x.xxx_hidden_Industry = nil
+}
+
+func (x *AdminOrganization) ClearWebsite() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	x.xxx_hidden_Website = nil
+}
+
+func (x *AdminOrganization) ClearLocationCity() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
+	x.xxx_hidden_LocationCity = nil
+}
+
+func (x *AdminOrganization) ClearLocationProvince() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
+	x.xxx_hidden_LocationProvince = nil
+}
+
+func (x *AdminOrganization) ClearEmployeeCount() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 14)
+	x.xxx_hidden_EmployeeCount = 0
+}
+
+func (x *AdminOrganization) ClearAcademicMetadataJson() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
+	x.xxx_hidden_AcademicMetadataJson = nil
+}
+
+func (x *AdminOrganization) ClearLogoUrl() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
+	x.xxx_hidden_LogoUrl = nil
+}
+
+func (x *AdminOrganization) ClearUpdatedAt() {
+	x.xxx_hidden_UpdatedAt = nil
+}
+
 type AdminOrganization_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	OrganizationId     *string
-	Name               *string
-	Slug               *string
-	Type               *string
-	OwnerUserId        *string
+	OrganizationId *string
+	Name           *string
+	Slug           *string
+	// company or campus.
+	Type        *string
+	OwnerUserId *string
+	// unverified, pending, verified or rejected.
 	VerificationStatus *string
 	VerificationNote   *string
 	CreatedAt          *timestamppb.Timestamp
 	VerifiedAt         *timestamppb.Timestamp
+	Description        *string
+	Industry           *string
+	Website            *string
+	LocationCity       *string
+	LocationProvince   *string
+	// 0 means unknown (company only).
+	EmployeeCount *int32
+	// Campus academic metadata as a JSON object (accreditation, faculties,
+	// study_programs, student_count); empty for companies or when unset.
+	AcademicMetadataJson *string
+	// Logo URL built like the public organization profile; empty without a logo.
+	LogoUrl *string
+	// Photo URLs built like the public organization profile, in display order.
+	PhotoUrls []string
+	// Last change of the organization.
+	UpdatedAt *timestamppb.Timestamp
 }
 
 func (b0 AdminOrganization_builder) Build() *AdminOrganization {
@@ -1308,35 +1584,69 @@ func (b0 AdminOrganization_builder) Build() *AdminOrganization {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.OrganizationId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 19)
 		x.xxx_hidden_OrganizationId = b.OrganizationId
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 19)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Slug != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 19)
 		x.xxx_hidden_Slug = b.Slug
 	}
 	if b.Type != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 19)
 		x.xxx_hidden_Type = b.Type
 	}
 	if b.OwnerUserId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 19)
 		x.xxx_hidden_OwnerUserId = b.OwnerUserId
 	}
 	if b.VerificationStatus != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 19)
 		x.xxx_hidden_VerificationStatus = b.VerificationStatus
 	}
 	if b.VerificationNote != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 19)
 		x.xxx_hidden_VerificationNote = b.VerificationNote
 	}
 	x.xxx_hidden_CreatedAt = b.CreatedAt
 	x.xxx_hidden_VerifiedAt = b.VerifiedAt
+	if b.Description != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 19)
+		x.xxx_hidden_Description = b.Description
+	}
+	if b.Industry != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 19)
+		x.xxx_hidden_Industry = b.Industry
+	}
+	if b.Website != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 19)
+		x.xxx_hidden_Website = b.Website
+	}
+	if b.LocationCity != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 19)
+		x.xxx_hidden_LocationCity = b.LocationCity
+	}
+	if b.LocationProvince != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 19)
+		x.xxx_hidden_LocationProvince = b.LocationProvince
+	}
+	if b.EmployeeCount != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 19)
+		x.xxx_hidden_EmployeeCount = *b.EmployeeCount
+	}
+	if b.AcademicMetadataJson != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 19)
+		x.xxx_hidden_AcademicMetadataJson = b.AcademicMetadataJson
+	}
+	if b.LogoUrl != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 19)
+		x.xxx_hidden_LogoUrl = b.LogoUrl
+	}
+	x.xxx_hidden_PhotoUrls = b.PhotoUrls
+	x.xxx_hidden_UpdatedAt = b.UpdatedAt
 	return m0
 }
 
@@ -1478,11 +1788,15 @@ func (x *ListOrganizationsForAdminRequest) ClearPage() {
 type ListOrganizationsForAdminRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
+	// actor.user_id is the acting admin, actor.role is admin.
 	Actor *v1.ActorContext
-	// Empty means every status.
+	// Empty means every status. The admin queue asks for pending (oldest
+	// request first).
 	VerificationStatus *string
 	// Empty means both types.
 	Type *string
+	// page.page_token is the decimal offset of the first row ("" or "0" for
+	// the first page); page.page_size is capped at 100.
 	Page *v1.PageRequest
 }
 
@@ -1507,6 +1821,9 @@ type ListOrganizationsForAdminResponse struct {
 	state                    protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Organizations *[]*AdminOrganization  `protobuf:"bytes,1,rep,name=organizations"`
 	xxx_hidden_Page          *v1.PageResponse       `protobuf:"bytes,2,opt,name=page"`
+	xxx_hidden_Total         int64                  `protobuf:"varint,3,opt,name=total"`
+	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
+	XXX_presence             [1]uint32
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -1552,12 +1869,24 @@ func (x *ListOrganizationsForAdminResponse) GetPage() *v1.PageResponse {
 	return nil
 }
 
+func (x *ListOrganizationsForAdminResponse) GetTotal() int64 {
+	if x != nil {
+		return x.xxx_hidden_Total
+	}
+	return 0
+}
+
 func (x *ListOrganizationsForAdminResponse) SetOrganizations(v []*AdminOrganization) {
 	x.xxx_hidden_Organizations = &v
 }
 
 func (x *ListOrganizationsForAdminResponse) SetPage(v *v1.PageResponse) {
 	x.xxx_hidden_Page = v
+}
+
+func (x *ListOrganizationsForAdminResponse) SetTotal(v int64) {
+	x.xxx_hidden_Total = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
 }
 
 func (x *ListOrganizationsForAdminResponse) HasPage() bool {
@@ -1567,15 +1896,31 @@ func (x *ListOrganizationsForAdminResponse) HasPage() bool {
 	return x.xxx_hidden_Page != nil
 }
 
+func (x *ListOrganizationsForAdminResponse) HasTotal() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
 func (x *ListOrganizationsForAdminResponse) ClearPage() {
 	x.xxx_hidden_Page = nil
+}
+
+func (x *ListOrganizationsForAdminResponse) ClearTotal() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Total = 0
 }
 
 type ListOrganizationsForAdminResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Organizations []*AdminOrganization
-	Page          *v1.PageResponse
+	// next_page_token is the decimal offset of the next page; empty on the
+	// last page.
+	Page *v1.PageResponse
+	// Number of organizations matching the filters.
+	Total *int64
 }
 
 func (b0 ListOrganizationsForAdminResponse_builder) Build() *ListOrganizationsForAdminResponse {
@@ -1584,6 +1929,10 @@ func (b0 ListOrganizationsForAdminResponse_builder) Build() *ListOrganizationsFo
 	_, _ = b, x
 	x.xxx_hidden_Organizations = &b.Organizations
 	x.xxx_hidden_Page = b.Page
+	if b.Total != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		x.xxx_hidden_Total = *b.Total
+	}
 	return m0
 }
 
@@ -1729,10 +2078,13 @@ func (x *ReviewOrganizationRequest) ClearNote() {
 type ReviewOrganizationRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
+	// actor.user_id is the acting admin, actor.role is admin.
 	Actor          *v1.ActorContext
 	OrganizationId *string
 	Decision       *ReviewDecision
-	// Note on verify, required reason on reject.
+	// Optional note on verify (at most 500 characters), required reason on
+	// reject (1-500 characters). Only a pending organization can be reviewed
+	// (FailedPrecondition otherwise).
 	Note *string
 }
 
@@ -1857,7 +2209,7 @@ const file_findme_job_v1_organization_proto_rawDesc = "" +
 	"memberRole\x12\x1d\n" +
 	"\n" +
 	"can_manage\x18\x05 \x01(\bR\tcanManage\x12/\n" +
-	"\x13verification_status\x18\x06 \x01(\tR\x12verificationStatus\"\xf2\x02\n" +
+	"\x13verification_status\x18\x06 \x01(\tR\x12verificationStatus\"\xee\x05\n" +
 	"\x11AdminOrganization\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -1869,15 +2221,29 @@ const file_findme_job_v1_organization_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\vverified_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"verifiedAt\"\xd0\x01\n" +
+	"verifiedAt\x12 \n" +
+	"\vdescription\x18\n" +
+	" \x01(\tR\vdescription\x12\x1a\n" +
+	"\bindustry\x18\v \x01(\tR\bindustry\x12\x18\n" +
+	"\awebsite\x18\f \x01(\tR\awebsite\x12#\n" +
+	"\rlocation_city\x18\r \x01(\tR\flocationCity\x12+\n" +
+	"\x11location_province\x18\x0e \x01(\tR\x10locationProvince\x12%\n" +
+	"\x0eemployee_count\x18\x0f \x01(\x05R\remployeeCount\x124\n" +
+	"\x16academic_metadata_json\x18\x10 \x01(\tR\x14academicMetadataJson\x12\x19\n" +
+	"\blogo_url\x18\x11 \x01(\tR\alogoUrl\x12\x1d\n" +
+	"\n" +
+	"photo_urls\x18\x12 \x03(\tR\tphotoUrls\x129\n" +
+	"\n" +
+	"updated_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xd0\x01\n" +
 	" ListOrganizationsForAdminRequest\x124\n" +
 	"\x05actor\x18\x01 \x01(\v2\x1e.findme.common.v1.ActorContextR\x05actor\x12/\n" +
 	"\x13verification_status\x18\x02 \x01(\tR\x12verificationStatus\x12\x12\n" +
 	"\x04type\x18\x03 \x01(\tR\x04type\x121\n" +
-	"\x04page\x18\x04 \x01(\v2\x1d.findme.common.v1.PageRequestR\x04page\"\x9f\x01\n" +
+	"\x04page\x18\x04 \x01(\v2\x1d.findme.common.v1.PageRequestR\x04page\"\xb5\x01\n" +
 	"!ListOrganizationsForAdminResponse\x12F\n" +
 	"\rorganizations\x18\x01 \x03(\v2 .findme.job.v1.AdminOrganizationR\rorganizations\x122\n" +
-	"\x04page\x18\x02 \x01(\v2\x1e.findme.common.v1.PageResponseR\x04page\"\xc9\x01\n" +
+	"\x04page\x18\x02 \x01(\v2\x1e.findme.common.v1.PageResponseR\x04page\x12\x14\n" +
+	"\x05total\x18\x03 \x01(\x03R\x05total\"\xc9\x01\n" +
 	"\x19ReviewOrganizationRequest\x124\n" +
 	"\x05actor\x18\x01 \x01(\v2\x1e.findme.common.v1.ActorContextR\x05actor\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x129\n" +
@@ -1922,28 +2288,29 @@ var file_findme_job_v1_organization_proto_depIdxs = []int32{
 	1,  // 0: findme.job.v1.GetOrganizationSummariesResponse.organizations:type_name -> findme.job.v1.OrganizationSummary
 	13, // 1: findme.job.v1.AdminOrganization.created_at:type_name -> google.protobuf.Timestamp
 	13, // 2: findme.job.v1.AdminOrganization.verified_at:type_name -> google.protobuf.Timestamp
-	14, // 3: findme.job.v1.ListOrganizationsForAdminRequest.actor:type_name -> findme.common.v1.ActorContext
-	15, // 4: findme.job.v1.ListOrganizationsForAdminRequest.page:type_name -> findme.common.v1.PageRequest
-	8,  // 5: findme.job.v1.ListOrganizationsForAdminResponse.organizations:type_name -> findme.job.v1.AdminOrganization
-	16, // 6: findme.job.v1.ListOrganizationsForAdminResponse.page:type_name -> findme.common.v1.PageResponse
-	14, // 7: findme.job.v1.ReviewOrganizationRequest.actor:type_name -> findme.common.v1.ActorContext
-	0,  // 8: findme.job.v1.ReviewOrganizationRequest.decision:type_name -> findme.job.v1.ReviewDecision
-	8,  // 9: findme.job.v1.ReviewOrganizationResponse.organization:type_name -> findme.job.v1.AdminOrganization
-	2,  // 10: findme.job.v1.OrganizationService.GetOrganizationSummaries:input_type -> findme.job.v1.GetOrganizationSummariesRequest
-	4,  // 11: findme.job.v1.OrganizationService.GetOrganizationBillingInfo:input_type -> findme.job.v1.GetOrganizationBillingInfoRequest
-	6,  // 12: findme.job.v1.OrganizationService.GetMemberOrganization:input_type -> findme.job.v1.GetMemberOrganizationRequest
-	9,  // 13: findme.job.v1.OrganizationService.ListOrganizationsForAdmin:input_type -> findme.job.v1.ListOrganizationsForAdminRequest
-	11, // 14: findme.job.v1.OrganizationService.ReviewOrganization:input_type -> findme.job.v1.ReviewOrganizationRequest
-	3,  // 15: findme.job.v1.OrganizationService.GetOrganizationSummaries:output_type -> findme.job.v1.GetOrganizationSummariesResponse
-	5,  // 16: findme.job.v1.OrganizationService.GetOrganizationBillingInfo:output_type -> findme.job.v1.GetOrganizationBillingInfoResponse
-	7,  // 17: findme.job.v1.OrganizationService.GetMemberOrganization:output_type -> findme.job.v1.GetMemberOrganizationResponse
-	10, // 18: findme.job.v1.OrganizationService.ListOrganizationsForAdmin:output_type -> findme.job.v1.ListOrganizationsForAdminResponse
-	12, // 19: findme.job.v1.OrganizationService.ReviewOrganization:output_type -> findme.job.v1.ReviewOrganizationResponse
-	15, // [15:20] is the sub-list for method output_type
-	10, // [10:15] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	13, // 3: findme.job.v1.AdminOrganization.updated_at:type_name -> google.protobuf.Timestamp
+	14, // 4: findme.job.v1.ListOrganizationsForAdminRequest.actor:type_name -> findme.common.v1.ActorContext
+	15, // 5: findme.job.v1.ListOrganizationsForAdminRequest.page:type_name -> findme.common.v1.PageRequest
+	8,  // 6: findme.job.v1.ListOrganizationsForAdminResponse.organizations:type_name -> findme.job.v1.AdminOrganization
+	16, // 7: findme.job.v1.ListOrganizationsForAdminResponse.page:type_name -> findme.common.v1.PageResponse
+	14, // 8: findme.job.v1.ReviewOrganizationRequest.actor:type_name -> findme.common.v1.ActorContext
+	0,  // 9: findme.job.v1.ReviewOrganizationRequest.decision:type_name -> findme.job.v1.ReviewDecision
+	8,  // 10: findme.job.v1.ReviewOrganizationResponse.organization:type_name -> findme.job.v1.AdminOrganization
+	2,  // 11: findme.job.v1.OrganizationService.GetOrganizationSummaries:input_type -> findme.job.v1.GetOrganizationSummariesRequest
+	4,  // 12: findme.job.v1.OrganizationService.GetOrganizationBillingInfo:input_type -> findme.job.v1.GetOrganizationBillingInfoRequest
+	6,  // 13: findme.job.v1.OrganizationService.GetMemberOrganization:input_type -> findme.job.v1.GetMemberOrganizationRequest
+	9,  // 14: findme.job.v1.OrganizationService.ListOrganizationsForAdmin:input_type -> findme.job.v1.ListOrganizationsForAdminRequest
+	11, // 15: findme.job.v1.OrganizationService.ReviewOrganization:input_type -> findme.job.v1.ReviewOrganizationRequest
+	3,  // 16: findme.job.v1.OrganizationService.GetOrganizationSummaries:output_type -> findme.job.v1.GetOrganizationSummariesResponse
+	5,  // 17: findme.job.v1.OrganizationService.GetOrganizationBillingInfo:output_type -> findme.job.v1.GetOrganizationBillingInfoResponse
+	7,  // 18: findme.job.v1.OrganizationService.GetMemberOrganization:output_type -> findme.job.v1.GetMemberOrganizationResponse
+	10, // 19: findme.job.v1.OrganizationService.ListOrganizationsForAdmin:output_type -> findme.job.v1.ListOrganizationsForAdminResponse
+	12, // 20: findme.job.v1.OrganizationService.ReviewOrganization:output_type -> findme.job.v1.ReviewOrganizationResponse
+	16, // [16:21] is the sub-list for method output_type
+	11, // [11:16] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_findme_job_v1_organization_proto_init() }

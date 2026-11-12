@@ -1,6 +1,7 @@
 // Auth gRPC API (API.md §13.2, TDD §4.2). Only Admin may call it (ADR-0006).
-// Defined in S1; implemented in S17 (user administration) and S18
-// (GetDailyStats). Until then the server is not registered.
+// Defined in S1; implemented in S17 (user administration and the live totals
+// of GetDailyStats for the admin dashboard, ADR-0029) and S18 (the daily
+// counters of GetDailyStats for the stats aggregator).
 edition = "2024";
 
 package findme.auth.v1;
@@ -22,7 +23,8 @@ service AdminUserService {
   rpc RestoreUser(RestoreUserRequest) returns (RestoreUserResponse);
   // DeleteUser soft-deletes an account (FR-707).
   rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
-  // GetDailyStats returns the user counters of one UTC day (FR-722).
+  // GetDailyStats returns the live user totals and the user counters of one
+  // UTC day (FR-701, FR-722; ADR-0029 §8).
   rpc GetDailyStats(GetDailyStatsRequest) returns (GetDailyStatsResponse);
 }
 
@@ -32,27 +34,45 @@ message User {
   string email = 2;
   // seeker, employer, campus or admin.
   string role = 3;
-  // active, suspended or banned.
+  // active, suspended or banned. A suspension whose suspended_until has
+  // passed is reported as active (lazy expiry, ADR-0029 §3).
   string status = 4;
   bool email_verified = 5;
   google.protobuf.Timestamp last_login_at = 6;
   google.protobuf.Timestamp created_at = 7;
+  // Set only for a soft-deleted account.
   google.protobuf.Timestamp deleted_at = 8;
+  // End of the current suspension; unset unless status is suspended.
+  google.protobuf.Timestamp suspended_until = 9;
+  // Reason of the current suspension or ban; empty when active.
+  string status_reason = 10;
 }
 
 message GetAllUsersRequest {
   string admin_user_id = 1;
-  // Optional filters; empty means any.
+  // Optional filters; empty means any. role: seeker, employer, campus or
+  // admin.
   string role = 2;
+  // active, suspended, banned or deleted. Deleted accounts are listed only
+  // with status deleted; empty lists every live account.
   string status = 3;
-  // Case-insensitive match on the email.
+  // Case-insensitive substring of the email.
   string query = 4;
+  // page.page_token is the decimal offset of the first row ("" or "0" for
+  // the first page); page.page_size is capped at 100.
   findme.common.v1.PageRequest page = 5;
+  // created_at:desc (default when empty), created_at:asc, last_login_at:desc
+  // or email:asc.
+  string sort = 6;
 }
 
 message GetAllUsersResponse {
   repeated User users = 1;
+  // next_page_token is the decimal offset of the next page; empty on the
+  // last page.
   findme.common.v1.PageResponse page = 2;
+  // Number of accounts matching the filters, for page-based admin tables.
+  int64 total = 3;
 }
 
 message GetUserRequest {
@@ -116,8 +136,12 @@ message RoleCount {
 }
 
 message GetDailyStatsResponse {
+  // Live (not deleted) accounts at the time of the call.
   int64 total_users = 1;
+  // Accounts created on that day, per role.
   repeated RoleCount new_users_by_role = 2;
   int64 suspended_users = 3;
   int64 banned_users = 4;
+  // Live (not deleted) accounts per role at the time of the call (ADR-0029 §8).
+  repeated RoleCount users_by_role = 5;
 }

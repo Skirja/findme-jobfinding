@@ -1,0 +1,18 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:job:moderated.v1",
+	"title": "findme.job.moderated.v1",
+	"description": "An admin flagged or removed a job and chose to notify the employer (API.md §14, FR-713, ADR-0029 §6). Producer: Job (ModerateJob, S17), in the moderation transaction; approvals publish nothing. Consumer: Notification (in-app system notification and email to the organization owner).",
+	"type": "object",
+	"required": ["job_id", "organization_id", "owner_user_id", "job_title", "moderation_status", "reason", "moderated_at"],
+	"properties": {
+		"job_id": { "type": "string", "format": "uuid" },
+		"organization_id": { "type": "string", "format": "uuid" },
+		"owner_user_id": { "type": "string", "format": "uuid" },
+		"job_title": { "type": "string", "minLength": 1, "maxLength": 255 },
+		"moderation_status": { "type": "string", "enum": ["flagged", "rejected"] },
+		"reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+		"moderated_at": { "type": "string", "format": "date-time" }
+	},
+	"additionalProperties": false
+}

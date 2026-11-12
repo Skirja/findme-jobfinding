@@ -1,0 +1,114 @@
+# Admin moderation audit log (API.md §10.11, ERD §10.2, FR-721, ADR-0029 §7).
+# For the `admin` role only (any other role is `403 ROLE_NOT_ALLOWED`).
+paths:
+  moderationLogs:
+    get:
+      operationId: adminListModerationLogs
+      tags: [admin]
+      summary: List moderation log entries
+      description: >-
+        FR-721. Every admin action, newest first, page-based. `old_value` and
+        `new_value` hold statuses only (no email or other personal data).
+      parameters:
+        - name: admin_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ModerationAction'
+        - name: entity_type
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ModerationEntityType'
+        - name: entity_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of log entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationLogListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    ModerationAction:
+      type: string
+      description: >-
+        `suspend`, `ban`, `restore`, `delete` (user); `verify`, `reject`
+        (organization); `approve`, `flag`, `reject` (job).
+      enum: [approve, reject, suspend, ban, verify, delete, restore, flag]
+
+    ModerationEntityType:
+      type: string
+      enum: [user, organization, job, report]
+
+    ModerationLog:
+      type: object
+      additionalProperties: false
+      required: [id, admin_id, action, entity_type, entity_id, old_value, new_value, note, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        admin_id:
+          type: string
+          format: uuid
+        action:
+          $ref: '#/components/schemas/ModerationAction'
+        entity_type:
+          $ref: '#/components/schemas/ModerationEntityType'
+        entity_id:
+          type: string
+          format: uuid
+        old_value:
+          type: [object, 'null']
+          description: State before the action (statuses only).
+          additionalProperties: true
+        new_value:
+          type: [object, 'null']
+          description: State after the action (statuses only).
+          additionalProperties: true
+        note:
+          type: [string, 'null']
+          description: Reason or note given with the action.
+        created_at:
+          type: string
+          format: date-time
+
+    ModerationLogListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModerationLog'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'

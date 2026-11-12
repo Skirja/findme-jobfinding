@@ -1,0 +1,33 @@
+# Shared components of the Admin API (API.md §10, ADR-0029): the reason
+# bodies, the dependency-unavailable response and the per-page parameter of
+# the admin tables. Every /admin/* operation is for the `admin` role only
+# (any other role is `403 ROLE_NOT_ALLOWED`), checked in Admin's app layer.
+openapi: 3.1.2
+info:
+  title: FINDME Admin shared components
+  version: 1.0.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /api/v1
+paths: {}
+components:
+  responses:
+    AdminDependencyUnavailable:
+      description: >-
+        `SERVICE_UNAVAILABLE`: the Auth or Job service could not be reached;
+        nothing changed.
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    ModerationReason:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: >-
+        At most 500 characters as sent, then trimmed; a blank reason is `422`
+        code `required`.

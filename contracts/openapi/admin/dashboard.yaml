@@ -1,0 +1,133 @@
+# Admin dashboard overview (API.md §10.1, FR-701, ADR-0029 §8). For the
+# `admin` role only (any other role is `403 ROLE_NOT_ALLOWED`).
+paths:
+  dashboard:
+    get:
+      operationId: adminGetDashboard
+      tags: [admin]
+      summary: Get the admin dashboard totals
+      description: >-
+        FR-701. Live platform totals read from Auth and Job `GetDailyStats`
+        for today (UTC): accounts per role (live, not deleted), organizations,
+        jobs, active jobs, applications and organizations waiting for
+        verification. `pending_reports`, `revenue_this_month` and `growth` are
+        null until S18 adds the reports, Payment `GetDailyStats` and
+        `admin.platform_stats`. `503 SERVICE_UNAVAILABLE` when Auth or Job
+        cannot answer.
+      responses:
+        '200':
+          description: The dashboard totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDashboardEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+components:
+  schemas:
+    AdminGrowth:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [users_growth, jobs_growth, applications_growth]
+      description: >-
+        Growth in percent against the previous month; null until S18 adds
+        `admin.platform_stats`.
+      properties:
+        users_growth:
+          type: number
+          format: double
+        jobs_growth:
+          type: number
+          format: double
+        applications_growth:
+          type: number
+          format: double
+
+    AdminDashboard:
+      type: object
+      additionalProperties: false
+      required:
+        - total_users
+        - total_seekers
+        - total_employers
+        - total_campus_users
+        - total_organizations
+        - total_jobs
+        - total_active_jobs
+        - total_applications
+        - pending_verifications
+        - pending_reports
+        - revenue_this_month
+        - growth
+      properties:
+        total_users:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Live (not deleted) accounts of every role.
+        total_seekers:
+          type: integer
+          format: int64
+          minimum: 0
+        total_employers:
+          type: integer
+          format: int64
+          minimum: 0
+        total_campus_users:
+          type: integer
+          format: int64
+          minimum: 0
+        total_organizations:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Live (not deleted) organizations.
+        total_jobs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Jobs that are not drafts and not deleted.
+        total_active_jobs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Active jobs not rejected by moderation.
+        total_applications:
+          type: integer
+          format: int64
+          minimum: 0
+        pending_verifications:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Organizations whose verification is pending.
+        pending_reports:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Open user reports; null until S18 (FR-714).
+        revenue_this_month:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: Revenue of the current month in IDR; null until S18 (Payment `GetDailyStats`).
+        growth:
+          $ref: '#/components/schemas/AdminGrowth'
+
+    AdminDashboardEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/AdminDashboard'
