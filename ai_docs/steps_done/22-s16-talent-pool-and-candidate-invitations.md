@@ -47,3 +47,20 @@ Semua di ADR-0028 (Proposed, keputusan agen):
 
 ## Next action
 - Owner review PR S16 (termasuk ADR-0028) lalu merge; setelah merge cek CI `main` dan jalankan e2e manual.
+
+## Tes browser tambahan oleh subagent Opus low (pemenuhan gerbang skill)
+Dijalankan dari sesi utama setelah PR dibuka, karena tes browser sebelumnya tidak memakai subagent Opus low. Stack docker dari branch ini. Kode tidak berubah.
+- Hasil: semua skenario PASS.
+  - anonim diarahkan ke login;
+  - seeker dan campus mendapat "Akses ditolak";
+  - employer tanpa paket melihat upsell Pro/Enterprise;
+  - filter kota, ATS minimal dan skill bekerja, ATS 150/-5 ditolak, state kosong muncul;
+  - profil kandidat tampil;
+  - undangan baru 201 + toast, ulangan 200 dengan undangan yang sama (idempoten);
+  - dasbor seeker: "Baru" → Tolak menjadi "Ditolak"; Terima & lamar membuka halaman lowongan, lalu "Diterima" + "Lamar sekarang";
+  - opt-out mengeluarkan kandidat dari pencarian, lalu dipulihkan;
+  - en + mobile: scrollWidth 375 dan dialog muat di layar.
+- Untuk menguji undangan baru, dua baris `job.candidate_invitations` sisa tes sebelumnya (Budi dan Siti) dihapus dari DB dev.
+- Catatan tester yang tidak ditindaklanjuti:
+  - "dialog kosong" setelah submit ternyata animasi tutup di pane yang tidak me-render (`data-state="closed"`), bukan bug;
+  - profil seeker yang opt-out tetap bisa dibaca lewat `/employer/talent/<id>`. Ini sesuai FR-212 / API §5.4: employer boleh membaca profil seeker mana pun. Talent pool hanya mengatur kemunculan di pencarian.
