@@ -24,6 +24,16 @@ type Call struct {
 	Filter  any
 	Notify  bool
 	Action  string
+	// CtxErr is the context's error when a mutation was called, and
+	// Deadline whether that context had a deadline.
+	CtxErr   error
+	Deadline bool
+}
+
+// ctxState reports whether ctx has a deadline and its error.
+func ctxState(ctx context.Context) (deadline bool, err error) {
+	_, deadline = ctx.Deadline()
+	return deadline, ctx.Err()
 }
 
 // Recorder collects calls safely across goroutines.
@@ -89,8 +99,9 @@ func (f *Users) Get(_ context.Context, adminID, userID uuid.UUID) (domain.User, 
 	return f.user(userID)
 }
 
-func (f *Users) change(m string, adminID, userID uuid.UUID, reason string, days int32, apply func(*domain.User)) (domain.User, error) {
-	f.add(Call{Method: m, AdminID: adminID, ID: userID, Reason: reason, Days: days})
+func (f *Users) change(ctx context.Context, m string, adminID, userID uuid.UUID, reason string, days int32, apply func(*domain.User)) (domain.User, error) {
+	deadline, cerr := ctxState(ctx)
+	f.add(Call{Method: m, AdminID: adminID, ID: userID, Reason: reason, Days: days, CtxErr: cerr, Deadline: deadline})
 	if err := f.fail(m); err != nil {
 		return domain.User{}, err
 	}
@@ -104,30 +115,30 @@ func (f *Users) change(m string, adminID, userID uuid.UUID, reason string, days 
 }
 
 // Suspend implements moderation.Users.
-func (f *Users) Suspend(_ context.Context, adminID, userID uuid.UUID, reason string, days int32) (domain.User, error) {
-	return f.change("Suspend", adminID, userID, reason, days, func(u *domain.User) {
+func (f *Users) Suspend(ctx context.Context, adminID, userID uuid.UUID, reason string, days int32) (domain.User, error) {
+	return f.change(ctx, "Suspend", adminID, userID, reason, days, func(u *domain.User) {
 		until := u.CreatedAt.AddDate(0, 0, int(days))
 		u.Status, u.SuspendedUntil, u.StatusReason = "suspended", &until, &reason
 	})
 }
 
 // Ban implements moderation.Users.
-func (f *Users) Ban(_ context.Context, adminID, userID uuid.UUID, reason string) (domain.User, error) {
-	return f.change("Ban", adminID, userID, reason, 0, func(u *domain.User) {
+func (f *Users) Ban(ctx context.Context, adminID, userID uuid.UUID, reason string) (domain.User, error) {
+	return f.change(ctx, "Ban", adminID, userID, reason, 0, func(u *domain.User) {
 		u.Status, u.SuspendedUntil, u.StatusReason = "banned", nil, &reason
 	})
 }
 
 // Restore implements moderation.Users.
-func (f *Users) Restore(_ context.Context, adminID, userID uuid.UUID) (domain.User, error) {
-	return f.change("Restore", adminID, userID, "", 0, func(u *domain.User) {
+func (f *Users) Restore(ctx context.Context, adminID, userID uuid.UUID) (domain.User, error) {
+	return f.change(ctx, "Restore", adminID, userID, "", 0, func(u *domain.User) {
 		u.Status, u.SuspendedUntil, u.StatusReason = "active", nil, nil
 	})
 }
 
 // Delete implements moderation.Users.
-func (f *Users) Delete(_ context.Context, adminID, userID uuid.UUID) (domain.User, error) {
-	return f.change("Delete", adminID, userID, "", 0, func(u *domain.User) {
+func (f *Users) Delete(ctx context.Context, adminID, userID uuid.UUID) (domain.User, error) {
+	return f.change(ctx, "Delete", adminID, userID, "", 0, func(u *domain.User) {
 		at := u.CreatedAt
 		u.DeletedAt = &at
 	})
@@ -166,8 +177,9 @@ func (f *Organizations) ListPending(_ context.Context, adminID uuid.UUID, orgTyp
 }
 
 // Review implements moderation.Organizations.
-func (f *Organizations) Review(_ context.Context, adminID, orgID uuid.UUID, d domain.ReviewDecision, note string) (domain.Organization, error) {
-	f.add(Call{Method: "Review", AdminID: adminID, ID: orgID, Action: string(d), Reason: note})
+func (f *Organizations) Review(ctx context.Context, adminID, orgID uuid.UUID, d domain.ReviewDecision, note string) (domain.Organization, error) {
+	deadline, cerr := ctxState(ctx)
+	f.add(Call{Method: "Review", AdminID: adminID, ID: orgID, Action: string(d), Reason: note, CtxErr: cerr, Deadline: deadline})
 	if err := f.Err["Review"]; err != nil {
 		return domain.Organization{}, err
 	}
@@ -216,8 +228,9 @@ func (f *Jobs) List(_ context.Context, adminID uuid.UUID, status string, orgID *
 }
 
 // Moderate implements moderation.Jobs.
-func (f *Jobs) Moderate(_ context.Context, adminID, jobID uuid.UUID, a domain.JobAction, reason string, notify bool) (domain.Job, string, error) {
-	f.add(Call{Method: "Moderate", AdminID: adminID, ID: jobID, Action: string(a), Reason: reason, Notify: notify})
+func (f *Jobs) Moderate(ctx context.Context, adminID, jobID uuid.UUID, a domain.JobAction, reason string, notify bool) (domain.Job, string, error) {
+	deadline, cerr := ctxState(ctx)
+	f.add(Call{Method: "Moderate", AdminID: adminID, ID: jobID, Action: string(a), Reason: reason, Notify: notify, CtxErr: cerr, Deadline: deadline})
 	if err := f.Err["Moderate"]; err != nil {
 		return domain.Job{}, "", err
 	}

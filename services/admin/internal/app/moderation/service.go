@@ -22,6 +22,18 @@ const (
 	pendingOrgState = "pending"
 )
 
+// mutationTimeout bounds a change in the owning service that runs detached
+// from the request (see mutationContext).
+const mutationTimeout = 15 * time.Second
+
+// mutationContext is the context of a change in the owning service: not
+// cancelled with the request, so a caller that goes away after the change
+// committed cannot separate the action from its log entry (ADR-0029 §7),
+// and bounded by mutationTimeout.
+func mutationContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), mutationTimeout)
+}
+
 // Deps wires the Service.
 type Deps struct {
 	Users         Users
@@ -55,8 +67,10 @@ func authorize(a domain.Actor) error {
 }
 
 // Dashboard implements FR-701: live totals from Auth and Job for today
-// (UTC), read concurrently. Pending reports, revenue and growth stay nil
-// until S18 (ADR-0029 §8).
+// (UTC), read concurrently. total_users counts the platform users
+// (seekers, employers and campus users, not admin accounts), so the role
+// totals add up to it (API.md §10.1). Pending reports, revenue and growth
+// stay nil until S18 (ADR-0029 §8).
 func (s *Service) Dashboard(ctx context.Context, a domain.Actor) (domain.Dashboard, error) {
 	if err := authorize(a); err != nil {
 		return domain.Dashboard{}, err
@@ -77,11 +91,12 @@ func (s *Service) Dashboard(ctx context.Context, a domain.Actor) (domain.Dashboa
 	if jobErr != nil {
 		return domain.Dashboard{}, jobErr
 	}
+	seekers, employers, campus := users.ByRole["seeker"], users.ByRole["employer"], users.ByRole["campus"]
 	return domain.Dashboard{
-		TotalUsers:           users.TotalUsers,
-		TotalSeekers:         users.ByRole["seeker"],
-		TotalEmployers:       users.ByRole["employer"],
-		TotalCampusUsers:     users.ByRole["campus"],
+		TotalUsers:           seekers + employers + campus,
+		TotalSeekers:         seekers,
+		TotalEmployers:       employers,
+		TotalCampusUsers:     campus,
 		TotalOrganizations:   jobs.TotalOrganizations,
 		TotalJobs:            jobs.TotalJobs,
 		TotalActiveJobs:      jobs.ActiveJobs,
@@ -123,7 +138,7 @@ func (s *Service) SuspendUser(ctx context.Context, a domain.Actor, id uuid.UUID,
 	if days < minSuspendDays || days > maxSuspendDays {
 		return domain.User{}, &domain.FieldError{Field: "duration_days", Code: domain.CodeInvalid}
 	}
-	return s.changeUser(ctx, a, id, domain.ActionSuspend, &r, func() (domain.User, error) {
+	return s.changeUser(ctx, a, id, domain.ActionSuspend, &r, func(ctx context.Context) (domain.User, error) {
 		return s.d.Users.Suspend(ctx, a.UserID, id, r, days)
 	})
 }
@@ -137,7 +152,7 @@ func (s *Service) BanUser(ctx context.Context, a domain.Actor, id uuid.UUID, rea
 	if err != nil {
 		return domain.User{}, err
 	}
-	return s.changeUser(ctx, a, id, domain.ActionBan, &r, func() (domain.User, error) {
+	return s.changeUser(ctx, a, id, domain.ActionBan, &r, func(ctx context.Context) (domain.User, error) {
 		return s.d.Users.Ban(ctx, a.UserID, id, r)
 	})
 }
@@ -147,7 +162,7 @@ func (s *Service) RestoreUser(ctx context.Context, a domain.Actor, id uuid.UUID)
 	if err := authorize(a); err != nil {
 		return domain.User{}, err
 	}
-	return s.changeUser(ctx, a, id, domain.ActionRestore, nil, func() (domain.User, error) {
+	return s.changeUser(ctx, a, id, domain.ActionRestore, nil, func(ctx context.Context) (domain.User, error) {
 		return s.d.Users.Restore(ctx, a.UserID, id)
 	})
 }
@@ -157,16 +172,16 @@ func (s *Service) DeleteUser(ctx context.Context, a domain.Actor, id uuid.UUID) 
 	if err := authorize(a); err != nil {
 		return domain.User{}, err
 	}
-	return s.changeUser(ctx, a, id, domain.ActionDelete, nil, func() (domain.User, error) {
+	return s.changeUser(ctx, a, id, domain.ActionDelete, nil, func(ctx context.Context) (domain.User, error) {
 		return s.d.Users.Delete(ctx, a.UserID, id)
 	})
 }
 
 // changeUser reads the account for its previous status, refuses the
 // caller itself, admin accounts (409) and deleted accounts (404), runs the
-// Auth RPC and logs the change (ADR-0029 §1, §2, §7). Auth applies the
-// same rules again with its own state.
-func (s *Service) changeUser(ctx context.Context, a domain.Actor, id uuid.UUID, action string, note *string, rpc func() (domain.User, error)) (domain.User, error) {
+// Auth RPC on a mutation context and logs the change (ADR-0029 §1, §2,
+// §7). Auth applies the same rules again with its own state.
+func (s *Service) changeUser(ctx context.Context, a domain.Actor, id uuid.UUID, action string, note *string, rpc func(ctx context.Context) (domain.User, error)) (domain.User, error) {
 	if id == a.UserID {
 		return domain.User{}, domain.ErrInvalidState
 	}
@@ -180,7 +195,9 @@ func (s *Service) changeUser(ctx context.Context, a domain.Actor, id uuid.UUID, 
 	if before.Role == domain.RoleAdmin {
 		return domain.User{}, domain.ErrInvalidState
 	}
-	after, err := rpc()
+	mctx, cancel := mutationContext(ctx)
+	defer cancel()
+	after, err := rpc(mctx)
 	if err != nil {
 		return domain.User{}, err
 	}
@@ -243,11 +260,13 @@ func (s *Service) RejectOrganization(ctx context.Context, a domain.Actor, id uui
 	return s.review(ctx, a, id, domain.ReviewReject, domain.ActionReject, r)
 }
 
-// review runs Job ReviewOrganization and logs the decision. Only a pending
-// organization can be reviewed (Job answers FailedPrecondition otherwise),
-// so the previous status is pending.
+// review runs Job ReviewOrganization on a mutation context and logs the
+// decision. Only a pending organization can be reviewed (Job answers
+// FailedPrecondition otherwise), so the previous status is pending.
 func (s *Service) review(ctx context.Context, a domain.Actor, id uuid.UUID, d domain.ReviewDecision, action, note string) (domain.Organization, error) {
-	o, err := s.d.Organizations.Review(ctx, a.UserID, id, d, note)
+	mctx, cancel := mutationContext(ctx)
+	defer cancel()
+	o, err := s.d.Organizations.Review(mctx, a.UserID, id, d, note)
 	if err != nil {
 		return domain.Organization{}, err
 	}
@@ -303,11 +322,13 @@ var jobLogAction = map[domain.JobAction]string{
 	domain.JobRemove:  domain.ActionReject,
 }
 
-// moderate runs Job ModerateJob and logs the decision. Job returns the
-// moderation_status before the change, read in the same transaction as the
-// update; it becomes old_value.
+// moderate runs Job ModerateJob on a mutation context and logs the
+// decision. Job returns the moderation_status before the change, read in
+// the same transaction as the update; it becomes old_value.
 func (s *Service) moderate(ctx context.Context, a domain.Actor, id uuid.UUID, action domain.JobAction, reason string, notify bool) (domain.Job, error) {
-	j, prev, err := s.d.Jobs.Moderate(ctx, a.UserID, id, action, reason, notify)
+	mctx, cancel := mutationContext(ctx)
+	defer cancel()
+	j, prev, err := s.d.Jobs.Moderate(mctx, a.UserID, id, action, reason, notify)
 	if err != nil {
 		return domain.Job{}, err
 	}

@@ -168,6 +168,21 @@ func TestTC_ADMIN_701_DashboardTotals(t *testing.T) {
 	}
 }
 
+// TestTC_ADMIN_701_DashboardTotalExcludesAdmins: total_users counts the
+// platform users (seekers, employers and campus users), so the role totals
+// add up to it; admin accounts are not counted (API.md §10.1).
+func TestTC_ADMIN_701_DashboardTotalExcludesAdmins(t *testing.T) {
+	f := newFixture(t)
+	f.users.Stat = domain.UserStats{TotalUsers: 12, ByRole: map[string]int64{"seeker": 6, "employer": 3, "campus": 1, "admin": 2}}
+	d, err := f.svc.Dashboard(context.Background(), f.admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.TotalUsers != 10 || d.TotalUsers != d.TotalSeekers+d.TotalEmployers+d.TotalCampusUsers {
+		t.Fatalf("total_users = %d, want 10 (seekers + employers + campus users)", d.TotalUsers)
+	}
+}
+
 func TestTC_ADMIN_701_DashboardDependencyDown(t *testing.T) {
 	f := newFixture(t)
 	f.jobs.Err["Stats"] = domain.ErrUnavailable
@@ -594,5 +609,65 @@ func TestTC_ADMIN_721_ListLogsFilters(t *testing.T) {
 	}
 	if p.Meta != (domain.PageMeta{Page: 2, PerPage: 2, Total: 3, TotalPages: 2}) {
 		t.Fatalf("meta = %+v", p.Meta)
+	}
+}
+
+// TestTC_ADMIN_721_ActionSurvivesCancelledCaller: a caller that goes away
+// does not cancel the owning service's mutation, which runs on a live
+// context bounded by a timeout, and the action is still logged (ADR-0029
+// §7).
+func TestTC_ADMIN_721_ActionSurvivesCancelledCaller(t *testing.T) {
+	cases := map[string]struct {
+		calls func(f *fixture) []moderationtest.Call
+		act   func(ctx context.Context, f *fixture) error
+	}{
+		"suspend": {func(f *fixture) []moderationtest.Call { return f.users.Calls() }, func(ctx context.Context, f *fixture) error {
+			_, err := f.svc.SuspendUser(ctx, f.admin, f.seeker, "spam", 7)
+			return err
+		}},
+		"ban": {func(f *fixture) []moderationtest.Call { return f.users.Calls() }, func(ctx context.Context, f *fixture) error {
+			_, err := f.svc.BanUser(ctx, f.admin, f.seeker, "fraud")
+			return err
+		}},
+		"restore": {func(f *fixture) []moderationtest.Call { return f.users.Calls() }, func(ctx context.Context, f *fixture) error {
+			_, err := f.svc.RestoreUser(ctx, f.admin, f.banned)
+			return err
+		}},
+		"delete": {func(f *fixture) []moderationtest.Call { return f.users.Calls() }, func(ctx context.Context, f *fixture) error {
+			_, err := f.svc.DeleteUser(ctx, f.admin, f.seeker)
+			return err
+		}},
+		"verify": {func(f *fixture) []moderationtest.Call { return f.orgs.Calls() }, func(ctx context.Context, f *fixture) error {
+			_, err := f.svc.VerifyOrganization(ctx, f.admin, f.org, nil)
+			return err
+		}},
+		"reject": {func(f *fixture) []moderationtest.Call { return f.orgs.Calls() }, func(ctx context.Context, f *fixture) error {
+			_, err := f.svc.RejectOrganization(ctx, f.admin, f.org, "invalid")
+			return err
+		}},
+		"approve": {func(f *fixture) []moderationtest.Call { return f.jobs.Calls() }, func(ctx context.Context, f *fixture) error {
+			_, err := f.svc.ApproveJob(ctx, f.admin, f.job)
+			return err
+		}},
+		"remove": {func(f *fixture) []moderationtest.Call { return f.jobs.Calls() }, func(ctx context.Context, f *fixture) error {
+			_, err := f.svc.RemoveJob(ctx, f.admin, f.job, domain.JobRemove, "spam", true)
+			return err
+		}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			if err := c.act(ctx, f); err != nil {
+				t.Fatal(err)
+			}
+			calls := c.calls(f)
+			m := calls[len(calls)-1]
+			if m.CtxErr != nil || !m.Deadline {
+				t.Fatalf("%s ran on a context with err %v, deadline %v; want a live context with a deadline", m.Method, m.CtxErr, m.Deadline)
+			}
+			lastLog(t, f)
+		})
 	}
 }

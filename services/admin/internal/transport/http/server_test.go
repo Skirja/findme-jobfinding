@@ -171,7 +171,9 @@ func TestTC_ADMIN_701_DashboardNulls(t *testing.T) {
 			t.Errorf("%s = %v (present %v), want null", k, v, ok)
 		}
 	}
-	if d["total_users"] != float64(3) || d["total_seekers"] != float64(2) || d["total_jobs"] != float64(4) || d["pending_verifications"] != float64(1) {
+	// total_users counts seekers, employers and campus users, not the admin
+	// account (API.md §10.1, contracts/openapi/admin/dashboard.yaml).
+	if d["total_users"] != float64(2) || d["total_seekers"] != float64(2) || d["total_jobs"] != float64(4) || d["pending_verifications"] != float64(1) {
 		t.Fatalf("data = %v", d)
 	}
 }
