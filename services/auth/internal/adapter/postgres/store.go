@@ -55,6 +55,7 @@ func toUser(r sqlc.User) domain.User {
 		EmailVerified: r.EmailVerified, EmailVerifiedAt: r.EmailVerifiedAt, AgeConfirmedAt: r.AgeConfirmedAt,
 		TermsVersion: r.TermsVersion, TermsAcceptedAt: r.TermsAcceptedAt, ConsentIP: r.ConsentIp,
 		LastLoginAt: r.LastLoginAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, DeletedAt: r.DeletedAt,
+		SuspendedUntil: r.SuspendedUntil, StatusReason: r.StatusReason,
 	}
 }
 
@@ -103,6 +104,12 @@ func (r *txRepo) MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Ti
 
 func (r *txRepo) SetLastLogin(ctx context.Context, id uuid.UUID, at time.Time) error {
 	return one(r.q.SetLastLogin(ctx, sqlc.SetLastLoginParams{ID: id, LastLoginAt: &at}))
+}
+
+func (r *txRepo) ReactivateUser(ctx context.Context, id uuid.UUID, now time.Time) error {
+	// 0 rows means the suspension had not ended or was lifted already.
+	_, err := r.q.ReactivateUser(ctx, sqlc.ReactivateUserParams{ID: id, Now: now})
+	return err
 }
 
 func (r *txRepo) InsertSessionToken(ctx context.Context, st domain.SessionToken) error {

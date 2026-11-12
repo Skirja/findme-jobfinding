@@ -110,6 +110,9 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
 		if u.PasswordHash == nil || !s.d.Hasher.Verify(*u.PasswordHash, in.Password) {
 			return domain.ErrInvalidCredentials
 		}
+		if u, err = endLapsedSuspension(ctx, tx, u, now); err != nil {
+			return err
+		}
 		if !u.Available() {
 			return domain.ErrAccountUnavailable
 		}
@@ -121,6 +124,18 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
 		return err
 	})
 	return sess, err
+}
+
+// endLapsedSuspension sets a suspended account whose suspension has ended
+// back to active, at login and refresh (lazy expiry, ADR-0029 §3).
+func endLapsedSuspension(ctx context.Context, tx Tx, u domain.User, now time.Time) (domain.User, error) {
+	if !u.SuspensionLapsed(now) {
+		return u, nil
+	}
+	if err := tx.ReactivateUser(ctx, u.ID, now); err != nil {
+		return u, err
+	}
+	return u.Reactivated(), nil
 }
 
 // Me returns the account of the caller (FR-116).
