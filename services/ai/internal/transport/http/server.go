@@ -17,6 +17,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/assessment"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/career"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/resume"
@@ -30,21 +31,32 @@ const retryAfterSeconds = 30
 // codeAIServiceError is the 502 code of API.md §15.
 const codeAIServiceError = "AI_SERVICE_ERROR"
 
+// Assessment conflict codes (API.md §9.5, ADR-0026 §3).
+const (
+	codeAssessmentPassed = "ASSESSMENT_ALREADY_PASSED"
+	codeMaxAttempts      = "MAX_ATTEMPTS_REACHED"
+	codeSessionInactive  = "SESSION_NOT_ACTIVE"
+	codeTimeExpired      = "ASSESSMENT_TIME_EXPIRED"
+)
+
 // Options wires the transport.
 type Options struct {
 	Resume    *resume.Service
 	Career    *career.Service
 	Recommend *recommend.Service
-	Verifier  *authjwt.Verifier
-	Limiter   ratelimit.Limiter
-	Logger    *slog.Logger
+	// Assessment serves the skill assessments and badges (ADR-0026).
+	Assessment *assessment.Service
+	Verifier   *authjwt.Verifier
+	Limiter    ratelimit.Limiter
+	Logger     *slog.Logger
 }
 
 // Server implements gen.StrictServerInterface.
 type Server struct {
-	resume    *resume.Service
-	career    *career.Service
-	recommend *recommend.Service
+	resume     *resume.Service
+	career     *career.Service
+	recommend  *recommend.Service
+	assessment *assessment.Service
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
@@ -64,7 +76,7 @@ func Mount(api chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
-	strict := gen.NewStrictHandlerWithOptions(&Server{resume: o.Resume, career: o.Career, recommend: o.Recommend}, nil, gen.StrictHTTPServerOptions{
+	strict := gen.NewStrictHandlerWithOptions(&Server{resume: o.Resume, career: o.Career, recommend: o.Recommend, assessment: o.Assessment}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: responseError,
 	})
@@ -119,6 +131,14 @@ func mapErr(err error) error {
 		return httpx.NewError(http.StatusForbidden, httpx.CodeRoleNotAllowed, "only seekers can use the AI tools")
 	case errors.Is(err, domain.ErrNotFound):
 		return httpx.NewError(http.StatusNotFound, httpx.CodeNotFound, "resource not found")
+	case errors.Is(err, domain.ErrAssessmentPassed):
+		return httpx.NewError(http.StatusConflict, codeAssessmentPassed, "the assessment is already passed")
+	case errors.Is(err, domain.ErrMaxAttempts):
+		return httpx.NewError(http.StatusConflict, codeMaxAttempts, "no assessment attempt left")
+	case errors.Is(err, domain.ErrSessionNotActive):
+		return httpx.NewError(http.StatusConflict, codeSessionInactive, "the session is not the open session")
+	case errors.Is(err, domain.ErrTimeExpired):
+		return httpx.NewError(http.StatusConflict, codeTimeExpired, "the assessment time limit has passed")
 	case errors.Is(err, domain.ErrLLMUnavailable):
 		return httpx.NewError(http.StatusServiceUnavailable, httpx.CodeUnavailable, "the AI provider is busy, try again shortly")
 	case errors.Is(err, domain.ErrLLMFailed):

@@ -84,3 +84,33 @@ type ResumeAnalysis struct {
 	AnalyzedAt           time.Time
 	CreatedAt            time.Time
 }
+
+type SkillAssessment struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	SkillID      uuid.UUID
+	Title        string
+	Questions    []byte
+	Score        pgtype.Int4
+	BestScore    pgtype.Int4
+	Passed       bool
+	MaxAttempts  int32
+	AttemptsUsed int32
+	SessionID    pgtype.UUID
+	StartedAt    *time.Time
+	ExpiresAt    *time.Time
+	CompletedAt  *time.Time
+	CreatedAt    time.Time
+}
+
+type SkillBadge struct {
+	ID                 uuid.UUID
+	AssessmentID       uuid.UUID
+	UserID             uuid.UUID
+	SkillID            uuid.UUID
+	BadgeUrl           pgtype.Text
+	Score              int32
+	VerificationStatus string
+	IssuedAt           time.Time
+	CreatedAt          time.Time
+}
