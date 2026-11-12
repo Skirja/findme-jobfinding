@@ -113,7 +113,7 @@ func (f *Jobs) Scans() int {
 }
 
 // ActiveJobs implements recommend.Jobs.
-func (f *Jobs) ActiveJobs(_ context.Context, limit int) ([]recommend.Job, error) {
+func (f *Jobs) ActiveJobs(_ context.Context, limit int, campuses []uuid.UUID) ([]recommend.Job, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
@@ -122,6 +122,9 @@ func (f *Jobs) ActiveJobs(_ context.Context, limit int) ([]recommend.Job, error)
 	f.scans++
 	var out []recommend.Job
 	for _, j := range f.jobs {
+		if j.Visibility == "campus_only" && !slices.Contains(campuses, j.AudienceOrgID) {
+			continue
+		}
 		if !f.closed[j.ID] && len(out) < limit {
 			out = append(out, j)
 		}

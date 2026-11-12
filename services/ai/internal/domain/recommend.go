@@ -42,16 +42,18 @@ type JobOrganization struct {
 // JobSnapshot is the display data of a recommended job, taken at generation
 // time (ADR-0025 §7). Zero salaries mean "not set".
 type JobSnapshot struct {
-	Slug            string          `json:"slug"`
-	Title           string          `json:"title"`
-	EmploymentType  string          `json:"employment_type"`
-	ExperienceLevel string          `json:"experience_level"`
-	City            string          `json:"city,omitempty"`
-	Province        string          `json:"province,omitempty"`
-	IsRemote        bool            `json:"is_remote"`
-	SalaryMin       int64           `json:"salary_min,omitempty"`
-	SalaryMax       int64           `json:"salary_max,omitempty"`
-	Organization    JobOrganization `json:"organization"`
+	Slug            string `json:"slug"`
+	Title           string `json:"title"`
+	EmploymentType  string `json:"employment_type"`
+	ExperienceLevel string `json:"experience_level"`
+	City            string `json:"city,omitempty"`
+	Province        string `json:"province,omitempty"`
+	IsRemote        bool   `json:"is_remote"`
+	// Visibility is public or campus_only (S13, ADR-0025 §12).
+	Visibility   string          `json:"visibility,omitempty"`
+	SalaryMin    int64           `json:"salary_min,omitempty"`
+	SalaryMax    int64           `json:"salary_max,omitempty"`
+	Organization JobOrganization `json:"organization"`
 }
 
 // Recommendation is one cached recommendation (ERD §9.5).
@@ -76,7 +78,16 @@ type RecommendationRun struct {
 	GeneratedAt time.Time
 	// Invalidated is set when a job was published after GeneratedAt.
 	Invalidated bool
+	// CampusIDs are the campuses that verified the seeker at generation, so
+	// a campus-only posting invalidates only their students' lists.
+	CampusIDs []uuid.UUID
 }
+
+// Job visibilities (ADR-0025 §12).
+const (
+	VisibilityPublic     = "public"
+	VisibilityCampusOnly = "campus_only"
+)
 
 // Recommendation limits (ADR-0025 §1, §5, §8).
 const (

@@ -60,6 +60,10 @@ type Profile struct {
 	Educations  []Education
 	Experiences []Experience
 	Preferences Preferences
+	// Campuses are the campus organizations that verified the seeker
+	// (User CheckCampusAudienceAccess); their campus-only jobs are
+	// candidates too (ADR-0025 §12).
+	Campuses []uuid.UUID
 }
 
 // Job is one active job from Job ListActiveJobs. Zero salaries mean "not
@@ -81,6 +85,10 @@ type Job struct {
 	ExperienceYearsMin int
 	RequiredSkills     []uuid.UUID
 	NiceSkills         []uuid.UUID
+	// Visibility is public or campus_only; AudienceOrgID is the campus of
+	// a campus-only job.
+	Visibility    string
+	AudienceOrgID uuid.UUID
 }
 
 // LiveJob is the current state of a cached job (Job GetJobSummaries).
@@ -102,8 +110,9 @@ type Profiles interface {
 // Jobs reads Job. Every method returns domain.ErrUnavailable when Job
 // cannot answer.
 type Jobs interface {
-	// ActiveJobs returns the newest active public jobs (at most limit).
-	ActiveJobs(ctx context.Context, limit int) ([]Job, error)
+	// ActiveJobs returns the newest active public jobs and the campus-only
+	// jobs of the given campuses (at most limit).
+	ActiveJobs(ctx context.Context, limit int, campuses []uuid.UUID) ([]Job, error)
 	// AppliedJobIDs returns the jobs the seeker applied to.
 	AppliedJobIDs(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]bool, error)
 	// LiveJobs returns the current state of jobs; unknown ones are omitted.

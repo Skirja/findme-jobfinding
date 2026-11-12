@@ -73,7 +73,7 @@ func TestTC_AI_606_JobPostedInvalidates(t *testing.T) {
 		t.Fatal(err)
 	}
 	if runOf(t, store, before).Invalidated {
-		t.Fatal("a campus-only job must not invalidate")
+		t.Fatal("a campus-only job of another campus must not invalidate")
 	}
 	if err := applyPosted(t, pool, h, map[string]any{
 		"job_id": uuid.New(), "organization_id": uuid.New(), "visibility": "public",
@@ -254,5 +254,33 @@ func TestOldDismissedPagingAndDelete(t *testing.T) {
 	}
 	if l, _ := store.List(t.Context(), u); len(l) != 1 || l[0].ID != c.ID {
 		t.Fatalf("a non-dismissed row was deleted: %v", l)
+	}
+}
+
+// TC-AI-606 (ADR-0025 §12): a campus-only posting invalidates only the lists
+// of the students its campus verified.
+func TestTC_AI_606_CampusPostingInvalidatesItsStudents(t *testing.T) {
+	pool, store := setup(t)
+	campus := uuid.New()
+	student, other := uuid.New(), uuid.New()
+	at := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Hour)
+	if err := store.Replace(t.Context(), domain.RecommendationRun{UserID: student, ProfileHash: "h", GeneratedAt: at, CampusIDs: []uuid.UUID{campus}}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	saveRun(t, store, other, at)
+	if r := runOf(t, store, student); len(r.CampusIDs) != 1 || r.CampusIDs[0] != campus {
+		t.Fatalf("campuses not stored: %v", r.CampusIDs)
+	}
+	if err := applyPosted(t, pool, eventstransport.JobPostedHandler(store), map[string]any{
+		"job_id": uuid.New(), "organization_id": uuid.New(), "visibility": "campus_only",
+		"audience_organization_id": campus, "posted_at": at.Add(time.Minute),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !runOf(t, store, student).Invalidated {
+		t.Fatal("the campus's student was not invalidated")
+	}
+	if runOf(t, store, other).Invalidated {
+		t.Fatal("a seeker of no campus was invalidated")
 	}
 }

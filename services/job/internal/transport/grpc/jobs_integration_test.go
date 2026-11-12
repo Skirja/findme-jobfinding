@@ -254,3 +254,77 @@ func TestTC_CHAT_403_GetJobSummariesRPC(t *testing.T) {
 		t.Fatalf("101 ids = %v", err)
 	}
 }
+
+// TC-JOB-304, FR-601 (S13, ADR-0025): campus-only jobs are listed only for
+// the campus organizations the request names, with their visibility and
+// audience.
+func TestTC_JOB_304_ListActiveJobsCampusOnly(t *testing.T) {
+	s := newJobStack(t)
+	c := dialJobs(t, s.jobs)
+	ctx := t.Context()
+	owner := organization.Actor{UserID: uuid.Must(uuid.NewV7()), Role: domain.RoleEmployer}
+	org, err := s.org.Create(ctx, owner, organization.CreateInput{Type: domain.TypeCompany, Name: "Tech Startup"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.ents.SetPlan(org.Org.ID, jobstest.Plan{Name: "Pro", Posts: 10})
+	a := jobs.Actor{UserID: owner.UserID, Role: domain.RoleEmployer}
+	var ids []uuid.UUID
+	for _, title := range []string{"Public Intern", "Campus Intern"} {
+		v, err := s.jobs.Create(ctx, a, draft(title))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.jobs.Publish(ctx, a, v.Job.ID); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, v.Job.ID)
+	}
+	uni, err := s.org.Create(ctx, organization.Actor{UserID: uuid.Must(uuid.NewV7()), Role: domain.RoleCampus},
+		organization.CreateInput{Type: domain.TypeCampus, Name: "Universitas Contoh"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	campus := uni.Org.ID
+	if _, err := s.pool.Exec(ctx, `UPDATE jobs SET visibility = 'campus_only', audience_organization_id = $2 WHERE id = $1`, ids[1], campus); err != nil {
+		t.Fatal(err)
+	}
+	list := func(campuses ...string) []*jobv1.ActiveJob {
+		t.Helper()
+		req := &jobv1.ListActiveJobsRequest{}
+		req.SetCampusOrganizationIds(campuses)
+		res, err := c["ai"].ListActiveJobs(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.GetJobs()
+	}
+	if got := list(); len(got) != 1 || got[0].GetJobId() != ids[0].String() || got[0].GetVisibility() != "public" || got[0].GetAudienceOrganizationId() != "" {
+		t.Fatalf("public only = %v", got)
+	}
+	if got := list(uuid.NewString()); len(got) != 1 {
+		t.Fatalf("another campus = %v", got)
+	}
+	got := list(campus.String())
+	if len(got) != 2 {
+		t.Fatalf("with campus = %v", got)
+	}
+	for _, j := range got {
+		if j.GetJobId() == ids[1].String() && (j.GetVisibility() != "campus_only" || j.GetAudienceOrganizationId() != campus.String()) {
+			t.Fatalf("campus job = %v", j)
+		}
+	}
+	req := &jobv1.ListActiveJobsRequest{}
+	req.SetCampusOrganizationIds([]string{"not-a-uuid"})
+	if _, err := c["ai"].ListActiveJobs(ctx, req); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("bad campus id = %v", err)
+	}
+	many := make([]string, 51)
+	for i := range many {
+		many[i] = uuid.NewString()
+	}
+	req.SetCampusOrganizationIds(many)
+	if _, err := c["ai"].ListActiveJobs(ctx, req); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("51 campuses = %v", err)
+	}
+}

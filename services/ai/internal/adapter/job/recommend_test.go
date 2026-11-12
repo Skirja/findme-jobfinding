@@ -22,6 +22,7 @@ type fakeJobService struct {
 	jobv1.JobServiceClient
 	n, size  int
 	calls    int
+	campuses []string
 	err      error
 	summary  [][]string
 	appsUser string
@@ -29,6 +30,7 @@ type fakeJobService struct {
 
 func (f *fakeJobService) ListActiveJobs(_ context.Context, req *jobv1.ListActiveJobsRequest, _ ...grpc.CallOption) (*jobv1.ListActiveJobsResponse, error) {
 	f.calls++
+	f.campuses = req.GetCampusOrganizationIds()
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -45,6 +47,11 @@ func (f *fakeJobService) ListActiveJobs(_ context.Context, req *jobv1.ListActive
 		j.SetEmploymentType("internship")
 		j.SetRequiredSkillIds([]string{uuid.Nil.String()})
 		j.SetSalaryMax(5_000_000)
+		j.SetVisibility("public")
+		if i == 0 {
+			j.SetVisibility("campus_only")
+			j.SetAudienceOrganizationId(uuid.Nil.String())
+		}
 		jobs = append(jobs, j)
 	}
 	page := &commonv1.PageResponse{}
@@ -106,7 +113,7 @@ func (fakeOrgService) GetOrganizationSummaries(_ context.Context, req *jobv1.Get
 func TestTC_AI_601_ActiveJobsPaging(t *testing.T) {
 	f := &fakeJobService{n: 1200, size: 500}
 	c := job.Client{Jobs: f, Orgs: fakeOrgService{}}
-	jobs, err := c.ActiveJobs(t.Context(), 2000)
+	jobs, err := c.ActiveJobs(t.Context(), 2000, nil)
 	if err != nil || len(jobs) != 1200 || f.calls != 3 {
 		t.Fatalf("jobs %d calls %d err %v", len(jobs), f.calls, err)
 	}
@@ -115,7 +122,7 @@ func TestTC_AI_601_ActiveJobsPaging(t *testing.T) {
 		t.Fatalf("mapped %+v", j)
 	}
 	f.calls = 0
-	if jobs, _ := c.ActiveJobs(t.Context(), 600); len(jobs) != 600 || f.calls != 2 {
+	if jobs, _ := c.ActiveJobs(t.Context(), 600, nil); len(jobs) != 600 || f.calls != 2 {
 		t.Fatalf("cap: %d jobs, %d calls", len(jobs), f.calls)
 	}
 }
@@ -124,7 +131,7 @@ func TestTC_AI_601_ActiveJobsPaging(t *testing.T) {
 func TestTC_AI_606_JobUnavailable(t *testing.T) {
 	f := &fakeJobService{err: status.Error(codes.Unavailable, "down")}
 	c := job.Client{Jobs: f, Orgs: fakeOrgService{}}
-	if _, err := c.ActiveJobs(t.Context(), 10); !errors.Is(err, domain.ErrUnavailable) {
+	if _, err := c.ActiveJobs(t.Context(), 10, nil); !errors.Is(err, domain.ErrUnavailable) {
 		t.Fatalf("active: %v", err)
 	}
 	if _, err := c.AppliedJobIDs(t.Context(), uuid.New()); !errors.Is(err, domain.ErrUnavailable) {
@@ -153,5 +160,23 @@ func TestTC_AI_606_Reads(t *testing.T) {
 	orgs, err := c.Organizations(t.Context(), ids[:2])
 	if err != nil || orgs[ids[0]].Name != "Acme" || orgs[ids[0]].LogoKey != "orgs/logo.png" || !orgs[ids[0]].Verified {
 		t.Fatalf("orgs %+v %v", orgs, err)
+	}
+}
+
+// TC-AI-601 (ADR-0025 §12): the seeker's campuses are sent with every page,
+// and the visibility and audience are mapped.
+func TestTC_AI_601_ActiveJobsCampuses(t *testing.T) {
+	f := &fakeJobService{n: 2, size: 500}
+	c := job.Client{Jobs: f, Orgs: fakeOrgService{}}
+	campus := uuid.New()
+	jobs, err := c.ActiveJobs(t.Context(), 10, []uuid.UUID{campus})
+	if err != nil || len(jobs) != 2 {
+		t.Fatalf("jobs %v %v", jobs, err)
+	}
+	if len(f.campuses) != 1 || f.campuses[0] != campus.String() {
+		t.Fatalf("campuses sent %v", f.campuses)
+	}
+	if jobs[0].Visibility != "campus_only" || jobs[0].AudienceOrgID != uuid.Nil || jobs[1].Visibility != "public" {
+		t.Fatalf("visibility %+v / %+v", jobs[0], jobs[1])
 	}
 }

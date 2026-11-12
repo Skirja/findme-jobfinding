@@ -2304,7 +2304,8 @@ Response `200`:
         "is_remote": false,
         "salary_min": 3000000,
         "salary_max": 5000000,
-        "status": "active"
+        "status": "active",
+        "visibility": "public"
       },
       "match_score": 87.5,
       "match_reasons": [
@@ -2321,7 +2322,7 @@ Response `200`:
 }
 ```
 
-The organization carries `logo_url` (presigned for one hour, null without a logo) and `verified`; the organization slug and `verification_status` string of the original draft are not available from `GetOrganizationSummaries` (ADR-0025 §7).
+`visibility` is `campus_only` for a campus-only job: such jobs are candidates only for students verified by the job's campus (User `CheckCampusAudienceAccess`, Job `ListActiveJobs` with `campus_organization_ids`; ADR-0025 §12). The organization carries `logo_url` (presigned for one hour, null without a logo) and `verified`; the organization slug and `verification_status` string of the original draft are not available from `GetOrganizationSummaries` (ADR-0025 §7).
 
 `POST /ai/recommendations/{recommendation_id}/dismiss` (Bearer: seeker): hide a recommendation; its job is never recommended to the seeker again. Idempotent. Response `200` `{success: true, data: {id, is_dismissed: true}}`; another seeker's or an unknown id is `404 NOT_FOUND`. Rate limit 60/min per user.
 
@@ -3014,12 +3015,12 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | User (`findme.user.v1`) | `GetUserProfile` | Job, AI | `user_id`; profile, skills, education, experience, preferences for apply and recommendations | |
 | User | `GetApplicationResume` | Job | `user_id`, `resume_id` or `use_primary`; owner-checked immutable resume snapshot metadata (name, type, size, SHA-256, download URL signed for the services' storage endpoint) for apply/quick apply. Another user's or an unknown resume is `PermissionDenied`; `use_primary` for a user with no resume is `FailedPrecondition` | FR-209, FR-331, FR-332, FR-341 |
 | User | `GetSkills` | Job, AI | Request: `skill_ids` (at most 100). Response: per known skill `skill_id`, `name`, `category`; unknown ids are omitted (S6; AI names the gap skills of recommendations, S13, ADR-0025 §9) | FR-301, FR-604 |
-| User | `CheckCampusAudienceAccess` | Job | `user_id`, `audience_organization_id` (may be empty); response `allowed` and `verified_organization_ids` (every campus that verified the user, S10) | FR-802 |
+| User | `CheckCampusAudienceAccess` | Job, AI | `user_id`, `audience_organization_id` (may be empty); response `allowed` and `verified_organization_ids` (every campus that verified the user, S10; AI reads it for campus-only recommendations, S13, ADR-0025 §12) | FR-802, FR-601 |
 | User | `ListCampusStudentIDs` | Job | Request: `campus_organization_id`, page token. Response: page of `user_id`s with a `verified` affiliation to that campus, next page token | FR-801, FR-805 |
 | User | `GetUserSummaries` | Chat | Request: `user_ids` (batch, at most 100). Response: per live profile `user_id`, `full_name`, `avatar_object_key`, `role`; unknown users are omitted; Chat caches results in Redis for 10 minutes (S11) | FR-402, FR-403 |
 | User | `GetResumeForAnalysis` | AI | `user_id`, `resume_id`; owner-checked metadata + short-lived download URL | FR-611 |
 | User | `MarkUserSkillVerified` | AI | `user_id`, `skill_id`, `assessment_id`, `score`, `idempotency_key`; idempotent skill verification | FR-635 |
-| Job (`findme.job.v1`) | `ListActiveJobs` | AI | `filter`; active jobs for matching at recommendation (re)generation time | FR-601 |
+| Job (`findme.job.v1`) | `ListActiveJobs` | AI | `posted_since`, `page`, `campus_organization_ids` (at most 50); active public jobs, plus the campus-only jobs of the named campuses, with `visibility` and `audience_organization_id`, for matching at recommendation (re)generation time (S13, ADR-0025 §12) | FR-601 |
 | Job | `GetApplications` | AI | `user_id`; the seeker's applications, used to exclude already-applied jobs from recommendations | FR-601 |
 | Job | `GetJobSummaries` | Chat, AI | Request: `job_ids` (batch, at most 100). Response: per live job `job_id`, `organization_id`, `title`, `slug`, `status`; unknown or deleted jobs are omitted (S11, ADR-0023; AI drops recommended jobs that are no longer active, S13, ADR-0025 §6) | FR-402, FR-403, FR-601 |
 | Job | `GetOrganizationSummaries` | Chat, User, AI | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |

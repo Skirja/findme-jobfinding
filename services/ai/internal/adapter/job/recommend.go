@@ -55,18 +55,25 @@ func toJob(j *jobv1.ActiveJob) (recommend.Job, bool) {
 	if err != nil {
 		return recommend.Job{}, false
 	}
+	var audience uuid.UUID
+	if a := j.GetAudienceOrganizationId(); a != "" {
+		if audience, err = uuid.Parse(a); err != nil {
+			return recommend.Job{}, false
+		}
+	}
 	return recommend.Job{
 		ID: id, OrganizationID: org, Slug: j.GetSlug(), Title: j.GetTitle(), Description: j.GetDescription(),
 		Requirements: j.GetRequirements(), EmploymentType: j.GetEmploymentType(), ExperienceLevel: j.GetExperienceLevel(),
 		City: j.GetLocationCity(), Province: j.GetLocationProvince(), IsRemote: j.GetIsRemote(),
 		SalaryMin: j.GetSalaryMin(), SalaryMax: j.GetSalaryMax(), ExperienceYearsMin: int(j.GetExperienceYearsMin()),
 		RequiredSkills: ids(j.GetRequiredSkillIds()), NiceSkills: ids(j.GetNiceToHaveSkillIds()),
+		Visibility: j.GetVisibility(), AudienceOrgID: audience,
 	}, true
 }
 
 // ActiveJobs implements recommend.Jobs: it pages through ListActiveJobs,
 // newest first, until the last page or max jobs.
-func (c Client) ActiveJobs(ctx context.Context, maxJobs int) ([]recommend.Job, error) {
+func (c Client) ActiveJobs(ctx context.Context, maxJobs int, campuses []uuid.UUID) ([]recommend.Job, error) {
 	var out []recommend.Job
 	token := ""
 	for len(out) < maxJobs {
@@ -75,6 +82,7 @@ func (c Client) ActiveJobs(ctx context.Context, maxJobs int) ([]recommend.Job, e
 		page.SetPageToken(token)
 		req := &jobv1.ListActiveJobsRequest{}
 		req.SetPage(page)
+		req.SetCampusOrganizationIds(strs(campuses))
 		cctx, cancel := context.WithTimeout(ctx, pageDeadline)
 		res, err := c.Jobs.ListActiveJobs(cctx, req)
 		cancel()

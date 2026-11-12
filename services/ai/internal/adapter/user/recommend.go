@@ -65,6 +65,11 @@ func (r RecommendProfiles) Profile(ctx context.Context, userID uuid.UUID) (recom
 			Position: e.GetPosition(), Start: date(e.GetStartDate()), End: date(e.GetEndDate()), Current: e.GetIsCurrent(),
 		})
 	}
+	campuses, err := r.campuses(ctx, userID)
+	if err != nil {
+		return recommend.Profile{}, err
+	}
+	p.Campuses = campuses
 	if pr := res.GetPreferences(); pr != nil {
 		p.Preferences = recommend.Preferences{
 			EmploymentTypes: pr.GetEmploymentType(), ExperienceLevels: pr.GetExperienceLevel(),
@@ -100,6 +105,26 @@ func (r RecommendProfiles) Names(ctx context.Context, ids []uuid.UUID) (map[uuid
 			if id, err := uuid.Parse(s.GetSkillId()); err == nil {
 				out[id] = s.GetName()
 			}
+		}
+	}
+	return out, nil
+}
+
+// campuses returns the campus organizations that verified the seeker
+// (CheckCampusAudienceAccess without an audience, ADR-0025 §12).
+func (r RecommendProfiles) campuses(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	req := &userv1.CheckCampusAudienceAccessRequest{}
+	req.SetUserId(userID.String())
+	cctx, cancel := context.WithTimeout(ctx, deadline)
+	res, err := r.Client.Profile.CheckCampusAudienceAccess(cctx, req)
+	cancel()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", domain.ErrUnavailable, err)
+	}
+	var out []uuid.UUID
+	for _, s := range res.GetVerifiedOrganizationIds() {
+		if id, err := uuid.Parse(s); err == nil {
+			out = append(out, id)
 		}
 	}
 	return out, nil

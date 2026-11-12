@@ -1748,6 +1748,7 @@ erDiagram
         char profile_hash
         timestamptz generated_at
         timestamptz invalidated_at
+        uuid_array campus_org_ids
     }
 
     skill_assessments ||--o| skill_badges : "assessment_id"
@@ -1860,7 +1861,8 @@ One row per seeker: the last regeneration of the recommendation list (S13, ADR-0
 | `user_id` | UUID | PK, logical ref → `auth.users.id` | Seeker |
 | `profile_hash` | CHAR(64) | NOT NULL | SHA-256 of the matching inputs (skills, educations, experiences, preferences, location, headline) |
 | `generated_at` | TIMESTAMPTZ | NOT NULL | Regeneration time |
-| `invalidated_at` | TIMESTAMPTZ | NULL | Set when a public job was posted after `generated_at` |
+| `invalidated_at` | TIMESTAMPTZ | NULL | Set when a public job, or a campus-only job of one of `campus_org_ids`, was posted after `generated_at` |
+| `campus_org_ids` | UUID[] | NOT NULL DEFAULT '{}' | Campuses that verified the seeker at generation (logical refs → `job.organizations.id`; ADR-0025 §12) |
 
 **Indexes**: `idx_recommendation_runs_generated` (`generated_at`).
 

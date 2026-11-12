@@ -94,9 +94,12 @@ func TestTC_CAMPUS_802_AudienceRPCs(t *testing.T) {
 		t.Fatalf("ids = %v, want %v", got, want)
 	}
 
-	for _, m := range []string{userv1.ProfileService_CheckCampusAudienceAccess_FullMethodName, userv1.ProfileService_ListCampusStudentIDs_FullMethodName} {
-		if got := grpctransport.Allowlist[m]; !slices.Equal(got, []string{"job"}) {
-			t.Fatalf("allowlist %s = %v", m, got)
-		}
+	// AI reads a seeker's verified campuses for campus-only recommendations
+	// (S13, ADR-0025); ListCampusStudentIDs stays Job-only.
+	if got := grpctransport.Allowlist[userv1.ProfileService_CheckCampusAudienceAccess_FullMethodName]; !slices.Equal(got, []string{"job", "ai"}) {
+		t.Fatalf("allowlist CheckCampusAudienceAccess = %v", got)
+	}
+	if got := grpctransport.Allowlist[userv1.ProfileService_ListCampusStudentIDs_FullMethodName]; !slices.Equal(got, []string{"job"}) {
+		t.Fatalf("allowlist ListCampusStudentIDs = %v", got)
 	}
 }

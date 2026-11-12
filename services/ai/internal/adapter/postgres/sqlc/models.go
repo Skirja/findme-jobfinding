@@ -64,6 +64,7 @@ type RecommendationRun struct {
 	ProfileHash   string
 	GeneratedAt   time.Time
 	InvalidatedAt *time.Time
+	CampusOrgIds  []uuid.UUID
 }
 
 type ResumeAnalysis struct {

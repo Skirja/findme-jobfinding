@@ -53,6 +53,9 @@
 				{#if job.organization.verified}
 					<VerifiedBadge type={job.organization.type} />
 				{/if}
+				{#if job.visibility === 'campus_only'}
+					<Badge variant="outline" data-testid="rec-campus-only">{m.rec_campus_only()}</Badge>
+				{/if}
 			</p>
 			<p class="text-sm text-muted-foreground">
 				{typeAndLevel(job.employment_type, job.experience_level)}{#if place}&nbsp;· {place}{/if}{#if salary}&nbsp;·

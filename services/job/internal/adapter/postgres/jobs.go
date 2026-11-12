@@ -231,8 +231,11 @@ func (r *txRepo) CountJobs(ctx context.Context, orgID uuid.UUID) (map[domain.Job
 }
 
 // ActiveJobs implements jobs.Tx.
-func (r *txRepo) ActiveJobs(ctx context.Context, since *time.Time, after *jobs.Cursor, limit int) ([]domain.Job, error) {
-	p := sqlc.ListActiveJobsParams{PostedSince: since, PageLimit: toInt32(limit)}
+func (r *txRepo) ActiveJobs(ctx context.Context, since *time.Time, after *jobs.Cursor, campuses []uuid.UUID, limit int) ([]domain.Job, error) {
+	if campuses == nil {
+		campuses = []uuid.UUID{}
+	}
+	p := sqlc.ListActiveJobsParams{PostedSince: since, PageLimit: toInt32(limit), CampusIds: campuses}
 	if after != nil {
 		p.AfterPosted, p.AfterID = &after.PostedAt, after.ID
 	}

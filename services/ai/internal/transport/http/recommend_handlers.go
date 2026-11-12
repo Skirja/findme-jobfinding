@@ -32,6 +32,7 @@ func toRecommendation(v recommend.View) gen.Recommendation {
 			EmploymentType: gen.RecommendedJobEmploymentType(j.EmploymentType), ExperienceLevel: gen.RecommendedJobExperienceLevel(j.ExperienceLevel),
 			LocationCity: optString(j.City), LocationProvince: optString(j.Province), IsRemote: j.IsRemote,
 			SalaryMin: optInt64(j.SalaryMin), SalaryMax: optInt64(j.SalaryMax), Status: gen.RecommendedJobStatus(recommend.JobStatusActive),
+			Visibility: gen.RecommendedJobVisibility(visibility(j.Visibility)),
 			Organization: gen.RecommendationOrganization{
 				Id: org.ID, Type: gen.RecommendationOrganizationType(org.Type), Name: org.Name,
 				LogoUrl: optString(v.LogoURL), Verified: org.Verified,
@@ -84,4 +85,13 @@ func (s *Server) DismissRecommendation(ctx context.Context, req gen.DismissRecom
 	return gen.DismissRecommendation200JSONResponse{Success: true, Data: gen.DismissedRecommendation{
 		Id: req.RecommendationId, IsDismissed: true,
 	}}, nil
+}
+
+// visibility of a snapshot; rows stored before S13's campus support have
+// none and are public.
+func visibility(v string) string {
+	if v == "" {
+		return domain.VisibilityPublic
+	}
+	return v
 }

@@ -137,6 +137,7 @@ components:
         - salary_min
         - salary_max
         - status
+        - visibility
       properties:
         id:
           type: string
@@ -170,6 +171,12 @@ components:
         status:
           type: string
           enum: [active]
+        visibility:
+          type: string
+          enum: [public, campus_only]
+          description: >-
+            campus_only jobs are recommended only to students verified by the
+            job's campus (ADR-0025 §12).
 
     Recommendation:
       type: object

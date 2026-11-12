@@ -157,7 +157,7 @@ Use gRPC only when the caller **needs an answer now**. Prefer events for everyth
 | Caller → Provider | RPCs | Purpose (FR) |
 |---|---|---|
 | Job → User | `GetUserProfile`, `GetApplicationResume`, `CheckCampusAudienceAccess`, `ListCampusStudentIDs`, `GetSkills` | apply snapshot (FR-209, FR-331, FR-332, FR-341); campus-only visibility (FR-802); campus statistics (FR-801, FR-805); skills of a job posting, checked on write and named on read (FR-301; S6) |
-| AI → User | `GetUserProfile`, `GetResumeForAnalysis`, `MarkUserSkillVerified`, `GetSkills` | recommendations, ATS analysis (FR-611), assessment result (FR-635); names of recommended jobs' skills (FR-604; S13, ADR-0025) |
+| AI → User | `GetUserProfile`, `GetResumeForAnalysis`, `MarkUserSkillVerified`, `GetSkills`, `CheckCampusAudienceAccess` | recommendations, ATS analysis (FR-611), assessment result (FR-635); names of recommended jobs' skills (FR-604) and the seeker's verified campuses for campus-only recommendations (FR-601; S13, ADR-0025) |
 | Chat → User | `GetUserSummaries` (batch name + avatar + role, cached 10 min) | conversation participants and the recipient's role (FR-402, FR-403; S11) |
 | AI → Job | `ListActiveJobs`, `GetApplications`, `GetJobSummaries` (batch), `GetOrganizationSummaries` (batch) | matching input; excludes jobs already applied to (FR-601); drops cached jobs that are no longer active and shows the organization of recommended jobs (FR-601, FR-606; S13, ADR-0025) |
 | Chat → Job | `GetOrganizationSummaries` (batch), `GetJobSummaries` (batch), `GetMemberOrganization` | employer participant display, the job context and the employer's company (FR-402, FR-403; S11, ADR-0023) |

@@ -92,7 +92,7 @@ func (q *Queries) DismissRecommendation(ctx context.Context, arg DismissRecommen
 
 const getRecommendationRun = `-- name: GetRecommendationRun :one
 
-SELECT user_id, profile_hash, generated_at, invalidated_at
+SELECT user_id, profile_hash, generated_at, invalidated_at, campus_org_ids
 FROM recommendation_runs
 WHERE user_id = $1
 `
@@ -107,8 +107,25 @@ func (q *Queries) GetRecommendationRun(ctx context.Context, userID uuid.UUID) (R
 		&i.ProfileHash,
 		&i.GeneratedAt,
 		&i.InvalidatedAt,
+		&i.CampusOrgIds,
 	)
 	return i, err
+}
+
+const invalidateCampusRecommendationRuns = `-- name: InvalidateCampusRecommendationRuns :exec
+UPDATE recommendation_runs SET invalidated_at = $1
+WHERE generated_at < $1 AND invalidated_at IS NULL AND $2::uuid = ANY(campus_org_ids)
+`
+
+type InvalidateCampusRecommendationRunsParams struct {
+	PostedAt *time.Time
+	CampusID uuid.UUID
+}
+
+// A campus-only posting concerns only the students of its campus.
+func (q *Queries) InvalidateCampusRecommendationRuns(ctx context.Context, arg InvalidateCampusRecommendationRunsParams) error {
+	_, err := q.db.Exec(ctx, invalidateCampusRecommendationRuns, arg.PostedAt, arg.CampusID)
+	return err
 }
 
 const invalidateRecommendationRuns = `-- name: InvalidateRecommendationRuns :exec
@@ -257,10 +274,11 @@ func (q *Queries) PurgeRecommendations(ctx context.Context, before time.Time) (i
 }
 
 const upsertRecommendationRun = `-- name: UpsertRecommendationRun :exec
-INSERT INTO recommendation_runs (user_id, profile_hash, generated_at, invalidated_at)
-VALUES ($1, $2, $3, NULL)
+INSERT INTO recommendation_runs (user_id, profile_hash, generated_at, invalidated_at, campus_org_ids)
+VALUES ($1, $2, $3, NULL, $4::uuid[])
 ON CONFLICT (user_id) DO UPDATE
 SET profile_hash = EXCLUDED.profile_hash, generated_at = EXCLUDED.generated_at,
+    campus_org_ids = EXCLUDED.campus_org_ids,
     -- A job posted after this regeneration started keeps the run stale.
     invalidated_at = CASE
         WHEN recommendation_runs.invalidated_at > EXCLUDED.generated_at THEN recommendation_runs.invalidated_at
@@ -268,12 +286,18 @@ SET profile_hash = EXCLUDED.profile_hash, generated_at = EXCLUDED.generated_at,
 `
 
 type UpsertRecommendationRunParams struct {
-	UserID      uuid.UUID
-	ProfileHash string
-	GeneratedAt time.Time
+	UserID       uuid.UUID
+	ProfileHash  string
+	GeneratedAt  time.Time
+	CampusOrgIds []uuid.UUID
 }
 
 func (q *Queries) UpsertRecommendationRun(ctx context.Context, arg UpsertRecommendationRunParams) error {
-	_, err := q.db.Exec(ctx, upsertRecommendationRun, arg.UserID, arg.ProfileHash, arg.GeneratedAt)
+	_, err := q.db.Exec(ctx, upsertRecommendationRun,
+		arg.UserID,
+		arg.ProfileHash,
+		arg.GeneratedAt,
+		arg.CampusOrgIds,
+	)
 	return err
 }

@@ -273,7 +273,11 @@ func ProfileHash(p Profile) string {
 	}
 	types, levels := slices.Clone(p.Preferences.EmploymentTypes), slices.Clone(p.Preferences.ExperienceLevels)
 	industries := slices.Clone(p.Preferences.Industries)
-	for _, l := range [][]string{skills, edus, exps, types, levels, industries} {
+	campuses := make([]string, len(p.Campuses))
+	for i, c := range p.Campuses {
+		campuses[i] = c.String()
+	}
+	for _, l := range [][]string{skills, edus, exps, types, levels, industries, campuses} {
 		slices.Sort(l)
 	}
 	remote := "unset"
@@ -282,7 +286,7 @@ func ProfileHash(p Profile) string {
 	}
 	b, _ := json.Marshal([]any{
 		p.Headline, strings.ToLower(strings.TrimSpace(p.City)), strings.ToLower(strings.TrimSpace(p.Province)),
-		skills, edus, exps, types, levels, industries, p.Preferences.SalaryMin, p.Preferences.SalaryMax, remote,
+		skills, edus, exps, types, levels, industries, campuses, p.Preferences.SalaryMin, p.Preferences.SalaryMax, remote,
 	})
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])

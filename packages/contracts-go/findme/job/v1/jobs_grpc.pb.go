@@ -36,8 +36,10 @@ const (
 // JobService exposes job data to other services.
 type JobServiceClient interface {
 	// ListActiveJobs pages through the active, public, live jobs for
-	// recommendation matching (FR-601; caller: AI). Campus-only jobs are not
-	// listed: AI cannot check a seeker's campus affiliation.
+	// recommendation matching (FR-601; caller: AI). Campus-only jobs are
+	// listed only for the campus organizations the request names: AI passes
+	// the campuses that verified the seeker (User CheckCampusAudienceAccess;
+	// S13, ADR-0025).
 	ListActiveJobs(ctx context.Context, in *ListActiveJobsRequest, opts ...grpc.CallOption) (*ListActiveJobsResponse, error)
 	// GetApplications returns the jobs a seeker applied to, so AI can leave
 	// them out of recommendations (FR-601; caller: AI).
@@ -94,8 +96,10 @@ func (c *jobServiceClient) GetJobSummaries(ctx context.Context, in *GetJobSummar
 // JobService exposes job data to other services.
 type JobServiceServer interface {
 	// ListActiveJobs pages through the active, public, live jobs for
-	// recommendation matching (FR-601; caller: AI). Campus-only jobs are not
-	// listed: AI cannot check a seeker's campus affiliation.
+	// recommendation matching (FR-601; caller: AI). Campus-only jobs are
+	// listed only for the campus organizations the request names: AI passes
+	// the campuses that verified the seeker (User CheckCampusAudienceAccess;
+	// S13, ADR-0025).
 	ListActiveJobs(context.Context, *ListActiveJobsRequest) (*ListActiveJobsResponse, error)
 	// GetApplications returns the jobs a seeker applied to, so AI can leave
 	// them out of recommendations (FR-601; caller: AI).

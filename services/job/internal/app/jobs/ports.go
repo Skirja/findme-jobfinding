@@ -58,7 +58,9 @@ type Tx interface {
 	CountJobs(ctx context.Context, orgID uuid.UUID) (map[domain.JobStatus]int64, error)
 	// ActiveJobs lists active public jobs posted at or after since (when
 	// set), after the cursor (when set), newest first.
-	ActiveJobs(ctx context.Context, since *time.Time, after *Cursor, limit int) ([]domain.Job, error)
+	// ActiveJobs lists active public jobs, plus the campus-only jobs of the
+	// given campus organizations.
+	ActiveJobs(ctx context.Context, since *time.Time, after *Cursor, campuses []uuid.UUID, limit int) ([]domain.Job, error)
 	// ExpireJobs marks active jobs whose deadline is before today expired.
 	ExpireJobs(ctx context.Context, today, at time.Time) (int64, error)
 	// ClearPremium drops the featured and/or sponsored flag of every job of

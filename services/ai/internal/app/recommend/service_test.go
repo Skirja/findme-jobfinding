@@ -591,3 +591,37 @@ func TestTC_AI_605_PurgeDismissedOnlyForGoneJobs(t *testing.T) {
 		t.Fatalf("recent dismissals purged: %d", n)
 	}
 }
+
+// TC-AI-601 (ADR-0025 §12): a campus-only job is recommended to the
+// students its campus verified, and to nobody else; losing the verification
+// regenerates the list without it.
+func TestTC_AI_601_CampusOnlyForVerifiedStudents(t *testing.T) {
+	campus := uuid.MustParse("00000000-0000-7000-8000-0000000000c1")
+	cj := jobA()
+	cj.ID = uuid.MustParse("00000000-0000-7000-8000-00000000d001")
+	cj.Slug, cj.Visibility, cj.AudienceOrgID = "campus-intern", "campus_only", campus
+	f := newFixture(t, jobB(), cj)
+	if got := jobIDs(f.list(t, all)); slices.Contains(got, cj.ID) {
+		t.Fatalf("a student of no campus got a campus-only job: %v", got)
+	}
+	p := fixtureProfile()
+	p.Campuses = []uuid.UUID{campus}
+	f.profiles.Set(f.seeker.UserID, p)
+	got := f.list(t, all)
+	var found bool
+	for _, it := range got.Items {
+		if it.JobID == cj.ID {
+			found = it.Job.Visibility == "campus_only"
+		}
+	}
+	if !found {
+		t.Fatalf("verified student did not get the campus job: %v", jobIDs(got))
+	}
+	if run, _, _ := f.store.Run(t.Context(), f.seeker.UserID); !slices.Equal(run.CampusIDs, []uuid.UUID{campus}) {
+		t.Fatalf("run campuses %v", run.CampusIDs)
+	}
+	f.profiles.Set(f.seeker.UserID, fixtureProfile())
+	if got := jobIDs(f.list(t, all)); slices.Contains(got, cj.ID) {
+		t.Fatalf("campus job kept after the verification was lost: %v", got)
+	}
+}

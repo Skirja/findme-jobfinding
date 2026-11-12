@@ -237,9 +237,12 @@ func (s *Service) drain() {
 // MaxActivePage caps a page of ListActive.
 const MaxActivePage = 500
 
+// MaxActiveCampuses caps the campus organizations of one ListActive call.
+const MaxActiveCampuses = 50
+
 // ListActive pages through active public jobs for AI matching (FR-601).
 // The token is the keyset position of the last job of the previous page.
-func (s *Service) ListActive(ctx context.Context, since *time.Time, token string, size int) ([]domain.Job, string, error) {
+func (s *Service) ListActive(ctx context.Context, since *time.Time, campuses []uuid.UUID, token string, size int) ([]domain.Job, string, error) {
 	switch {
 	case size <= 0:
 		size = 100
@@ -257,7 +260,7 @@ func (s *Service) ListActive(ctx context.Context, since *time.Time, token string
 	var out []domain.Job
 	err := s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
 		var err error
-		out, err = tx.ActiveJobs(ctx, since, after, size+1)
+		out, err = tx.ActiveJobs(ctx, since, after, campuses, size+1)
 		return err
 	})
 	if err != nil {

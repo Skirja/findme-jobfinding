@@ -2,15 +2,16 @@
 -- ADR-0025).
 
 -- name: GetRecommendationRun :one
-SELECT user_id, profile_hash, generated_at, invalidated_at
+SELECT user_id, profile_hash, generated_at, invalidated_at, campus_org_ids
 FROM recommendation_runs
 WHERE user_id = @user_id;
 
 -- name: UpsertRecommendationRun :exec
-INSERT INTO recommendation_runs (user_id, profile_hash, generated_at, invalidated_at)
-VALUES (@user_id, @profile_hash, @generated_at, NULL)
+INSERT INTO recommendation_runs (user_id, profile_hash, generated_at, invalidated_at, campus_org_ids)
+VALUES (@user_id, @profile_hash, @generated_at, NULL, @campus_org_ids::uuid[])
 ON CONFLICT (user_id) DO UPDATE
 SET profile_hash = EXCLUDED.profile_hash, generated_at = EXCLUDED.generated_at,
+    campus_org_ids = EXCLUDED.campus_org_ids,
     -- A job posted after this regeneration started keeps the run stale.
     invalidated_at = CASE
         WHEN recommendation_runs.invalidated_at > EXCLUDED.generated_at THEN recommendation_runs.invalidated_at
@@ -56,6 +57,11 @@ UPDATE job_recommendations SET is_dismissed = true WHERE id = @id AND user_id = 
 -- name: InvalidateRecommendationRuns :exec
 UPDATE recommendation_runs SET invalidated_at = @posted_at
 WHERE generated_at < @posted_at AND invalidated_at IS NULL;
+
+-- name: InvalidateCampusRecommendationRuns :exec
+-- A campus-only posting concerns only the students of its campus.
+UPDATE recommendation_runs SET invalidated_at = @posted_at
+WHERE generated_at < @posted_at AND invalidated_at IS NULL AND @campus_id::uuid = ANY(campus_org_ids);
 
 -- name: DeleteUserRecommendations :exec
 DELETE FROM job_recommendations WHERE user_id = @user_id;

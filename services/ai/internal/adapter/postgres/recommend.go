@@ -26,6 +26,7 @@ func (s *Store) Run(ctx context.Context, user uuid.UUID) (domain.RecommendationR
 	}
 	return domain.RecommendationRun{
 		UserID: r.UserID, ProfileHash: r.ProfileHash, GeneratedAt: r.GeneratedAt.UTC(), Invalidated: r.InvalidatedAt != nil,
+		CampusIDs: r.CampusOrgIds,
 	}, true, nil
 }
 
@@ -59,7 +60,7 @@ func (s *Store) Replace(ctx context.Context, run domain.RecommendationRun, recs 
 	return s.tx.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		q := sqlc.New(tx)
 		if err := q.UpsertRecommendationRun(ctx, sqlc.UpsertRecommendationRunParams{
-			UserID: run.UserID, ProfileHash: run.ProfileHash, GeneratedAt: run.GeneratedAt,
+			UserID: run.UserID, ProfileHash: run.ProfileHash, GeneratedAt: run.GeneratedAt, CampusOrgIds: nonNil(run.CampusIDs),
 		}); err != nil {
 			return err
 		}
@@ -130,6 +131,12 @@ func (s *Store) Dismiss(ctx context.Context, user, id uuid.UUID) error {
 // (ADR-0025 §5).
 func (s *Store) InvalidateRecommendations(ctx context.Context, tx pgx.Tx, postedAt time.Time) error {
 	return sqlc.New(tx).InvalidateRecommendationRuns(ctx, &postedAt)
+}
+
+// InvalidateCampusRecommendations marks stale the runs generated before
+// postedAt of the seekers that campus verified (ADR-0025 §12).
+func (s *Store) InvalidateCampusRecommendations(ctx context.Context, tx pgx.Tx, campus uuid.UUID, postedAt time.Time) error {
+	return sqlc.New(tx).InvalidateCampusRecommendationRuns(ctx, sqlc.InvalidateCampusRecommendationRunsParams{PostedAt: &postedAt, CampusID: campus})
 }
 
 // PurgeRecommendations deletes the non-dismissed recommendations and the

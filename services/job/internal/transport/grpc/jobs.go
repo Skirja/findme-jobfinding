@@ -73,6 +73,10 @@ func toActiveJob(j domain.Job) *jobv1.ActiveJob {
 	if j.Deadline != nil {
 		m.SetApplicationDeadline(timestamppb.New(*j.Deadline))
 	}
+	m.SetVisibility(string(j.Visibility))
+	if j.AudienceOrgID != nil {
+		m.SetAudienceOrganizationId(j.AudienceOrgID.String())
+	}
 	return m
 }
 
@@ -83,7 +87,19 @@ func (s *JobServer) ListActiveJobs(ctx context.Context, req *jobv1.ListActiveJob
 		t := req.GetPostedSince().AsTime()
 		since = &t
 	}
-	list, next, err := s.svc.ListActive(ctx, since, req.GetPage().GetPageToken(), int(req.GetPage().GetPageSize()))
+	raw := req.GetCampusOrganizationIds()
+	if len(raw) > jobs.MaxActiveCampuses {
+		return nil, grpcx.ToStatus(grpcx.ErrInvalidArgument)
+	}
+	campuses := make([]uuid.UUID, len(raw))
+	for i, r := range raw {
+		id, err := parseID(r)
+		if err != nil {
+			return nil, err
+		}
+		campuses[i] = id
+	}
+	list, next, err := s.svc.ListActive(ctx, since, campuses, req.GetPage().GetPageToken(), int(req.GetPage().GetPageSize()))
 	if errors.Is(err, jobs.ErrBadPageToken) {
 		return nil, grpcx.ToStatus(grpcx.ErrInvalidArgument)
 	}

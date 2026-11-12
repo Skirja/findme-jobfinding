@@ -33,7 +33,8 @@ function rec(id: string, score: number): Recommendation {
 			is_remote: false,
 			salary_min: null,
 			salary_max: null,
-			status: 'active'
+			status: 'active',
+			visibility: 'public'
 		}
 	};
 }

@@ -4749,6 +4749,11 @@ export interface components {
             salary_max: number | null;
             /** @enum {string} */
             status: "active";
+            /**
+             * @description campus_only jobs are recommended only to students verified by the job's campus (ADR-0025 §12).
+             * @enum {string}
+             */
+            visibility: "public" | "campus_only";
         };
         Recommendation: {
             /** Format: uuid */

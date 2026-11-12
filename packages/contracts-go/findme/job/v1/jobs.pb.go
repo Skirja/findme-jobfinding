@@ -29,32 +29,34 @@ const (
 
 // ActiveJob is the matching data of one active job.
 type ActiveJob struct {
-	state                          protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_JobId               *string                `protobuf:"bytes,1,opt,name=job_id,json=jobId"`
-	xxx_hidden_OrganizationId      *string                `protobuf:"bytes,2,opt,name=organization_id,json=organizationId"`
-	xxx_hidden_Slug                *string                `protobuf:"bytes,3,opt,name=slug"`
-	xxx_hidden_Title               *string                `protobuf:"bytes,4,opt,name=title"`
-	xxx_hidden_Description         *string                `protobuf:"bytes,5,opt,name=description"`
-	xxx_hidden_Requirements        *string                `protobuf:"bytes,6,opt,name=requirements"`
-	xxx_hidden_EmploymentType      *string                `protobuf:"bytes,7,opt,name=employment_type,json=employmentType"`
-	xxx_hidden_ExperienceLevel     *string                `protobuf:"bytes,8,opt,name=experience_level,json=experienceLevel"`
-	xxx_hidden_LocationCity        *string                `protobuf:"bytes,9,opt,name=location_city,json=locationCity"`
-	xxx_hidden_LocationProvince    *string                `protobuf:"bytes,10,opt,name=location_province,json=locationProvince"`
-	xxx_hidden_IsRemote            bool                   `protobuf:"varint,11,opt,name=is_remote,json=isRemote"`
-	xxx_hidden_SalaryMin           int64                  `protobuf:"varint,12,opt,name=salary_min,json=salaryMin"`
-	xxx_hidden_SalaryMax           int64                  `protobuf:"varint,13,opt,name=salary_max,json=salaryMax"`
-	xxx_hidden_Currency            *string                `protobuf:"bytes,14,opt,name=currency"`
-	xxx_hidden_ExperienceYearsMin  int32                  `protobuf:"varint,15,opt,name=experience_years_min,json=experienceYearsMin"`
-	xxx_hidden_CategoryId          *string                `protobuf:"bytes,16,opt,name=category_id,json=categoryId"`
-	xxx_hidden_RequiredSkillIds    []string               `protobuf:"bytes,17,rep,name=required_skill_ids,json=requiredSkillIds"`
-	xxx_hidden_NiceToHaveSkillIds  []string               `protobuf:"bytes,18,rep,name=nice_to_have_skill_ids,json=niceToHaveSkillIds"`
-	xxx_hidden_IsFeatured          bool                   `protobuf:"varint,19,opt,name=is_featured,json=isFeatured"`
-	xxx_hidden_PostedAt            *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=posted_at,json=postedAt"`
-	xxx_hidden_ApplicationDeadline *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=application_deadline,json=applicationDeadline"`
-	XXX_raceDetectHookData         protoimpl.RaceDetectHookData
-	XXX_presence                   [1]uint32
-	unknownFields                  protoimpl.UnknownFields
-	sizeCache                      protoimpl.SizeCache
+	state                             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_JobId                  *string                `protobuf:"bytes,1,opt,name=job_id,json=jobId"`
+	xxx_hidden_OrganizationId         *string                `protobuf:"bytes,2,opt,name=organization_id,json=organizationId"`
+	xxx_hidden_Slug                   *string                `protobuf:"bytes,3,opt,name=slug"`
+	xxx_hidden_Title                  *string                `protobuf:"bytes,4,opt,name=title"`
+	xxx_hidden_Description            *string                `protobuf:"bytes,5,opt,name=description"`
+	xxx_hidden_Requirements           *string                `protobuf:"bytes,6,opt,name=requirements"`
+	xxx_hidden_EmploymentType         *string                `protobuf:"bytes,7,opt,name=employment_type,json=employmentType"`
+	xxx_hidden_ExperienceLevel        *string                `protobuf:"bytes,8,opt,name=experience_level,json=experienceLevel"`
+	xxx_hidden_LocationCity           *string                `protobuf:"bytes,9,opt,name=location_city,json=locationCity"`
+	xxx_hidden_LocationProvince       *string                `protobuf:"bytes,10,opt,name=location_province,json=locationProvince"`
+	xxx_hidden_IsRemote               bool                   `protobuf:"varint,11,opt,name=is_remote,json=isRemote"`
+	xxx_hidden_SalaryMin              int64                  `protobuf:"varint,12,opt,name=salary_min,json=salaryMin"`
+	xxx_hidden_SalaryMax              int64                  `protobuf:"varint,13,opt,name=salary_max,json=salaryMax"`
+	xxx_hidden_Currency               *string                `protobuf:"bytes,14,opt,name=currency"`
+	xxx_hidden_ExperienceYearsMin     int32                  `protobuf:"varint,15,opt,name=experience_years_min,json=experienceYearsMin"`
+	xxx_hidden_CategoryId             *string                `protobuf:"bytes,16,opt,name=category_id,json=categoryId"`
+	xxx_hidden_RequiredSkillIds       []string               `protobuf:"bytes,17,rep,name=required_skill_ids,json=requiredSkillIds"`
+	xxx_hidden_NiceToHaveSkillIds     []string               `protobuf:"bytes,18,rep,name=nice_to_have_skill_ids,json=niceToHaveSkillIds"`
+	xxx_hidden_IsFeatured             bool                   `protobuf:"varint,19,opt,name=is_featured,json=isFeatured"`
+	xxx_hidden_PostedAt               *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=posted_at,json=postedAt"`
+	xxx_hidden_ApplicationDeadline    *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=application_deadline,json=applicationDeadline"`
+	xxx_hidden_Visibility             *string                `protobuf:"bytes,22,opt,name=visibility"`
+	xxx_hidden_AudienceOrganizationId *string                `protobuf:"bytes,23,opt,name=audience_organization_id,json=audienceOrganizationId"`
+	XXX_raceDetectHookData            protoimpl.RaceDetectHookData
+	XXX_presence                      [1]uint32
+	unknownFields                     protoimpl.UnknownFields
+	sizeCache                         protoimpl.SizeCache
 }
 
 func (x *ActiveJob) Reset() {
@@ -265,84 +267,104 @@ func (x *ActiveJob) GetApplicationDeadline() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ActiveJob) GetVisibility() string {
+	if x != nil {
+		if x.xxx_hidden_Visibility != nil {
+			return *x.xxx_hidden_Visibility
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ActiveJob) GetAudienceOrganizationId() string {
+	if x != nil {
+		if x.xxx_hidden_AudienceOrganizationId != nil {
+			return *x.xxx_hidden_AudienceOrganizationId
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *ActiveJob) SetJobId(v string) {
 	x.xxx_hidden_JobId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 23)
 }
 
 func (x *ActiveJob) SetOrganizationId(v string) {
 	x.xxx_hidden_OrganizationId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 23)
 }
 
 func (x *ActiveJob) SetSlug(v string) {
 	x.xxx_hidden_Slug = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 23)
 }
 
 func (x *ActiveJob) SetTitle(v string) {
 	x.xxx_hidden_Title = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 23)
 }
 
 func (x *ActiveJob) SetDescription(v string) {
 	x.xxx_hidden_Description = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 23)
 }
 
 func (x *ActiveJob) SetRequirements(v string) {
 	x.xxx_hidden_Requirements = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 23)
 }
 
 func (x *ActiveJob) SetEmploymentType(v string) {
 	x.xxx_hidden_EmploymentType = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 23)
 }
 
 func (x *ActiveJob) SetExperienceLevel(v string) {
 	x.xxx_hidden_ExperienceLevel = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 23)
 }
 
 func (x *ActiveJob) SetLocationCity(v string) {
 	x.xxx_hidden_LocationCity = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 23)
 }
 
 func (x *ActiveJob) SetLocationProvince(v string) {
 	x.xxx_hidden_LocationProvince = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 23)
 }
 
 func (x *ActiveJob) SetIsRemote(v bool) {
 	x.xxx_hidden_IsRemote = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 23)
 }
 
 func (x *ActiveJob) SetSalaryMin(v int64) {
 	x.xxx_hidden_SalaryMin = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 23)
 }
 
 func (x *ActiveJob) SetSalaryMax(v int64) {
 	x.xxx_hidden_SalaryMax = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 23)
 }
 
 func (x *ActiveJob) SetCurrency(v string) {
 	x.xxx_hidden_Currency = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 23)
 }
 
 func (x *ActiveJob) SetExperienceYearsMin(v int32) {
 	x.xxx_hidden_ExperienceYearsMin = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 23)
 }
 
 func (x *ActiveJob) SetCategoryId(v string) {
 	x.xxx_hidden_CategoryId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 23)
 }
 
 func (x *ActiveJob) SetRequiredSkillIds(v []string) {
@@ -355,7 +377,7 @@ func (x *ActiveJob) SetNiceToHaveSkillIds(v []string) {
 
 func (x *ActiveJob) SetIsFeatured(v bool) {
 	x.xxx_hidden_IsFeatured = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 23)
 }
 
 func (x *ActiveJob) SetPostedAt(v *timestamppb.Timestamp) {
@@ -364,6 +386,16 @@ func (x *ActiveJob) SetPostedAt(v *timestamppb.Timestamp) {
 
 func (x *ActiveJob) SetApplicationDeadline(v *timestamppb.Timestamp) {
 	x.xxx_hidden_ApplicationDeadline = v
+}
+
+func (x *ActiveJob) SetVisibility(v string) {
+	x.xxx_hidden_Visibility = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 23)
+}
+
+func (x *ActiveJob) SetAudienceOrganizationId(v string) {
+	x.xxx_hidden_AudienceOrganizationId = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 22, 23)
 }
 
 func (x *ActiveJob) HasJobId() bool {
@@ -499,6 +531,20 @@ func (x *ActiveJob) HasApplicationDeadline() bool {
 	return x.xxx_hidden_ApplicationDeadline != nil
 }
 
+func (x *ActiveJob) HasVisibility() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 21)
+}
+
+func (x *ActiveJob) HasAudienceOrganizationId() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 22)
+}
+
 func (x *ActiveJob) ClearJobId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_JobId = nil
@@ -592,6 +638,16 @@ func (x *ActiveJob) ClearApplicationDeadline() {
 	x.xxx_hidden_ApplicationDeadline = nil
 }
 
+func (x *ActiveJob) ClearVisibility() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 21)
+	x.xxx_hidden_Visibility = nil
+}
+
+func (x *ActiveJob) ClearAudienceOrganizationId() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 22)
+	x.xxx_hidden_AudienceOrganizationId = nil
+}
+
 type ActiveJob_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -621,6 +677,10 @@ type ActiveJob_builder struct {
 	PostedAt           *timestamppb.Timestamp
 	// Unset when there is no deadline.
 	ApplicationDeadline *timestamppb.Timestamp
+	// public or campus_only.
+	Visibility *string
+	// The campus organization of a campus_only job; empty for public jobs.
+	AudienceOrganizationId *string
 }
 
 func (b0 ActiveJob_builder) Build() *ActiveJob {
@@ -628,86 +688,95 @@ func (b0 ActiveJob_builder) Build() *ActiveJob {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.JobId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 23)
 		x.xxx_hidden_JobId = b.JobId
 	}
 	if b.OrganizationId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 23)
 		x.xxx_hidden_OrganizationId = b.OrganizationId
 	}
 	if b.Slug != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 23)
 		x.xxx_hidden_Slug = b.Slug
 	}
 	if b.Title != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 23)
 		x.xxx_hidden_Title = b.Title
 	}
 	if b.Description != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 23)
 		x.xxx_hidden_Description = b.Description
 	}
 	if b.Requirements != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 23)
 		x.xxx_hidden_Requirements = b.Requirements
 	}
 	if b.EmploymentType != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 23)
 		x.xxx_hidden_EmploymentType = b.EmploymentType
 	}
 	if b.ExperienceLevel != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 23)
 		x.xxx_hidden_ExperienceLevel = b.ExperienceLevel
 	}
 	if b.LocationCity != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 23)
 		x.xxx_hidden_LocationCity = b.LocationCity
 	}
 	if b.LocationProvince != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 23)
 		x.xxx_hidden_LocationProvince = b.LocationProvince
 	}
 	if b.IsRemote != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 23)
 		x.xxx_hidden_IsRemote = *b.IsRemote
 	}
 	if b.SalaryMin != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 23)
 		x.xxx_hidden_SalaryMin = *b.SalaryMin
 	}
 	if b.SalaryMax != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 23)
 		x.xxx_hidden_SalaryMax = *b.SalaryMax
 	}
 	if b.Currency != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 23)
 		x.xxx_hidden_Currency = b.Currency
 	}
 	if b.ExperienceYearsMin != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 23)
 		x.xxx_hidden_ExperienceYearsMin = *b.ExperienceYearsMin
 	}
 	if b.CategoryId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 23)
 		x.xxx_hidden_CategoryId = b.CategoryId
 	}
 	x.xxx_hidden_RequiredSkillIds = b.RequiredSkillIds
 	x.xxx_hidden_NiceToHaveSkillIds = b.NiceToHaveSkillIds
 	if b.IsFeatured != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 23)
 		x.xxx_hidden_IsFeatured = *b.IsFeatured
 	}
 	x.xxx_hidden_PostedAt = b.PostedAt
 	x.xxx_hidden_ApplicationDeadline = b.ApplicationDeadline
+	if b.Visibility != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 23)
+		x.xxx_hidden_Visibility = b.Visibility
+	}
+	if b.AudienceOrganizationId != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 22, 23)
+		x.xxx_hidden_AudienceOrganizationId = b.AudienceOrganizationId
+	}
 	return m0
 }
 
 type ListActiveJobsRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_PostedSince *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=posted_since,json=postedSince"`
-	xxx_hidden_Page        *v1.PageRequest        `protobuf:"bytes,2,opt,name=page"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_PostedSince           *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=posted_since,json=postedSince"`
+	xxx_hidden_Page                  *v1.PageRequest        `protobuf:"bytes,2,opt,name=page"`
+	xxx_hidden_CampusOrganizationIds []string               `protobuf:"bytes,3,rep,name=campus_organization_ids,json=campusOrganizationIds"`
+	unknownFields                    protoimpl.UnknownFields
+	sizeCache                        protoimpl.SizeCache
 }
 
 func (x *ListActiveJobsRequest) Reset() {
@@ -749,12 +818,23 @@ func (x *ListActiveJobsRequest) GetPage() *v1.PageRequest {
 	return nil
 }
 
+func (x *ListActiveJobsRequest) GetCampusOrganizationIds() []string {
+	if x != nil {
+		return x.xxx_hidden_CampusOrganizationIds
+	}
+	return nil
+}
+
 func (x *ListActiveJobsRequest) SetPostedSince(v *timestamppb.Timestamp) {
 	x.xxx_hidden_PostedSince = v
 }
 
 func (x *ListActiveJobsRequest) SetPage(v *v1.PageRequest) {
 	x.xxx_hidden_Page = v
+}
+
+func (x *ListActiveJobsRequest) SetCampusOrganizationIds(v []string) {
+	x.xxx_hidden_CampusOrganizationIds = v
 }
 
 func (x *ListActiveJobsRequest) HasPostedSince() bool {
@@ -786,6 +866,9 @@ type ListActiveJobsRequest_builder struct {
 	PostedSince *timestamppb.Timestamp
 	// At most 500 per page; 0 means 100.
 	Page *v1.PageRequest
+	// Campus organizations whose campus_only jobs are also listed (at most
+	// 50); empty lists public jobs only.
+	CampusOrganizationIds []string
 }
 
 func (b0 ListActiveJobsRequest_builder) Build() *ListActiveJobsRequest {
@@ -794,6 +877,7 @@ func (b0 ListActiveJobsRequest_builder) Build() *ListActiveJobsRequest {
 	_, _ = b, x
 	x.xxx_hidden_PostedSince = b.PostedSince
 	x.xxx_hidden_Page = b.Page
+	x.xxx_hidden_CampusOrganizationIds = b.CampusOrganizationIds
 	return m0
 }
 
@@ -1521,7 +1605,7 @@ var File_findme_job_v1_jobs_proto protoreflect.FileDescriptor
 
 const file_findme_job_v1_jobs_proto_rawDesc = "" +
 	"\n" +
-	"\x18findme/job/v1/jobs.proto\x12\rfindme.job.v1\x1a\x1efindme/common/v1/context.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb6\x06\n" +
+	"\x18findme/job/v1/jobs.proto\x12\rfindme.job.v1\x1a\x1efindme/common/v1/context.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x90\a\n" +
 	"\tActiveJob\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x12\n" +
@@ -1548,10 +1632,15 @@ const file_findme_job_v1_jobs_proto_rawDesc = "" +
 	"\vis_featured\x18\x13 \x01(\bR\n" +
 	"isFeatured\x127\n" +
 	"\tposted_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\bpostedAt\x12M\n" +
-	"\x14application_deadline\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\x13applicationDeadline\"\x89\x01\n" +
+	"\x14application_deadline\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\x13applicationDeadline\x12\x1e\n" +
+	"\n" +
+	"visibility\x18\x16 \x01(\tR\n" +
+	"visibility\x128\n" +
+	"\x18audience_organization_id\x18\x17 \x01(\tR\x16audienceOrganizationId\"\xc1\x01\n" +
 	"\x15ListActiveJobsRequest\x12=\n" +
 	"\fposted_since\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vpostedSince\x121\n" +
-	"\x04page\x18\x02 \x01(\v2\x1d.findme.common.v1.PageRequestR\x04page\"z\n" +
+	"\x04page\x18\x02 \x01(\v2\x1d.findme.common.v1.PageRequestR\x04page\x126\n" +
+	"\x17campus_organization_ids\x18\x03 \x03(\tR\x15campusOrganizationIds\"z\n" +
 	"\x16ListActiveJobsResponse\x12,\n" +
 	"\x04jobs\x18\x01 \x03(\v2\x18.findme.job.v1.ActiveJobR\x04jobs\x122\n" +
 	"\x04page\x18\x02 \x01(\v2\x1e.findme.common.v1.PageResponseR\x04page\"\xa1\x01\n" +

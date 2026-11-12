@@ -325,7 +325,7 @@ type candidate struct {
 // (ADR-0025 §1–§5, §7).
 func (s *Service) regenerate(ctx context.Context, user uuid.UUID, p Profile, hash string) error {
 	now := s.d.Clock().UTC().Truncate(time.Microsecond)
-	jobs, err := s.d.Jobs.ActiveJobs(ctx, s.d.MaxJobs)
+	jobs, err := s.d.Jobs.ActiveJobs(ctx, s.d.MaxJobs, p.Campuses)
 	if err != nil {
 		return err
 	}
@@ -354,7 +354,10 @@ func (s *Service) regenerate(ctx context.Context, user uuid.UUID, p Profile, has
 
 	var cands []candidate
 	for _, j := range jobs {
-		if applied[j.ID] || hidden[j.ID] {
+		// Job filters campus-only jobs by the campuses asked for; the check
+		// here keeps a stray one from reaching a seeker of another campus.
+		if applied[j.ID] || hidden[j.ID] ||
+			(j.Visibility == domain.VisibilityCampusOnly && !slices.Contains(p.Campuses, j.AudienceOrgID)) {
 			continue
 		}
 		m := Score(p, j, now)
@@ -409,12 +412,20 @@ func (s *Service) regenerate(ctx context.Context, user uuid.UUID, p Profile, has
 			MatchedSkills: c.match.MatchedSkills, GapSkills: gaps, GeneratedAt: now,
 			Job: domain.JobSnapshot{
 				Slug: c.job.Slug, Title: c.job.Title, EmploymentType: c.job.EmploymentType, ExperienceLevel: c.job.ExperienceLevel,
-				City: c.job.City, Province: c.job.Province, IsRemote: c.job.IsRemote,
+				City: c.job.City, Province: c.job.Province, IsRemote: c.job.IsRemote, Visibility: visibilityOf(c.job),
 				SalaryMin: c.job.SalaryMin, SalaryMax: c.job.SalaryMax, Organization: org,
 			},
 		})
 	}
-	return s.d.Store.Replace(ctx, domain.RecommendationRun{UserID: user, ProfileHash: hash, GeneratedAt: now}, recs, drop)
+	run := domain.RecommendationRun{UserID: user, ProfileHash: hash, GeneratedAt: now, CampusIDs: p.Campuses}
+	return s.d.Store.Replace(ctx, run, recs, drop)
+}
+
+func visibilityOf(j Job) string {
+	if j.Visibility == "" {
+		return domain.VisibilityPublic
+	}
+	return j.Visibility
 }
 
 // skillNames names every skill of the candidates: profile skills by their

@@ -27,17 +27,21 @@ var JobPostedConsumer = natsx.ConsumerConfig{
 // consumer's transaction.
 type Invalidator interface {
 	InvalidateRecommendations(ctx context.Context, tx pgx.Tx, postedAt time.Time) error
+	InvalidateCampusRecommendations(ctx context.Context, tx pgx.Tx, campus uuid.UUID, postedAt time.Time) error
 }
 
 type jobPosted struct {
-	JobID      uuid.UUID `json:"job_id"`
-	Visibility string    `json:"visibility"`
-	PostedAt   time.Time `json:"posted_at"`
+	JobID      uuid.UUID  `json:"job_id"`
+	Visibility string     `json:"visibility"`
+	Audience   *uuid.UUID `json:"audience_organization_id"`
+	PostedAt   time.Time  `json:"posted_at"`
 }
 
-// visibilityPublic is the only visibility ListActiveJobs returns, so only
-// public jobs can change a recommendation list.
-const visibilityPublic = "public"
+// Visibilities of findme.job.posted.v1.
+const (
+	visibilityPublic     = "public"
+	visibilityCampusOnly = "campus_only"
+)
 
 // JobPostedHandler applies findme.job.posted.v1.
 func JobPostedHandler(inv Invalidator) natsx.Handler {
@@ -46,9 +50,13 @@ func JobPostedHandler(inv Invalidator) natsx.Handler {
 		if err := json.Unmarshal(ev.Data, &d); err != nil || d.JobID == uuid.Nil || d.PostedAt.IsZero() {
 			return fmt.Errorf("%w: malformed %s", natsx.ErrPermanent, SubjectJobPosted)
 		}
-		if d.Visibility != visibilityPublic {
-			return nil
+		switch {
+		case d.Visibility == visibilityPublic:
+			return inv.InvalidateRecommendations(ctx, tx, d.PostedAt.UTC())
+		case d.Visibility == visibilityCampusOnly && d.Audience != nil:
+			// Only the lists of that campus's verified students can change.
+			return inv.InvalidateCampusRecommendations(ctx, tx, *d.Audience, d.PostedAt.UTC())
 		}
-		return inv.InvalidateRecommendations(ctx, tx, d.PostedAt.UTC())
+		return nil
 	}
 }

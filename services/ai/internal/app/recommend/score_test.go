@@ -213,6 +213,7 @@ func TestTC_AI_606_ProfileHash(t *testing.T) {
 		func(p *recommend.Profile) { p.Experiences = nil },
 		func(p *recommend.Profile) { p.Headline = "Data analyst" },
 		func(p *recommend.Profile) { p.Preferences.Industries = []string{"finance"} },
+		func(p *recommend.Profile) { p.Campuses = []uuid.UUID{orgA} },
 	}
 	for i, ch := range changes {
 		p := fixtureProfile()
