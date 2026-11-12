@@ -1,21 +1,16 @@
 # Current State
 
-**Diperbarui:** 2026-11-13 WIB (sesi 22, S15 dan S16 di-squash-merge ke `main`)
+**Diperbarui:** 2026-11-13 WIB (sesi 23, S17 selesai di branch, PR dibuka)
 
 ## Sedang dikerjakan
-- Tidak ada. S15 (PR #26) dan S16 (PR #27) sudah di-squash-merge ke `main`; worktree dan branch kerja dihapus.
-  - Keduanya menjalani siklus tambahan: demo browser subagent Opus low → 2 putaran `code-review xhigh` → tes akhir Opus low (lihat arsip 21 dan 22).
+- S17 — completed di branch `slice/S17-admin-moderation`; PR terbuka ke `main`, belum di-merge (bagian owner).
 
 ## Terakhir selesai
-- **S15:** FR-641 dan FR-642 ✅ di TRACEABILITY.
-  - AI REST `POST /ai/generate-job-description` (employer, 10/menit), Generator S12 + stub deterministik; tanpa tabel/event.
-  - Web: dialog "Buat dengan AI" di editor lowongan employer (`#lib/features/jobs-manage/ai-generate.{svelte,ts}`).
-- **Kode tersentuh:** `services/ai/**` (jobdesc*, stub dispatch, server/main wiring, `domain/ai.go` komentar), kontrak `openapi/ai/jobdesc.yaml` + `openapi/ai.yaml`, `apps/web/src/lib/features/jobs-manage/{ai-generate.*,JobEditor.svelte,JobEditPage.svelte}`, `apps/web/messages/*`, `tests/e2e/stack/jobdesc-journey.e2e.ts`, `ai_docs/*`, `adr/0027`.
-- **S16:** FR-361..363 ✅ di TRACEABILITY.
-  - Job REST: `GET /talent-pool`, `POST /talent-pool/{user_id}/invite`, `GET /talent-pool/invitations`, `PATCH /talent-pool/invitations/{id}`; tabel `candidate_invitations`; kolom talent di `applicant_search_projection`.
-  - Event baru `findme.user.talent_profile_updated.v1` (User → Job, durable `job-talent-profile`); Job juga consume `findme.user.deleted.v1` (durable `job-user-deleted`).
-  - Web: `/employer/talent`, `/employer/talent/[user_id]`, widget undangan di `/seeker`, checkbox opt-in di `/seeker/settings`.
-- **Kode tersentuh:** `services/job/**` (talent*, migrasi, seed, main, server), `services/user/**` (profile opt-in + event, stream), seed auth/payment, `contracts/openapi/job/talent.yaml`, `contracts/openapi/{job.yaml,user/profile-schemas.yaml}`, `contracts/events/user/talent_profile_updated.v1`, `infra/nats/nats.conf`, `apps/web/src/{lib/features/talent,routes/employer/talent,routes/seeker/+page.svelte,routes/employer/+page.svelte,lib/features/profile,lib/features/auth/AccountMenu.svelte}`, `apps/web/messages/*`, `tests/e2e/stack/talent-journey.e2e.ts`, `ai_docs/*`, `adr/0028`.
+- **S17:** FR-701..FR-713, FR-721 ✅ di TRACEABILITY (ADR-0029, Proposed).
+  - Auth gRPC `AdminUserService` + `GetDailyStats`; kolom `users.suspended_until`/`status_reason`; lazy expiry suspend di login password/OAuth, refresh, forgot-password.
+  - Job: `ListOrganizationsForAdmin`/`ReviewOrganization`, service baru `JobModerationService` (`GetAllJobs`, `ModerateJob`, `GetDailyStats`); kolom `jobs.moderation_reason/moderated_by/moderated_at`; event baru `findme.job.moderated.v1` → Notification (`notification-job-moderated`).
+  - Admin: 14 endpoint `/admin/*`, tabel `admin.moderation_logs`; Web `/admin/{dashboard,users,organizations,jobs,logs}`.
+- **Kode tersentuh:** `services/{auth,job,admin,notification}/**` (admin*, migrasi, seed, wiring), seed User, `contracts/{openapi/admin/*,proto/findme/{auth,job}/v1/*,events/job/moderated.v1*}`, `compose.yaml`, `apps/web/src/{lib/features/admin,routes/admin,lib/features/notifications/text.ts}`, `apps/web/messages/*`, `tests/e2e/stack/admin-journey.e2e.ts`, `ai_docs/*`, `adr/0029`.
 
 ## Keputusan yang dikunci
 
@@ -514,6 +509,18 @@
 - Undangan: ulangan → 200 undangan tersimpan sebelum cek lain; kedaluwarsa → diperbarui (id sama, 201); ditolak tidak dikirim ulang; cek ulang di bawah share lock (lowongan publik: satu transaksi); `422 job_id not_found|not_open|not_eligible`; pesan ≤1000; 30 hari; `expired` dihitung saat baca.
 - Seed demo: `talent.employer@findme.local` (Nusantara Talenta, Pro aktif, lowongan "Data Analyst Intern"), `siti@findme.local` (opt-in), `andi@findme.local` (tidak opt-in), Budi opt-in; password `DemoPass123!`.
 
+### Admin S17 — agent decided 2026-11-13 (ADR-0029, Proposed)
+- Semua `/admin/*` hanya role `admin` (403 `ROLE_NOT_ALLOWED` di app layer Admin). Auth mengecek `admin_user_id` = akun admin live; Job hanya mengandalkan allowlist + `ActorContext{role: admin}`. Akun admin dan diri sendiri tidak bisa dimoderasi (409 `INVALID_STATE`).
+- Status akun: suspend dari active/suspended (mengganti akhir+alasan), ban dari active/suspended, banned → 409; restore dari suspended/banned. Suspend/ban/delete me-revoke semua sesi dalam satu transaksi; marker revoked-sid ditulis dengan `context.WithoutCancel`. Delete → `user.deleted.v1` (`deleted_by: admin`), revoke reason `revoke_all`.
+- Lazy expiry: suspend yang lewat `suspended_until` dianggap/di-set `active` di login password/OAuth, refresh, forgot-password; tampil `active` di view admin. Refresh akun tidak tersedia tetap 403 `ACCOUNT_UNAVAILABLE`.
+- Moderasi job: approve dari pending/flagged; flag dari pending/approved; remove (→ `rejected`, tersembunyi dari publik) dari selain rejected; draft/terhapus → 404. `notify_employer` (default true) → `findme.job.moderated.v1` (flag/remove saja); Notification kind `job_moderated` (data `job_id`, `organization_id`, `job_title`, `moderation_status`, `reason`) + email dwibahasa.
+- Verifikasi org: hanya `pending`; verify (note ≤500 opsional) / reject (reason 1–500); event `organization.verification_updated` (reason null saat verify) di transaksi yang sama. Antrean: `updated_at` naik. "Document preview" = materi profil org (logo/foto presigned 5 menit; web refetch 4 menit).
+- Log audit: Admin menulis `admin.moderation_logs` setelah RPC sukses; RPC mutasi jalan di `WithoutCancel` + timeout 15 dtk; gagal insert → 500 tanpa rollback. Aksi: suspend/ban/restore/delete (user), verify/reject (org), approve/flag/reject (job; remove dicatat `reject`). old/new hanya status (job old dari `previous_moderation_status`).
+- Pagination gRPC admin: `page_token` = offset desimal, `page_size` 0→20, >100→100, response `total`. HTTP admin page/per_page ≤100 + `PageMeta`.
+- Dashboard: `GetDailyStats` Auth+Job hari ini (UTC) paralel; `total_users` = seeker+employer+campus; `pending_reports`, `revenue_this_month`, `growth` = null sampai S18. Pencarian user hanya email.
+- Error Admin: InvalidArgument→422, NotFound→404, FailedPrecondition→409 `INVALID_STATE`, PermissionDenied→403 `FORBIDDEN`, lainnya→503. Web: hanya `ROLE_NOT_ALLOWED` = halaman forbidden.
+- Seed S17: `suspended@`, `banned@`, `pending.company@`, `pending.campus@` (`DemoPass123!`), plus kontak Notification dan profil User-nya.
+
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -581,10 +588,7 @@
 - **Untuk S10:** listing/detail `campus_only` untuk mahasiswa terverifikasi (search S7 hanya public; auth opsional sudah ada). Editor campus memakai `JobEditor` dengan `visibility` tetap `campus_only` + audience = org sendiri (backend sudah menegakkan); targeting kampus oleh company butuh UI pemilih kampus.
 - **Untuk S18:** RPC admin Payment (`GetAllSubscriptions`, `GetAllTransactions`, `CreatePlan`/`UpdatePlan`/`DeletePlan`, `GetDailyStats`) belum didefinisikan di proto.
 - **Proses S5:** tes ditulis setelah implementasi (bukan red-first, AGENTS §3); disebutkan di PR.
-- **Untuk S17:**
-  - `AdminUserService` (allowlist Auth masih kosong); suspend/ban memakai `revokeAll` dengan reason `suspended`/`banned`;
-  - `ListOrganizationsForAdmin`/`ReviewOrganization` (emit `organization.verification_updated` lewat outbox; Store job belum punya `AddEvent`);
-  - dokumen verifikasi.
+- **Follow-up S17:** kolom `verification_requested_at` untuk urutan antrean stabil; pencarian user berdasarkan nama (butuh RPC User); dokumen verifikasi asli bila owner mau; penanda flagged/dihapus di daftar lowongan employer; nama admin/entitas di log.
 - **Untuk S8/S16:** route employer/campus yang memakai `PublicProfileView` dan `GET /users/{id}`; aturan baca yang lebih ketat kalau diperlukan.
 - **Untuk slice producer (S7/S8/S5/S9):** tambah file consumer di `services/notification/internal/transport/events/` yang memanggil `notify.Service.Dispatch`, plus template di `app/mail/templates.go` dan `data.kind` + pesan i18n di `features/notifications/text.ts`.
 - **Belum punya slice:**
@@ -592,6 +596,13 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Admin (S17):**
+  - dashboard belum lengkap (revenue/laporan/growth menunggu S18); log lama sebelum fix punya `old_value` job null;
+  - dialog moderasi default "Hapus" (sesuai default API); log menampilkan UUID, bukan nama;
+  - akun seed S16 (`talent.employer@`, `siti@`, `andi@`) belum punya kontak Notification (email tidak terkirim);
+  - stack bersama: image auth/job/admin/notification/web dari branch S17; web juga dilayani Vite native `127.0.0.1:5173` untuk upstream `host`; setelah recreate job → restart payment/chat/ai;
+  - rate limit per admin bisa memicu 429 kalau e2e dan QA browser berjalan beruntun (tunggu ±60 dtk);
+  - data dev: lowongan demo FINDME Demo Tech sebagian approved/flagged/dihapus, org seed S17 sudah direview, org e2e "E2E Moderasi …" pending.
 - **AI job description (S15):**
   - LLM asli belum diuji (stub + httptest saja); input sama → draf sama selama 24 jam;
   - container `findme-ai-1`/`findme-web-1` di stack bersama di-rebuild dari branch S15; worktree lain perlu rebuild dari branch-nya sendiri;
@@ -689,8 +700,7 @@
 
 
 ## Next action
-- Cek CI `main` setelah merge S15 dan S16, lalu jalankan e2e manual. Owner masih perlu memutuskan ADR-0020..0028 (Proposed).
+- Owner mereview dan me-merge PR S17, lalu jalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0029 (Proposed).
 
 ## Arsip terakhir
-- ai_docs/steps_done/21-s15-ai-job-description-generator.md
-- ai_docs/steps_done/22-s16-talent-pool-and-candidate-invitations.md
+- ai_docs/steps_done/23-s17-admin-users-organizations-job-moderation.md
