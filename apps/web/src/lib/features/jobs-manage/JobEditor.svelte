@@ -269,7 +269,9 @@
 						experienceLevel={$formData.experience_level}
 						companyName={organization.data?.name ?? ''}
 						hasContent={$formData.description.trim() !== '' || $formData.requirements.trim() !== ''}
-						onApply={(draft) => {
+						onApply={(draft, title) => {
+							// An empty editor title takes the title the draft was written for.
+							if ($formData.title.trim() === '') $formData.title = title;
 							$formData.description = draft.description;
 							$formData.requirements = draft.requirements;
 							toast.success(m.jobs_ai_applied());

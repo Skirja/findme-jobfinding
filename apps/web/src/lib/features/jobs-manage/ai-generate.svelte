@@ -44,12 +44,14 @@
 		companyName: string;
 		/** True when the editor already has a description or requirements to replace. */
 		hasContent: boolean;
-		onApply: (draft: JobDescriptionDraft) => void;
+		/** Receives the draft and the title it was generated for. */
+		onApply: (draft: JobDescriptionDraft, title: string) => void;
 	} = $props();
 
 	const generate = createGenerateJobDescription();
 	let open = $state(false);
 	let draft = $state<JobDescriptionDraft | null>(null);
+	let draftTitle = $state('');
 	let formError = $state<string | null>(null);
 
 	const form = superForm(defaults(aiGenerateInitial('', []), zod4(aiGenerateSchema)), {
@@ -60,13 +62,13 @@
 			formError = null;
 			if (!f.valid) return;
 			try {
-				draft = await generate.mutateAsync(
-					generateBody(f.data, {
-						employment_type: employmentType,
-						experience_level: experienceLevel,
-						company_name: companyName
-					})
-				);
+				const body = generateBody(f.data, {
+					employment_type: employmentType,
+					experience_level: experienceLevel,
+					company_name: companyName
+				});
+				draft = await generate.mutateAsync(body);
+				draftTitle = body.title;
 			} catch (err) {
 				formError = submitError(f, err, aiGenerateMessages);
 			}
@@ -85,7 +87,7 @@
 
 	function apply() {
 		if (!draft) return;
-		onApply(draft);
+		onApply(draft, draftTitle);
 		open = false;
 	}
 </script>
