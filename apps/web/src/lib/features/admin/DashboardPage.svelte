@@ -23,7 +23,8 @@
 	}
 
 	const kpis: Kpi[] = [
-		{ key: 'total_users', label: m.admin_kpi_users, href: '/admin/users' },
+		// Platform users only (no admin accounts), so it is not linked to the full user list.
+		{ key: 'total_users', label: m.admin_kpi_users },
 		{ key: 'total_seekers', label: m.admin_kpi_seekers },
 		{ key: 'total_employers', label: m.admin_kpi_employers },
 		{ key: 'total_campus_users', label: m.admin_kpi_campus },

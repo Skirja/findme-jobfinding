@@ -356,3 +356,11 @@ describe('admin errors', () => {
 		expect(safeWebsite(null)).toBeNull();
 	});
 });
+
+describe('TC-ADMIN-708 verification queue refresh', () => {
+	it('reads the queue again before its 5-minute presigned image URLs expire', async () => {
+		const { REVIEW_URL_REFRESH_MS } = await import('./queries');
+		expect(REVIEW_URL_REFRESH_MS).toBeGreaterThan(0);
+		expect(REVIEW_URL_REFRESH_MS).toBeLessThan(5 * 60_000);
+	});
+});

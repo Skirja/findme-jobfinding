@@ -27,6 +27,9 @@ export const adminKeys = {
 		['admin', 'logs', f.action, f.entityType, f.adminId, f.entityId, f.page] as const
 };
 
+/** Refresh period of the verification queue, under the 5-minute life of its presigned URLs. */
+export const REVIEW_URL_REFRESH_MS = 4 * 60_000;
+
 function data<T>(res: { data?: { data: T } }): T {
 	if (!res.data) throw new Error('empty admin response');
 	return res.data.data;
@@ -132,7 +135,11 @@ export function createPendingOrganizationsQuery(filter: () => OrganizationFilter
 						params: { query: organizationQuery(f) }
 					})
 				),
-			placeholderData: keepPage<AdminPage<AdminOrganization>>(key)
+			placeholderData: keepPage<AdminPage<AdminOrganization>>(key),
+			// Logo and photo URLs are presigned for 5 minutes: read the queue again before they
+			// expire so the review material stays visible.
+			staleTime: REVIEW_URL_REFRESH_MS,
+			refetchInterval: REVIEW_URL_REFRESH_MS
 		};
 	});
 }
