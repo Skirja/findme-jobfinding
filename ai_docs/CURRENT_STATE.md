@@ -1,10 +1,11 @@
 # Current State
 
-**Diperbarui:** 2026-11-12 19:46 WIB (sesi 19)
+**Diperbarui:** 2026-11-12 WIB (sesi 20)
 
 ## Sedang dikerjakan
 - **S14** (skill assessments, badges, sinyal AI pelamar): **completed lokal**, PR dibuka di akhir sesi 19 dari branch `slice/S14-skill-assessments` (di atas `d6abde1`, S13 sudah di-merge lewat PR #24).
   - `/code-review xhigh` 2×: 10 temuan (8 fixed, 2 dilewati), lalu 5 temuan (5 fixed).
+  - Sesi 20 (cek ulang atas permintaan owner): halaman profil pelamar `/{employer|campus}/applicants/{job_id}/{user_id}` (FR-638 di UI employer), review inline perbaikan putaran 2 tanpa temuan, e2e `assessments-journey` 3/3, tes browser 6 PASS + 1 N/A.
   - Tes browser: demo 7/12 PASS (+3 FAIL karena DB lama dan 3 bug web yang lalu diperbaiki); tes akhir 11/11 PASS. E2E `assessments-journey` 2/2.
 
 ## Terakhir selesai
@@ -540,8 +541,8 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **S14:** ADR-0026 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (`584b99b`, `f2f8bb3`, `c1ae04c`) belum direview ulang. Temuan dilewati: dua query list di katalog berfilter, upsert di GET katalog. Sebagian tes AI/Web tidak red-first.
-- **Tindak lanjut S14 (belum dikerjakan):** halaman employer/campus yang membuka profil publik seeker (S16); label skill job "Keahlian" saat User cold start (nama skill job null tersimpan, perilaku S6/S8); campus mendapat 200 di `GET /users/profile` (terlihat di tes akhir, belum dicek).
+- **S14:** ADR-0026 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 sudah direview inline di sesi 20 (tanpa temuan). Temuan dilewati: dua query list di katalog berfilter, upsert di GET katalog. Sebagian tes AI/Web tidak red-first.
+- **Tindak lanjut S14 (belum dikerjakan):** label skill job "Keahlian" saat User cold start (nama skill job null tersimpan, perilaku S6/S8); campus mendapat 200 di `GET /users/profile` (terlihat di tes akhir, belum dicek).
 - **S13:** (PR #24 sudah di-merge) ADR-0025 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (id stabil + upsert batch, skill dua daftar, kata studi generik, filter URL) belum direview ulang. Temuan dilewati: race dismiss vs regenerasi (jendela ms), seed S13 (data turunan), purge dismissed seeker tidak aktif (bertentangan FR-605), paralelisasi Run+Profile.
 - **Tindak lanjut S13:** sudah dikerjakan di sesi 18 (lihat arsip 18). Commit terakhir `f185e3f` (dialog 0% + pembulatan badge) tidak direview, hanya dites. Tes follow-up SWR/purge/campus AI/skill gap per lowongan tidak red-first.
 - **S12:** (PR #23 sudah di-merge) ADR-0024 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (hasil terbaru vs halaman riwayat, kode validator, key i18n, `z.uuid`) belum direview ulang. Temuan dilewati: log 500 saat klien batal, cache Valkey `ai:llm:*` tidak dihapus saat user.deleted (TTL 24 jam), e2e mengisi ulang input karena superforms menulis balik nilai submit, count+list dua query, markup riwayat ganda, ekstraksi teks duplikat dari User, batas kata stub per byte.
@@ -661,7 +662,7 @@
 
 
 ## Next action
-- Owner review dan merge PR S14 (termasuk keputusan ADR-0026; ADR-0020..0025 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR S14 (#25) (termasuk keputusan ADR-0026; ADR-0020..0025 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/19-s14-skill-assessments-badges.md
+- ai_docs/steps_done/20-s14-recheck-applicant-profile.md
