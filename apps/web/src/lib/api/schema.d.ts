@@ -4955,6 +4955,11 @@ export interface components {
             started_at: string;
             /** Format: date-time */
             expires_at: string;
+            /**
+             * Format: int32
+             * @description Seconds left until `expires_at`, measured by the server when it answered; the client runs its countdown from this value so a skewed device clock cannot shorten or overrun the session.
+             */
+            remaining_seconds: number;
             /** Format: int32 */
             attempts_used: number;
             /** Format: int32 */

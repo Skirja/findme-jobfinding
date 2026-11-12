@@ -252,7 +252,7 @@ components:
     AssessmentSession:
       type: object
       additionalProperties: false
-      required: [session_id, assessment_id, questions, time_limit_minutes, started_at, expires_at, attempts_used, max_attempts]
+      required: [session_id, assessment_id, questions, time_limit_minutes, started_at, expires_at, remaining_seconds, attempts_used, max_attempts]
       properties:
         session_id:
           type: string
@@ -273,6 +273,14 @@ components:
         expires_at:
           type: string
           format: date-time
+        remaining_seconds:
+          type: integer
+          format: int32
+          minimum: 0
+          description: >-
+            Seconds left until `expires_at`, measured by the server when it
+            answered; the client runs its countdown from this value so a
+            skewed device clock cannot shorten or overrun the session.
         attempts_used:
           type: integer
           format: int32
