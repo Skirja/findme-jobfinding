@@ -3,6 +3,7 @@ package profile
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 
 	"github.com/google/uuid"
@@ -85,6 +86,7 @@ func (s *Service) UpdateMine(ctx context.Context, a Actor, edit func(*domain.Pro
 			return err
 		}
 		f := p.Fields()
+		before := talentFields(*p)
 		edit(&f)
 		f.FullName = strings.TrimSpace(f.FullName)
 		if err := f.Validate(); err != nil {
@@ -93,7 +95,15 @@ func (s *Service) UpdateMine(ctx context.Context, a Actor, edit func(*domain.Pro
 		p.SetFields(f)
 		p.UpdatedAt = s.now()
 		out = p
-		return tx.UpdateProfileFields(ctx, *p)
+		if err := tx.UpdateProfileFields(ctx, *p); err != nil {
+			return err
+		}
+		// Only a change of what the talent pool shows is published, so an
+		// edit of the bio or phone neither emits nor reorders the search.
+		if after := talentFields(*p); !reflect.DeepEqual(before, after) {
+			return s.talentProfileUpdated(ctx, tx, p, after)
+		}
+		return nil
 	})
 	if err != nil {
 		return View{}, err

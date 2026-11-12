@@ -55,6 +55,7 @@ func toPreferences(p domain.Preferences) gen.Preferences {
 	return gen.Preferences{
 		EmploymentType: &et, ExperienceLevel: &el, Industries: &ind,
 		Remote: nbool(p.Remote), SalaryMin: nint64(p.SalaryMin), SalaryMax: nint64(p.SalaryMax),
+		TalentPool: &p.TalentPool,
 	}
 }
 
@@ -74,6 +75,7 @@ func fromPreferences(p gen.Preferences) domain.Preferences {
 		out.Industries = append(out.Industries, *p.Industries...)
 	}
 	out.Remote, out.SalaryMin, out.SalaryMax = optOf(p.Remote), optOf(p.SalaryMin), optOf(p.SalaryMax)
+	out.TalentPool = p.TalentPool != nil && *p.TalentPool
 	return out
 }
 

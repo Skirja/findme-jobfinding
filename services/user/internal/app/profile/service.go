@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -17,6 +18,10 @@ import (
 // SubjectSkillProfileUpdated is published whenever the skills of a profile
 // or their verification change (API.md §14).
 const SubjectSkillProfileUpdated = "findme.user.skill_profile_updated.v1"
+
+// SubjectTalentProfileUpdated is published by every profile update of a
+// seeker who is or was in the talent pool (API.md §14, ADR-0028).
+const SubjectTalentProfileUpdated = "findme.user.talent_profile_updated.v1"
 
 // Config holds the limits of the use cases.
 type Config struct {
@@ -237,6 +242,49 @@ func (s *Service) skillProfileUpdated(ctx context.Context, tx Tx, p *domain.Prof
 			"skill_ids":          nonNil(all),
 			"verified_skill_ids": nonNil(verified),
 		},
+	})
+}
+
+// talentFields is what findme.user.talent_profile_updated.v1 publishes of
+// a profile (ADR-0028): nil for other roles, the opt-in alone with empty
+// display fields for a seeker outside the pool.
+func talentFields(p domain.Profile) map[string]any {
+	if p.Role != domain.RoleSeeker {
+		return nil
+	}
+	data := map[string]any{
+		"discoverable":      p.Preferences.TalentPool,
+		"full_name":         "",
+		"headline":          (*string)(nil),
+		"location_city":     (*string)(nil),
+		"employment_types":  []string{},
+		"experience_levels": []string{},
+	}
+	if p.Preferences.TalentPool {
+		data["full_name"] = p.FullName
+		data["headline"] = p.Headline
+		data["location_city"] = p.LocationCity
+		data["employment_types"] = nonNil(slices.Clone(p.Preferences.EmploymentType))
+		data["experience_levels"] = nonNil(slices.Clone(p.Preferences.ExperienceLevel))
+	}
+	return data
+}
+
+// talentProfileUpdated bumps the profile version and publishes the
+// seeker's talent pool data (findme.user.talent_profile_updated.v1). A
+// seeker who left the pool is published with discoverable false and empty
+// display fields, so Job forgets them.
+func (s *Service) talentProfileUpdated(ctx context.Context, tx Tx, p *domain.Profile, fields map[string]any) error {
+	version, err := tx.BumpProfileVersion(ctx, p.ID, p.UpdatedAt)
+	if err != nil {
+		return err
+	}
+	p.ProfileVersion = version
+	data := maps.Clone(fields)
+	data["user_id"] = p.UserID
+	data["profile_version"] = version
+	return tx.AddEvent(ctx, outbox.Event{
+		Subject: SubjectTalentProfileUpdated, AggregateType: "user", AggregateID: p.UserID, Data: data,
 	})
 }
 

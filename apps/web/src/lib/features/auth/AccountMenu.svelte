@@ -71,6 +71,9 @@
 				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/employer/analytics')))}>
 					{m.analytics_nav()}
 				</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/employer/talent')))}>
+					{m.talent_nav()}
+				</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => goto(resolve(localized('/employer/billing')))}>
 					{m.billing_nav()}
 				</DropdownMenu.Item>

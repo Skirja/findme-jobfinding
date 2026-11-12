@@ -33,7 +33,8 @@
 			salary_min: p.salary_min == null ? '' : String(p.salary_min),
 			salary_max: p.salary_max == null ? '' : String(p.salary_max),
 			remote: p.remote == null ? 'any' : p.remote ? 'yes' : 'no',
-			industries: (p.industries ?? []).join(', ')
+			industries: (p.industries ?? []).join(', '),
+			talent_pool: p.talent_pool ?? false
 		};
 	}
 
@@ -59,7 +60,8 @@
 							salary_min: d.salary_min === '' ? null : Number(d.salary_min),
 							salary_max: d.salary_max === '' ? null : Number(d.salary_max),
 							remote: d.remote === 'any' ? null : d.remote === 'yes',
-							industries: splitList(d.industries)
+							industries: splitList(d.industries),
+							talent_pool: d.talent_pool
 						}
 					});
 					toast.success(m.profile_saved());
@@ -153,6 +155,18 @@
 		<Form.Description>{m.profile_field_industries_hint()}</Form.Description>
 		<Form.FieldErrors />
 	</Form.Field>
+	<div class="flex items-start gap-3 rounded-lg border px-3 py-3">
+		<Checkbox
+			id="pref-talent-pool"
+			checked={$formData.talent_pool}
+			onCheckedChange={(v) => ($formData.talent_pool = v === true)}
+			data-testid="pref-talent-pool"
+		/>
+		<div class="flex flex-col gap-1">
+			<Label for="pref-talent-pool">{m.talent_pref_label()}</Label>
+			<p class="text-sm text-muted-foreground">{m.talent_pref_hint()}</p>
+		</div>
+	</div>
 	<Form.Button disabled={$submitting} class="self-start">
 		{$submitting ? m.profile_saving() : m.profile_save()}
 	</Form.Button>

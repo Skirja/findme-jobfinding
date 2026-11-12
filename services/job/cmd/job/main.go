@@ -40,6 +40,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/saved"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/talent"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/config"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 	eventstransport "github.com/Skirja/findme-jobfinding/services/job/internal/transport/events"
@@ -115,6 +116,7 @@ func serve(ctx context.Context) error {
 		appsSvc *applications.Service
 		savedSv *saved.Service
 		campusS *campus.Service
+		talentS *talent.Service
 	)
 	audience := useradapter.CampusAudience{Client: userv1.NewProfileServiceClient(userConn)}
 	skills := useradapter.Skills{Client: userv1.NewProfileServiceClient(userConn)}
@@ -149,6 +151,11 @@ func serve(ctx context.Context) error {
 			savedSv = saved.New(saved.DefaultConfig(), saved.Deps{
 				Store: postgres.NewSavedStore(d.Pool), Logos: s3adapter.SearchLogos{Objects: objects}, Campus: audience, Logger: d.Logger,
 			})
+			talentS = talent.New(talent.DefaultConfig(), talent.Deps{
+				Store: postgres.NewTalentStore(d.Pool), Profiles: useradapter.TalentProfiles{Client: userv1.NewProfileServiceClient(userConn)},
+				Plans:  paymentadapter.TalentPlans{Client: paymentv1.NewEntitlementServiceClient(paymentConn)},
+				Campus: audience, Media: snapshots, Logger: d.Logger,
+			})
 			campusS = campus.New(campus.Deps{
 				Store: postgres.NewCampusStore(d.Pool), Students: audience, Logos: s3adapter.SearchLogos{Objects: objects}, Logger: d.Logger,
 			})
@@ -171,6 +178,7 @@ func serve(ctx context.Context) error {
 				Applications: apps,
 				Saved:        sv,
 				Campus:       campusS,
+				Talent:       talentS,
 				Verifier:     authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
 				Limiter:      ratelimit.NewRedis(d.Redis, "job"),
 				Logger:       d.Logger,
@@ -206,6 +214,18 @@ func serve(ctx context.Context) error {
 				return err
 			}
 			d.Group.Go(func(ctx context.Context) error { return aiSignals.StartWithRetry(ctx, d.Logger) })
+			talentProfiles, err := natsx.NewConsumer(d.JS, eventstransport.TalentProfileConsumer, pgtx.Pool{DB: d.Pool}, d.Events,
+				eventstransport.TalentProfileHandler(talentS, postgres.NewTalentStore(d.Pool)), d.Logger)
+			if err != nil {
+				return err
+			}
+			d.Group.Go(func(ctx context.Context) error { return talentProfiles.StartWithRetry(ctx, d.Logger) })
+			userDeleted, err := natsx.NewConsumer(d.JS, eventstransport.TalentUserDeletedConsumer, pgtx.Pool{DB: d.Pool}, d.Events,
+				eventstransport.TalentUserDeletedHandler(talentS, postgres.NewTalentStore(d.Pool)), d.Logger)
+			if err != nil {
+				return err
+			}
+			d.Group.Go(func(ctx context.Context) error { return userDeleted.StartWithRetry(ctx, d.Logger) })
 			matcher, err := natsx.NewConsumer(d.JS, eventstransport.AlertMatcherConsumer, pgtx.Pool{DB: d.Pool}, d.Events,
 				eventstransport.AlertMatcherHandler(sv, postgres.NewSavedStore(d.Pool)), d.Logger)
 			if err != nil {

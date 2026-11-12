@@ -75,6 +75,12 @@ components:
             type: string
             minLength: 1
             maxLength: 100
+        talent_pool:
+          type: boolean
+          description: >-
+            Seeker opt-in to the employer talent pool (FR-361, ADR-0028):
+            only opted-in seekers can be found and invited by employers.
+            Absent means false.
 
     Profile:
       type: object

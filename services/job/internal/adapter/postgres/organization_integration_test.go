@@ -644,7 +644,17 @@ func TestTC_ORG_221_MigrationDownUp(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	var n int
-	// S14: the AI analysis time of the applicant projection goes first.
+	// S16: the candidate invitations and the talent columns go first.
+	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'job' AND table_name = 'candidate_invitations'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("candidate_invitations after down = %d %v", n, err)
+	}
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'job' AND table_name = 'applicant_search_projection' AND column_name = 'talent_visible'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("talent_visible after down = %d %v", n, err)
+	}
+	// S14: the AI analysis time of the applicant projection goes next.
 	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -703,13 +713,14 @@ func TestS3SeedIdempotent(t *testing.T) {
 		t.Fatalf("seeded public = %+v %v", p, err)
 	}
 	// S6: one job per lifecycle status; S7 adds six active jobs; S10 adds two
-	// active campus_only jobs. Every active public job is on the public
-	// profile; campus_only jobs never are.
+	// active campus_only jobs; S16 adds one active job of another company.
+	// Every active public job of the demo company is on its public profile;
+	// campus_only jobs never are.
 	var jobs, active int
 	if err := e.pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE status = 'active') FROM job.jobs`).Scan(&jobs, &active); err != nil {
 		t.Fatal(err)
 	}
-	if jobs != 11 || active != 9 || len(p.ActiveJobs) != 7 {
+	if jobs != 12 || active != 10 || len(p.ActiveJobs) != 7 {
 		t.Fatalf("seeded jobs = %d active = %d public = %v", jobs, active, p.ActiveJobs)
 	}
 	// S13: the demo jobs list skills with the User seed's stable ids.
@@ -737,6 +748,21 @@ func TestS3SeedIdempotent(t *testing.T) {
 	if score != 78 || strings.Count(badges, "01990000-0000-7000-8000-000000001303") != 1 ||
 		!strings.Contains(badges, "01900000-0000-7000-8000-000000001402") {
 		t.Fatalf("seeded projection = %d %s", score, badges)
+	}
+	// S16: two seekers in the talent pool, the S14 score kept; the talent
+	// company with its owner.
+	var visible, kept int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE talent_visible),
+		count(*) FILTER (WHERE talent_visible AND ats_score = 78) FROM job.applicant_search_projection`).Scan(&visible, &kept); err != nil {
+		t.Fatal(err)
+	}
+	if visible != 2 || kept != 1 {
+		t.Fatalf("seeded talent pool = %d visible, %d with the S14 score", visible, kept)
+	}
+	var owners int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM job.organization_members
+		WHERE organization_id = '01990000-0000-7000-8000-000000001611' AND role = 'owner'`).Scan(&owners); err != nil || owners != 1 {
+		t.Fatalf("talent company owners = %d %v", owners, err)
 	}
 }
 

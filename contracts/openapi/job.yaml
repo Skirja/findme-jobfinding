@@ -92,6 +92,14 @@ paths:
     $ref: ./job/analytics.yaml#/paths/funnel
   /analytics/organization:
     $ref: ./job/analytics.yaml#/paths/organization
+  /talent-pool:
+    $ref: ./job/talent.yaml#/paths/talentPool
+  /talent-pool/invitations:
+    $ref: ./job/talent.yaml#/paths/myInvitations
+  /talent-pool/invitations/{invitation_id}:
+    $ref: ./job/talent.yaml#/paths/myInvitation
+  /talent-pool/{user_id}/invite:
+    $ref: ./job/talent.yaml#/paths/inviteCandidate
   /categories:
     $ref: ./job/jobs.yaml#/paths/categories
   /public/jobs/{slug}:

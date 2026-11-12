@@ -1,18 +1,21 @@
 # Current State
 
-**Diperbarui:** 2026-11-12 22:15 WIB (sesi 21)
+**Diperbarui:** 2026-11-13 WIB (sesi 22, S15 dan S16 di-squash-merge ke `main`)
 
 ## Sedang dikerjakan
-- **S15** (AI job description generator, FR-641/642): **completed lokal** di branch `slice/S15-ai-jobdesc` (worktree terpisah, dari `main` = `c0bf23b`, S14 sudah di-merge lewat PR #25). Push/PR: lihat laporan sesi 21.
-  - `/code-review xhigh` 2×: 15 temuan (12 fixed), lalu 14 temuan (7 fixed); perbaikan putaran 2 tidak direview ulang.
-  - Tes browser dijalankan sesi utama lewat built-in browser (tanpa subagent): demo dan tes akhir lulus. E2E `jobdesc-journey` + `jobs-journey` 2/2.
-  - S16 (talent pool) dikerjakan paralel oleh sesi lain; bagian S16 di file ini ditulis oleh PR-nya sendiri.
+- Tidak ada. S15 (PR #26) dan S16 (PR #27) sudah di-squash-merge ke `main`; worktree dan branch kerja dihapus.
+  - Keduanya menjalani siklus tambahan: demo browser subagent Opus low → 2 putaran `code-review xhigh` → tes akhir Opus low (lihat arsip 21 dan 22).
 
 ## Terakhir selesai
 - **S15:** FR-641 dan FR-642 ✅ di TRACEABILITY.
   - AI REST `POST /ai/generate-job-description` (employer, 10/menit), Generator S12 + stub deterministik; tanpa tabel/event.
   - Web: dialog "Buat dengan AI" di editor lowongan employer (`#lib/features/jobs-manage/ai-generate.{svelte,ts}`).
 - **Kode tersentuh:** `services/ai/**` (jobdesc*, stub dispatch, server/main wiring, `domain/ai.go` komentar), kontrak `openapi/ai/jobdesc.yaml` + `openapi/ai.yaml`, `apps/web/src/lib/features/jobs-manage/{ai-generate.*,JobEditor.svelte,JobEditPage.svelte}`, `apps/web/messages/*`, `tests/e2e/stack/jobdesc-journey.e2e.ts`, `ai_docs/*`, `adr/0027`.
+- **S16:** FR-361..363 ✅ di TRACEABILITY.
+  - Job REST: `GET /talent-pool`, `POST /talent-pool/{user_id}/invite`, `GET /talent-pool/invitations`, `PATCH /talent-pool/invitations/{id}`; tabel `candidate_invitations`; kolom talent di `applicant_search_projection`.
+  - Event baru `findme.user.talent_profile_updated.v1` (User → Job, durable `job-talent-profile`); Job juga consume `findme.user.deleted.v1` (durable `job-user-deleted`).
+  - Web: `/employer/talent`, `/employer/talent/[user_id]`, widget undangan di `/seeker`, checkbox opt-in di `/seeker/settings`.
+- **Kode tersentuh:** `services/job/**` (talent*, migrasi, seed, main, server), `services/user/**` (profile opt-in + event, stream), seed auth/payment, `contracts/openapi/job/talent.yaml`, `contracts/openapi/{job.yaml,user/profile-schemas.yaml}`, `contracts/events/user/talent_profile_updated.v1`, `infra/nats/nats.conf`, `apps/web/src/{lib/features/talent,routes/employer/talent,routes/seeker/+page.svelte,routes/employer/+page.svelte,lib/features/profile,lib/features/auth/AccountMenu.svelte}`, `apps/web/messages/*`, `tests/e2e/stack/talent-journey.e2e.ts`, `ai_docs/*`, `adr/0028`.
 
 ## Keputusan yang dikunci
 
@@ -503,6 +506,13 @@
 - Draf: kontrol selain `\n`/`\t` dibuang, trim termasuk U+FEFF, deskripsi ≥50 karakter dan ≤20000 unit UTF-16, persyaratan ≤10000 unit (`Prompt.Check`, gagal 2× → 502).
 - Request yang dibatalkan klien → 503 (bukan 500). Stub: template dari input (e2e bergantung pada "Kami membuka posisi …", "Memahami <kata kunci>").
 - Web: tombol hanya untuk session role employer; `JobEditor` menerima `companyName` dari `JobEditPage`; "Pakai draf ini" mengisi judul + deskripsi + persyaratan; menutup dialog/meninggalkan halaman meng-abort request.
+### Talent pool (S16) — agent decided 2026-11-12 (ADR-0028, Proposed)
+- Opt-in `preferences.talent_pool` (default off, hanya seeker); User menerbitkan `findme.user.talent_profile_updated.v1` hanya kalau yang ditampilkan pool berubah (`profile_version` ikut naik); display kosong saat `discoverable=false`.
+- Proyeksi Job: kolom `talent_visible`, `full_name`, `headline`, `location_city`, `employment_types`, `experience_levels`, `talent_version`, `talent_source_event_id`; dihapus akun (role seeker) → tombstone (`talent_version` = max bigint) + undangan dihapus.
+- Search: `q` (ILIKE nama/headline, wildcard di-escape di adapter), `skill_id`, `badge_skill_id`, `min_ats_score`, `location_city` (case-insensitive utuh), `employment_type`, `experience_level`; urut ATS desc nulls last lalu `updated_at`; `per_page` ≤ 50; display dari `GetUserProfile` per baris (User down → 503).
+- Gerbang: role employer (`ROLE_NOT_ALLOWED`), anggota company (`ORGANIZATION_NOT_FOUND`), fitur `talent_pool` (`FORBIDDEN`); granted di-cache 60 dtk.
+- Undangan: ulangan → 200 undangan tersimpan sebelum cek lain; kedaluwarsa → diperbarui (id sama, 201); ditolak tidak dikirim ulang; cek ulang di bawah share lock (lowongan publik: satu transaksi); `422 job_id not_found|not_open|not_eligible`; pesan ≤1000; 30 hari; `expired` dihitung saat baca.
+- Seed demo: `talent.employer@findme.local` (Nusantara Talenta, Pro aktif, lowongan "Data Analyst Intern"), `siti@findme.local` (opt-in), `andi@findme.local` (tidak opt-in), Budi opt-in; password `DemoPass123!`.
 
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
@@ -547,6 +557,8 @@
 
 ## Temuan / blocker terbuka
 - **S15:** ADR-0027 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (`042dd65`) belum direview ulang. Temuan dilewati: mapper 403 bersama role-neutral, refactor helper hasControl/collapse/languageName lintas fitur AI, props editor per ketikan. Tes browser dijalankan sesi utama (tool Agent tidak tersedia).
+- **S16:** ADR-0028 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 dan fix overflow mobile `152d03e` belum direview ulang. Temuan dilewati: writer proyeksi S8/S14 bisa mengisi baris tombstone, `meta.total` menghitung profil yang hilang, refactor reuse fan-out profil/cache plan, map → struct di User. Kode app/adapter ditulis sebelum file tes (merah dibuktikan dengan handler stub).
+- **Tindak lanjut S16 (belum dikerjakan):** notifikasi/email undangan; daftar undangan terkirim untuk employer; persempit `GET /users/{id}`; filter pendidikan bila SRS menambahkannya.
 - **S14:** ADR-0026 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 sudah direview inline di sesi 20 (tanpa temuan). Temuan dilewati: dua query list di katalog berfilter, upsert di GET katalog. Sebagian tes AI/Web tidak red-first.
 - **Tindak lanjut S14 (belum dikerjakan):** label skill job "Keahlian" saat User cold start (nama skill job null tersimpan, perilaku S6/S8); campus mendapat 200 di `GET /users/profile` (terlihat di tes akhir, belum dicek).
 - **S13:** (PR #24 sudah di-merge) ADR-0025 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (id stabil + upsert batch, skill dua daftar, kata studi generik, filter URL) belum direview ulang. Temuan dilewati: race dismiss vs regenerasi (jendela ms), seed S13 (data turunan), purge dismissed seeker tidak aktif (bertentangan FR-605), paralelisasi Run+Profile.
@@ -585,6 +597,10 @@
   - container `findme-ai-1`/`findme-web-1` di stack bersama di-rebuild dari branch S15; worktree lain perlu rebuild dari branch-nya sendiri;
   - profil built-in browser dipakai bersama antar sesi (sesi lain bisa sedang login sebagai akun lain);
   - data dev: draf "Mobile Developer Intern" milik employer demo, akun `e2e-jobdesc-*`.
+- **Talent pool (S16):**
+  - stack docker bersama sekarang memakai image auth/user/job/payment/web + config NATS dari worktree S16 (NATS perlu di-recreate dengan `nats.conf` baru supaya User boleh publish subject talent);
+  - setelah recreate container job, payment sempat menggantung gRPC ke Job (503 di talent pool) → `docker restart findme-payment-1`;
+  - migrasi `20261112133757_talent_pool` sempat diubah di tempat (`expires_at NOT NULL`); DB dev sudah di-`down`/`up` sekali.
 - **Skill assessments (S14):**
   - LLM asli belum diuji untuk `assessment_questions` (hanya stub);
   - seed S14 (User/AI/Job) memakai skill Go `…1303` milik seeker demo; DB dengan id skill acak tidak dapat badge demo — reset DB;
@@ -673,7 +689,8 @@
 
 
 ## Next action
-- Owner review dan merge PR S15 (termasuk ADR-0027; ADR-0020..0026 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Cek CI `main` setelah merge S15 dan S16, lalu jalankan e2e manual. Owner masih perlu memutuskan ADR-0020..0028 (Proposed).
 
 ## Arsip terakhir
 - ai_docs/steps_done/21-s15-ai-job-description-generator.md
+- ai_docs/steps_done/22-s16-talent-pool-and-candidate-invitations.md

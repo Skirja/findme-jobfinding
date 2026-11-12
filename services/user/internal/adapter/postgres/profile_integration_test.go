@@ -865,3 +865,35 @@ func TestS2SeedIdempotent(t *testing.T) {
 		t.Fatalf("seeded completeness = %d, formula gives %d", p.Completeness, want)
 	}
 }
+
+// The S16 seed opts the demo seeker into the talent pool once; an opt-out
+// (stored as no talent_pool key) survives a re-seed (ADR-0028).
+func TestS16SeedKeepsOptOut(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	optedIn := func() bool {
+		t.Helper()
+		var in bool
+		if err := e.pool.QueryRow(ctx, `SELECT coalesce((preferences->>'talent_pool')::boolean, false) FROM user_profile.profiles
+			WHERE user_id = '01990000-0000-7000-8000-000000000001'`).Scan(&in); err != nil {
+			t.Fatal(err)
+		}
+		return in
+	}
+	if err := service.Seed(ctx, e.dsn, seeds.FS, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !optedIn() {
+		t.Fatal("demo seeker not opted in by the first seed")
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE user_profile.profiles SET preferences = preferences - 'talent_pool'
+		WHERE user_id = '01990000-0000-7000-8000-000000000001'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Seed(ctx, e.dsn, seeds.FS, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if optedIn() {
+		t.Fatal("a re-seed opted the demo seeker back in")
+	}
+}

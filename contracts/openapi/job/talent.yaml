@@ -1,0 +1,484 @@
+# Talent pool and candidate invitations (API.md §6.13, ERD §6.6–6.7,
+# FR-361..FR-363; decisions in ADR-0028). The search and the invite are for
+# the `employer` role only (any other role is `403 ROLE_NOT_ALLOWED`), for a
+# member of a company whose plan has the `talent_pool` feature (Payment
+# `GetOrganizationEntitlements`; without it `403 FORBIDDEN`). Only seekers who
+# opted in (`preferences.talent_pool` on their profile) are searchable. The
+# invitations list and the response to an invitation are for the invited
+# seeker only.
+paths:
+  talentPool:
+    get:
+      operationId: searchTalentPool
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [talent]
+      summary: Search the talent pool
+      description: >-
+        FR-361, FR-363. Seekers who opted in to the talent pool, filtered on
+        Job's applicant search projection before pagination (`per_page` at
+        most 50): every filter given must match. Sorted by ATS score (nulls
+        last), then the most recently updated profile. The display data (name,
+        headline, city, avatar, skills, completeness) is read fresh from User
+        `GetUserProfile`; a candidate whose profile is gone is left out of the
+        page. `503 SERVICE_UNAVAILABLE` when User or Payment cannot answer.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Words in the name or headline (case-insensitive substring).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: skill_id
+          in: query
+          required: false
+          description: Candidates who list this skill.
+          schema:
+            type: string
+            format: uuid
+        - name: badge_skill_id
+          in: query
+          required: false
+          description: Candidates who hold an AI skill badge for this skill (FR-340, ADR-0026).
+          schema:
+            type: string
+            format: uuid
+        - name: min_ats_score
+          in: query
+          required: false
+          description: Candidates whose latest ATS score is at least this; candidates without a score are left out.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 100
+        - name: location_city
+          in: query
+          required: false
+          description: City of the profile (case-insensitive, whole value).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: employment_type
+          in: query
+          required: false
+          description: Candidates whose job preferences include this employment type.
+          schema:
+            $ref: './jobs-schemas.yaml#/components/schemas/JobEmploymentType'
+        - name: experience_level
+          in: query
+          required: false
+          description: Candidates whose job preferences include this experience level.
+          schema:
+            $ref: './jobs-schemas.yaml#/components/schemas/JobExperienceLevel'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '#/components/parameters/TalentPerPage'
+      responses:
+        '200':
+          description: A page of candidates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TalentCandidateListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/TalentDependencyUnavailable'
+
+  inviteCandidate:
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: inviteCandidate
+      x-rate-limit:
+        per: user
+        limit: 30
+        window: 60
+      tags: [talent]
+      summary: Invite a candidate to apply to a job
+      description: >-
+        FR-362, FR-363. The candidate must be in the talent pool (opted in),
+        otherwise `404 NOT_FOUND`. The job must belong to the caller's company
+        and accept applications now (active, not rejected, deadline not
+        passed): another organization's or an unknown job is `422` field
+        `job_id` code `not_found`, a job that does not accept applications
+        `422` `job_id` `not_open`. A campus-only job needs a candidate
+        verified by its campus (User `CheckCampusAudienceAccess`), otherwise
+        `422` `job_id` `not_eligible`. Idempotent per organization, candidate
+        and job: an invitation that already exists (sent, accepted or
+        declined) is returned unchanged with `200`, before any other check; a
+        new one is `201`. An invitation expires 30 days after it was sent; an
+        expired one is renewed (same id, new message and expiry, `201`) after
+        the same checks as a new one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateInvitationCreate'
+      responses:
+        '200':
+          description: Already invited; the existing invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SentInvitationEnvelope'
+        '201':
+          description: Invited.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SentInvitationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/TalentDependencyUnavailable'
+
+  myInvitations:
+    get:
+      operationId: listMyCandidateInvitations
+      tags: [talent]
+      summary: List my invitations to apply
+      description: >-
+        FR-362. The caller's (seeker only) invitations, newest first,
+        page-based. A `sent` invitation past `expires_at` is reported as
+        `expired`. Invitations to a deleted job or of a deleted organization
+        are left out. `applied` tells whether the seeker has applied to the
+        job.
+      parameters:
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '#/components/parameters/TalentPerPage'
+      responses:
+        '200':
+          description: A page of invitations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateInvitationListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+
+  myInvitation:
+    parameters:
+      - name: invitation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: respondToCandidateInvitation
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [talent]
+      summary: Accept or decline an invitation
+      description: >-
+        FR-362. The invited seeker answers a `sent` invitation that has not
+        expired with `accepted` or `declined`; any other state is
+        `409 INVALID_STATE`. Another user's invitation is `404 NOT_FOUND`.
+        Accepting does not apply: the web opens the job page to apply.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateInvitationResponse'
+      responses:
+        '200':
+          description: Answered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateInvitationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+components:
+  parameters:
+    TalentPerPage:
+      name: per_page
+      in: query
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 50
+        default: 20
+
+  responses:
+    TalentDependencyUnavailable:
+      description: >-
+        `SERVICE_UNAVAILABLE`: the User or Payment service could not be
+        reached; nothing changed.
+      content:
+        application/json:
+          schema:
+            $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    TalentSkill:
+      type: object
+      additionalProperties: false
+      required: [skill_id, name, level, verified]
+      properties:
+        skill_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        level:
+          type: string
+          enum: [beginner, intermediate, advanced, expert]
+        verified:
+          type: boolean
+
+    TalentCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+        - avatar_url
+        - headline
+        - location_city
+        - skills
+        - ats_score
+        - profile_completeness
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        avatar_url:
+          type: [string, 'null']
+          description: Presigned for 5 minutes; null without an avatar.
+        headline:
+          type: [string, 'null']
+        location_city:
+          type: [string, 'null']
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/TalentSkill'
+        ats_score:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          maximum: 100
+        profile_completeness:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+
+    TalentCandidateListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TalentCandidate'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    CandidateInvitationCreate:
+      type: object
+      additionalProperties: false
+      required: [job_id]
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        message:
+          type: [string, 'null']
+          maxLength: 1000
+          description: At most 1000 characters as sent, then trimmed; an empty message is stored as null.
+
+    CandidateInvitationStatus:
+      type: string
+      enum: [sent, accepted, declined, expired]
+
+    SentInvitation:
+      type: object
+      additionalProperties: false
+      required: [id, user_id, job_id, message, status, created_at, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        job_id:
+          type: string
+          format: uuid
+        message:
+          type: [string, 'null']
+        status:
+          $ref: '#/components/schemas/CandidateInvitationStatus'
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+
+    SentInvitationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/SentInvitation'
+
+    InvitationOrganization:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, logo_url]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        logo_url:
+          type: [string, 'null']
+          description: Presigned for 5 minutes; null without a logo.
+
+    InvitationJob:
+      type: object
+      additionalProperties: false
+      required: [id, slug, title, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        status:
+          $ref: './jobs-schemas.yaml#/components/schemas/JobStatus'
+
+    CandidateInvitation:
+      type: object
+      additionalProperties: false
+      required: [id, job, organization, message, status, applied, created_at, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        job:
+          $ref: '#/components/schemas/InvitationJob'
+        organization:
+          $ref: '#/components/schemas/InvitationOrganization'
+        message:
+          type: [string, 'null']
+        status:
+          $ref: '#/components/schemas/CandidateInvitationStatus'
+        applied:
+          type: boolean
+          description: Whether the seeker has applied to the job.
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+
+    CandidateInvitationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/CandidateInvitation'
+
+    CandidateInvitationListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateInvitation'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    CandidateInvitationResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [accepted, declined]

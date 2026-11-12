@@ -23,6 +23,14 @@ type ApplicantSearchProjection struct {
 	BadgeSourceEventID    *uuid.UUID
 	UpdatedAt             time.Time
 	AtsAnalyzedAt         *time.Time
+	TalentVisible         bool
+	FullName              *string
+	Headline              *string
+	LocationCity          *string
+	EmploymentTypes       []byte
+	ExperienceLevels      []byte
+	TalentVersion         int64
+	TalentSourceEventID   *uuid.UUID
 }
 
 type Application struct {
@@ -45,6 +53,18 @@ type Application struct {
 	StatusUpdatedAt        time.Time
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
+}
+
+type CandidateInvitation struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	UserID         uuid.UUID
+	JobID          uuid.UUID
+	Message        *string
+	Status         string
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	RespondedAt    *time.Time
 }
 
 type Job struct {

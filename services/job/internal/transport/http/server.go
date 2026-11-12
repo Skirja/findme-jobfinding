@@ -23,6 +23,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/saved"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/talent"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/transport/http/gen"
 )
@@ -36,7 +37,9 @@ type Options struct {
 	// Saved serves saved jobs and saved searches (S9).
 	Saved *saved.Service
 	// Campus serves the campus directory and statistics (S10).
-	Campus   *campus.Service
+	Campus *campus.Service
+	// Talent serves the talent pool and candidate invitations (S16).
+	Talent   *talent.Service
 	Verifier *authjwt.Verifier
 	Limiter  ratelimit.Limiter
 	Logger   *slog.Logger
@@ -52,6 +55,7 @@ type Server struct {
 	apps   *applications.Service
 	saved  *saved.Service
 	campus *campus.Service
+	talent *talent.Service
 	log    *slog.Logger
 	origin string
 }
@@ -79,7 +83,7 @@ func Mount(api chi.Router, o Options) error {
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
-	srv := &Server{org: o.Service, jobs: o.Jobs, apps: o.Applications, saved: o.Saved, campus: o.Campus, log: logger, origin: strings.TrimRight(o.WebOrigin, "/")}
+	srv := &Server{org: o.Service, jobs: o.Jobs, apps: o.Applications, saved: o.Saved, campus: o.Campus, talent: o.Talent, log: logger, origin: strings.TrimRight(o.WebOrigin, "/")}
 	strict := gen.NewStrictHandlerWithOptions(srv, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,

@@ -574,9 +574,9 @@ erDiagram
 | `headline` | VARCHAR(255) | NULL | Profile headline (for example "Computer Science Student") |
 | `language` | VARCHAR(2) | NOT NULL DEFAULT 'id', CHECK IN ('id','en') | UI language preference; Indonesian by default |
 | `profile_completeness` | INT | NOT NULL DEFAULT 0, CHECK BETWEEN 0 AND 100 | Completion percentage (SRS FR-203 weights), recomputed in every mutation transaction |
-| `profile_version` | BIGINT | NOT NULL DEFAULT 0, CHECK >= 0 | Monotonic version of the skill profile, incremented on every skill change and carried by `findme.user.skill_profile_updated.v1` (S2) |
+| `profile_version` | BIGINT | NOT NULL DEFAULT 0, CHECK >= 0 | Monotonic version of the profile, incremented on every skill change (carried by `findme.user.skill_profile_updated.v1`, S2) and on every profile update of a seeker who is or was in the talent pool (carried by `findme.user.talent_profile_updated.v1`, S16, ADR-0028) |
 | `social_links` | JSONB | NULL | `{github, linkedin, twitter, website}` |
-| `preferences` | JSONB | NULL | `{employment_type, experience_level, salary_min, salary_max, remote, industries}` |
+| `preferences` | JSONB | NULL | `{employment_type, experience_level, salary_min, salary_max, remote, industries, talent_pool}`; `talent_pool` is the seeker's opt-in to the employer talent pool (absent = false; S16, ADR-0028) |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 | `deleted_at` | TIMESTAMPTZ | NULL | Soft delete |
@@ -1124,12 +1124,20 @@ Job-owned read model used to filter and sort applicants before pagination. It is
 | `ats_score` | SMALLINT | NULL, CHECK BETWEEN 0 AND 100 | Latest ATS score from AI |
 | `ats_analyzed_at` | TIMESTAMPTZ | NULL | `analyzed_at` of the applied analysis; older analyses are ignored (ADR-0026 §9) |
 | `skill_badges` | JSONB | NOT NULL DEFAULT '[]' | Snapshot of AI badges for applicant responses: `[{id, skill_id, score, issued_at}]`, one per skill |
+| `talent_visible` | BOOLEAN | NOT NULL DEFAULT false | The seeker opted in to the talent pool (S16, ADR-0028); only these rows are searchable or invitable |
+| `full_name` | TEXT | NULL | Name for the talent search `q` filter; NULL when not in the pool |
+| `headline` | TEXT | NULL | Headline for the `q` filter |
+| `location_city` | TEXT | NULL | City for the `location_city` filter |
+| `employment_types` | JSONB | NOT NULL DEFAULT '[]' | Preferred employment types |
+| `experience_levels` | JSONB | NOT NULL DEFAULT '[]' | Preferred experience levels |
+| `talent_version` | BIGINT | NOT NULL DEFAULT 0 | `profile_version` of the applied `findme.user.talent_profile_updated.v1`; older events are ignored |
+| `talent_source_event_id` | UUID | NULL, UNIQUE | Last applied talent event ID |
 | `profile_source_event_id` | UUID | NULL, UNIQUE | Last applied User event ID |
 | `analysis_source_event_id` | UUID | NULL, UNIQUE | Last applied resume analysis event ID |
 | `badge_source_event_id` | UUID | NULL, UNIQUE | Last applied badge event ID |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Projection update time |
 
-**Indexes**: `idx_applicant_search_projection_skill_ids` GIN (`skill_ids`); `idx_applicant_search_projection_verified_skill_ids` GIN (`verified_skill_ids`); `idx_applicant_search_projection_ats_score` (`ats_score DESC`).
+**Indexes**: `idx_applicant_search_projection_skill_ids` GIN (`skill_ids`); `idx_applicant_search_projection_verified_skill_ids` GIN (`verified_skill_ids`); `idx_applicant_search_projection_ats_score` (`ats_score DESC`); `idx_applicant_search_projection_talent` (`ats_score DESC NULLS LAST`, `updated_at DESC`) WHERE `talent_visible` (S16).
 
 ### 6.7 `job.candidate_invitations`
 
@@ -1142,7 +1150,8 @@ Job-owned read model used to filter and sort applicants before pagination. It is
 | `message` | TEXT | NULL | Invitation message |
 | `status` | VARCHAR(20) | NOT NULL, CHECK IN ('sent','accepted','declined','expired') | Status |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
-| `expires_at` | TIMESTAMPTZ | NULL | Expiry |
+| `expires_at` | TIMESTAMPTZ | NOT NULL | Expiry: sent + 30 days; a `sent` invitation past it is reported as `expired` at read time (S16, ADR-0028) |
+| `responded_at` | TIMESTAMPTZ | NULL | When the seeker accepted or declined (S16) |
 
 **Indexes**: `idx_candidate_invitations_org_user_job` UNIQUE (`organization_id`, `user_id`, `job_id`); `idx_candidate_invitations_user` (`user_id`, `status`).
 
@@ -2229,7 +2238,8 @@ Events are CloudEvents 1.0 (structured JSON) on NATS JetStream with subjects `fi
 | `job.applicant_search_projection` (`skill_ids`, `verified_skill_ids`, `profile_version`) | Job | `findme.user.skill_profile_updated.v1` | User | Apply only when the event `profile_version` is greater than the stored one; set `profile_source_event_id` |
 | `job.applicant_search_projection` (`latest_resume_id`, `ats_score`) | Job | `findme.resume.analysis_completed.v1` | AI | Apply when newer than the stored analysis; set `analysis_source_event_id` |
 | `job.applicant_search_projection` (`skill_badges`) | Job | `findme.skill.badge_issued.v1` | AI | Merge badge into the array by `skill_id`; set `badge_source_event_id` |
-| `job.applicant_search_projection` (row removal) | Job | `findme.user.deleted.v1` | Auth | Delete the row by `user_id` |
+| `job.applicant_search_projection` (`talent_visible`, `full_name`, `headline`, `location_city`, `employment_types`, `experience_levels`) | Job | `findme.user.talent_profile_updated.v1` | User | Apply only when the event `profile_version` is greater than `talent_version`; set `talent_source_event_id` (S16, ADR-0028) |
+| `job.applicant_search_projection` (row removal) | Job | `findme.user.deleted.v1` | Auth | Empty the data columns of the row by `user_id` into a tombstone (skills, analysis, badges and talent columns back to their defaults; `talent_version` and `profile_version` = the largest bigint, `ats_analyzed_at` = `infinity`, and a badge is not applied to such a row) so a late talent, skill, analysis or badge event cannot bring the user back into any search; the user's `job.candidate_invitations` are deleted in the same transaction (S16, ADR-0028) |
 
 No other projection exists. AI Service reads jobs through Job `ListActiveJobs` (Section 9), and Admin statistics come from `GetDailyStats` RPCs (Section 10.4).
 
@@ -2241,6 +2251,7 @@ The complete event catalog (the CloudEvents `type` equals the subject; one JetSt
 | `findme.user.deleted.v1` | Auth | User, Job, Chat, AI, Notification, Payment (erase or anonymize per retention, Section 15.4) |
 | `findme.auth.session_revoked.v1` | Auth | Chat (close WebSocket connections of the session on logout, revoke-all, ban or suspend) |
 | `findme.user.skill_profile_updated.v1` | User | Job (applicant projection) |
+| `findme.user.talent_profile_updated.v1` | User | Job (talent pool projection, S16, ADR-0028) |
 | `findme.job.posted.v1` | Job | AI (recommendation refresh), Job alert matcher (internal) |
 | `findme.job.alert_triggered.v1` | Job | Notification |
 | `findme.application.submitted.v1` | Job | Notification |

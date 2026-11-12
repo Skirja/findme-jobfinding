@@ -1440,7 +1440,8 @@ type GetUserProfileResponse_builder struct {
 	Educations  []*Education
 	Experiences []*Experience
 	Preferences *Preferences
-	// Monotonic version of the skill profile, as in skill_profile_updated.v1.
+	// Monotonic version of the profile, as in skill_profile_updated.v1 and
+	// talent_profile_updated.v1 (ADR-0028).
 	ProfileVersion *int64
 }
 

@@ -383,6 +383,8 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | GET | `/categories` | Job | Public | |
 | GET | `/talent-pool` | Job | Bearer (employer; plan with talent pool) | |
 | POST | `/talent-pool/{user_id}/invite` | Job | Bearer (employer; plan with talent pool) | |
+| GET | `/talent-pool/invitations` | Job | Bearer (seeker) | FR-362 |
+| PATCH | `/talent-pool/invitations/{invitation_id}` | Job | Bearer (seeker) | FR-362 |
 | GET | `/analytics/listings` | Job | Bearer (employer) | |
 | GET | `/analytics/funnel` | Job | Bearer (employer) | |
 | GET | `/analytics/organization` | Job | Bearer (employer) | |
@@ -804,7 +806,7 @@ Response `200`:
 
 ### 5.2 Update own profile
 
-`PATCH /users/profile` (Bearer: seeker, employer, campus). Partial update: absent fields are unchanged, `null` clears a nullable field, `social_links` and `preferences` replace the stored object. Response `200` with the profile, as in §5.1.
+`PATCH /users/profile` (Bearer: seeker, employer, campus). Partial update: absent fields are unchanged, `null` clears a nullable field, `social_links` and `preferences` replace the stored object. Response `200` with the profile, as in §5.1. `preferences.talent_pool` (boolean, absent = false) is a seeker's opt-in to the employer talent pool; an update that changes what the talent pool shows of a seeker (the opt-in, or while opted in the name, headline, city or job preferences) publishes `findme.user.talent_profile_updated.v1` (S16, ADR-0028).
 
 ```json
 {
@@ -1748,6 +1750,18 @@ Response `200`:
   "message": "We think you'd be a great fit for this role..."
 }
 ```
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/talent-pool/invitations` | The seeker's invitations, newest first (page-based) |
+| PATCH | `/talent-pool/invitations/{invitation_id}` | The seeker accepts or declines a sent invitation `{status: accepted\|declined}` |
+
+Talent pool decisions (S16, ADR-0028; the contract is `contracts/openapi/job/talent.yaml`):
+- only seekers who opted in (`preferences.talent_pool` on the User profile, off by default) are searchable; Job keeps their name, headline, city and job preferences in `applicant_search_projection` from `findme.user.talent_profile_updated.v1`;
+- search and invite are for the `employer` role (`403 ROLE_NOT_ALLOWED` otherwise), a company member (`404 ORGANIZATION_NOT_FOUND`) whose plan has `talent_pool` (`403 FORBIDDEN`; Payment down `503`); a granted feature is cached 60 s, a refusal is not;
+- `GET /talent-pool` also takes `badge_skill_id`, `page` and `per_page` (≤ 50); `q` is a case-insensitive substring of the name or headline, `location_city` a case-insensitive whole value; sort ATS score desc (nulls last), then the most recently updated profile; display data comes from User `GetUserProfile` (`503` when User is down); the item also carries `skill_id` per skill; there is no education filter (FR-361 lists none);
+- an invitation needs a candidate in the pool (`404`) and a job of the caller's company (`422 job_id not_found`) that accepts applications today (`422 job_id not_open`); a campus-only job needs a candidate verified by its campus (`422 job_id not_eligible`); the message is at most 1000 characters as sent, then trimmed; a repeat for the same organization, candidate and job returns the stored invitation (sent, accepted or declined) with `200` before any other check, a new one `201`; an expired invitation is renewed (same id, `201`); invitations expire 30 days after sending (`expired` is reported at read time);
+- the seeker answers a `sent`, unexpired invitation once (`409 INVALID_STATE` otherwise; another user's invitation is `404`); accepting does not apply; the list carries `applied`.
 
 Analytics (S8, ADR-0020):
 - only the `employer` role reads analytics (`403 ROLE_NOT_ALLOWED` otherwise), with the plan feature `analytics`;
@@ -3090,6 +3104,7 @@ Payload columns summarize the `data` fields; the JSON Schema is authoritative.
 | `findme.user.deleted.v1` | Auth | User, Job, Chat, AI, Notification, Payment (anonymize or erase per retention policy) | Account deleted (`DeleteUser`) | `user_id`, `role`, `deleted_by` (`admin` or `self`), `deleted_at` | FR-707 |
 | `findme.auth.session_revoked.v1` | Auth | Chat (close WebSocket connections of that `sid`) | Logout, revoke-all, suspension, or ban | `user_id`, `sid` (one event per revoked session), `reason` (`logout`, `revoke_all`, `refresh_reuse`, `password_changed`, `suspended`, `banned`), `revoked_at` | |
 | `findme.user.skill_profile_updated.v1` | User | Job (applicant projection) | User skills or verification changed (add, level change, remove, resume parse) | `user_id`, `profile_version`, `skill_ids`, `verified_skill_ids` (full current set) | |
+| `findme.user.talent_profile_updated.v1` | User | Job (talent pool projection) | Profile update that changes what the talent pool shows of a seeker (`preferences.talent_pool`, and while opted in the published fields) | `user_id`, `profile_version`, `discoverable`, `full_name`, `headline`, `location_city`, `employment_types`, `experience_levels` (empty when not discoverable) | FR-361, ADR-0028 |
 | `findme.job.posted.v1` | Job | AI (recommendation refresh), Job alert matcher (internal) | Job published | `job_id`, `organization_id`, `visibility`, `audience_organization_id`, `posted_at` | FR-304 |
 | `findme.job.alert_triggered.v1` | Job | Notification | Saved search matched per its frequency | `saved_search_id`, `user_id`, matching `job_ids`, `alert_frequency`, `saved_search_name`, `jobs` (`id`, `slug`, `title`, `organization_name`) | FR-355, ADR-0021 |
 | `findme.application.submitted.v1` | Job | Notification (in-app to the seeker and the organization owner) | Seeker applied | `application_id`, `job_id`, `organization_id`, `user_id`, `applied_at`, `job_title`, `organization_name`, `organization_owner_user_id` (ADR-0020) | FR-331, FR-332 |

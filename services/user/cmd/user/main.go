@@ -61,7 +61,7 @@ func app() service.App {
 // streamConfig is the event stream this service owns (TDD §4.3). Its
 // subjects must not overlap any other service's stream.
 func streamConfig() *jetstream.StreamConfig {
-	c := natsx.StreamConfig("FINDME_USER", "findme.user.skill_profile_updated.v1")
+	c := natsx.StreamConfig("FINDME_USER", "findme.user.skill_profile_updated.v1", "findme.user.talent_profile_updated.v1")
 	return &c
 }
 

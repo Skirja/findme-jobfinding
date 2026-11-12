@@ -121,9 +121,9 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-354 | Should | create saved search with filter_params and alert_frequency (instant, daily, weekly,… | S9 | `TC-JOB-354` | ✅ |
 | FR-355 | Should | send job alerts via email when a new job matches a saved search (according to its frequency) | S9 | `TC-JOB-355` | ✅ |
 | FR-356 | Should | update/delete saved search | S9 | `TC-JOB-356` | ✅ |
-| FR-361 | Should | talent pool search (employer searches candidates by skill, location, min_ats_score,… | S16 | `TC-JOB-361` | ⬜ |
-| FR-362 | Should | invite candidate (employer sends an invitation to apply to a specific candidate) | S16 | `TC-JOB-362` | ⬜ |
-| FR-363 | Should | restrict talent pool access to employers whose plan supports it (has_talent_pool) | S16 | `TC-JOB-363` | ⬜ |
+| FR-361 | Should | talent pool search (employer searches candidates by skill, location, min_ats_score,… | S16 | `TC-JOB-361` | ✅ |
+| FR-362 | Should | invite candidate (employer sends an invitation to apply to a specific candidate) | S16 | `TC-JOB-362` | ✅ |
+| FR-363 | Should | restrict talent pool access to employers whose plan supports it (has_talent_pool) | S16 | `TC-JOB-363` | ✅ |
 | FR-401 | Must | a WebSocket connection for real-time chat between seeker and employer | S11 | `TC-CHAT-401` | ✅ |
 | FR-402 | Must | list conversations (with last_message, unread_count, presence status) | S11 | `TC-CHAT-402` | ✅ |
 | FR-403 | Must | create conversation (with optional job_id context) | S11 | `TC-CHAT-403` | ✅ |
