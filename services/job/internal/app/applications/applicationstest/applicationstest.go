@@ -1,6 +1,6 @@
 // Package applicationstest holds in-memory fakes of the application ports
-// that are not the database: User's resumes and profiles, the snapshot
-// storage and the media signer.
+// that are not the database: User's resumes, profiles and skill catalog,
+// the snapshot storage and the media signer.
 package applicationstest
 
 import (
@@ -30,19 +30,24 @@ type Resume struct {
 	BadChecksum bool
 }
 
-// User fakes User's resume reads (GetApplicationResume) and profiles
-// (GetUserProfile). Download URLs are "mem://<resume id>", served by Files.
+// User fakes User's resume reads (GetApplicationResume), profiles
+// (GetUserProfile) and skills (GetSkills). Download URLs are
+// "mem://<resume id>", served by Files.
 type User struct {
 	mu       sync.Mutex
 	resumes  map[uuid.UUID][]*Resume
 	profiles map[uuid.UUID]applications.Profile
+	skills   map[uuid.UUID]applications.Skill
 	down     bool
 	calls    int
 }
 
 // NewUser creates a fake with no users.
 func NewUser() *User {
-	return &User{resumes: map[uuid.UUID][]*Resume{}, profiles: map[uuid.UUID]applications.Profile{}}
+	return &User{
+		resumes: map[uuid.UUID][]*Resume{}, profiles: map[uuid.UUID]applications.Profile{},
+		skills: map[uuid.UUID]applications.Skill{},
+	}
 }
 
 // AddResume stores a resume of a user; the first one is the primary.
@@ -94,6 +99,13 @@ func (u *User) RemoveProfile(user uuid.UUID) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	delete(u.profiles, user)
+}
+
+// SetSkill stores a master-list skill.
+func (u *User) SetSkill(id uuid.UUID, sk applications.Skill) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.skills[id] = sk
 }
 
 // SetDown switches the fake between reachable and unavailable.
@@ -170,6 +182,22 @@ func (u *User) Profiles(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]appli
 	for _, id := range ids {
 		if p, ok := u.profiles[id]; ok {
 			out[id] = p
+		}
+	}
+	return out, nil
+}
+
+// Catalog implements applications.SkillCatalog.
+func (u *User) Catalog(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]applications.Skill, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.down {
+		return nil, domain.ErrUnavailable
+	}
+	out := map[uuid.UUID]applications.Skill{}
+	for _, id := range ids {
+		if sk, ok := u.skills[id]; ok {
+			out[id] = sk
 		}
 	}
 	return out, nil

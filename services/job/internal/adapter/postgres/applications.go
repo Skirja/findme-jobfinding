@@ -210,6 +210,10 @@ func (r *txRepo) Applicants(ctx context.Context, jobID uuid.UUID, f applications
 		s := f.SkillID.String()
 		p.SkillID = &s
 	}
+	if f.BadgeSkillID != nil {
+		s := f.BadgeSkillID.String()
+		p.BadgeSkillID = &s
+	}
 	rows, err := r.q.Applicants(ctx, p)
 	if err != nil {
 		return nil, 0, err
@@ -222,9 +226,13 @@ func (r *txRepo) Applicants(ctx context.Context, jobID uuid.UUID, f applications
 		if err != nil {
 			return nil, 0, err
 		}
-		badges, err := fromJSON[[]applications.Badge](a.SkillBadges)
+		stored, err := fromJSON[[]storedBadge](a.SkillBadges)
 		if err != nil {
 			return nil, 0, err
+		}
+		badges := make([]applications.Badge, len(stored))
+		for i, b := range stored {
+			badges[i] = applications.Badge{ID: b.ID, SkillID: b.SkillID, Score: b.Score, IssuedAt: b.IssuedAt.UTC()}
 		}
 		row := applications.ApplicantRow{Application: app, Badges: badges}
 		if a.AtsScore != nil {
@@ -285,6 +293,46 @@ func (r *txRepo) ApplySkillProfile(ctx context.Context, p applications.SkillProf
 		ProfileSourceEventID: &eventID, UpdatedAt: at,
 	})
 	return n > 0, err
+}
+
+// storedBadge is one entry of applicant_search_projection.skill_badges
+// (ERD §6.6).
+type storedBadge struct {
+	ID       uuid.UUID `json:"id"`
+	SkillID  uuid.UUID `json:"skill_id"`
+	Score    int32     `json:"score"`
+	IssuedAt time.Time `json:"issued_at"`
+}
+
+// ApplyResumeAnalysis implements applications.Tx.
+func (r *txRepo) ApplyResumeAnalysis(ctx context.Context, a applications.ResumeAnalysis, eventID uuid.UUID, at time.Time) (bool, error) {
+	score := toScore(a.AtsScore)
+	n, err := r.q.ApplyResumeAnalysis(ctx, sqlc.ApplyResumeAnalysisParams{
+		UserID: a.UserID, LatestResumeID: &a.ResumeID, AtsScore: &score, AtsAnalyzedAt: &a.AnalyzedAt,
+		AnalysisSourceEventID: &eventID, UpdatedAt: at,
+	})
+	return n > 0, err
+}
+
+// toScore narrows a 0-100 score to the smallint column.
+func toScore(n int32) int16 {
+	switch {
+	case n < 0:
+		return 0
+	case n > 100:
+		return 100
+	}
+	return int16(n)
+}
+
+// ApplySkillBadge implements applications.Tx.
+func (r *txRepo) ApplySkillBadge(ctx context.Context, b applications.IssuedBadge, eventID uuid.UUID, at time.Time) error {
+	entry, err := toJSON(storedBadge{ID: b.BadgeID, SkillID: b.SkillID, Score: b.Score, IssuedAt: b.IssuedAt})
+	if err != nil {
+		return err
+	}
+	_, err = r.q.ApplySkillBadge(ctx, sqlc.ApplySkillBadgeParams{UserID: b.UserID, Badge: entry, BadgeSourceEventID: &eventID, UpdatedAt: at})
+	return err
 }
 
 func nonNil(ids []uuid.UUID) []uuid.UUID {

@@ -201,7 +201,7 @@ func (s *Server) ListApplicants(ctx context.Context, req gen.ListApplicantsReque
 	page, perPage := orDefault(req.Params.Page, 1), orDefault(req.Params.PerPage, 20)
 	f := applications.ApplicantFilter{
 		ByAtsScore: req.Params.Sort != nil && *req.Params.Sort == gen.ListApplicantsParamsSortAtsScoreDesc,
-		SkillID:    req.Params.SkillId, MinAtsScore: req.Params.MinAtsScore,
+		SkillID:    req.Params.SkillId, MinAtsScore: req.Params.MinAtsScore, BadgeSkillID: req.Params.BadgeSkillId,
 		Limit: int(perPage), Offset: (int(page) - 1) * int(perPage),
 	}
 	if req.Params.Status != nil {
@@ -224,11 +224,11 @@ func (s *Server) ListApplicants(ctx context.Context, req gen.ListApplicantsReque
 			u.Headline, u.LocationCity = nval(p.Headline), nval(p.City)
 			u.ProfileCompleteness = nullable.NewNullableWithValue(p.Completeness)
 		}
-		badges := make([]gen.SkillBadge, len(v.Badges))
-		for j, b := range v.Badges {
+		badges := make([]gen.SkillBadge, len(v.SkillBadges))
+		for j, b := range v.SkillBadges {
 			badges[j] = gen.SkillBadge{
 				Id: b.ID, Score: b.Score, IssuedAt: b.IssuedAt,
-				Skill: gen.BadgeSkill{Id: b.SkillID, Name: b.SkillName, Category: b.SkillCategory},
+				Skill: gen.BadgeSkill{Id: b.SkillID, Name: b.Skill.Name, Category: b.Skill.Category},
 			}
 		}
 		items[i] = gen.Applicant{

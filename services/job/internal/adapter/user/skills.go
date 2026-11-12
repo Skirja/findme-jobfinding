@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	userv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/user/v1"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/applications"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 )
@@ -19,16 +20,32 @@ import (
 // batch is the most ids one GetSkills call takes.
 const batch = 100
 
-// Skills implements jobs.SkillDirectory.
+// Skills implements jobs.SkillDirectory and applications.SkillCatalog.
 type Skills struct {
 	Client userv1.ProfileServiceClient
 }
 
-var _ jobs.SkillDirectory = Skills{}
+var (
+	_ jobs.SkillDirectory       = Skills{}
+	_ applications.SkillCatalog = Skills{}
+)
 
 // Resolve implements jobs.SkillDirectory.
 func (s Skills) Resolve(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
-	out := make(map[uuid.UUID]string, len(ids))
+	all, err := s.Catalog(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]string, len(all))
+	for id, sk := range all {
+		out[id] = sk.Name
+	}
+	return out, nil
+}
+
+// Catalog implements applications.SkillCatalog.
+func (s Skills) Catalog(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]applications.Skill, error) {
+	out := make(map[uuid.UUID]applications.Skill, len(ids))
 	for start := 0; start < len(ids); start += batch {
 		part := ids[start:min(start+batch, len(ids))]
 		strs := make([]string, len(part))
@@ -51,7 +68,7 @@ func (s Skills) Resolve(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]str
 			if err != nil {
 				return nil, err
 			}
-			out[id] = sk.GetName()
+			out[id] = applications.Skill{Name: sk.GetName(), Category: sk.GetCategory()}
 		}
 	}
 	return out, nil

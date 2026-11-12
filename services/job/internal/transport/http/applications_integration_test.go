@@ -17,11 +17,13 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/eventschema"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/natsx"
 
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/postgres"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/applications"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/applications/applicationstest"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs/jobstest"
+	eventstransport "github.com/Skirja/findme-jobfinding/services/job/internal/transport/events"
 	httptransport "github.com/Skirja/findme-jobfinding/services/job/internal/transport/http"
 )
 
@@ -40,7 +42,7 @@ func newAppsEnv(t *testing.T) *appsEnv {
 		cfg := applications.DefaultConfig()
 		cfg.PlanTTL = 0 // plan changes in the tests apply at once
 		e.apps = applications.New(cfg, applications.Deps{
-			Store: postgres.NewApplicationStore(s.pool), Resumes: e.um, Files: e.files, Profiles: e.um,
+			Store: postgres.NewApplicationStore(s.pool), Resumes: e.um, Files: e.files, Profiles: e.um, Skills: e.um,
 			Media: applicationstest.Media{}, Plans: je.ents, Clock: time.Now,
 		})
 		o.Applications = e.apps
@@ -539,6 +541,207 @@ func TestTC_JOB_336_ListApplicants(t *testing.T) {
 	want(t, e.do(t, http.MethodGet, path, "", nil), 401, "")
 	_, lonely := e.user(t, "employer")
 	want(t, e.do(t, http.MethodGet, path, lonely, nil), 404, "ORGANIZATION_NOT_FOUND")
+	e.um.SetDown(true)
+	want(t, e.do(t, http.MethodGet, path, owner, nil), 503, "SERVICE_UNAVAILABLE")
+}
+
+// TC-JOB-340: the applicant projection takes the newest resume analysis
+// and one badge per skill from AI's events, idempotently; the applicant
+// list shows the ATS score and the named badges, filters by badge and
+// sorts by score.
+func TestTC_JOB_340_ApplicantAISignals(t *testing.T) {
+	e := newAppsEnv(t)
+	e.um.SetSkill(e.svelte, applications.Skill{Name: "Svelte", Category: "technical"})
+	e.um.SetSkill(e.ts, applications.Skill{Name: "TypeScript", Category: "technical"})
+	jobID, _, owner := e.published(t, "Tech Startup", nil)
+	budiID, budi, budiResume := e.seeker(t, "Budi")
+	sariID, sari, sariResume := e.seeker(t, "Sari")
+	_, dewi, dewiResume := e.seeker(t, "Dewi")
+	aBudi := e.apply(t, budi, jobID, budiResume, "")["id"].(string)
+	aSari := e.apply(t, sari, jobID, sariResume, "")["id"].(string)
+	aDewi := e.apply(t, dewi, jobID, dewiResume, "")["id"].(string)
+	ctx := t.Context()
+	base := time.Date(2026, 11, 12, 8, 0, 0, 0, time.UTC)
+	newEvent := func() uuid.UUID { return uuid.Must(uuid.NewV7()) }
+	type row struct {
+		resume   *uuid.UUID
+		score    *int16
+		analyzed *time.Time
+		analysis *uuid.UUID
+		badges   []map[string]any
+		badgeEv  *uuid.UUID
+		skills   []uuid.UUID
+	}
+	read := func(user uuid.UUID) row {
+		t.Helper()
+		var r row
+		var badges, skills []byte
+		if err := e.pool.QueryRow(ctx, `SELECT latest_resume_id, ats_score, ats_analyzed_at, analysis_source_event_id, skill_badges, badge_source_event_id, skill_ids
+			FROM applicant_search_projection WHERE user_id = $1`, user).Scan(&r.resume, &r.score, &r.analyzed, &r.analysis, &badges, &r.badgeEv, &skills); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(badges, &r.badges); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(skills, &r.skills); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+
+	// Analyses: a missing row is created; only a newer analysis applies.
+	firstResume, ev1 := uuid.Must(uuid.NewV7()), newEvent()
+	if changed, err := e.apps.ApplyResumeAnalysis(ctx, ev1, applications.ResumeAnalysis{UserID: budiID, ResumeID: firstResume, AtsScore: 70, AnalyzedAt: base}); err != nil || !changed {
+		t.Fatalf("first analysis = %v %v", changed, err)
+	}
+	if r := read(budiID); *r.resume != firstResume || *r.score != 70 || !r.analyzed.Equal(base) || *r.analysis != ev1 || len(r.badges) != 0 {
+		t.Fatalf("after first analysis = %+v", r)
+	}
+	for _, at := range []time.Time{base.Add(-time.Hour), base} {
+		if changed, err := e.apps.ApplyResumeAnalysis(ctx, newEvent(), applications.ResumeAnalysis{UserID: budiID, ResumeID: uuid.Must(uuid.NewV7()), AtsScore: 10, AnalyzedAt: at}); err != nil || changed {
+			t.Fatalf("analysis at %s applied = %v %v", at, changed, err)
+		}
+	}
+	// A redelivered event changes nothing either.
+	if changed, err := e.apps.ApplyResumeAnalysis(ctx, ev1, applications.ResumeAnalysis{UserID: budiID, ResumeID: firstResume, AtsScore: 70, AnalyzedAt: base}); err != nil || changed {
+		t.Fatalf("replayed analysis = %v %v", changed, err)
+	}
+	newResume, ev2 := uuid.Must(uuid.NewV7()), newEvent()
+	if changed, err := e.apps.ApplyResumeAnalysis(ctx, ev2, applications.ResumeAnalysis{UserID: budiID, ResumeID: newResume, AtsScore: 82, AnalyzedAt: base.Add(time.Minute)}); err != nil || !changed {
+		t.Fatalf("newer analysis = %v %v", changed, err)
+	}
+	if r := read(budiID); *r.resume != newResume || *r.score != 82 || !r.analyzed.Equal(base.Add(time.Minute)) || *r.analysis != ev2 {
+		t.Fatalf("after newer analysis = %+v", r)
+	}
+
+	// The analysis and the skill profile keep each other's columns.
+	if _, err := e.apps.ApplySkillProfile(ctx, newEvent(), applications.SkillProfile{UserID: sariID, Version: 1, SkillIDs: []uuid.UUID{e.ts}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.apps.ApplyResumeAnalysis(ctx, newEvent(), applications.ResumeAnalysis{UserID: sariID, ResumeID: uuid.Must(uuid.NewV7()), AtsScore: 60, AnalyzedAt: base}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.apps.ApplySkillProfile(ctx, newEvent(), applications.SkillProfile{UserID: budiID, Version: 1, SkillIDs: []uuid.UUID{e.svelte}}); err != nil {
+		t.Fatal(err)
+	}
+	if r := read(sariID); *r.score != 60 || len(r.skills) != 1 || r.skills[0] != e.ts {
+		t.Fatalf("sari = %+v", r)
+	}
+	if r := read(budiID); *r.score != 82 || len(r.skills) != 1 || r.skills[0] != e.svelte {
+		t.Fatalf("budi after profile = %+v", r)
+	}
+
+	// Badges merge by skill: a new badge of the same skill replaces the
+	// old one. The first goes through the consumer's handler and
+	// transaction.
+	oldSvelte, tsBadge, newSvelte := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	handler := eventstransport.ApplicantAIHandler(e.apps, postgres.NewApplicationStore(e.pool))
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := `{"user_id":"` + budiID.String() + `","skill_id":"` + e.svelte.String() + `","badge_id":"` + oldSvelte.String() +
+		`","score":75,"issued_at":"` + base.Format(time.RFC3339Nano) + `"}`
+	if err := handler(ctx, tx, natsx.Event{ID: newEvent(), Type: eventstransport.SubjectSkillBadgeIssued, Data: []byte(payload)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if b := read(budiID).badges; len(b) != 1 || b[0]["id"] != oldSvelte.String() {
+		t.Fatalf("badge through the consumer = %v", b)
+	}
+	if _, err := e.apps.ApplySkillBadge(ctx, newEvent(), applications.IssuedBadge{UserID: budiID, SkillID: e.ts, BadgeID: tsBadge, Score: 90, IssuedAt: base.Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	lastEv := newEvent()
+	badge := applications.IssuedBadge{UserID: budiID, SkillID: e.svelte, BadgeID: newSvelte, Score: 95, IssuedAt: base.Add(2 * time.Hour)}
+	for range 2 { // the second is a redelivery
+		if _, err := e.apps.ApplySkillBadge(ctx, lastEv, badge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := read(budiID)
+	if len(r.badges) != 2 || *r.badgeEv != lastEv || *r.score != 82 {
+		t.Fatalf("budi badges = %+v", r)
+	}
+	bySkill := map[string]map[string]any{}
+	for _, b := range r.badges {
+		if len(b) != 4 {
+			t.Fatalf("badge entry = %v", b)
+		}
+		bySkill[b["skill_id"].(string)] = b
+	}
+	if b := bySkill[e.svelte.String()]; b["id"] != newSvelte.String() || b["score"] != float64(95) {
+		t.Fatalf("svelte badge = %v", b)
+	}
+	if b := bySkill[e.ts.String()]; b["id"] != tsBadge.String() || b["score"] != float64(90) {
+		t.Fatalf("ts badge = %v", b)
+	}
+	// A badge creates a missing row.
+	stranger := uuid.Must(uuid.NewV7())
+	if _, err := e.apps.ApplySkillBadge(ctx, newEvent(), applications.IssuedBadge{UserID: stranger, SkillID: e.ts, BadgeID: uuid.Must(uuid.NewV7()), Score: 70, IssuedAt: base}); err != nil {
+		t.Fatal(err)
+	}
+	if r := read(stranger); len(r.badges) != 1 || r.score != nil {
+		t.Fatalf("new row = %+v", r)
+	}
+
+	// The applicant list.
+	path := "/api/v1/jobs/" + jobID + "/applicants"
+	res := e.do(t, http.MethodGet, path+"?sort=ats_score:desc", owner, nil)
+	want(t, res, 200, "")
+	items := list(res)
+	if len(items) != 3 || items[0]["id"] != aBudi || items[1]["id"] != aSari || items[2]["id"] != aDewi {
+		t.Fatalf("by score = %v", items)
+	}
+	if items[0]["ats_score"] != float64(82) || items[1]["ats_score"] != float64(60) || items[2]["ats_score"] != nil {
+		t.Fatalf("scores = %v %v %v", items[0]["ats_score"], items[1]["ats_score"], items[2]["ats_score"])
+	}
+	badges, _ := items[0]["skill_badges"].([]any)
+	if len(badges) != 2 {
+		t.Fatalf("budi badges = %v", items[0]["skill_badges"])
+	}
+	// Newest first, with the skill named by User.
+	first, _ := badges[0].(map[string]any)
+	sk, _ := first["skill"].(map[string]any)
+	if first["id"] != newSvelte.String() || first["score"] != float64(95) || first["issued_at"] != "2026-11-12T10:00:00Z" ||
+		sk["id"] != e.svelte.String() || sk["name"] != "Svelte" || sk["category"] != "technical" {
+		t.Fatalf("first badge = %v", first)
+	}
+	second, _ := badges[1].(map[string]any)
+	if sk, _ := second["skill"].(map[string]any); second["id"] != tsBadge.String() || sk["name"] != "TypeScript" {
+		t.Fatalf("second badge = %v", second)
+	}
+	if b, ok := items[1]["skill_badges"].([]any); !ok || len(b) != 0 {
+		t.Fatalf("sari badges = %v", items[1]["skill_badges"])
+	}
+
+	// The badge filter, alone and with the other filters.
+	if items := list(e.do(t, http.MethodGet, path+"?badge_skill_id="+e.ts.String(), owner, nil)); len(items) != 1 || items[0]["id"] != aBudi {
+		t.Fatalf("by ts badge = %v", items)
+	}
+	if items := list(e.do(t, http.MethodGet, path+"?badge_skill_id="+e.svelte.String()+"&min_ats_score=90", owner, nil)); len(items) != 0 {
+		t.Fatalf("by badge and score = %v", items)
+	}
+	// Sari lists TypeScript on her profile but holds no badge for it.
+	if items := list(e.do(t, http.MethodGet, path+"?skill_id="+e.ts.String(), owner, nil)); len(items) != 1 || items[0]["id"] != aSari {
+		t.Fatalf("by ts skill = %v", items)
+	}
+	none := e.do(t, http.MethodGet, path+"?badge_skill_id="+uuid.NewString(), owner, nil)
+	want(t, none, 200, "")
+	if m, _ := none.Body["meta"].(map[string]any); len(list(none)) != 0 || m["total"] != float64(0) {
+		t.Fatalf("unknown badge = %v", none.Body)
+	}
+	if items := list(e.do(t, http.MethodGet, path+"?min_ats_score=65", owner, nil)); len(items) != 1 || items[0]["id"] != aBudi {
+		t.Fatalf("by score floor = %v", items)
+	}
+
+	// Another organization sees nothing; User down fails the read.
+	_, otherOwner := e.company(t, "Other Co")
+	want(t, e.do(t, http.MethodGet, path+"?badge_skill_id="+e.ts.String(), otherOwner, nil), 404, "NOT_FOUND")
+	want(t, e.do(t, http.MethodGet, path, budi, nil), 403, "ROLE_NOT_ALLOWED")
+	want(t, e.do(t, http.MethodGet, path, "", nil), 401, "")
 	e.um.SetDown(true)
 	want(t, e.do(t, http.MethodGet, path, owner, nil), 503, "SERVICE_UNAVAILABLE")
 }

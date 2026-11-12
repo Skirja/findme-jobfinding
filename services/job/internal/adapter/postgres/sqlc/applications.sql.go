@@ -22,20 +22,23 @@ WHERE a.job_id = $1
   AND ($2::text IS NULL OR a.status = $2::text)
   AND ($3::text IS NULL OR p.skill_ids @> jsonb_build_array($3::text))
   AND ($4::int IS NULL OR p.ats_score >= $4::int)
+  AND ($5::text IS NULL
+       OR p.skill_badges @> jsonb_build_array(jsonb_build_object('skill_id', $5::text)))
 ORDER BY
-    CASE WHEN $5::boolean THEN p.ats_score END DESC NULLS LAST,
+    CASE WHEN $6::boolean THEN p.ats_score END DESC NULLS LAST,
     a.applied_at DESC, a.id DESC
-LIMIT $7 OFFSET $6
+LIMIT $8 OFFSET $7
 `
 
 type ApplicantsParams struct {
-	JobID       uuid.UUID
-	Status      *string
-	SkillID     *string
-	MinAtsScore *int32
-	ByAtsScore  bool
-	PageOffset  int32
-	PageLimit   int32
+	JobID        uuid.UUID
+	Status       *string
+	SkillID      *string
+	MinAtsScore  *int32
+	BadgeSkillID *string
+	ByAtsScore   bool
+	PageOffset   int32
+	PageLimit    int32
 }
 
 type ApplicantsRow struct {
@@ -59,14 +62,16 @@ type ApplicantsRow struct {
 	Total                  int64
 }
 
-// FR-336: filtering and sorting run on the projection before the page is
-// cut; applicants without a projection row have no skills and no score.
+// FR-336, FR-340: filtering and sorting run on the projection before the
+// page is cut; applicants without a projection row have no skills, no
+// score and no badges.
 func (q *Queries) Applicants(ctx context.Context, arg ApplicantsParams) ([]ApplicantsRow, error) {
 	rows, err := q.db.Query(ctx, applicants,
 		arg.JobID,
 		arg.Status,
 		arg.SkillID,
 		arg.MinAtsScore,
+		arg.BadgeSkillID,
 		arg.ByAtsScore,
 		arg.PageOffset,
 		arg.PageLimit,
@@ -208,6 +213,80 @@ func (q *Queries) ApplicationResumeAccess(ctx context.Context, id uuid.UUID) (Ap
 		&i.OrganizationID,
 	)
 	return i, err
+}
+
+const applyResumeAnalysis = `-- name: ApplyResumeAnalysis :execrows
+INSERT INTO applicant_search_projection (user_id, latest_resume_id, ats_score, ats_analyzed_at, analysis_source_event_id, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (user_id) DO UPDATE SET
+    latest_resume_id = EXCLUDED.latest_resume_id,
+    ats_score = EXCLUDED.ats_score,
+    ats_analyzed_at = EXCLUDED.ats_analyzed_at,
+    analysis_source_event_id = EXCLUDED.analysis_source_event_id,
+    updated_at = EXCLUDED.updated_at
+WHERE applicant_search_projection.ats_analyzed_at IS NULL
+   OR applicant_search_projection.ats_analyzed_at < EXCLUDED.ats_analyzed_at
+`
+
+type ApplyResumeAnalysisParams struct {
+	UserID                uuid.UUID
+	LatestResumeID        *uuid.UUID
+	AtsScore              *int16
+	AtsAnalyzedAt         *time.Time
+	AnalysisSourceEventID *uuid.UUID
+	UpdatedAt             time.Time
+}
+
+// ADR-0026 §9: applied only when the analysis is newer than the stored one;
+// the skill and badge columns stay as they are.
+func (q *Queries) ApplyResumeAnalysis(ctx context.Context, arg ApplyResumeAnalysisParams) (int64, error) {
+	result, err := q.db.Exec(ctx, applyResumeAnalysis,
+		arg.UserID,
+		arg.LatestResumeID,
+		arg.AtsScore,
+		arg.AtsAnalyzedAt,
+		arg.AnalysisSourceEventID,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const applySkillBadge = `-- name: ApplySkillBadge :execrows
+INSERT INTO applicant_search_projection (user_id, skill_badges, badge_source_event_id, updated_at)
+VALUES ($1, jsonb_build_array($2::jsonb), $3, $4)
+ON CONFLICT (user_id) DO UPDATE SET
+    skill_badges = coalesce((
+        SELECT jsonb_agg(b.entry ORDER BY b.ord)
+        FROM jsonb_array_elements(applicant_search_projection.skill_badges) WITH ORDINALITY AS b(entry, ord)
+        WHERE b.entry->>'skill_id' IS DISTINCT FROM EXCLUDED.skill_badges->0->>'skill_id'
+    ), '[]'::jsonb) || EXCLUDED.skill_badges,
+    badge_source_event_id = EXCLUDED.badge_source_event_id,
+    updated_at = EXCLUDED.updated_at
+`
+
+type ApplySkillBadgeParams struct {
+	UserID             uuid.UUID
+	Badge              []byte
+	BadgeSourceEventID *uuid.UUID
+	UpdatedAt          time.Time
+}
+
+// ADR-0026 §9: the badge replaces the entry of the same skill_id, so the
+// array keeps one badge per skill; the other entries keep their order.
+func (q *Queries) ApplySkillBadge(ctx context.Context, arg ApplySkillBadgeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, applySkillBadge,
+		arg.UserID,
+		arg.Badge,
+		arg.BadgeSourceEventID,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const applySkillProfile = `-- name: ApplySkillProfile :execrows
