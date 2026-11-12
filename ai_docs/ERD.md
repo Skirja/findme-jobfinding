@@ -1122,7 +1122,8 @@ Job-owned read model used to filter and sort applicants before pagination. It is
 | `profile_version` | BIGINT | NOT NULL DEFAULT 0 | Version carried by User events; older versions are ignored |
 | `latest_resume_id` | UUID | NULL, logical ref → `user_profile.resumes.id` | Most recently analyzed resume |
 | `ats_score` | SMALLINT | NULL, CHECK BETWEEN 0 AND 100 | Latest ATS score from AI |
-| `skill_badges` | JSONB | NOT NULL DEFAULT '[]' | Snapshot of AI badges for applicant responses |
+| `ats_analyzed_at` | TIMESTAMPTZ | NULL | `analyzed_at` of the applied analysis; older analyses are ignored (ADR-0026 §9) |
+| `skill_badges` | JSONB | NOT NULL DEFAULT '[]' | Snapshot of AI badges for applicant responses: `[{id, skill_id, score, issued_at}]`, one per skill |
 | `profile_source_event_id` | UUID | NULL, UNIQUE | Last applied User event ID |
 | `analysis_source_event_id` | UUID | NULL, UNIQUE | Last applied resume analysis event ID |
 | `badge_source_event_id` | UUID | NULL, UNIQUE | Last applied badge event ID |
@@ -1807,11 +1808,14 @@ erDiagram
 | `passed` | BOOLEAN | NOT NULL DEFAULT false | Passed |
 | `max_attempts` | INT | NOT NULL DEFAULT 3 | Maximum attempts |
 | `attempts_used` | INT | NOT NULL DEFAULT 0 | Attempts used |
-| `started_at` | TIMESTAMPTZ | NULL | Start time |
+| `best_score` | INT | NULL, CHECK BETWEEN 0 AND 100 | Best graded score (ADR-0026) |
+| `session_id` | UUID | NULL | Open attempt session; NULL when none is open (ADR-0026) |
+| `started_at` | TIMESTAMPTZ | NULL | Start time of the latest session |
+| `expires_at` | TIMESTAMPTZ | NULL | End of the open session (time limit, ADR-0026) |
 | `completed_at` | TIMESTAMPTZ | NULL | Completion time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 
-**Indexes**: `idx_skill_assessments_user_skill` (`user_id`, `skill_id`).
+**Indexes**: `idx_skill_assessments_user_skill` UNIQUE (`user_id`, `skill_id`): one assessment per user and skill, created when the catalog is first listed (ADR-0026 §1). `questions` stores the open session's questions with their correct option index; the API never returns the index.
 
 When an assessment passes, AI Service calls `UserService.MarkUserSkillVerified` over gRPC with an idempotency key derived from the assessment ID.
 
@@ -1823,7 +1827,8 @@ When an assessment passes, AI Service calls `UserService.MarkUserSkillVerified` 
 | `assessment_id` | UUID | NOT NULL, UNIQUE, FK → `ai.skill_assessments.id` | Source assessment |
 | `user_id` | UUID | NOT NULL, logical ref → `auth.users.id` | User |
 | `skill_id` | UUID | NOT NULL, logical ref → `user_profile.skills.id` | Skill |
-| `badge_url` | VARCHAR(500) | NULL | Badge image object key |
+| `badge_url` | VARCHAR(500) | NULL | Badge image object key; unused (no badge image is generated, ADR-0026 §5) |
+| `verification_status` | VARCHAR(20) | NOT NULL DEFAULT 'pending', CHECK IN ('pending','verified','skill_missing') | Result of User `MarkUserSkillVerified`; `pending` is retried every minute (ADR-0026 §6) |
 | `score` | INT | NOT NULL | Score |
 | `issued_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Issue time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
