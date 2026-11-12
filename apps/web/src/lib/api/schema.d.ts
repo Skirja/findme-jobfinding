@@ -2532,6 +2532,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/generate-job-description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate a job description draft
+         * @description FR-641, FR-642. Generates a description and requirements for a job from its title and keywords (plus the optional employment type, experience level and company name) through the OpenAI-compatible provider, in the `Accept-Language` language. Both texts are plain text (paragraphs separated by a blank line, list lines starting with `- `), the description at least 50 characters, so the draft passes the job validation (FR-310). The same input answers the same draft for 24 hours (ADR-0027 §4).
+         */
+        post: operations["generateJobDescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -5026,6 +5046,36 @@ export interface components {
             /** @constant */
             success: true;
             data: components["schemas"]["Badge"][];
+        };
+        JobDescriptionRequest: {
+            /** @description 5–255 characters after trimming and collapsing spaces, without control characters (the job title rule of FR-310). */
+            title: string;
+            /** @description Up to 20 keywords (skills, tools, duties), each 1–50 characters after trimming, without control characters. Duplicates (ignoring case) are dropped. */
+            keywords?: string[];
+            /**
+             * @description The job's employment type (same values as the job).
+             * @enum {string}
+             */
+            employment_type?: "internship" | "full_time" | "part_time" | "contract" | "freelance";
+            /**
+             * @description The job's experience level (same values as the job).
+             * @enum {string}
+             */
+            experience_level?: "internship" | "entry_level";
+            /** @description The hiring company named in the text; at most 255 characters after trimming, without control characters. Empty means none. */
+            company_name?: string;
+        };
+        JobDescriptionDraft: {
+            /** @description Plain text, 50–20000 characters. */
+            description: string;
+            /** @description Plain text list (`- ` lines), 1–10000 characters. */
+            requirements: string;
+            language: components["schemas"]["Language"];
+        };
+        JobDescriptionEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["JobDescriptionDraft"];
         };
         /**
          * @description Kind of in-app notification (FR-901, ERD §11.1).
@@ -9577,6 +9627,40 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AiServiceUnavailable"];
+        };
+    };
+    generateJobDescription: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobDescriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description The generated draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDescriptionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["AiBadGateway"];
             503: components["responses"]["AiServiceUnavailable"];
         };
     };

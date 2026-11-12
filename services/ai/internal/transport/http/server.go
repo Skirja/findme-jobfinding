@@ -19,6 +19,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/assessment"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/career"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/jobdesc"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/resume"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/domain"
@@ -46,9 +47,11 @@ type Options struct {
 	Recommend *recommend.Service
 	// Assessment serves the skill assessments and badges (ADR-0026).
 	Assessment *assessment.Service
-	Verifier   *authjwt.Verifier
-	Limiter    ratelimit.Limiter
-	Logger     *slog.Logger
+	// JobDesc serves the job description generator (ADR-0027).
+	JobDesc  *jobdesc.Service
+	Verifier *authjwt.Verifier
+	Limiter  ratelimit.Limiter
+	Logger   *slog.Logger
 }
 
 // Server implements gen.StrictServerInterface.
@@ -57,12 +60,14 @@ type Server struct {
 	career     *career.Service
 	recommend  *recommend.Service
 	assessment *assessment.Service
+	jobdesc    *jobdesc.Service
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
 
 // Mount registers the API under /api/v1. Every operation needs an access
-// token; the use cases allow only seekers (ADR-0024 §4).
+// token; the use cases allow only seekers (ADR-0024 §4), except the job
+// description generator, which allows only employers (ADR-0027 §1).
 func Mount(api chi.Router, o Options) error {
 	spec, err := gen.GetSpec()
 	if err != nil {
@@ -76,7 +81,7 @@ func Mount(api chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
-	strict := gen.NewStrictHandlerWithOptions(&Server{resume: o.Resume, career: o.Career, recommend: o.Recommend, assessment: o.Assessment}, nil, gen.StrictHTTPServerOptions{
+	strict := gen.NewStrictHandlerWithOptions(&Server{resume: o.Resume, career: o.Career, recommend: o.Recommend, assessment: o.Assessment, jobdesc: o.JobDesc}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: responseError,
 	})
@@ -128,7 +133,7 @@ func mapErr(err error) error {
 		return httpx.NewError(http.StatusUnprocessableEntity, httpx.CodeValidationFailed, "validation failed",
 			httpx.FieldError{Field: fe.Field, Code: fe.Code, Message: fieldMessage(fe.Code)})
 	case errors.Is(err, domain.ErrRoleNotAllowed):
-		return httpx.NewError(http.StatusForbidden, httpx.CodeRoleNotAllowed, "only seekers can use the AI tools")
+		return httpx.NewError(http.StatusForbidden, httpx.CodeRoleNotAllowed, "your role cannot use this AI tool")
 	case errors.Is(err, domain.ErrNotFound):
 		return httpx.NewError(http.StatusNotFound, httpx.CodeNotFound, "resource not found")
 	case errors.Is(err, domain.ErrAssessmentPassed):

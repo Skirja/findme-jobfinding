@@ -35,6 +35,7 @@ import (
 	useradapter "github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/user"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/assessment"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/career"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/jobdesc"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/resume"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/config"
@@ -176,12 +177,13 @@ func serve(ctx context.Context) error {
 	})}
 	prov, provID := provider(cfg)
 	var (
-		once    sync.Once
-		store   *postgres.Store
-		resumes *resume.Service
-		careers *career.Service
-		recs    *recommend.Service
-		assess  *assessment.Service
+		once     sync.Once
+		store    *postgres.Store
+		resumes  *resume.Service
+		careers  *career.Service
+		recs     *recommend.Service
+		assess   *assessment.Service
+		jobdescs *jobdesc.Service
 	)
 	build := func(d *service.Deps) {
 		once.Do(func() {
@@ -204,6 +206,7 @@ func serve(ctx context.Context) error {
 					d.Group.Go(func(ctx context.Context) error { f(ctx); return nil })
 				},
 			})
+			jobdescs = jobdesc.New(jobdesc.Deps{LLM: gen})
 			assessUsers := useradapter.AssessmentUsers{Client: users}
 			assess = assessment.New(assessment.Config{
 				TimeLimitMinutes: cfg.AssessmentTimeLimitMinutes, PassScore: cfg.AssessmentPassScore,
@@ -223,7 +226,7 @@ func serve(ctx context.Context) error {
 			build(d)
 			marks := authjwt.RedisRevocations{Client: d.Redis}
 			return httptransport.Mount(api, httptransport.Options{
-				Resume: resumes, Career: careers, Recommend: recs, Assessment: assess,
+				Resume: resumes, Career: careers, Recommend: recs, Assessment: assess, JobDesc: jobdescs,
 				Verifier: authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
 				Limiter:  ratelimit.NewRedis(d.Redis, config.Name),
 				Logger:   d.Logger,
