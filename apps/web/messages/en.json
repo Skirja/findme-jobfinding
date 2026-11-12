@@ -1163,7 +1163,7 @@
 	"talent_profile_not_found": "Profile not found",
 	"talent_profile_not_found_body": "This candidate's account may have been deleted.",
 	"talent_invitations_title": "Invitations to apply",
-	"talent_invitations_empty": "No invitations yet. Turn on the talent pool in your profile preferences so companies can find you.",
+	"talent_invitations_empty": "No invitations yet. Turn on the talent pool in Settings (job preferences) so companies can find you.",
 	"talent_invited_by": "Invited by {organization}",
 	"talent_invitation_dates": "Sent {sent} · valid until {expires}",
 	"talent_invitation_applied": "Applied",

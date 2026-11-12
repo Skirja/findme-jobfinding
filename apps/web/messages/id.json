@@ -1136,7 +1136,7 @@
 	"talent_profile_not_found": "Profil tidak ditemukan",
 	"talent_profile_not_found_body": "Akun kandidat ini mungkin sudah dihapus.",
 	"talent_invitations_title": "Undangan melamar",
-	"talent_invitations_empty": "Belum ada undangan. Aktifkan talent pool di preferensi profil agar perusahaan bisa menemukanmu.",
+	"talent_invitations_empty": "Belum ada undangan. Aktifkan talent pool di Pengaturan (preferensi kerja) agar perusahaan bisa menemukanmu.",
 	"talent_invited_by": "Diundang oleh {organization}",
 	"talent_invitation_dates": "Dikirim {sent} · berlaku sampai {expires}",
 	"talent_invitation_applied": "Sudah melamar",
