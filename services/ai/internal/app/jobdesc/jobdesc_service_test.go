@@ -178,6 +178,8 @@ func TestTC_AI_641_AnswerCheck(t *testing.T) {
 		{strings.Repeat("😀", 10001), "- x", false},
 		// Control characters are dropped before counting.
 		{strings.Repeat("d", 49) + "\u000b\u0000", "- x", false},
+		// A byte order mark is trimmed like the editor trims it.
+		{"\uFEFF" + strings.Repeat("d", 49), "- x", false},
 	} {
 		if err := p.Check(ans(c.desc, c.req)); (err == nil) != c.ok {
 			t.Fatalf("desc %d req %d: err %v, want ok=%v", len(c.desc), len(c.req), err, c.ok)

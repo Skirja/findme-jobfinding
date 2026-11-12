@@ -108,6 +108,9 @@ describe('aiGenerateErrorMessage', () => {
 		);
 		expect(aiGenerateErrorMessage(err('AI_SERVICE_ERROR', 502))).toBe(m.ai_err_provider());
 		expect(aiGenerateErrorMessage(new Error('x'))).toBe(m.ai_err_generic());
+		// Nothing here is a resume: no resume wording for 404 or 422.
+		expect(aiGenerateErrorMessage(err('NOT_FOUND', 404))).toBe(m.ai_err_generic());
+		expect(aiGenerateErrorMessage(err('VALIDATION_FAILED'))).toBe(m.ai_err_generic());
 	});
 
 	it('translates the field codes of the server', () => {

@@ -3,6 +3,10 @@
 package httptransport_test
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -12,6 +16,22 @@ import (
 )
 
 const generateJobDesc = "/api/v1/ai/generate-job-description"
+
+// TC-AI-641: a generation the client cancelled is not a server error.
+func TestTC_AI_641_GenerateJobDescriptionCancelled(t *testing.T) {
+	e := newEnv(t)
+	body, _ := json.Marshal(jobDescBody())
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	req := httptest.NewRequestWithContext(ctx, "POST", generateJobDesc, bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+e.token(t, uuid.New(), "employer"))
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, req)
+	if rec.Code != 503 {
+		t.Fatalf("cancelled generation %d %s", rec.Code, rec.Body.String())
+	}
+}
 
 func jobDescBody() map[string]any {
 	return map[string]any{

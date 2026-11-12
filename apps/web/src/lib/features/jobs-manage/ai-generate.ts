@@ -66,11 +66,13 @@ export const aiGenerateSchema = z.object({
 		.refine((s) => titleLength(s) <= LIMITS.titleMax, { error: () => m.jobs_v_too_long() }),
 	keywords: z
 		.string()
+		.refine((s) => !hasControl(s.replace(/\n/g, ',')), { error: () => m.jobs_ai_v_invalid() })
 		.refine(
-			(s) => parseKeywords(s).length <= AI_KEYWORDS_MAX && parseKeywords(s).every(keywordFits),
-			{
-				error: () => m.jobs_ai_v_keywords({ max: AI_KEYWORDS_MAX, length: AI_KEYWORD_MAX })
-			}
+			(s) => {
+				const ks = parseKeywords(s);
+				return ks.length <= AI_KEYWORDS_MAX && ks.every((k) => [...k].length <= AI_KEYWORD_MAX);
+			},
+			{ error: () => m.jobs_ai_v_keywords({ max: AI_KEYWORDS_MAX, length: AI_KEYWORD_MAX }) }
 		)
 });
 
@@ -106,8 +108,17 @@ export function generateBody(f: AiGenerateForm, ctx: AiGenerateContext): JobDesc
 
 /** A message for a failed generation: the AI errors of ADR-0024 §3, employer-only 403. */
 export function aiGenerateErrorMessage(err: unknown): string {
-	if (isApiError(err) && err.code === 'ROLE_NOT_ALLOWED') return m.jobs_ai_err_role();
-	return aiErrorMessage(err);
+	if (!isApiError(err)) return m.ai_err_generic();
+	switch (err.code) {
+		case 'ROLE_NOT_ALLOWED':
+			return m.jobs_ai_err_role();
+		// The seeker tools word these for resumes; nothing here is a resume.
+		case 'NOT_FOUND':
+		case 'VALIDATION_FAILED':
+			return m.ai_err_generic();
+		default:
+			return aiErrorMessage(err);
+	}
 }
 
 const FIELD_CODES: Record<string, () => string> = {

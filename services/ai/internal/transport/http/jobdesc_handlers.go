@@ -13,6 +13,11 @@ import (
 // errEmployerOnly is the 403 of the job description generator (ADR-0027 §1).
 var errEmployerOnly = httpx.NewError(http.StatusForbidden, httpx.CodeRoleNotAllowed, "only employers can generate job descriptions")
 
+// errCancelled answers a generation the client cancelled (the web cancels
+// it when the dialog closes): nobody reads it, but it is not a server
+// error either.
+var errCancelled = httpx.NewError(http.StatusServiceUnavailable, httpx.CodeUnavailable, "the request was cancelled")
+
 func deref[T ~string](p *T) string {
 	if p == nil {
 		return ""
@@ -34,8 +39,11 @@ func (s *Server) GenerateJobDescription(ctx context.Context, req gen.GenerateJob
 		in.Keywords = *req.Body.Keywords
 	}
 	d, err := s.jobdesc.Generate(ctx, a, in, language(req.Params.AcceptLanguage))
-	if errors.Is(err, domain.ErrRoleNotAllowed) {
+	switch {
+	case errors.Is(err, domain.ErrRoleNotAllowed):
 		return nil, errEmployerOnly
+	case errors.Is(err, context.Canceled) && ctx.Err() != nil:
+		return nil, errCancelled
 	}
 	if err != nil {
 		return nil, mapErr(err)

@@ -64,7 +64,8 @@ func clean(s string) string {
 		}
 		return r
 	}, s)
-	return strings.TrimSpace(s)
+	// Trim like the editor's String.prototype.trim, which also drops U+FEFF.
+	return strings.TrimFunc(s, func(r rune) bool { return unicode.IsSpace(r) || r == '\uFEFF' })
 }
 
 // units is the length the editor counts: UTF-16 code units, never fewer

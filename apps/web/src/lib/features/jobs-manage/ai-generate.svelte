@@ -92,6 +92,9 @@
 	});
 	const { form: formData, enhance, submitting, errors } = form;
 
+	// Leaving the page cancels a running generation too.
+	$effect(() => () => running?.abort());
+
 	function openChange(next: boolean) {
 		open = next;
 		running?.abort();
@@ -124,8 +127,9 @@
 			<Dialog.Description>{m.jobs_ai_body()}</Dialog.Description>
 		</Dialog.Header>
 
+		<p class="sr-only" aria-live="polite">{draft ? m.jobs_ai_ready() : ''}</p>
 		{#if draft}
-			<section class="flex flex-col gap-3" aria-labelledby="ai-draft-title" aria-live="polite">
+			<section class="flex flex-col gap-3" aria-labelledby="ai-draft-title">
 				<h3 id="ai-draft-title" class="font-semibold">{m.jobs_ai_preview()}</h3>
 				<div class="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4" data-testid="ai-draft">
 					<JobDescription text={draft.description} />
