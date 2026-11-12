@@ -176,6 +176,45 @@ describe('application notifications', () => {
 	});
 });
 
+// TC-ADMIN-713 (web): the employer's job moderation notice renders in the UI language and
+// opens the job in the employer area.
+describe('job moderation notification', () => {
+	const jobId = '0192a3b4-0000-7000-8000-0000000000cc';
+	const data = {
+		kind: 'job_moderated',
+		job_id: jobId,
+		job_title: 'Frontend Intern',
+		moderation_status: 'rejected',
+		reason: 'Konten spam'
+	};
+
+	it('renders flagged and removed with the job and the reason', () => {
+		const removed = notificationText(note({ data }));
+		expect(removed.title).not.toBe('Judul tersimpan');
+		expect(removed.body).toContain('Frontend Intern');
+		expect(removed.body).toContain('Konten spam');
+		const flagged = notificationText(note({ data: { ...data, moderation_status: 'flagged' } }));
+		expect(flagged.title).not.toBe(removed.title);
+		expect(flagged.body).toContain('Konten spam');
+	});
+
+	it('keeps the stored text for an unknown status', () => {
+		expect(notificationText(note({ data: { ...data, moderation_status: 'approved' } }))).toEqual({
+			title: 'Judul tersimpan',
+			body: 'Isi tersimpan'
+		});
+	});
+
+	it('links the employer to the job', () => {
+		expect(notificationTarget(note({ data }), 'employer')).toBe(`/employer/jobs/${jobId}`);
+		expect(notificationTarget(note({ data }), 'campus')).toBe(`/campus/jobs/${jobId}`);
+		expect(notificationTarget(note({ data }), 'seeker')).toBeNull();
+		expect(
+			notificationTarget(note({ data: { ...data, job_id: '../x' } }), 'employer')
+		).toBeNull();
+	});
+});
+
 describe('badge and time', () => {
 	it('caps the badge at 99+', () => {
 		expect(badgeCount(7)).toBe('7');
