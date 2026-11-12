@@ -51,3 +51,17 @@ Setelah review: perbaikan putaran 2 (commit `042dd65`) **tidak direview ulang**;
 
 ## Next action
 - Owner review PR S15 (termasuk ADR-0027 yang masih Proposed), lalu merge.
+
+## Tes browser tambahan oleh subagent Opus low (pemenuhan gerbang skill)
+Dijalankan dari sesi utama setelah PR dibuka, karena tes browser sebelumnya tidak memakai subagent Opus low. Container `ai` dan `web` di-rebuild dari branch ini. Kode tidak berubah.
+- Hasil: 9/9 PASS.
+  - anonim diarahkan ke login;
+  - seeker mendapat "Akses ditolak";
+  - editor campus tanpa tombol AI;
+  - alur employer (id): validasi judul < 5 karakter, draf "Draf sudah siap.", "Pakai draf ini" mengisi editor, lalu simpan draf dengan edit manual;
+  - lebih dari 20 kata kunci ditolak;
+  - 429 "Coba lagi dalam 23 detik" setelah 9 permintaan;
+  - en + mobile 375px: peringatan replace dan judul tampil, Escape tidak mengubah editor, scrollWidth 375;
+  - API langsung: seeker 403 `ROLE_NOT_ALLOWED`, anonim 401.
+- Tidak ada exception JS.
+- Efek samping: satu draf lowongan "Data Analyst Intern" untuk employer@findme.local.
