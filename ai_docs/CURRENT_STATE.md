@@ -1,9 +1,9 @@
 # Current State
 
-**Diperbarui:** 2026-11-12 WIB (sesi 17)
+**Diperbarui:** 2026-11-12 WIB (sesi 18)
 
 ## Sedang dikerjakan
-- **S13** (AI job recommendations): **completed lokal**, PR dibuka di akhir sesi.
+- **S13** (AI job recommendations): **completed lokal**, PR #24 terbuka; sesi 18 menambahkan semua tindak lanjut (campus_only, skill gap per lowongan, regenerasi latar, purge dismissal, seed skill stabil) ke PR yang sama.
   - Branch `slice/S13-ai-recommendations` di atas `037da67` (S12 sudah di-merge lewat PR #23).
   - `/code-review xhigh` 2×: 11 temuan (9 fixed, 2 dilewati), lalu 7 temuan (5 fixed, 2 dilewati).
   - Tes browser: demo 12/13 + 1 parsial → 1 perbaikan (judul empty state filter); tes akhir 16/17 + 1 PASS parsial. E2E `TC-AI` 4/4.
@@ -485,7 +485,8 @@
 - Cache: ≤50 baris (skor >0), `recommendation_runs` (profile hash, `invalidated_at`). Regenerasi lazy hanya di halaman pertama (tanpa cursor). Upsert run mempertahankan `invalidated_at` yang lebih baru dari awal regenerasi. Id baris stabil per (user, job); dismissed tidak pernah ditimpa; dismissal dihapus hanya kalau scan tidak terpotong (<2000) tidak memuat job-nya.
 - Liveness saat baca: `GetJobSummaries` + `GetApplications`, baris mati dihapus. User/Job down: list tersimpan disajikan, tanpa list → 503 + Retry-After 30.
 - Respons: org `{id,type,name,logo_url,verified}` (tanpa slug), logo presign 1 jam dari `findme-media` (AI kini punya env `FINDME_S3_*` dan `FINDME_JOB_GRPC_ADDR`). Reason disimpan terstruktur, dirender sesuai `Accept-Language`.
-- Rate limit per user: list 30/menit, dismiss 60/menit. Web: filter `?min_score=` hanya 0/50/70 (nilai lain → 50).
+- Rate limit per user: list 30/menit, dismiss 60/menit. Web: filter `?min_score=` hanya 0/50/70 (nilai lain → 50); badge skor dibulatkan ke bawah.
+- Sesi 18: list kedaluwarsa/ter-invalidasi disajikan dulu lalu diregenerasi di latar (`Deps.Async` di `d.Group`, recover, 1 menit, satu per seeker); profil berubah → sinkron. Purge dismissal >90 hari harian bila Job tidak lagi me-list job-nya. `campus_only`: `ListActiveJobs.campus_organization_ids`, AI → User `CheckCampusAudienceAccess`, `recommendation_runs.campus_org_ids`, badge "Khusus kampus". `POST /ai/skill-gap` + `target_job_id` (JobSummary: skills, visibility, audience, `listed`), dialog "Skill gap". Web tidak retry error ber-`Retry-After`.
 
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
@@ -530,7 +531,7 @@
 
 ## Temuan / blocker terbuka
 - **S13:** ADR-0025 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (id stabil + upsert batch, skill dua daftar, kata studi generik, filter URL) belum direview ulang. Temuan dilewati: race dismiss vs regenerasi (jendela ms), seed S13 (data turunan), purge dismissed seeker tidak aktif (bertentangan FR-605), paralelisasi Run+Profile.
-- **Tindak lanjut S13 (belum dikerjakan):** rekomendasi `campus_only` untuk mahasiswa terverifikasi; warm-up background bila baca pertama lambat; `target_job_id` skill gap kini bisa memakai `GetJobSummaries`-style read; retry TanStack membuat error state baru tampil ±8 dtk.
+- **Tindak lanjut S13:** sudah dikerjakan di sesi 18 (lihat arsip 18). Commit terakhir `f185e3f` (dialog 0% + pembulatan badge) tidak direview, hanya dites. Tes follow-up SWR/purge/campus AI/skill gap per lowongan tidak red-first.
 - **S12:** (PR #23 sudah di-merge) ADR-0024 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (hasil terbaru vs halaman riwayat, kode validator, key i18n, `z.uuid`) belum direview ulang. Temuan dilewati: log 500 saat klien batal, cache Valkey `ai:llm:*` tidak dihapus saat user.deleted (TTL 24 jam), e2e mengisi ulang input karena superforms menulis balik nilai submit, count+list dua query, markup riwayat ganda, ekstraksi teks duplikat dari User, batas kata stub per byte.
 - **Tindak lanjut S12 (belum dikerjakan):** `target_job_id` skill gap (bersama Job reads S13); pindahkan ekstraksi teks PDF/DOCX ke go-kit; parser User tidak menambahkan skill dari baris "Skills: Go, SQL"; polling notifikasi terlihat sering di tes browser.
 - **S11:** ADR-0023 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 dan perbaikan tes akhir (tinggi kotak percakapan/komposer mobile, teks blokir kosong, e2e fallback) belum direview ulang. Temuan dilewati: invalidasi list per pesan (unread count tetap dari server), Unsubscribe di bawah mutex gateway (mencegah race), tes web tidak red-first, duplikat saat retry setelah socket putus (butuh kunci idempotensi di kontrak), cache job 10 menit untuk validasi create.
@@ -561,8 +562,9 @@
 
 ## Batasan yang diketahui
 - **AI recommendations (S13):**
-  - hanya 2000 job aktif terbaru di-scan; `campus_only` tidak direkomendasikan; `industries` tidak dipakai;
-  - seed job tanpa skill; di stack dev skill job `…0701`, `…0714`, `…0716`, `01a1c91e-cb20-…` diisi manual via SQL (tidak di-commit);
+  - scan dibatasi `FINDME_AI_RECOMMEND_MAX_JOBS` (default 2000); `industries` hanya dipakai prompt semantik; LLM asli belum diuji (tanpa kunci);
+  - seed: User S2 memberi id tetap skill demo, Job S13 mengisi skill lowongan demo. DB dev lama tetap id acak — jangan jalankan ulang `job seed` di sana (lowongan demo kosong jadi berisi id tak dikenal); reset DB untuk demo skill. Di stack dev, skill job `…0701`, `…0714`, `…0716`, `01a1c91e-cb20-…` diisi manual via SQL;
+  - error gateway 502 (service mati, tanpa Retry-After) masih di-retry 2× (±15 dtk); 503 dengan Retry-After langsung tampil;
   - data dev: seeker demo men-dismiss "Frontend kolibri73035 Magang"; akun QA `qa-1794425952244@example.test` dan seeker `e2e-rec-*` tertinggal. Reset: `DELETE FROM ai.job_recommendations/ai.recommendation_runs WHERE user_id=…`;
   - e2e `recommendations-journey` mengandalkan seeker baru tanpa skill tidak pernah mencapai skor 70.
 - **AI (S12):**
@@ -644,4 +646,4 @@
 - Owner review dan merge PR S13 (termasuk keputusan ADR-0025; ADR-0020..0024 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/17-s13-ai-job-recommendations.md
+- ai_docs/steps_done/18-s13-recommendation-follow-ups.md
