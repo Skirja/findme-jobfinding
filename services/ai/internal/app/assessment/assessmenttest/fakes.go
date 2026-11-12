@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -30,9 +29,6 @@ type Users struct {
 	verErr error
 	// Calls are the verification requests received, in order.
 	Calls []assessment.Verification
-	// FailVerifyOnCancel makes a verification with a cancelled context fail
-	// like the gRPC adapter does.
-	FailVerifyOnCancel bool
 }
 
 var (
@@ -142,15 +138,12 @@ func (f *Users) Lookup(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]domain
 
 // MarkSkillVerified implements assessment.Verifier: a skill that is not on
 // the profile is domain.ErrNotFound, otherwise it becomes verified.
-func (f *Users) MarkSkillVerified(ctx context.Context, v assessment.Verification) error {
+func (f *Users) MarkSkillVerified(_ context.Context, v assessment.Verification) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Calls = append(f.Calls, v)
 	if f.verErr != nil {
 		return f.verErr
-	}
-	if f.FailVerifyOnCancel && ctx.Err() != nil {
-		return fmt.Errorf("%w: %w", domain.ErrUnavailable, ctx.Err())
 	}
 	i := slices.IndexFunc(f.skills[v.UserID], func(s domain.SkillInfo) bool { return s.ID == v.SkillID })
 	if i < 0 {

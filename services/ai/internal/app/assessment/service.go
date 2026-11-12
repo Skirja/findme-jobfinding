@@ -43,8 +43,11 @@ func New(cfg Config, d Deps) *Service {
 type View struct {
 	domain.Assessment
 	Skill domain.SkillInfo
-	// ActiveExpiresAt is the end of the open session, nil when none is open.
+	// ActiveExpiresAt is the end of the open session and ActiveRemaining
+	// its seconds left at the server time of the response; both nil when no
+	// session is open.
 	ActiveExpiresAt *time.Time
+	ActiveRemaining *int
 }
 
 // SessionView is an open session; the transport never returns the correct
@@ -147,7 +150,8 @@ func (s *Service) List(ctx context.Context, a domain.Actor, skillID *uuid.UUID) 
 		}
 		v := View{Assessment: r, Skill: byID[r.SkillID]}
 		if r.OpenAt(now) {
-			v.ActiveExpiresAt = r.ExpiresAt
+			left := remainingSeconds(*r.ExpiresAt, now)
+			v.ActiveExpiresAt, v.ActiveRemaining = r.ExpiresAt, &left
 		}
 		out = append(out, v)
 	}
@@ -160,13 +164,14 @@ func (s *Service) List(ctx context.Context, a domain.Actor, skillID *uuid.UUID) 
 	return out, nil
 }
 
-// reverify asks User again to verify the skill of a passed assessment that
-// the profile shows unverified while its badge is verified or
+// reverify hands a passed assessment back to the verification worker when
+// the profile shows its skill unverified while its badge is verified or
 // skill_missing: the seeker removed and re-added the skill, which cleared
 // the verification and deleted its ledger row, so the idempotency key
-// assessment:<id> is free again (ADR-0026 §6–§7). A pending badge is left
-// to the retry worker and a failed one is final. It outlives a cancelled
-// request (the adapter bounds the call); failures only log.
+// assessment:<id> is free again (ADR-0026 §6–§7). It only marks the badge
+// pending, so the listing never waits for User; the 1-minute worker asks
+// User again. A pending badge is already the worker's and a failed one is
+// final. It outlives a cancelled request; failures only log.
 func (s *Service) reverify(ctx context.Context, a domain.Assessment) {
 	ctx = context.WithoutCancel(ctx)
 	b, err := s.d.Store.AssessmentBadge(ctx, a.UserID, a.ID)
@@ -177,8 +182,11 @@ func (s *Service) reverify(ctx context.Context, a domain.Assessment) {
 		s.d.Logger.WarnContext(ctx, "badge of a passed assessment unavailable", "assessment_id", a.ID.String(), "error", err.Error())
 		return
 	}
-	if b.Verification == domain.VerificationVerified || b.Verification == domain.VerificationSkillMissing {
-		s.verify(ctx, b)
+	if b.Verification != domain.VerificationVerified && b.Verification != domain.VerificationSkillMissing {
+		return
+	}
+	if err := s.d.Store.SetBadgeVerification(ctx, b.ID, domain.VerificationPending); err != nil {
+		s.d.Logger.WarnContext(ctx, "badge not marked for re-verification", "badge_id", b.ID.String(), "error", err.Error())
 	}
 }
 

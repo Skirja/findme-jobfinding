@@ -30,7 +30,7 @@ func toAssessment(v assessment.View) gen.Assessment {
 	return gen.Assessment{
 		Id: v.ID, Skill: toAssessmentSkill(v.Skill), Title: v.Title, MaxAttempts: toInt32(v.MaxAttempts),
 		AttemptsUsed: toInt32(v.AttemptsUsed), Passed: v.Passed, BestScore: optInt32(v.BestScore),
-		ActiveSessionExpiresAt: expires,
+		ActiveSessionExpiresAt: expires, ActiveSessionRemainingSeconds: optInt32(v.ActiveRemaining),
 	}
 }
 

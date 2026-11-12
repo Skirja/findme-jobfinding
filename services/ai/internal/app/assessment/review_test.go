@@ -260,8 +260,9 @@ func (l *lockedWriter) Write(p []byte) (int, error) {
 }
 
 // TC-AI-635: after a pass the seeker removes and re-adds the skill, which
-// clears its verification in User; the next listing verifies it again with
-// the same key, and later listings do not.
+// clears its verification in User; the next listing hands the badge back to
+// the verification worker (pending) without calling User, the worker
+// verifies it again with the same key, and later listings do nothing.
 func TestTC_AI_635_ReverifyAfterSkillReAdded(t *testing.T) {
 	e := newEnv()
 	s := seeker()
@@ -280,10 +281,19 @@ func TestTC_AI_635_ReverifyAfterSkillReAdded(t *testing.T) {
 	}
 	e.users.AddSkill(s.UserID, skGo)
 	l := e.prepare(t, s, skGo)
+	if !l.Passed || l.ID != r.AssessmentID || len(e.users.VerifyCalls()) != 1 {
+		t.Fatalf("listing called User: %+v calls %d", l, len(e.users.VerifyCalls()))
+	}
+	if b := e.store.Badges(); b[0].Verification != domain.VerificationPending {
+		t.Fatalf("badge not handed to the worker %+v", b[0])
+	}
+	if n, err := e.svc.RetryVerifications(t.Context()); err != nil || n != 1 {
+		t.Fatalf("retry %d %v", n, err)
+	}
 	calls := e.users.VerifyCalls()
-	if !l.Passed || l.ID != r.AssessmentID || len(calls) != 2 || calls[1].IdempotencyKey != "assessment:"+r.AssessmentID.String() ||
+	if len(calls) != 2 || calls[1].IdempotencyKey != "assessment:"+r.AssessmentID.String() ||
 		calls[1].IdempotencyKey != calls[0].IdempotencyKey || calls[1].Score != 100 || calls[1].SkillID != skGo.ID {
-		t.Fatalf("listed %+v calls %+v", l, calls)
+		t.Fatalf("calls %+v", calls)
 	}
 	if !e.users.SkillVerified(s.UserID, skGo.ID) {
 		t.Fatal("the re-added skill is not verified again")
@@ -292,8 +302,8 @@ func TestTC_AI_635_ReverifyAfterSkillReAdded(t *testing.T) {
 		t.Fatalf("badge %+v", b[0])
 	}
 	e.prepare(t, s, skGo)
-	if n := len(e.users.VerifyCalls()); n != 2 {
-		t.Fatalf("verified again after it settled: %d calls", n)
+	if n, err := e.svc.RetryVerifications(t.Context()); err != nil || n != 0 || len(e.users.VerifyCalls()) != 2 {
+		t.Fatalf("verified again after it settled: %d %v calls %d", n, err, len(e.users.VerifyCalls()))
 	}
 }
 
@@ -315,6 +325,12 @@ func TestTC_AI_635_ReverifySkillMissing(t *testing.T) {
 	}
 	e.users.AddSkill(s.UserID, skGo)
 	e.prepare(t, s, skGo)
+	if b := e.store.Badges(); b[0].Verification != domain.VerificationPending || len(e.users.VerifyCalls()) != 1 {
+		t.Fatalf("badge %+v calls %d", b[0], len(e.users.VerifyCalls()))
+	}
+	if n, err := e.svc.RetryVerifications(t.Context()); err != nil || n != 1 {
+		t.Fatalf("retry %d %v", n, err)
+	}
 	if calls := e.users.VerifyCalls(); len(calls) != 2 || calls[1].IdempotencyKey != "assessment:"+v.ID.String() {
 		t.Fatalf("calls %+v", calls)
 	}
@@ -323,9 +339,9 @@ func TestTC_AI_635_ReverifySkillMissing(t *testing.T) {
 	}
 }
 
-// TC-AI-635: a failing re-verification only logs and the list is still
-// returned; a transient failure hands the badge back to the retry worker,
-// and a badge that is pending already is left to the worker.
+// TC-AI-635: a failing badge read only logs and the list is still
+// returned; a transient failure of the worker keeps the badge pending until
+// a later run settles it, and listing never calls User.
 func TestTC_AI_635_ReverifyFailuresKeepListing(t *testing.T) {
 	e := newEnv()
 	s := seeker()
@@ -339,17 +355,26 @@ func TestTC_AI_635_ReverifyFailuresKeepListing(t *testing.T) {
 	if err != nil || len(views) != 2 || len(e.users.VerifyCalls()) != 1 {
 		t.Fatalf("badge read failure %v %v calls %d", views, err, len(e.users.VerifyCalls()))
 	}
+	if b := e.store.Badges(); b[0].Verification != domain.VerificationVerified {
+		t.Fatalf("badge changed without a read %+v", b[0])
+	}
 	e.store.FailBadgeRead = nil
 
-	e.users.FailVerify(domain.ErrUnavailable)
 	views, err = e.svc.List(t.Context(), s, nil)
-	if err != nil || len(views) != 2 || len(e.users.VerifyCalls()) != 2 {
-		t.Fatalf("User down %v %v calls %d", views, err, len(e.users.VerifyCalls()))
+	if err != nil || len(views) != 2 || len(e.users.VerifyCalls()) != 1 {
+		t.Fatalf("list %v %v calls %d", views, err, len(e.users.VerifyCalls()))
 	}
 	if b := e.store.Badges(); b[0].Verification != domain.VerificationPending {
-		t.Fatalf("badge not back to pending %+v", b[0])
+		t.Fatalf("badge not pending %+v", b[0])
 	}
-	// Pending belongs to the worker: listing does not call User again.
+	e.users.FailVerify(domain.ErrUnavailable)
+	if n, err := e.svc.RetryVerifications(t.Context()); err != nil || n != 0 || len(e.users.VerifyCalls()) != 2 {
+		t.Fatalf("User down retry %d %v calls %d", n, err, len(e.users.VerifyCalls()))
+	}
+	if b := e.store.Badges(); b[0].Verification != domain.VerificationPending {
+		t.Fatalf("badge not kept pending %+v", b[0])
+	}
+	// Pending belongs to the worker: listing does not call User.
 	if _, err := e.svc.List(t.Context(), s, nil); err != nil || len(e.users.VerifyCalls()) != 2 {
 		t.Fatalf("pending re-verified on list: %v calls %d", err, len(e.users.VerifyCalls()))
 	}
@@ -363,7 +388,7 @@ func TestTC_AI_635_ReverifyFailuresKeepListing(t *testing.T) {
 	}
 }
 
-// TC-AI-635: the re-verification outlives a cancelled list request.
+// TC-AI-635: a cancelled list request still hands the badge to the worker.
 func TestTC_AI_635_ReverifyOutlivesCancel(t *testing.T) {
 	e := newEnv()
 	s := seeker()
@@ -371,13 +396,12 @@ func TestTC_AI_635_ReverifyOutlivesCancel(t *testing.T) {
 	e.pass(t, s)
 	e.users.RemoveSkill(s.UserID, skGo.ID)
 	e.users.AddSkill(s.UserID, skGo)
-	e.users.FailVerifyOnCancel = true
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if _, err := e.svc.List(ctx, s, &skGo.ID); err != nil {
 		t.Fatal(err)
 	}
-	if len(e.users.VerifyCalls()) != 2 || !e.users.SkillVerified(s.UserID, skGo.ID) {
-		t.Fatalf("calls %d verified %v", len(e.users.VerifyCalls()), e.users.SkillVerified(s.UserID, skGo.ID))
+	if b := e.store.Badges(); b[0].Verification != domain.VerificationPending {
+		t.Fatalf("badge %+v", b[0])
 	}
 }

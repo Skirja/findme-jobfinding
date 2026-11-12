@@ -73,7 +73,7 @@ func TestTC_AI_631_ListAssessmentsAPI(t *testing.T) {
 		first["max_attempts"] != float64(3) || first["attempts_used"] != float64(0) || first["passed"] != false {
 		t.Fatalf("assessment %v", first)
 	}
-	for _, k := range []string{"best_score", "active_session_expires_at"} {
+	for _, k := range []string{"best_score", "active_session_expires_at", "active_session_remaining_seconds"} {
 		if v, ok := first[k]; !ok || v != nil {
 			t.Fatalf("%s must be null: %v", k, first)
 		}
@@ -151,6 +151,8 @@ func TestTC_AI_634_AssessmentFlow(t *testing.T) {
 	}
 	if a := e.assessmentOf(t, tok, skillGo); a["active_session_expires_at"] == nil || a["attempts_used"] != float64(1) {
 		t.Fatalf("listed during the session %v", a)
+	} else if left, ok := a["active_session_remaining_seconds"].(float64); !ok || left <= 0 || left > 900 {
+		t.Fatalf("remaining seconds while open %v", a)
 	}
 
 	bad := e.submit(t, tok, id, sess["session_id"], map[string]int{"q11": 0})
@@ -405,13 +407,19 @@ func TestTC_AI_635_ReverifyAndRejectionAPI(t *testing.T) {
 	if a := e.assessmentOf(t, tok, skillGo); a["passed"] != true || a["id"] != goID {
 		t.Fatalf("listed %v", a)
 	}
+	if st := status(goID); st != "pending" || len(e.users.VerifyCalls()) != 1 {
+		t.Fatalf("listing must hand the badge to the worker: status %q calls %d", st, len(e.users.VerifyCalls()))
+	}
+	if n, err := e.assess.RetryVerifications(t.Context()); err != nil || n != 1 {
+		t.Fatalf("retry %d %v", n, err)
+	}
 	calls := e.users.VerifyCalls()
 	if len(calls) != 2 || calls[1].IdempotencyKey != "assessment:"+goID || !e.users.SkillVerified(owner, skillGo.ID) || status(goID) != "verified" {
 		t.Fatalf("re-verification %+v status %q", calls, status(goID))
 	}
 	e.assessmentOf(t, tok, skillGo)
-	if n := len(e.users.VerifyCalls()); n != 2 {
-		t.Fatalf("verified again after it settled: %d calls", n)
+	if n, err := e.assess.RetryVerifications(t.Context()); err != nil || n != 0 || len(e.users.VerifyCalls()) != 2 {
+		t.Fatalf("verified again after it settled: %d %v calls %d", n, err, len(e.users.VerifyCalls()))
 	}
 
 	e.users.FailVerify(fmt.Errorf("%w: AlreadyExists", domain.ErrVerificationRejected))
