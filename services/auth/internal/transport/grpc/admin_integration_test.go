@@ -37,9 +37,11 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/domain"
 	grpctransport "github.com/Skirja/findme-jobfinding/services/auth/internal/transport/grpc"
 	"github.com/Skirja/findme-jobfinding/services/auth/migrations"
+	"github.com/Skirja/findme-jobfinding/services/auth/seeds"
 )
 
 type env struct {
+	dsn     string
 	pool    *pgxpool.Pool
 	marks   authjwt.RedisRevocations
 	auth    *auth.Service
@@ -67,7 +69,7 @@ func newEnv(t *testing.T) *env {
 	rdb := goredis.NewClient(opts)
 	t.Cleanup(func() { _ = rdb.Close() })
 
-	e := &env{pool: pool, marks: authjwt.RedisRevocations{Client: rdb}}
+	e := &env{dsn: dsn, pool: pool, marks: authjwt.RedisRevocations{Client: rdb}}
 	cfg := auth.DefaultConfig("https://findme.test", "2026-11-01")
 	cfg.MailRetryDelay = 0
 	store := postgres.NewStore(pool)
@@ -544,4 +546,25 @@ func TestTC_ADMIN_701_DailyStats(t *testing.T) {
 	r.SetDate("13/11/2026")
 	_, err = e.clients["admin"].GetDailyStats(ctx, r)
 	wantCode(t, "bad date", err, codes.InvalidArgument)
+}
+
+// The S17 seed adds one suspended and one banned demo account; running it
+// twice changes nothing.
+func TestS17SeedModeratedAccounts(t *testing.T) {
+	e := newEnv(t)
+	ctx := t.Context()
+	for range 2 {
+		if err := service.Seed(ctx, e.dsn, seeds.FS, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for st, email := range map[string]string{"suspended": "suspended@findme.local", "banned": "banned@findme.local"} {
+		r := &authv1.GetAllUsersRequest{}
+		r.SetAdminUserId(e.admin.ID.String())
+		r.SetStatus(st)
+		res, err := e.clients["admin"].GetAllUsers(ctx, r)
+		if err != nil || res.GetTotal() != 1 || res.GetUsers()[0].GetEmail() != email || res.GetUsers()[0].GetStatusReason() == "" {
+			t.Fatalf("%s = %v %v", st, res, err)
+		}
+	}
 }
