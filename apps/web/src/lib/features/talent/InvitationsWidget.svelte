@@ -27,8 +27,13 @@
 	const respond = createRespondInvitation();
 	const locale = getLocale();
 	const items = $derived(list.data?.items ?? []);
-	// Answering never removes an invitation, so the current page stays valid.
 	const totalPages = $derived(list.data?.meta.total_pages ?? 0);
+
+	// A page past the end (invitations of deleted jobs left meanwhile) has no rows and no
+	// total: go back to the first page.
+	$effect(() => {
+		if (page > 1 && list.data && !list.isPlaceholderData && list.data.items.length === 0) page = 1;
+	});
 
 	const STATUS: Record<InvitationStatus, () => string> = {
 		sent: m.talent_status_sent,
@@ -37,14 +42,10 @@
 		expired: m.talent_status_expired
 	};
 
-	function jobHref(i: CandidateInvitation): string {
-		return resolve(localized(`/jobs/${i.job.slug}`));
-	}
-
 	async function accept(i: CandidateInvitation) {
 		try {
 			await respond.mutateAsync({ id: i.id, status: 'accepted' });
-			await goto(jobHref(i));
+			await goto(resolve(localized(`/jobs/${i.job.slug}`)));
 		} catch (err) {
 			toast.error(talentErrorMessage(err));
 		}
@@ -94,7 +95,10 @@
 							>
 						</Avatar.Root>
 						<div class="flex min-w-0 flex-1 flex-col gap-1">
-							<a href={jobHref(i)} class="font-semibold hover:underline">{i.job.title}</a>
+							<a
+								href={resolve(localized(`/jobs/${i.job.slug}`))}
+								class="font-semibold hover:underline">{i.job.title}</a
+							>
 							<p class="text-sm text-muted-foreground">
 								{m.talent_invited_by({ organization: i.organization.name })}
 							</p>
@@ -135,7 +139,8 @@
 								size="sm"
 								class="min-h-11 sm:min-h-8"
 								disabled={busy(i)}
-								onclick={() => (canRespond(i) ? accept(i) : goto(jobHref(i)))}
+								onclick={() =>
+									canRespond(i) ? accept(i) : goto(resolve(localized(`/jobs/${i.job.slug}`)))}
 								data-testid="invitation-apply"
 							>
 								{canRespond(i) ? m.talent_accept_apply() : m.talent_apply_now()}

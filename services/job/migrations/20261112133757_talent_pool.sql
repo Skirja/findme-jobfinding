@@ -28,7 +28,7 @@ CREATE TABLE candidate_invitations (
     status          varchar(20) NOT NULL DEFAULT 'sent'
                     CHECK (status IN ('sent', 'accepted', 'declined', 'expired')),
     created_at      timestamptz NOT NULL DEFAULT now(),
-    expires_at      timestamptz,
+    expires_at      timestamptz NOT NULL,
     responded_at    timestamptz
 );
 

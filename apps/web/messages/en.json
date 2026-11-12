@@ -1123,7 +1123,16 @@
 	"talent_filter_badge": "Skill badge (AI assessment)",
 	"talent_filter_skill_remove": "Remove the {skill} filter",
 	"talent_filter_reset": "Clear all filters",
-	"talent_total": "{count} candidates",
+	"talent_total": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} candidate",
+				"countPlural=*": "{count} candidates"
+			}
+		}
+	],
 	"talent_empty_title": "No candidates yet",
 	"talent_empty_body": "No job seeker has opened their profile to the talent pool yet.",
 	"talent_empty_filtered": "No candidate matches these filters. Try loosening them.",

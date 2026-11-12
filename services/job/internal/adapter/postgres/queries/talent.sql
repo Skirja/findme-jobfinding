@@ -23,7 +23,9 @@ ORDER BY p.ats_score DESC NULLS LAST, p.updated_at DESC, p.user_id
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: TalentVisible :one
-SELECT EXISTS (SELECT 1 FROM applicant_search_projection WHERE user_id = $1 AND talent_visible);
+-- FOR SHARE keeps a concurrent opt-out from committing before the
+-- invitation does.
+SELECT talent_visible FROM applicant_search_projection WHERE user_id = $1 FOR SHARE;
 
 -- name: InviteTarget :one
 -- A live job of the organization; open tells whether it accepts
@@ -32,7 +34,8 @@ SELECT j.id, j.audience_organization_id,
        (j.status = 'active' AND j.moderation_status <> 'rejected'
         AND (j.application_deadline IS NULL OR j.application_deadline >= sqlc.arg(today)::date))::boolean AS open
 FROM jobs j
-WHERE j.id = sqlc.arg(id) AND j.organization_id = sqlc.arg(organization_id) AND j.deleted_at IS NULL;
+WHERE j.id = sqlc.arg(id) AND j.organization_id = sqlc.arg(organization_id) AND j.deleted_at IS NULL
+FOR SHARE OF j;
 
 -- name: InsertCandidateInvitation :one
 -- FR-362: idempotent per organization, candidate and job; a repeat
@@ -101,9 +104,18 @@ ON CONFLICT (user_id) DO UPDATE SET
     updated_at = EXCLUDED.updated_at
 WHERE applicant_search_projection.talent_version < EXCLUDED.talent_version;
 
--- name: DeleteApplicantProjection :exec
--- findme.user.deleted.v1 (ERD §12.3): the deleted user leaves every search.
-DELETE FROM applicant_search_projection WHERE user_id = $1;
+-- name: TombstoneApplicantProjection :exec
+-- findme.user.deleted.v1 (ERD §12.3, ADR-0028): the deleted user leaves
+-- every search. The row stays as an empty tombstone whose talent_version
+-- is the largest bigint, so a talent event still in flight from before
+-- the deletion cannot put the user back in the talent pool.
+INSERT INTO applicant_search_projection (user_id, talent_version, updated_at)
+VALUES ($1, 9223372036854775807, $2)
+ON CONFLICT (user_id) DO UPDATE SET
+    skill_ids = '[]', verified_skill_ids = '[]', latest_resume_id = NULL, ats_score = NULL, ats_analyzed_at = NULL,
+    skill_badges = '[]', talent_visible = false, full_name = NULL, headline = NULL, location_city = NULL,
+    employment_types = '[]', experience_levels = '[]', talent_version = EXCLUDED.talent_version,
+    updated_at = EXCLUDED.updated_at;
 
 -- name: DeleteCandidateInvitationsOfUser :exec
 DELETE FROM candidate_invitations WHERE user_id = $1;

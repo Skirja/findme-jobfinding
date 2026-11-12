@@ -63,7 +63,7 @@ type CandidateInvitation struct {
 	Message        *string
 	Status         string
 	CreatedAt      time.Time
-	ExpiresAt      *time.Time
+	ExpiresAt      time.Time
 	RespondedAt    *time.Time
 }
 

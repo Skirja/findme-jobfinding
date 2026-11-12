@@ -131,9 +131,9 @@ type Tx interface {
 	// ApplyTalentProfile stores the profile unless a version at least as
 	// new is stored; it reports whether it changed anything.
 	ApplyTalentProfile(ctx context.Context, p Profile, eventID uuid.UUID, at time.Time) (bool, error)
-	// ForgetTalentUser removes a deleted user's projection row and
-	// invitations.
-	ForgetTalentUser(ctx context.Context, userID uuid.UUID) error
+	// ForgetTalentUser empties a deleted user's projection row into a tombstone and erases their
+	// invitations (ADR-0028).
+	ForgetTalentUser(ctx context.Context, userID uuid.UUID, at time.Time) error
 }
 
 // Store runs fn in one database transaction, committing only when fn

@@ -416,6 +416,15 @@ func TestTC_JOB_362_InviteCandidate(t *testing.T) {
 	if r.data()["status"] != "expired" {
 		t.Fatalf("repeat of expired = %v", r.data())
 	}
+	// A repeat answers with the stored invitation even after the candidate
+	// left the pool.
+	e.apply(t, siti, talent.Profile{Discoverable: false})
+	r = e.do(t, http.MethodPost, path(siti), tok, map[string]any{"job_id": campusJob})
+	want(t, r, 200, "")
+	if r.data()["id"] != sitiInv {
+		t.Fatalf("repeat after opt-out = %v", r.data())
+	}
+	want(t, e.do(t, http.MethodPost, path(siti), tok, map[string]any{"job_id": jobID}), 404, "NOT_FOUND")
 
 	// A deleted job's invitation disappears from the seeker's list.
 	want(t, e.do(t, http.MethodDelete, "/api/v1/jobs/"+jobID, tok, nil), 200, "")
@@ -439,4 +448,10 @@ func TestTC_JOB_362_InviteCandidate(t *testing.T) {
 			t.Fatal("deleted user still searchable")
 		}
 	}
+	// A talent event still in flight from before the deletion does not put
+	// the user back.
+	if e.apply(t, budi, talent.Profile{Version: 1 << 40, Discoverable: true, FullName: "Budi", EmploymentTypes: []string{}, ExperienceLevels: []string{}}) {
+		t.Fatal("a late talent event was applied after the deletion")
+	}
+	want(t, e.do(t, http.MethodPost, path(budi), tok, map[string]any{"job_id": campusJob}), 404, "NOT_FOUND")
 }

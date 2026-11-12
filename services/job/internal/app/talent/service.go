@@ -79,15 +79,6 @@ type Actor struct {
 // now is the current time at the database's precision.
 func (s *Service) now() time.Time { return s.d.Clock().UTC().Truncate(time.Microsecond) }
 
-// jakarta is the calendar of application deadlines (FR-310).
-var jakarta = time.FixedZone("WIB", 7*60*60)
-
-// today is the current date in Asia/Jakarta, as a UTC midnight.
-func (s *Service) today() time.Time {
-	y, m, d := s.d.Clock().In(jakarta).Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-}
-
 // employer runs fn for a member of a company whose plan has the talent
 // pool (FR-363): any role but employer is ErrRoleNotAllowed, a caller
 // without an organization ErrOrganizationNotFound, a plan without the
@@ -175,6 +166,6 @@ func (s *Service) cleanMessage(m *string) (*string, error) {
 
 // likePattern escapes the LIKE wildcards of a search term, so a user's %
 // or _ matches itself.
-func likePattern(q string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
-}
+func likePattern(q string) string { return likeEscaper.Replace(q) }
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)

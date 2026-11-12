@@ -73,9 +73,14 @@ func (r *txRepo) SearchTalent(ctx context.Context, f talent.Filter) ([]talent.Ma
 	return out, total, nil
 }
 
-// TalentVisible implements talent.Tx.
+// TalentVisible implements talent.Tx: a user without a projection row is
+// not in the pool.
 func (r *txRepo) TalentVisible(ctx context.Context, userID uuid.UUID) (bool, error) {
-	return r.q.TalentVisible(ctx, userID)
+	v, err := r.q.TalentVisible(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return v, err
 }
 
 // InviteTarget implements talent.Tx.
@@ -87,20 +92,17 @@ func (r *txRepo) InviteTarget(ctx context.Context, orgID, jobID uuid.UUID, today
 	return talent.Target{JobID: row.ID, Open: row.Open, Audience: row.AudienceOrganizationID}, nil
 }
 
-func invitation(id, org, user, job uuid.UUID, msg *string, status string, created time.Time, expires *time.Time) talent.Invitation {
-	inv := talent.Invitation{ID: id, OrganizationID: org, UserID: user, JobID: job, Message: msg, Status: status, CreatedAt: created}
-	if expires != nil {
-		inv.ExpiresAt = *expires
+func invitation(id, org, user, job uuid.UUID, msg *string, status string, created, expires time.Time) talent.Invitation {
+	return talent.Invitation{
+		ID: id, OrganizationID: org, UserID: user, JobID: job, Message: msg, Status: status, CreatedAt: created, ExpiresAt: expires,
 	}
-	return inv
 }
 
 // InsertCandidateInvitation implements talent.Tx.
 func (r *txRepo) InsertCandidateInvitation(ctx context.Context, inv talent.Invitation) (bool, error) {
-	expires := inv.ExpiresAt
 	_, err := r.q.InsertCandidateInvitation(ctx, sqlc.InsertCandidateInvitationParams{
 		ID: inv.ID, OrganizationID: inv.OrganizationID, UserID: inv.UserID, JobID: inv.JobID, Message: inv.Message,
-		CreatedAt: inv.CreatedAt, ExpiresAt: &expires,
+		CreatedAt: inv.CreatedAt, ExpiresAt: inv.ExpiresAt,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -187,8 +189,8 @@ func (r *txRepo) ApplyTalentProfile(ctx context.Context, p talent.Profile, event
 }
 
 // ForgetTalentUser implements talent.Tx.
-func (r *txRepo) ForgetTalentUser(ctx context.Context, userID uuid.UUID) error {
-	if err := r.q.DeleteApplicantProjection(ctx, userID); err != nil {
+func (r *txRepo) ForgetTalentUser(ctx context.Context, userID uuid.UUID, at time.Time) error {
+	if err := r.q.TombstoneApplicantProjection(ctx, sqlc.TombstoneApplicantProjectionParams{UserID: userID, UpdatedAt: at}); err != nil {
 		return err
 	}
 	return r.q.DeleteCandidateInvitationsOfUser(ctx, userID)

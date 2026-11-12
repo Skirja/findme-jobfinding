@@ -76,3 +76,22 @@ export function statusVariant(s: InvitationStatus): 'default' | 'secondary' | 'o
 			return 'outline';
 	}
 }
+
+/** Today's date in Asia/Jakarta (`YYYY-MM-DD`), the calendar of application deadlines. */
+export function jakartaToday(now: Date = new Date()): string {
+	return new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+}
+
+/**
+ * The jobs an invitation can name (FR-362): not rejected by moderation and not past their
+ * deadline in Asia/Jakarta, the rule the server checks again.
+ */
+export function invitableJobs<
+	J extends { moderation_status: string; application_deadline: string | null }
+>(jobs: J[], today: string = jakartaToday()): J[] {
+	return jobs.filter(
+		(j) =>
+			j.moderation_status !== 'rejected' &&
+			(j.application_deadline === null || j.application_deadline >= today)
+	);
+}

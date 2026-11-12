@@ -1150,7 +1150,7 @@ Job-owned read model used to filter and sort applicants before pagination. It is
 | `message` | TEXT | NULL | Invitation message |
 | `status` | VARCHAR(20) | NOT NULL, CHECK IN ('sent','accepted','declined','expired') | Status |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
-| `expires_at` | TIMESTAMPTZ | NULL | Expiry: sent + 30 days; a `sent` invitation past it is reported as `expired` at read time (S16, ADR-0028) |
+| `expires_at` | TIMESTAMPTZ | NOT NULL | Expiry: sent + 30 days; a `sent` invitation past it is reported as `expired` at read time (S16, ADR-0028) |
 | `responded_at` | TIMESTAMPTZ | NULL | When the seeker accepted or declined (S16) |
 
 **Indexes**: `idx_candidate_invitations_org_user_job` UNIQUE (`organization_id`, `user_id`, `job_id`); `idx_candidate_invitations_user` (`user_id`, `status`).
@@ -2239,7 +2239,7 @@ Events are CloudEvents 1.0 (structured JSON) on NATS JetStream with subjects `fi
 | `job.applicant_search_projection` (`latest_resume_id`, `ats_score`) | Job | `findme.resume.analysis_completed.v1` | AI | Apply when newer than the stored analysis; set `analysis_source_event_id` |
 | `job.applicant_search_projection` (`skill_badges`) | Job | `findme.skill.badge_issued.v1` | AI | Merge badge into the array by `skill_id`; set `badge_source_event_id` |
 | `job.applicant_search_projection` (`talent_visible`, `full_name`, `headline`, `location_city`, `employment_types`, `experience_levels`) | Job | `findme.user.talent_profile_updated.v1` | User | Apply only when the event `profile_version` is greater than `talent_version`; set `talent_source_event_id` (S16, ADR-0028) |
-| `job.applicant_search_projection` (row removal) | Job | `findme.user.deleted.v1` | Auth | Delete the row by `user_id`; the user's `job.candidate_invitations` are deleted in the same transaction (S16) |
+| `job.applicant_search_projection` (row removal) | Job | `findme.user.deleted.v1` | Auth | Empty the row by `user_id` into a tombstone (every column back to its default, `talent_version` = the largest bigint) so a late talent event cannot bring the user back into the talent pool; the user's `job.candidate_invitations` are deleted in the same transaction (S16, ADR-0028) |
 
 No other projection exists. AI Service reads jobs through Job `ListActiveJobs` (Section 9), and Admin statistics come from `GetDailyStats` RPCs (Section 10.4).
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -29,6 +30,9 @@
 	const search = createSkillSearch(() => debounced);
 	const results = $derived((search.data ?? []).slice(0, 8));
 
+	// A pending search of a destroyed filter is dropped.
+	onDestroy(() => clearTimeout(timer));
+
 	function typed(text: string) {
 		query = text;
 		clearTimeout(timer);
@@ -36,6 +40,7 @@
 	}
 
 	function pick(s: FilterSkill) {
+		clearTimeout(timer);
 		query = '';
 		debounced = '';
 		onchange({ id: s.id, name: s.name });

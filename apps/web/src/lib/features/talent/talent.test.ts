@@ -3,6 +3,8 @@ import { ApiError } from '#lib/api/errors.js';
 import { inviteFieldMessage, isNoTalentPlan, isRoleRefused } from './errors';
 import {
 	canApply,
+	invitableJobs,
+	jakartaToday,
 	canRespond,
 	emptyFilter,
 	isFiltered,
@@ -97,6 +99,20 @@ describe('TC-JOB-362 invite form', () => {
 			expect(inviteFieldMessage(code, 'fallback')).not.toBe('fallback');
 		}
 		expect(inviteFieldMessage('weird', 'fallback')).toBe('fallback');
+	});
+});
+
+describe('TC-JOB-362 invitable jobs', () => {
+	it('leaves out rejected jobs and jobs past their deadline in Jakarta', () => {
+		const jobs = [
+			{ id: 'a', moderation_status: 'approved', application_deadline: null },
+			{ id: 'b', moderation_status: 'approved', application_deadline: '2026-11-12' },
+			{ id: 'c', moderation_status: 'approved', application_deadline: '2026-11-11' },
+			{ id: 'd', moderation_status: 'rejected', application_deadline: null }
+		];
+		expect(invitableJobs(jobs, '2026-11-12').map((j) => j.id)).toEqual(['a', 'b']);
+		// 2026-11-11 18:00 UTC is already 12 November in Jakarta.
+		expect(jakartaToday(new Date('2026-11-11T18:00:00Z'))).toBe('2026-11-12');
 	});
 });
 

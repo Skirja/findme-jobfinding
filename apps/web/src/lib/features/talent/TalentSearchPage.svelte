@@ -62,8 +62,16 @@
 			(isApiError(talent.error) && talent.error.code === 'ORGANIZATION_NOT_FOUND')
 	);
 
+	// A page past the end (candidates left meanwhile) has no rows and no total: go back to
+	// the first page.
 	$effect(() => {
-		if (totalPages > 0 && filter.page > totalPages) filter.page = totalPages;
+		if (
+			filter.page > 1 &&
+			talent.data &&
+			!talent.isPlaceholderData &&
+			talent.data.items.length === 0
+		)
+			filter.page = 1;
 	});
 
 	function refilter(change: Partial<TalentFilter>) {
@@ -73,7 +81,10 @@
 	function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (scoreInvalid) return;
-		refilter({ q, city, minAtsScore: scoreInput });
+		const next = { ...filter, q, city, minAtsScore: scoreInput, page: 1 };
+		// The same filters again refresh the results instead of doing nothing.
+		if (JSON.stringify(next) === JSON.stringify(filter)) void talent.refetch();
+		else filter = next;
 	}
 
 	function reset() {

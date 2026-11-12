@@ -100,39 +100,38 @@ type InviteRequest struct {
 // candidate and job: it reports created false and returns the existing
 // invitation unchanged when one exists.
 func (s *Service) Invite(ctx context.Context, a Actor, userID uuid.UUID, req InviteRequest) (Invitation, bool, error) {
-	msg, err := s.cleanMessage(req.Message)
-	if err != nil {
-		return Invitation{}, false, err
-	}
 	var (
-		target  Target
-		org     domain.Organization
-		visible bool
+		org      domain.Organization
+		existing *Invitation
+		target   Target
+		msg      *string
 	)
-	err = s.employer(ctx, a, func(ctx context.Context, tx Tx, o domain.Organization) error {
+	// First pass: the gate, then the stored invitation (a repeat answers
+	// with it whatever changed since), then the checks of a new one.
+	err := s.employer(ctx, a, func(ctx context.Context, tx Tx, o domain.Organization) error {
 		org = o
-		var err error
-		if visible, err = tx.TalentVisible(ctx, userID); err != nil || !visible {
+		if inv, err := tx.CandidateInvitationOf(ctx, o.ID, userID, req.JobID); err == nil {
+			existing = &inv
+			return nil
+		} else if !errors.Is(err, domain.ErrNotFound) {
 			return err
 		}
-		target, err = tx.InviteTarget(ctx, o.ID, req.JobID, s.today())
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Invalid("job_id", CodeJobNotFound)
+		var err error
+		if msg, err = s.cleanMessage(req.Message); err != nil {
+			return err
 		}
+		target, err = s.checkInvite(ctx, tx, o.ID, userID, req.JobID)
 		return err
 	})
 	if err != nil {
 		return Invitation{}, false, err
 	}
-	if !visible {
-		return Invitation{}, false, domain.ErrNotFound
-	}
-	if !target.Open {
-		return Invitation{}, false, domain.Invalid("job_id", CodeJobNotOpen)
+	if existing != nil {
+		return *existing, false, nil
 	}
 	if target.Audience != nil {
 		// A campus-only job reaches only the campus's verified students
-		// (FR-802); the check runs outside the transaction.
+		// (FR-802); the check runs outside any transaction.
 		ok, err := s.d.Campus.CampusAccess(ctx, userID, *target.Audience)
 		if err != nil {
 			return Invitation{}, false, err
@@ -147,8 +146,17 @@ func (s *Service) Invite(ctx context.Context, a Actor, userID uuid.UUID, req Inv
 		Status: StatusSent, CreatedAt: now, ExpiresAt: now.Add(s.cfg.InvitationTTL),
 	}
 	var created bool
+	// Second pass: the job and the candidate are checked again under share
+	// locks, so a job closed or a candidate who left the pool during the
+	// campus check gets no invitation.
 	err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-		var err error
+		again, err := s.checkInvite(ctx, tx, org.ID, userID, req.JobID)
+		if err != nil {
+			return err
+		}
+		if again.Audience != nil && (target.Audience == nil || *again.Audience != *target.Audience) {
+			return domain.Invalid("job_id", CodeJobNotEligible)
+		}
 		if created, err = tx.InsertCandidateInvitation(ctx, inv); err != nil || created {
 			return err
 		}
@@ -159,6 +167,31 @@ func (s *Service) Invite(ctx context.Context, a Actor, userID uuid.UUID, req Inv
 		return Invitation{}, false, err
 	}
 	return inv, created, nil
+}
+
+// checkInvite locks and checks the candidate and the job of a new
+// invitation: a candidate outside the pool is ErrNotFound, a job that is
+// not the organization's or does not accept applications today a
+// validation error on job_id.
+func (s *Service) checkInvite(ctx context.Context, tx Tx, orgID, userID, jobID uuid.UUID) (Target, error) {
+	visible, err := tx.TalentVisible(ctx, userID)
+	if err != nil {
+		return Target{}, err
+	}
+	if !visible {
+		return Target{}, domain.ErrNotFound
+	}
+	target, err := tx.InviteTarget(ctx, orgID, jobID, domain.JobToday(s.d.Clock()))
+	if errors.Is(err, domain.ErrNotFound) {
+		return Target{}, domain.Invalid("job_id", CodeJobNotFound)
+	}
+	if err != nil {
+		return Target{}, err
+	}
+	if !target.Open {
+		return Target{}, domain.Invalid("job_id", CodeJobNotOpen)
+	}
+	return target, nil
 }
 
 // InvitationView is a seeker's invitation with the presigned logo of the
@@ -269,5 +302,5 @@ func (s *Service) ApplyProfileIn(ctx context.Context, tx Tx, eventID uuid.UUID, 
 // transaction: the user leaves the projection and their invitations are
 // erased.
 func (s *Service) ForgetUserIn(ctx context.Context, tx Tx, userID uuid.UUID) error {
-	return tx.ForgetTalentUser(ctx, userID)
+	return tx.ForgetTalentUser(ctx, userID, s.now())
 }

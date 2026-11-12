@@ -53,7 +53,7 @@ func (e *env) talentEvents(t *testing.T, userID uuid.UUID) []talentEvent {
 }
 
 // TC-JOB-361: a seeker opts in to the talent pool through the profile
-// preferences (ADR-0028); every update while in the pool, and the update
+// preferences (ADR-0028); every change of what the pool shows, and the update
 // that leaves it, publishes findme.user.talent_profile_updated.v1 with a
 // growing profile_version. A seeker who never opted in, and other roles,
 // publish nothing.
@@ -99,6 +99,14 @@ func TestTC_JOB_361_TalentProfileEvents(t *testing.T) {
 	evs = e.talentEvents(t, seeker.UserID)
 	if len(evs) != 2 || evs[1].ProfileVersion <= first.ProfileVersion || *evs[1].LocationCity != "Bandung" {
 		t.Fatalf("edit events = %+v", evs)
+	}
+
+	// An edit of a field the pool does not show publishes nothing.
+	if _, err := e.svc.UpdateMine(ctx, seeker, func(f *domain.ProfileFields) { f.Bio = ptr("Suka data") }); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.talentEvents(t, seeker.UserID)); n != 2 {
+		t.Fatalf("events after a bio edit = %d", n)
 	}
 
 	// Leaving the pool publishes discoverable false without display data.

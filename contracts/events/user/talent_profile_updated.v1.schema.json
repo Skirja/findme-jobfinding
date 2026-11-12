@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "urn:findme:events:user:talent_profile_updated.v1",
 	"title": "findme.user.talent_profile_updated.v1",
-	"description": "A seeker's talent pool data changed (API.md §14, ADR-0028): published by every profile update of a seeker who is or was opted in to the talent pool (preferences.talent_pool). Producer: User. Consumer: Job (applicant_search_projection talent columns, applied only when profile_version is greater than the stored talent version, ERD §6.6). When discoverable is false the display fields are empty and the candidate leaves the talent pool.",
+	"description": "A seeker's talent pool data changed (API.md §14, ADR-0028): published by every profile update that changes what the talent pool shows of a seeker (the opt-in preferences.talent_pool, or while opted in the published fields). Producer: User. Consumer: Job (applicant_search_projection talent columns, applied only when profile_version is greater than the stored talent version, ERD §6.6). When discoverable is false the display fields are empty and the candidate leaves the talent pool.",
 	"type": "object",
 	"required": [
 		"user_id",

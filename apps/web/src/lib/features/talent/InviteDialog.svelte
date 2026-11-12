@@ -7,6 +7,7 @@
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import InviteForm from './InviteForm.svelte';
+	import { invitableJobs } from './params';
 	import { createOpenJobsQuery, type InviteResult } from './queries';
 
 	/**
@@ -17,6 +18,7 @@
 		$props();
 
 	const jobs = createOpenJobsQuery(() => candidate !== null);
+	const invitable = $derived(invitableJobs(jobs.data ?? []));
 	// The title keeps the last name while the dialog fades out after closing.
 	let lastName = '';
 	const title = $derived.by(() => {
@@ -52,7 +54,7 @@
 				<Loading rows={3} />
 			{:else if jobs.isError}
 				<ErrorState error={jobs.error} retry={() => jobs.refetch()} />
-			{:else if jobs.data.length === 0}
+			{:else if invitable.length === 0}
 				<div class="flex flex-col items-start gap-3 rounded-lg border px-4 py-4">
 					<p class="text-sm">{m.talent_no_open_jobs()}</p>
 					<a href={resolve(localized('/employer/jobs'))} class={buttonVariants({ size: 'sm' })}>
@@ -61,7 +63,7 @@
 				</div>
 			{:else}
 				{#key candidate.user_id}
-					<InviteForm userId={candidate.user_id} jobs={jobs.data} onInvited={invited} />
+					<InviteForm userId={candidate.user_id} jobs={invitable} onInvited={invited} />
 				{/key}
 			{/if}
 		{/if}
