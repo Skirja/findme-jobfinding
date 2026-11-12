@@ -845,6 +845,12 @@ func TestS2SeedIdempotent(t *testing.T) {
 	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM user_profile.skills`).Scan(&skills); err != nil || skills < 100 {
 		t.Fatalf("skills = %d %v", skills, err)
 	}
+	// S13: the skills of the demo jobs have stable ids (ADR-0025).
+	var svelte string
+	if err := e.pool.QueryRow(ctx, `SELECT id::text FROM user_profile.skills WHERE name = 'Svelte'`).Scan(&svelte); err != nil ||
+		svelte != "01990000-0000-7000-8000-000000001310" {
+		t.Fatalf("Svelte id = %q %v", svelte, err)
+	}
 	demo := profile.Actor{UserID: uuid.MustParse("01990000-0000-7000-8000-000000000001"), Role: domain.RoleSeeker}
 	p, err := e.svc.GetMine(ctx, demo)
 	if err != nil {

@@ -3,11 +3,11 @@
 package grpctransport_test
 
 import (
-	"slices"
 	"context"
 	"io"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"

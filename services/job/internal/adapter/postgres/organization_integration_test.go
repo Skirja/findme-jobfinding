@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -703,6 +704,12 @@ func TestS3SeedIdempotent(t *testing.T) {
 	}
 	if jobs != 11 || active != 9 || len(p.ActiveJobs) != 7 {
 		t.Fatalf("seeded jobs = %d active = %d public = %v", jobs, active, p.ActiveJobs)
+	}
+	// S13: the demo jobs list skills with the User seed's stable ids.
+	var goJob string
+	if err := e.pool.QueryRow(ctx, `SELECT required_skills::text FROM job.jobs WHERE id = '01990000-0000-7000-8000-000000000716'`).Scan(&goJob); err != nil ||
+		!strings.Contains(goJob, "01990000-0000-7000-8000-000000001303") {
+		t.Fatalf("Go job skills = %q %v", goJob, err)
 	}
 	// S8: one shortlisted application, counted on its job, seeded once.
 	var apps, counted int
