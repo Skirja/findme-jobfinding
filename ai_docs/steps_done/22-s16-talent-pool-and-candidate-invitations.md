@@ -64,3 +64,44 @@ Dijalankan dari sesi utama setelah PR dibuka, karena tes browser sebelumnya tida
 - Catatan tester yang tidak ditindaklanjuti:
   - "dialog kosong" setelah submit ternyata animasi tutup di pane yang tidak me-render (`data-state="closed"`), bukan bug;
   - profil seeker yang opt-out tetap bisa dibaca lewat `/employer/talent/<id>`. Ini sesuai FR-212 / API §5.4: employer boleh membaca profil seeker mana pun. Talent pool hanya mengatur kemunculan di pencarian.
+
+## Siklus review tambahan (demo Opus low → 2 putaran review → tes akhir)
+Siklus ini dijalankan karena demo browser pertama tidak dilakukan oleh subagent Opus low. Demo Opus low sebelum siklus ini (bagian di atas) PASS. Setelah itu dijalankan dua putaran `code-review xhigh` atas `main...slice/S16-talent-pool`, lalu verifikasi penuh di worktree ini. Tes e2e/browser tidak dijalankan di siklus ini, karena dikerjakan oleh sesi utama.
+
+- Catatan proses: panggilan review pertama di putaran 1 membaca worktree lain (slice S15, AI jobdesc). Ke-15 temuannya bukan tentang S16, jadi dibuang, lalu review diulang dengan path worktree S16 yang eksplisit.
+- **Putaran 1** (14 temuan), commit `ef58543`:
+  - Diperbaiki:
+    - Tombstone akun terhapus kini juga mengunci `profile_version` (max bigint) dan `ats_analyzed_at` (`infinity`), dan `ApplySkillBadge` melewati baris tombstone. Jadi event skill, analisis, atau badge yang telat tidak lagi mengisi ulang data user yang dihapus. Temuan ini sebelumnya dilewati; ERD §12.3 dan ADR-0028 diperbarui.
+    - Undangan untuk lowongan yang ditolak moderasi kini tidak tampil dan tidak bisa dijawab (`404`).
+    - Seed User S16 meng-opt-in Budi hanya pada run pertama, sehingga opt-out tidak hilang saat seed ulang. Ada tes baru `TestS16SeedKeepsOptOut`.
+    - Batas pesan 1000 karakter didokumentasikan berlaku pada pesan seperti yang dikirim, lalu di-trim (ADR, API, deskripsi kontrak).
+    - Pager tetap tampil di halaman kosong yang masih punya halaman lain.
+    - Label `SkillFilter` kini mengikuti kontrol yang terlihat.
+    - Judul `InviteDialog` kini berupa `$derived` murni.
+    - `nonNil` dibuat generik.
+  - Dilewati:
+    - Satu timeout 2 s untuk seluruh fan-out profil: sama dengan pola S9, dan ada deadline per panggilan.
+    - Usulan kolom `erased_at`: butuh migrasi baru; sentinel sudah menutup semua writer.
+    - Refactor reuse fan-out dan cache plan: kode S9 di luar *Owns*.
+    - Map cache plan tanpa pruning: dibatasi jumlah organisasi, sama dengan cache applications.
+    - Keberatan proses soal endpoint/ADR Proposed: keputusan memang didelegasikan owner (catatan TODO).
+- **Putaran 2** (13 temuan), commit `18b93b0`:
+  - Diperbaiki:
+    - Lowongan `active` yang lewat deadline dilaporkan `expired` di daftar undangan seeker, sebelum sweeper jalan (ADR-0028).
+    - Respons undangan yang datang telat menyebut kandidat yang benar dan hanya menutup dialog kandidat itu.
+    - Daftar lowongan terbuka di dialog undangan dibaca ulang setiap kali dialog dibuka (`staleTime: 0`).
+    - Widget memakai aturan bersama `canApply`.
+    - Komentar proto `profile_version` mencakup `talent_profile_updated.v1`.
+  - Dilewati:
+    - Opt-out hanya ditegakkan lewat proyeksi async: sesuai desain eventual consistency ADR-0028; menambah field di proto berarti kontrak baru.
+    - Timeout fan-out: sama seperti putaran 1.
+    - Batas 100 lowongan di dialog undangan: batas `per_page` API.
+    - Seed Job vs User bisa beda bila hanya satu DB di-reset: khusus dev.
+    - Tie-break `updated_at` pada urutan pencarian: sesuai aturan terdokumentasi.
+    - Sentinel vs `erased_at` dan refactor reuse: sama seperti putaran 1.
+    - Form filter talent belum memakai Superforms: refactor tanpa perubahan perilaku; pola sama dengan form pencarian di `JobSearchPage`. Dicatat sebagai hal terbuka untuk owner.
+- **Verifikasi akhir** (setelah fix putaran 2), semuanya hijau:
+  - `pnpm gen` tanpa drift;
+  - `pnpm lint`, `pnpm typecheck`, `pnpm test`;
+  - `go test -race ./...` dan `TESTCONTAINERS_RYUK_DISABLED=true go test -race -tags=integration -p 1 ./...` untuk `services/job` dan `services/user`.
+- Fix putaran 2 **tidak direview ulang** (tidak ada putaran ketiga). Tes baru ditulis bersamaan dengan fix, jadi status merahnya sebelum fix tidak dibuktikan terpisah.
