@@ -2499,7 +2499,8 @@ Machine contract: `contracts/openapi/ai/assessments.yaml`. Decisions: ADR-0026. 
       "attempts_used": 1,
       "passed": false,
       "best_score": 65,
-      "active_session_expires_at": null
+      "active_session_expires_at": null,
+      "active_session_remaining_seconds": null
     }
   ]
 }
