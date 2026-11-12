@@ -574,6 +574,18 @@ func TestTC_ADMIN_713_FlagJobStaysListed(t *testing.T) {
 	if data := s.event(t, admin.SubjectJobModerated, other.ID); data["moderation_status"] != "flagged" {
 		t.Fatalf("flag event = %v", data)
 	}
+	// Flagging a flagged job again is a conflict and sends no second notice
+	// (ADR-0029 §5); it can still be removed.
+	if _, err := s.mod["admin"].ModerateJob(ctx, moderateReq(s.admin, other.ID.String(), jobv1.ModerationAction_MODERATION_ACTION_FLAG, "Lagi", true)); code(err) != codes.FailedPrecondition {
+		t.Fatalf("flag a flagged job = %v, want FailedPrecondition", err)
+	}
+	if n := s.count(t, `SELECT count(*) FROM outbox_events WHERE subject = $1`, admin.SubjectJobModerated); n != 1 {
+		t.Fatalf("moderation events after a second flag = %d, want 1", n)
+	}
+	if res, err := s.mod["admin"].ModerateJob(ctx, moderateReq(s.admin, other.ID.String(), jobv1.ModerationAction_MODERATION_ACTION_REMOVE, "Palsu", false)); err != nil ||
+		res.GetJob().GetModerationStatus() != "rejected" || res.GetPreviousModerationStatus() != "flagged" {
+		t.Fatalf("remove a flagged job = %v, %v", res, err)
+	}
 	d, err := s.jobs.Create(ctx, jobs.Actor{UserID: org.Org.OwnerUserID, Role: domain.RoleEmployer}, draft("Draft Only"))
 	if err != nil {
 		t.Fatal(err)

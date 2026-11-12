@@ -358,7 +358,9 @@ func TestTC_ADMIN_713_ModerationTransitions(t *testing.T) {
 		{domain.ModerationRejected, admin.ActionApprove, "", false},
 		{domain.ModerationPending, admin.ActionFlag, domain.ModerationFlagged, true},
 		{domain.ModerationApproved, admin.ActionFlag, domain.ModerationFlagged, true},
-		{domain.ModerationFlagged, admin.ActionFlag, domain.ModerationFlagged, true},
+		// A flagged job is not flagged again, so the employer is not
+		// notified twice (ADR-0029 §5).
+		{domain.ModerationFlagged, admin.ActionFlag, "", false},
 		{domain.ModerationRejected, admin.ActionFlag, "", false},
 		{domain.ModerationPending, admin.ActionRemove, domain.ModerationRejected, true},
 		{domain.ModerationApproved, admin.ActionRemove, domain.ModerationRejected, true},

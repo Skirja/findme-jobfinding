@@ -357,14 +357,16 @@ type ModerateInput struct {
 }
 
 // transition is the moderation status an action leads to from from, or
-// false when the action does not apply: approve only from pending or
-// flagged, flag and remove from anything but rejected.
+// false when the action does not apply (ADR-0029 §5): approve only from
+// pending or flagged, flag only from pending or approved (a flagged job is
+// not flagged again, so the employer is not notified twice), remove from
+// anything but rejected.
 func transition(from domain.Moderation, a Action) (domain.Moderation, bool) {
 	switch a {
 	case ActionApprove:
 		return domain.ModerationApproved, from == domain.ModerationPending || from == domain.ModerationFlagged
 	case ActionFlag:
-		return domain.ModerationFlagged, from != domain.ModerationRejected
+		return domain.ModerationFlagged, from == domain.ModerationPending || from == domain.ModerationApproved
 	case ActionRemove:
 		return domain.ModerationRejected, from != domain.ModerationRejected
 	}
