@@ -27,6 +27,11 @@ const (
 	JobRequirementsMax = 10000
 )
 
+// CodeMaxItems is the field code of more than 20 keywords after dropping
+// duplicates (ADR-0027 §2), the code the OpenAPI validator gives a list
+// over its raw bound.
+const CodeMaxItems = "maxItems"
+
 // JobDescriptionInput is what the employer gives the generator.
 type JobDescriptionInput struct {
 	Title    string
@@ -54,7 +59,7 @@ func collapse(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // NormalizeJobDescriptionInput trims and collapses the spaces of the texts,
 // drops duplicate keywords (ignoring case) and checks the limits: title
-// 5–255 characters, keywords 1–50 characters each and at most 20, company
+// 5–255 characters, keywords 1–50 characters each and at most 20 (maxItems), company
 // name at most 255, and no control characters anywhere (422 field errors).
 func NormalizeJobDescriptionInput(in JobDescriptionInput) (JobDescriptionInput, error) {
 	if hasControl(in.Title) {
@@ -88,7 +93,7 @@ func NormalizeJobDescriptionInput(in JobDescriptionInput) (JobDescriptionInput, 
 		}
 	}
 	if len(keywords) > JobKeywordsMax {
-		return in, &FieldError{Field: "keywords", Code: CodeTooLong}
+		return in, &FieldError{Field: "keywords", Code: CodeMaxItems}
 	}
 	if hasControl(in.CompanyName) {
 		return in, &FieldError{Field: "company_name", Code: CodeInvalid}

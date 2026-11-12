@@ -117,7 +117,11 @@ func TestTC_AI_641_GenerateJobDescriptionRefusals(t *testing.T) {
 		kws[i] = strings.Repeat("k", i+1)
 	}
 	many["keywords"] = kws
-	want(t, e.do(t, "POST", generateJobDesc, tok, many), 422, "VALIDATION_FAILED")
+	r = e.do(t, "POST", generateJobDesc, tok, many)
+	want(t, r, 422, "VALIDATION_FAILED")
+	if firstField(r) != "keywords:maxItems" {
+		t.Fatalf("too many keywords %v", r.Body["errors"])
+	}
 	badType := jobDescBody()
 	badType["employment_type"] = "volunteer"
 	want(t, e.do(t, "POST", generateJobDesc, tok, badType), 422, "VALIDATION_FAILED")

@@ -74,7 +74,7 @@ func TestTC_AI_641_InputValidation(t *testing.T) {
 		{"control in title", func(in *domain.JobDescriptionInput) { in.Title = "Frontend\nIntern" }, "title", domain.CodeInvalid},
 		{"blank keyword", func(in *domain.JobDescriptionInput) { in.Keywords = []string{"Go", "  "} }, "keywords", domain.CodeRequired},
 		{"long keyword", func(in *domain.JobDescriptionInput) { in.Keywords = []string{strings.Repeat("k", 51)} }, "keywords", domain.CodeTooLong},
-		{"too many keywords", func(in *domain.JobDescriptionInput) { in.Keywords = many }, "keywords", domain.CodeTooLong},
+		{"too many keywords", func(in *domain.JobDescriptionInput) { in.Keywords = many }, "keywords", domain.CodeMaxItems},
 		{"control in keyword", func(in *domain.JobDescriptionInput) { in.Keywords = []string{"Go\tlang"} }, "keywords", domain.CodeInvalid},
 		{"long company", func(in *domain.JobDescriptionInput) { in.CompanyName = strings.Repeat("c", 256) }, "company_name", domain.CodeTooLong},
 		{"control in company", func(in *domain.JobDescriptionInput) { in.CompanyName = "PT\x00Maju" }, "company_name", domain.CodeInvalid},
