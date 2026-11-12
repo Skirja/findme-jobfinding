@@ -20,6 +20,7 @@ const (
 	TemplateApplicationStatus    = "application_status"
 	TemplateJobAlert             = "job_alert"
 	TemplateMessageUnread        = "message_unread"
+	TemplateJobModerated         = "job_moderated"
 )
 
 // copyText is the wording of one template in one language. Lines may hold
@@ -153,6 +154,21 @@ var eventTemplates = map[string]eventTemplate{
 			Action:  "Open the conversation",
 		},
 		path: func(data map[string]string) string { return "/messages/" + data["conversation_id"] },
+	},
+	// The moderation event does not say whether the owner is an employer or
+	// a campus, so the link opens the notification list of either.
+	TemplateJobModerated: {
+		id: copyText{
+			Subject: "Lowongan {job_title} {status_id} oleh admin",
+			Lines:   []string{"Tim FINDME meninjau lowongan {job_title} dan statusnya sekarang: {status_id}.", "Alasan: {reason}", "Perbarui lowongan sesuai alasan di atas atau hubungi tim FINDME bila ada pertanyaan."},
+			Action:  "Lihat notifikasi",
+		},
+		en: copyText{
+			Subject: "Your job {job_title} was {status_en} by an admin",
+			Lines:   []string{"The FINDME team reviewed your job {job_title}, and it is now: {status_en}.", "Reason: {reason}", "Update the job to address the reason above, or contact the FINDME team with any questions."},
+			Action:  "View notifications",
+		},
+		path: func(map[string]string) string { return "/notifications" },
 	},
 }
 
