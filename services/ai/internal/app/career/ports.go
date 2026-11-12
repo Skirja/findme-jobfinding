@@ -39,11 +39,42 @@ type Store interface {
 	GetCareerPath(ctx context.Context, userID, id uuid.UUID) (domain.CareerPath, error)
 }
 
+// TargetJob is a job a skill gap is measured against (ADR-0025 §13).
+type TargetJob struct {
+	Title      string
+	Status     string
+	Visibility string
+	// Audience is the campus of a campus_only job.
+	Audience uuid.UUID
+	Required []uuid.UUID
+	Nice     []uuid.UUID
+}
+
+// Jobs reads one job; a missing job is domain.ErrNotFound, an unreachable
+// Job domain.ErrUnavailable.
+type Jobs interface {
+	TargetJob(ctx context.Context, id uuid.UUID) (TargetJob, error)
+}
+
+// Skills names master-list skills; unknown ids are omitted.
+type Skills interface {
+	Names(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
+}
+
+// Campuses lists the campus organizations that verified a seeker.
+type Campuses interface {
+	VerifiedCampuses(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+}
+
 // Deps are the ports of the use case.
 type Deps struct {
 	Profiles Profiles
 	LLM      LLM
 	Store    Store
+	// Jobs, Skills and Campuses serve the skill gap against a job.
+	Jobs     Jobs
+	Skills   Skills
+	Campuses Campuses
 	Clock    func() time.Time
 	Logger   *slog.Logger
 }

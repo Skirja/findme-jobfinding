@@ -157,10 +157,11 @@ func serve(ctx context.Context) error {
 				Resumes: users, Files: resumefile.Downloader{}, Extractor: resumefile.Extractor{}, Profiles: users,
 				LLM: gen, Store: store, Logger: d.Logger,
 			})
+			profiles := useradapter.RecommendProfiles{Client: users}
 			careers = career.New(career.Deps{
 				Profiles: useradapter.CareerProfiles{Client: users}, LLM: gen, Store: store, Logger: d.Logger,
+				Jobs: jobadapter.CareerJobs{Client: jobs}, Skills: profiles, Campuses: profiles,
 			})
-			profiles := useradapter.RecommendProfiles{Client: users}
 			recs = recommend.New(recommend.Deps{
 				Profiles: profiles, Jobs: jobs, Skills: profiles, Logos: logos, LLM: gen, Store: store, Logger: d.Logger,
 				MaxJobs: cfg.RecommendMaxJobs,

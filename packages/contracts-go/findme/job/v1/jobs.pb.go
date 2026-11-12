@@ -1274,16 +1274,20 @@ func (b0 GetApplicationsResponse_builder) Build() *GetApplicationsResponse {
 
 // JobSummary is the display data of one job.
 type JobSummary struct {
-	state                     protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_JobId          *string                `protobuf:"bytes,1,opt,name=job_id,json=jobId"`
-	xxx_hidden_OrganizationId *string                `protobuf:"bytes,2,opt,name=organization_id,json=organizationId"`
-	xxx_hidden_Title          *string                `protobuf:"bytes,3,opt,name=title"`
-	xxx_hidden_Slug           *string                `protobuf:"bytes,4,opt,name=slug"`
-	xxx_hidden_Status         *string                `protobuf:"bytes,5,opt,name=status"`
-	XXX_raceDetectHookData    protoimpl.RaceDetectHookData
-	XXX_presence              [1]uint32
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	state                             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_JobId                  *string                `protobuf:"bytes,1,opt,name=job_id,json=jobId"`
+	xxx_hidden_OrganizationId         *string                `protobuf:"bytes,2,opt,name=organization_id,json=organizationId"`
+	xxx_hidden_Title                  *string                `protobuf:"bytes,3,opt,name=title"`
+	xxx_hidden_Slug                   *string                `protobuf:"bytes,4,opt,name=slug"`
+	xxx_hidden_Status                 *string                `protobuf:"bytes,5,opt,name=status"`
+	xxx_hidden_RequiredSkillIds       []string               `protobuf:"bytes,6,rep,name=required_skill_ids,json=requiredSkillIds"`
+	xxx_hidden_NiceToHaveSkillIds     []string               `protobuf:"bytes,7,rep,name=nice_to_have_skill_ids,json=niceToHaveSkillIds"`
+	xxx_hidden_Visibility             *string                `protobuf:"bytes,8,opt,name=visibility"`
+	xxx_hidden_AudienceOrganizationId *string                `protobuf:"bytes,9,opt,name=audience_organization_id,json=audienceOrganizationId"`
+	XXX_raceDetectHookData            protoimpl.RaceDetectHookData
+	XXX_presence                      [1]uint32
+	unknownFields                     protoimpl.UnknownFields
+	sizeCache                         protoimpl.SizeCache
 }
 
 func (x *JobSummary) Reset() {
@@ -1361,29 +1365,81 @@ func (x *JobSummary) GetStatus() string {
 	return ""
 }
 
+func (x *JobSummary) GetRequiredSkillIds() []string {
+	if x != nil {
+		return x.xxx_hidden_RequiredSkillIds
+	}
+	return nil
+}
+
+func (x *JobSummary) GetNiceToHaveSkillIds() []string {
+	if x != nil {
+		return x.xxx_hidden_NiceToHaveSkillIds
+	}
+	return nil
+}
+
+func (x *JobSummary) GetVisibility() string {
+	if x != nil {
+		if x.xxx_hidden_Visibility != nil {
+			return *x.xxx_hidden_Visibility
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *JobSummary) GetAudienceOrganizationId() string {
+	if x != nil {
+		if x.xxx_hidden_AudienceOrganizationId != nil {
+			return *x.xxx_hidden_AudienceOrganizationId
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *JobSummary) SetJobId(v string) {
 	x.xxx_hidden_JobId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
 }
 
 func (x *JobSummary) SetOrganizationId(v string) {
 	x.xxx_hidden_OrganizationId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
 }
 
 func (x *JobSummary) SetTitle(v string) {
 	x.xxx_hidden_Title = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
 }
 
 func (x *JobSummary) SetSlug(v string) {
 	x.xxx_hidden_Slug = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
 }
 
 func (x *JobSummary) SetStatus(v string) {
 	x.xxx_hidden_Status = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
+}
+
+func (x *JobSummary) SetRequiredSkillIds(v []string) {
+	x.xxx_hidden_RequiredSkillIds = v
+}
+
+func (x *JobSummary) SetNiceToHaveSkillIds(v []string) {
+	x.xxx_hidden_NiceToHaveSkillIds = v
+}
+
+func (x *JobSummary) SetVisibility(v string) {
+	x.xxx_hidden_Visibility = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+}
+
+func (x *JobSummary) SetAudienceOrganizationId(v string) {
+	x.xxx_hidden_AudienceOrganizationId = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
 }
 
 func (x *JobSummary) HasJobId() bool {
@@ -1421,6 +1477,20 @@ func (x *JobSummary) HasStatus() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
+func (x *JobSummary) HasVisibility() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
+func (x *JobSummary) HasAudienceOrganizationId() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
+}
+
 func (x *JobSummary) ClearJobId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_JobId = nil
@@ -1446,6 +1516,16 @@ func (x *JobSummary) ClearStatus() {
 	x.xxx_hidden_Status = nil
 }
 
+func (x *JobSummary) ClearVisibility() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_Visibility = nil
+}
+
+func (x *JobSummary) ClearAudienceOrganizationId() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	x.xxx_hidden_AudienceOrganizationId = nil
+}
+
 type JobSummary_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1455,6 +1535,14 @@ type JobSummary_builder struct {
 	Slug           *string
 	// draft, active, closed or expired.
 	Status *string
+	// The job's master-list skills, for AI's skill gap against a job
+	// (FR-621; S13, ADR-0025 §13).
+	RequiredSkillIds   []string
+	NiceToHaveSkillIds []string
+	// public or campus_only; audience_organization_id is the campus of a
+	// campus_only job, empty otherwise.
+	Visibility             *string
+	AudienceOrganizationId *string
 }
 
 func (b0 JobSummary_builder) Build() *JobSummary {
@@ -1462,24 +1550,34 @@ func (b0 JobSummary_builder) Build() *JobSummary {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.JobId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
 		x.xxx_hidden_JobId = b.JobId
 	}
 	if b.OrganizationId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
 		x.xxx_hidden_OrganizationId = b.OrganizationId
 	}
 	if b.Title != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
 		x.xxx_hidden_Title = b.Title
 	}
 	if b.Slug != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
 		x.xxx_hidden_Slug = b.Slug
 	}
 	if b.Status != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
 		x.xxx_hidden_Status = b.Status
+	}
+	x.xxx_hidden_RequiredSkillIds = b.RequiredSkillIds
+	x.xxx_hidden_NiceToHaveSkillIds = b.NiceToHaveSkillIds
+	if b.Visibility != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
+		x.xxx_hidden_Visibility = b.Visibility
+	}
+	if b.AudienceOrganizationId != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
+		x.xxx_hidden_AudienceOrganizationId = b.AudienceOrganizationId
 	}
 	return m0
 }
@@ -1653,14 +1751,20 @@ const file_findme_job_v1_jobs_proto_rawDesc = "" +
 	"\x16GetApplicationsRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"\\\n" +
 	"\x17GetApplicationsResponse\x12A\n" +
-	"\fapplications\x18\x01 \x03(\v2\x1d.findme.job.v1.ApplicationRefR\fapplications\"\x8e\x01\n" +
+	"\fapplications\x18\x01 \x03(\v2\x1d.findme.job.v1.ApplicationRefR\fapplications\"\xca\x02\n" +
 	"\n" +
 	"JobSummary\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x12\n" +
 	"\x04slug\x18\x04 \x01(\tR\x04slug\x12\x16\n" +
-	"\x06status\x18\x05 \x01(\tR\x06status\"1\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12,\n" +
+	"\x12required_skill_ids\x18\x06 \x03(\tR\x10requiredSkillIds\x122\n" +
+	"\x16nice_to_have_skill_ids\x18\a \x03(\tR\x12niceToHaveSkillIds\x12\x1e\n" +
+	"\n" +
+	"visibility\x18\b \x01(\tR\n" +
+	"visibility\x128\n" +
+	"\x18audience_organization_id\x18\t \x01(\tR\x16audienceOrganizationId\"1\n" +
 	"\x16GetJobSummariesRequest\x12\x17\n" +
 	"\ajob_ids\x18\x01 \x03(\tR\x06jobIds\"H\n" +
 	"\x17GetJobSummariesResponse\x12-\n" +

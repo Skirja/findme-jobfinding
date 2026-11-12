@@ -46,7 +46,9 @@ type JobServiceClient interface {
 	GetApplications(ctx context.Context, in *GetApplicationsRequest, opts ...grpc.CallOption) (*GetApplicationsResponse, error)
 	// GetJobSummaries returns the display data of a batch of jobs, so Chat can
 	// check that a conversation's job belongs to the employer's organization
-	// and name it (FR-402, FR-403; caller: Chat; added in S11, ADR-0023).
+	// and name it (FR-402, FR-403; caller: Chat; added in S11, ADR-0023), and
+	// AI can check that recommended jobs are still active and read a job's
+	// skills for a skill gap (FR-601, FR-621; caller: AI; S13, ADR-0025).
 	// Unknown or deleted jobs are omitted.
 	GetJobSummaries(ctx context.Context, in *GetJobSummariesRequest, opts ...grpc.CallOption) (*GetJobSummariesResponse, error)
 }
@@ -106,7 +108,9 @@ type JobServiceServer interface {
 	GetApplications(context.Context, *GetApplicationsRequest) (*GetApplicationsResponse, error)
 	// GetJobSummaries returns the display data of a batch of jobs, so Chat can
 	// check that a conversation's job belongs to the employer's organization
-	// and name it (FR-402, FR-403; caller: Chat; added in S11, ADR-0023).
+	// and name it (FR-402, FR-403; caller: Chat; added in S11, ADR-0023), and
+	// AI can check that recommended jobs are still active and read a job's
+	// skills for a skill gap (FR-601, FR-621; caller: AI; S13, ADR-0025).
 	// Unknown or deleted jobs are omitted.
 	GetJobSummaries(context.Context, *GetJobSummariesRequest) (*GetJobSummariesResponse, error)
 	mustEmbedUnimplementedJobServiceServer()

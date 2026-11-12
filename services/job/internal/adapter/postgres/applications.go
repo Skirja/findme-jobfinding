@@ -368,7 +368,19 @@ func (r *txRepo) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]jobs.JobS
 	}
 	out := make([]jobs.JobSummary, len(rows))
 	for i, j := range rows {
-		out[i] = jobs.JobSummary{ID: j.ID, OrganizationID: j.OrganizationID, Title: j.Title, Slug: j.Slug, Status: j.Status}
+		req, err := fromJSON[[]uuid.UUID](j.RequiredSkills)
+		if err != nil {
+			return nil, err
+		}
+		nice, err := fromJSON[[]uuid.UUID](j.NiceToHaveSkills)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = jobs.JobSummary{
+			ID: j.ID, OrganizationID: j.OrganizationID, Title: j.Title, Slug: j.Slug, Status: j.Status,
+			RequiredSkills: req, NiceSkills: nice,
+			Visibility: domain.Visibility(j.Visibility), AudienceOrgID: j.AudienceOrganizationID,
+		}
 	}
 	return out, nil
 }

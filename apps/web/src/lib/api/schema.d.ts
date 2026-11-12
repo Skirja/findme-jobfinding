@@ -2397,7 +2397,7 @@ export interface paths {
         put?: never;
         /**
          * Skill gap analysis for a target role
-         * @description FR-621. The skills the target role needs, those the caller's profile already has, and the gap with priority and estimated time. Nothing is stored. `target_job_id` is not supported yet (ADR-0024 §8).
+         * @description FR-621. The skills the target role (or the target job) needs, those the caller's profile already has, and the gap with priority and estimated time. Nothing is stored. Send exactly one of `target_role` (the LLM names the role's skills) or `target_job_id` (the job's own required and nice-to-have skills; an unknown, inactive or not-visible job is `404 NOT_FOUND`; ADR-0025 §13).
          */
         post: operations["analyzeSkillGap"];
         delete?: never;
@@ -4695,6 +4695,16 @@ export interface components {
             success: true;
             data: components["schemas"]["CareerPath"][];
             meta: components["schemas"]["PageMeta"];
+        };
+        /** @description Exactly one of target_role and target_job_id (both or neither is 422 VALIDATION_FAILED). */
+        SkillGapRequest: {
+            /** @description 2–100 characters after trimming, without control characters. */
+            target_role?: string;
+            /**
+             * Format: uuid
+             * @description An active job the caller may see (ADR-0025 §13).
+             */
+            target_job_id?: string;
         };
         SkillGapItem: {
             skill: string;
@@ -9135,7 +9145,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TargetRoleRequest"];
+                "application/json": components["schemas"]["SkillGapRequest"];
             };
         };
         responses: {
@@ -9151,6 +9161,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
             502: components["responses"]["AiBadGateway"];

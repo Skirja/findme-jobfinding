@@ -395,19 +395,25 @@ func (q *Queries) JobSlugsWithPrefix(ctx context.Context, base string) ([]string
 }
 
 const jobSummaries = `-- name: JobSummaries :many
-SELECT id, organization_id, title, slug, status FROM jobs
+SELECT id, organization_id, title, slug, status, required_skills, nice_to_have_skills, visibility, audience_organization_id
+FROM jobs
 WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
 `
 
 type JobSummariesRow struct {
-	ID             uuid.UUID
-	OrganizationID uuid.UUID
-	Title          string
-	Slug           string
-	Status         string
+	ID                     uuid.UUID
+	OrganizationID         uuid.UUID
+	Title                  string
+	Slug                   string
+	Status                 string
+	RequiredSkills         []byte
+	NiceToHaveSkills       []byte
+	Visibility             string
+	AudienceOrganizationID *uuid.UUID
 }
 
 // Display data of live jobs for Chat (GetJobSummaries, S11, ADR-0023).
+// AI also reads the skills and visibility (skill gap against a job, S13).
 func (q *Queries) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]JobSummariesRow, error) {
 	rows, err := q.db.Query(ctx, jobSummaries, ids)
 	if err != nil {
@@ -423,6 +429,10 @@ func (q *Queries) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]JobSumma
 			&i.Title,
 			&i.Slug,
 			&i.Status,
+			&i.RequiredSkills,
+			&i.NiceToHaveSkills,
+			&i.Visibility,
+			&i.AudienceOrganizationID,
 		); err != nil {
 			return nil, err
 		}

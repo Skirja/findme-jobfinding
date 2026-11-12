@@ -65,7 +65,7 @@ func (r RecommendProfiles) Profile(ctx context.Context, userID uuid.UUID) (recom
 			Position: e.GetPosition(), Start: date(e.GetStartDate()), End: date(e.GetEndDate()), Current: e.GetIsCurrent(),
 		})
 	}
-	campuses, err := r.campuses(ctx, userID)
+	campuses, err := r.VerifiedCampuses(ctx, userID)
 	if err != nil {
 		return recommend.Profile{}, err
 	}
@@ -110,9 +110,10 @@ func (r RecommendProfiles) Names(ctx context.Context, ids []uuid.UUID) (map[uuid
 	return out, nil
 }
 
-// campuses returns the campus organizations that verified the seeker
-// (CheckCampusAudienceAccess without an audience, ADR-0025 §12).
-func (r RecommendProfiles) campuses(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+// VerifiedCampuses returns the campus organizations that verified the
+// seeker (CheckCampusAudienceAccess without an audience, ADR-0025 §12); it
+// also implements career.Campuses.
+func (r RecommendProfiles) VerifiedCampuses(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
 	req := &userv1.CheckCampusAudienceAccessRequest{}
 	req.SetUserId(userID.String())
 	cctx, cancel := context.WithTimeout(ctx, deadline)

@@ -87,7 +87,19 @@ func (s *Server) AnalyzeSkillGap(ctx context.Context, req gen.AnalyzeSkillGapReq
 	if err != nil {
 		return nil, err
 	}
-	g, err := s.career.SkillGap(ctx, a, req.Body.TargetRole, language(req.Params.AcceptLanguage))
+	lang := language(req.Params.AcceptLanguage)
+	var g domain.SkillGap
+	switch b := req.Body; {
+	case b.TargetJobId != nil && b.TargetRole != nil:
+		// Exactly one target (ADR-0025 §13).
+		return nil, mapErr(&domain.FieldError{Field: "target_job_id", Code: domain.CodeInvalid})
+	case b.TargetJobId != nil:
+		g, err = s.career.SkillGapForJob(ctx, a, *b.TargetJobId, lang)
+	case b.TargetRole != nil:
+		g, err = s.career.SkillGap(ctx, a, *b.TargetRole, lang)
+	default:
+		return nil, mapErr(&domain.FieldError{Field: "target_role", Code: domain.CodeRequired})
+	}
 	if err != nil {
 		return nil, mapErr(err)
 	}

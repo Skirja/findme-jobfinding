@@ -323,6 +323,11 @@ type JobSummary struct {
 	ID, OrganizationID uuid.UUID
 	Title, Slug        string
 	Status             string
+	// RequiredSkills, NiceSkills, Visibility and AudienceOrgID serve AI's
+	// skill gap against a job (S13, ADR-0025 §13).
+	RequiredSkills, NiceSkills []uuid.UUID
+	Visibility                 domain.Visibility
+	AudienceOrgID              *uuid.UUID
 }
 
 // MaxJobSummaries caps the ids of one JobSummaries call.

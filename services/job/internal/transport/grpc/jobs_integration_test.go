@@ -3,6 +3,7 @@
 package grpctransport_test
 
 import (
+	"slices"
 	"context"
 	"io"
 	"log/slog"
@@ -228,6 +229,10 @@ func TestTC_CHAT_403_GetJobSummariesRPC(t *testing.T) {
 	if err := s.jobs.Delete(ctx, a, gone.Job.ID); err != nil {
 		t.Fatal(err)
 	}
+	skill := uuid.Must(uuid.NewV7())
+	if _, err := s.pool.Exec(ctx, `UPDATE jobs SET required_skills = jsonb_build_array($2::text) WHERE id = $1`, kept.Job.ID, skill.String()); err != nil {
+		t.Fatal(err)
+	}
 	req := &jobv1.GetJobSummariesRequest{}
 	req.SetJobIds([]string{kept.Job.ID.String(), gone.Job.ID.String(), uuid.NewString()})
 	res, err := c["chat"].GetJobSummaries(ctx, req)
@@ -237,6 +242,11 @@ func TestTC_CHAT_403_GetJobSummariesRPC(t *testing.T) {
 	j := res.GetJobs()[0]
 	if j.GetJobId() != kept.Job.ID.String() || j.GetOrganizationId() != org.Org.ID.String() || j.GetTitle() != "Frontend Intern" || j.GetStatus() != "draft" || j.GetSlug() == "" {
 		t.Fatalf("summary = %v", j)
+	}
+	// AI's skill gap against a job reads the skills and visibility (S13).
+	if !slices.Equal(j.GetRequiredSkillIds(), []string{skill.String()}) || len(j.GetNiceToHaveSkillIds()) != 0 ||
+		j.GetVisibility() != "public" || j.GetAudienceOrganizationId() != "" {
+		t.Fatalf("summary skills = %v", j)
 	}
 	// AI reads summaries for recommendation liveness (S13, ADR-0025 §9).
 	if res, err := c["ai"].GetJobSummaries(ctx, req); err != nil || len(res.GetJobs()) != 1 {

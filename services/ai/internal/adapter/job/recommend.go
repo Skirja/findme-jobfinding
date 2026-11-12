@@ -13,6 +13,7 @@ import (
 
 	commonv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/common/v1"
 	jobv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/job/v1"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/career"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/domain"
 )
@@ -173,4 +174,38 @@ func (c Client) Organizations(ctx context.Context, orgIDs []uuid.UUID) (map[uuid
 		}
 	}
 	return out, nil
+}
+
+// CareerJobs implements career.Jobs over the same client.
+type CareerJobs struct{ Client Client }
+
+var _ career.Jobs = CareerJobs{}
+
+// TargetJob implements career.Jobs with GetJobSummaries; an unknown or
+// deleted job is domain.ErrNotFound.
+func (c CareerJobs) TargetJob(ctx context.Context, id uuid.UUID) (career.TargetJob, error) {
+	req := &jobv1.GetJobSummariesRequest{}
+	req.SetJobIds([]string{id.String()})
+	cctx, cancel := context.WithTimeout(ctx, deadline)
+	res, err := c.Client.Jobs.GetJobSummaries(cctx, req)
+	cancel()
+	if err != nil {
+		return career.TargetJob{}, unavailable(err)
+	}
+	for _, s := range res.GetJobs() {
+		if s.GetJobId() != id.String() {
+			continue
+		}
+		t := career.TargetJob{
+			Title: s.GetTitle(), Status: s.GetStatus(), Visibility: s.GetVisibility(),
+			Required: ids(s.GetRequiredSkillIds()), Nice: ids(s.GetNiceToHaveSkillIds()),
+		}
+		if a := s.GetAudienceOrganizationId(); a != "" {
+			if t.Audience, err = uuid.Parse(a); err != nil {
+				return career.TargetJob{}, unavailable(err)
+			}
+		}
+		return t, nil
+	}
+	return career.TargetJob{}, domain.ErrNotFound
 }

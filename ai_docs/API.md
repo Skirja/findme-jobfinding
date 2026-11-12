@@ -2476,7 +2476,7 @@ Response `200`:
 }
 ```
 
-Nothing is stored; limit 20/min per user. `target_job_id` is deferred until an AI-readable job-skills RPC exists (ADR-0024 §8).
+Nothing is stored; limit 20/min per user. Instead of `target_role` the body may carry `target_job_id` (exactly one of the two; both or neither is `422 VALIDATION_FAILED`): AI reads the job through Job `GetJobSummaries` (skills, status, visibility), names the skills through User `GetSkills`, and compares them with the profile skills by name; required skills are `high` priority with an estimate of 4 weeks, nice-to-have ones `medium` with 2 weeks, `target_role` is the job title, and no LLM is called. An unknown, inactive, or campus-only job of a campus that did not verify the caller is `404 NOT_FOUND` (S13, ADR-0025 §13).
 
 ### 9.5 Skill assessments
 
@@ -3022,7 +3022,7 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | User | `MarkUserSkillVerified` | AI | `user_id`, `skill_id`, `assessment_id`, `score`, `idempotency_key`; idempotent skill verification | FR-635 |
 | Job (`findme.job.v1`) | `ListActiveJobs` | AI | `posted_since`, `page`, `campus_organization_ids` (at most 50); active public jobs, plus the campus-only jobs of the named campuses, with `visibility` and `audience_organization_id`, for matching at recommendation (re)generation time (S13, ADR-0025 §12) | FR-601 |
 | Job | `GetApplications` | AI | `user_id`; the seeker's applications, used to exclude already-applied jobs from recommendations | FR-601 |
-| Job | `GetJobSummaries` | Chat, AI | Request: `job_ids` (batch, at most 100). Response: per live job `job_id`, `organization_id`, `title`, `slug`, `status`; unknown or deleted jobs are omitted (S11, ADR-0023; AI drops recommended jobs that are no longer active, S13, ADR-0025 §6) | FR-402, FR-403, FR-601 |
+| Job | `GetJobSummaries` | Chat, AI | Request: `job_ids` (batch, at most 100). Response: per live job `job_id`, `organization_id`, `title`, `slug`, `status`, `required_skill_ids`, `nice_to_have_skill_ids`, `visibility`, `audience_organization_id`; unknown or deleted jobs are omitted (S11, ADR-0023; AI also reads a job's skills for a skill gap, S13; AI drops recommended jobs that are no longer active, S13, ADR-0025 §6) | FR-402, FR-403, FR-601 |
 | Job | `GetOrganizationSummaries` | Chat, User, AI | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |
 | Job | `GetOrganizationBillingInfo` | Payment | `organization_id`; returns `organization_name`, `billing_contact_user_id` (the owner), `type`, `verification_status` | FR-517 |
 | Job | `GetMemberOrganization` | Payment, User, Chat | Request: `user_id`. Response: the user's live organization `organization_id`, `organization_name`, `type`, `member_role`, `can_manage` (billing permission: owner or hr, owner or campus_admin), `verification_status`; no organization is `NotFound` (owner decision 2026-11-10, S5) | FR-502, FR-508 |

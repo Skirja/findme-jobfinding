@@ -153,3 +153,37 @@ func TestTC_AI_606_RecommendationsLivenessAndOutage(t *testing.T) {
 		t.Fatalf("Retry-After %q", r.Header.Get("Retry-After"))
 	}
 }
+
+// TC-AI-621 (ADR-0025 §13): a skill gap against a job; exactly one target;
+// an unknown or closed job is 404.
+func TestTC_AI_621_SkillGapForJobAPI(t *testing.T) {
+	e := newEnv(t)
+	seeker := uuid.New()
+	good, _ := e.seedRecommendations(seeker)
+	tok := e.token(t, seeker, "seeker")
+	r := e.do(t, "POST", "/api/v1/ai/skill-gap", tok, map[string]any{"target_job_id": good.ID}, "Accept-Language", "en")
+	if r.Code != 200 {
+		t.Fatalf("gap %d %v", r.Code, r.Body)
+	}
+	g := data(r)
+	if g["target_role"] != "Frontend Intern" || g["matched_percentage"] != float64(0) {
+		t.Fatalf("gap %v", g)
+	}
+	gaps, _ := g["gap_skills"].([]any)
+	if len(gaps) != 1 || gaps[0].(map[string]any)["skill"] != "Kubernetes" || gaps[0].(map[string]any)["priority"] != "high" {
+		t.Fatalf("gap skills %v", gaps)
+	}
+	want(t, e.do(t, "POST", "/api/v1/ai/skill-gap", tok, map[string]any{"target_job_id": uuid.New()}), 404, "NOT_FOUND")
+	e.recJobs.Close(good.ID)
+	want(t, e.do(t, "POST", "/api/v1/ai/skill-gap", tok, map[string]any{"target_job_id": good.ID}), 404, "NOT_FOUND")
+	both := e.do(t, "POST", "/api/v1/ai/skill-gap", tok, map[string]any{"target_job_id": good.ID, "target_role": "Data Analyst"})
+	want(t, both, 422, "VALIDATION_FAILED")
+	if firstField(both) != "target_job_id:invalid" {
+		t.Fatalf("both %v", both.Body["errors"])
+	}
+	none := e.do(t, "POST", "/api/v1/ai/skill-gap", tok, map[string]any{})
+	want(t, none, 422, "VALIDATION_FAILED")
+	if firstField(none) != "target_role:required" {
+		t.Fatalf("none %v", none.Body["errors"])
+	}
+}

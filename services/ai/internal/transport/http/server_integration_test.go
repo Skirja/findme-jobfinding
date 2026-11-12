@@ -93,6 +93,28 @@ func (c careerProfiles) Skills(ctx context.Context, u uuid.UUID) ([]career.Profi
 	return out, err
 }
 
+// gapSkill is the skill of the jobs the skill gap tests target.
+var gapSkill = uuid.MustParse("00000000-0000-7000-8000-0000000000f1")
+
+// careerJobs serves career.Jobs from the recommendation test jobs.
+type careerJobs struct{ j *recommendtest.Jobs }
+
+func (c careerJobs) TargetJob(ctx context.Context, id uuid.UUID) (career.TargetJob, error) {
+	live, err := c.j.LiveJobs(ctx, []uuid.UUID{id})
+	if err != nil {
+		return career.TargetJob{}, err
+	}
+	l, ok := live[id]
+	if !ok {
+		return career.TargetJob{}, domain.ErrNotFound
+	}
+	return career.TargetJob{Title: l.Title, Status: l.Status, Visibility: "public", Required: []uuid.UUID{gapSkill}}, nil
+}
+
+type noCampuses struct{}
+
+func (noCampuses) VerifiedCampuses(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
 type env struct {
 	h        http.Handler
 	key      *rsa.PrivateKey
@@ -126,7 +148,10 @@ func newEnv(t *testing.T) *env {
 		Resumes: e.resumes, Files: e.resumes, Extractor: resumefile.Extractor{}, Profiles: e.profiles,
 		LLM: e.llm, Store: store, Clock: time.Now,
 	})
-	careers := career.New(career.Deps{Profiles: careerProfiles{e.profiles}, LLM: e.llm, Store: store, Clock: time.Now})
+	careers := career.New(career.Deps{
+		Profiles: careerProfiles{e.profiles}, LLM: e.llm, Store: store, Clock: time.Now,
+		Jobs: careerJobs{e.recJobs}, Skills: recommendtest.Skills{gapSkill: "Kubernetes"}, Campuses: noCampuses{},
+	})
 	recs := recommend.New(recommend.Deps{
 		Profiles: e.recUsers, Jobs: e.recJobs, Skills: recommendtest.Skills{}, Logos: recommendtest.Logos{},
 		LLM: e.llm, Store: store, Clock: time.Now,
