@@ -44,14 +44,19 @@
 			<FormAlert message={skillGapErrorMessage(gap.error)} />
 		{:else}
 			{@const g = gap.data}
-			<p class="text-sm" data-testid="rec-gap-percent">
-				{m.rec_gap_matched({ percent: g.matched_percentage })}
-			</p>
+
 			{#if g.required_skills.length === 0}
-				<p class="text-sm text-muted-foreground">{m.rec_gap_no_skills()}</p>
-			{:else if g.gap_skills.length === 0}
-				<p class="text-sm text-muted-foreground" data-testid="rec-gap-none">{m.rec_gap_none()}</p>
+				<p class="text-sm text-muted-foreground" data-testid="rec-gap-no-skills">
+					{m.rec_gap_no_skills()}
+				</p>
 			{:else}
+				<p class="text-sm" data-testid="rec-gap-percent">
+					{m.rec_gap_matched({ percent: g.matched_percentage })}
+				</p>
+			{/if}
+			{#if g.required_skills.length > 0 && g.gap_skills.length === 0}
+				<p class="text-sm text-muted-foreground" data-testid="rec-gap-none">{m.rec_gap_none()}</p>
+			{:else if g.gap_skills.length > 0}
 				<ul class="flex flex-col gap-2 text-sm" data-testid="rec-gap-list">
 					{#each g.gap_skills as item (item.skill)}
 						<li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2">

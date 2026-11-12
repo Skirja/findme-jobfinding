@@ -46,7 +46,10 @@ test("TC-AI-601 recommendations: list, explain, filter and dismiss", async ({
 
   // TC-AI-621: the skill gap against the job opens in a dialog.
   await cards.first().getByTestId("rec-gap-open").click();
-  await expect(page.getByTestId("rec-gap-percent")).toContainText("%");
+  // A job with skills shows the share the seeker has; one without says so.
+  await expect(
+    page.getByTestId("rec-gap-percent").or(page.getByTestId("rec-gap-no-skills")),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("rec-gap-dialog")).toHaveCount(0);
 

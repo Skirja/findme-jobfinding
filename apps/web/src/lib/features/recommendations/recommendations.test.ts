@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '#lib/api/errors.js';
 import { m } from '#lib/paraglide/messages.js';
 import { recommendationErrorMessage, skillGapErrorMessage } from './errors';
-import { scoreBand } from './labels';
+import { scoreBand, scoreText } from './labels';
 import { withoutRecommendation, type RecommendationPages } from './queries';
 import { MIN_SCORE_OPTIONS, parseMinScore, recommendationQuerySchema } from './schemas';
 import type { Recommendation } from './types';
@@ -70,6 +70,11 @@ describe('scoreBand', () => {
 		expect(scoreBand(74.99)).toBe('medium');
 		expect(scoreBand(50)).toBe('medium');
 		expect(scoreBand(49.5)).toBe('low');
+	});
+	it('never shows a score above the real one', () => {
+		expect(scoreText(49.6)).toBe('49');
+		expect(scoreText(87.5)).toBe('87');
+		expect(scoreText(100)).toBe('100');
 	});
 });
 
