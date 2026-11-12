@@ -161,13 +161,13 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-520 | Should | one-time purchase of post credits through Xendit and generate an invoice | S5 | `TC-PAY-520` | ✅ |
 | FR-521 | Should | activate purchased post credits only after payment is verified as successful | S5 | `TC-PAY-521` | ✅ |
 | FR-522 | Must | When a job is published, the system must consume entitlement deterministically: active subscription quota f… | S5 | `TC-PAY-522` | ✅ |
-| FR-601 | Must | job recommendations based on the seeker profile (skills, education, experience, pre… | S13 | `TC-AI-601` | ⬜ |
-| FR-602 | Must | compute a match_score (0–100) for every recommendation | S13 | `TC-AI-602` | ⬜ |
-| FR-603 | Must | match_reasons (why the job fits: skills match, location match, experience match) | S13 | `TC-AI-603` | ⬜ |
-| FR-604 | Must | display matched_skills and gap_skills in recommendations | S13 | `TC-AI-604` | ⬜ |
-| FR-605 | Should | dismiss recommendation (seeker hides a recommendation) | S13 | `TC-AI-605` | ⬜ |
-| FR-606 | Must | cache recommendations in the database (regenerated every 24 hours or when the profile changes) | S13 | `TC-AI-606` | ⬜ |
-| FR-607 | Must | use an OpenAI-compatible endpoint for semantic assistance/matching as needed, without requi… | S13 | `TC-AI-607` | ⬜ |
+| FR-601 | Must | job recommendations based on the seeker profile (skills, education, experience, pre… | S13 | `TC-AI-601` | ✅ |
+| FR-602 | Must | compute a match_score (0–100) for every recommendation | S13 | `TC-AI-602` | ✅ |
+| FR-603 | Must | match_reasons (why the job fits: skills match, location match, experience match) | S13 | `TC-AI-603` | ✅ |
+| FR-604 | Must | display matched_skills and gap_skills in recommendations | S13 | `TC-AI-604` | ✅ |
+| FR-605 | Should | dismiss recommendation (seeker hides a recommendation) | S13 | `TC-AI-605` | ✅ |
+| FR-606 | Must | cache recommendations in the database (regenerated every 24 hours or when the profile changes) | S13 | `TC-AI-606` | ✅ |
+| FR-607 | Must | use an OpenAI-compatible endpoint for semantic assistance/matching as needed, without requi… | S13 | `TC-AI-607` | ✅ |
 | FR-611 | Must | a resume analyzer that accepts a resume_id, downloads the file, and extracts text | S12 | `TC-AI-611` | ✅ |
 | FR-612 | Must | compute an ATS score (0–100) based on keyword relevance, format, length, and section comp… | S12 | `TC-AI-612` | ✅ |
 | FR-613 | Must | return suggestions (array: type, severity, message, suggestion) for improving the resume | S12 | `TC-AI-613` | ✅ |

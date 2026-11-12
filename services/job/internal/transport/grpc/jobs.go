@@ -73,6 +73,10 @@ func toActiveJob(j domain.Job) *jobv1.ActiveJob {
 	if j.Deadline != nil {
 		m.SetApplicationDeadline(timestamppb.New(*j.Deadline))
 	}
+	m.SetVisibility(string(j.Visibility))
+	if j.AudienceOrgID != nil {
+		m.SetAudienceOrganizationId(j.AudienceOrgID.String())
+	}
 	return m
 }
 
@@ -83,7 +87,19 @@ func (s *JobServer) ListActiveJobs(ctx context.Context, req *jobv1.ListActiveJob
 		t := req.GetPostedSince().AsTime()
 		since = &t
 	}
-	list, next, err := s.svc.ListActive(ctx, since, req.GetPage().GetPageToken(), int(req.GetPage().GetPageSize()))
+	raw := req.GetCampusOrganizationIds()
+	if len(raw) > jobs.MaxActiveCampuses {
+		return nil, grpcx.ToStatus(grpcx.ErrInvalidArgument)
+	}
+	campuses := make([]uuid.UUID, len(raw))
+	for i, r := range raw {
+		id, err := parseID(r)
+		if err != nil {
+			return nil, err
+		}
+		campuses[i] = id
+	}
+	list, next, err := s.svc.ListActive(ctx, since, campuses, req.GetPage().GetPageToken(), int(req.GetPage().GetPageSize()))
 	if errors.Is(err, jobs.ErrBadPageToken) {
 		return nil, grpcx.ToStatus(grpcx.ErrInvalidArgument)
 	}
@@ -153,6 +169,13 @@ func (s *JobServer) GetJobSummaries(ctx context.Context, req *jobv1.GetJobSummar
 		m.SetTitle(j.Title)
 		m.SetSlug(j.Slug)
 		m.SetStatus(j.Status)
+		m.SetRequiredSkillIds(idStrings(j.RequiredSkills))
+		m.SetNiceToHaveSkillIds(idStrings(j.NiceSkills))
+		m.SetVisibility(string(j.Visibility))
+		m.SetListed(j.Listed)
+		if j.AudienceOrgID != nil {
+			m.SetAudienceOrganizationId(j.AudienceOrgID.String())
+		}
 		out[i] = m
 	}
 	res := &jobv1.GetJobSummariesResponse{}

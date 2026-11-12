@@ -28,6 +28,10 @@ paths:
     $ref: ./ai/career.yaml#/paths/path
   /ai/skill-gap:
     $ref: ./ai/career.yaml#/paths/skillGap
+  /ai/recommendations:
+    $ref: ./ai/recommendations.yaml#/paths/recommendations
+  /ai/recommendations/{recommendation_id}/dismiss:
+    $ref: ./ai/recommendations.yaml#/paths/dismiss
 components:
   securitySchemes:
     bearerAuth:

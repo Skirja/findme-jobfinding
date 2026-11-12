@@ -19,14 +19,15 @@ import (
 )
 
 // Allowlist maps each implemented RPC to its allowed callers (TDD §4.2).
-// MarkUserSkillVerified is added by S14.
+// MarkUserSkillVerified is added by S14. AI names the skills of
+// recommended jobs with GetSkills (S13, ADR-0025 §9).
 var Allowlist = grpcx.Allowlist{
 	userv1.ProfileService_GetUserProfile_FullMethodName:            {"job", "ai"},
 	userv1.ProfileService_GetApplicationResume_FullMethodName:      {"job"},
 	userv1.ProfileService_GetResumeForAnalysis_FullMethodName:      {"ai"},
-	userv1.ProfileService_GetSkills_FullMethodName:                 {"job"},
+	userv1.ProfileService_GetSkills_FullMethodName:                 {"job", "ai"},
 	userv1.ProfileService_GetUserSummaries_FullMethodName:          {"chat"},
-	userv1.ProfileService_CheckCampusAudienceAccess_FullMethodName: {"job"},
+	userv1.ProfileService_CheckCampusAudienceAccess_FullMethodName: {"job", "ai"},
 	userv1.ProfileService_ListCampusStudentIDs_FullMethodName:      {"job"},
 }
 

@@ -2264,14 +2264,19 @@ The AI Service calls an OpenAI-compatible provider (Gemini or Ollama). Endpoints
 
 ### 9.1 Job recommendations
 
+Decisions (S13, [ADR-0025](adr/0025-ai-job-recommendations.md); machine contract `contracts/openapi/ai/recommendations.yaml`). Seeker only (`403 ROLE_NOT_ALLOWED`).
+
 `GET /ai/recommendations` (Bearer: seeker)
 
 | Param | Type | Default | Description |
 |---|---|---|---|
-| `limit` | int | 10 | Max recommendations (max 50) |
-| `min_score` | decimal | 50 | Minimum match score |
+| `limit` | int | 10 | Max recommendations per page (1–50) |
+| `min_score` | decimal | 50 | Minimum match score (0–100) |
+| `cursor` | string | | Opaque cursor from `meta.next_cursor` (keyset on score, then id; ADR-0014) |
 
-AI keeps no job projection. At (re)generation time it calls Job `ListActiveJobs` for candidates and Job `GetApplications` to exclude jobs the seeker already applied to, then caches the result in `ai.job_recommendations`. `findme.job.posted.v1` triggers a refresh.
+Header `Accept-Language` (`en`, else Indonesian) sets the language of `match_reasons`.
+
+AI keeps no job projection. At (re)generation time it calls Job `ListActiveJobs` (the 2 000 newest active public jobs) for candidates and Job `GetApplications` to exclude jobs the seeker already applied to, scores them (rule score of ADR-0025 §2, blended 80/20 with an LLM relevance for the 20 best, §3), then caches the 50 best in `ai.job_recommendations`. The list is regenerated on read when it is older than 24 hours, the matching profile changed, or `findme.job.posted.v1` arrived for a public job since (FR-606). Without a regeneration each read checks the cached jobs with Job `GetJobSummaries` and `GetApplications` and leaves out jobs that are no longer active or were applied to. User or Job unreachable: the stored list is served when there is one, otherwise `503 SERVICE_UNAVAILABLE` with `Retry-After: 30`. An unavailable LLM falls back to the rule score. Rate limit 30/min per user.
 
 Response `200`:
 
@@ -2289,31 +2294,37 @@ Response `200`:
           "id": "0192a3b4-...",
           "type": "company",
           "name": "Tokopedia",
-          "slug": "tokopedia",
           "logo_url": "https://...",
-          "verification_status": "verified"
+          "verified": true
         },
         "employment_type": "internship",
         "experience_level": "internship",
         "location_city": "Jakarta",
+        "location_province": "DKI Jakarta",
+        "is_remote": false,
         "salary_min": 3000000,
         "salary_max": 5000000,
-        "status": "active"
+        "status": "active",
+        "visibility": "public"
       },
-      "match_score": 87.50,
+      "match_score": 87.5,
       "match_reasons": [
         "Skills match: Svelte, TypeScript, Tailwind",
         "Location match: Jakarta",
         "Experience level match: entry-level"
       ],
       "matched_skills": ["Svelte", "TypeScript", "Tailwind"],
-      "gap_skills": ["SvelteKit"]
+      "gap_skills": ["SvelteKit"],
+      "generated_at": "2026-11-12T08:00:00Z"
     }
-  ]
+  ],
+  "meta": { "next_cursor": null, "has_more": false, "limit": 10 }
 }
 ```
 
-`POST /ai/recommendations/{recommendation_id}/dismiss` (Bearer: seeker): hide a recommendation.
+`visibility` is `campus_only` for a campus-only job: such jobs are candidates only for students verified by the job's campus (User `CheckCampusAudienceAccess`, Job `ListActiveJobs` with `campus_organization_ids`; ADR-0025 §12). The organization carries `logo_url` (presigned for one hour, null without a logo) and `verified`; the organization slug and `verification_status` string of the original draft are not available from `GetOrganizationSummaries` (ADR-0025 §7).
+
+`POST /ai/recommendations/{recommendation_id}/dismiss` (Bearer: seeker): hide a recommendation; its job is never recommended to the seeker again. Idempotent. Response `200` `{success: true, data: {id, is_dismissed: true}}`; another seeker's or an unknown id is `404 NOT_FOUND`. Rate limit 60/min per user.
 
 ### 9.2 Analyze resume (ATS score)
 
@@ -2465,7 +2476,7 @@ Response `200`:
 }
 ```
 
-Nothing is stored; limit 20/min per user. `target_job_id` is deferred until an AI-readable job-skills RPC exists (ADR-0024 §8).
+Nothing is stored; limit 20/min per user. Instead of `target_role` the body may carry `target_job_id` (exactly one of the two; both or neither is `422 VALIDATION_FAILED`): AI reads the job through Job `GetJobSummaries` (skills, status, visibility), names the skills through User `GetSkills`, and compares them with the profile skills by name; required skills are `high` priority with an estimate of 4 weeks, nice-to-have ones `medium` with 2 weeks, `target_role` is the job title, and no LLM is called. An unknown, inactive, or campus-only job of a campus that did not verify the caller is `404 NOT_FOUND` (S13, ADR-0025 §13).
 
 ### 9.5 Skill assessments
 
@@ -3003,16 +3014,16 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | Auth | `GetDailyStats` | Admin | Request: `admin_user_id`, `date`. Response: total users, new users by role, suspended/banned counts for that day | FR-722 |
 | User (`findme.user.v1`) | `GetUserProfile` | Job, AI | `user_id`; profile, skills, education, experience, preferences for apply and recommendations | |
 | User | `GetApplicationResume` | Job | `user_id`, `resume_id` or `use_primary`; owner-checked immutable resume snapshot metadata (name, type, size, SHA-256, download URL signed for the services' storage endpoint) for apply/quick apply. Another user's or an unknown resume is `PermissionDenied`; `use_primary` for a user with no resume is `FailedPrecondition` | FR-209, FR-331, FR-332, FR-341 |
-| User | `GetSkills` | Job | Request: `skill_ids` (at most 100). Response: per known skill `skill_id`, `name`, `category`; unknown ids are omitted (S6) | FR-301 |
-| User | `CheckCampusAudienceAccess` | Job | `user_id`, `audience_organization_id` (may be empty); response `allowed` and `verified_organization_ids` (every campus that verified the user, S10) | FR-802 |
+| User | `GetSkills` | Job, AI | Request: `skill_ids` (at most 100). Response: per known skill `skill_id`, `name`, `category`; unknown ids are omitted (S6; AI names the gap skills of recommendations, S13, ADR-0025 §9) | FR-301, FR-604 |
+| User | `CheckCampusAudienceAccess` | Job, AI | `user_id`, `audience_organization_id` (may be empty); response `allowed` and `verified_organization_ids` (every campus that verified the user, S10; AI reads it for campus-only recommendations, S13, ADR-0025 §12) | FR-802, FR-601 |
 | User | `ListCampusStudentIDs` | Job | Request: `campus_organization_id`, page token. Response: page of `user_id`s with a `verified` affiliation to that campus, next page token | FR-801, FR-805 |
 | User | `GetUserSummaries` | Chat | Request: `user_ids` (batch, at most 100). Response: per live profile `user_id`, `full_name`, `avatar_object_key`, `role`; unknown users are omitted; Chat caches results in Redis for 10 minutes (S11) | FR-402, FR-403 |
 | User | `GetResumeForAnalysis` | AI | `user_id`, `resume_id`; owner-checked metadata + short-lived download URL | FR-611 |
 | User | `MarkUserSkillVerified` | AI | `user_id`, `skill_id`, `assessment_id`, `score`, `idempotency_key`; idempotent skill verification | FR-635 |
-| Job (`findme.job.v1`) | `ListActiveJobs` | AI | `filter`; active jobs for matching at recommendation (re)generation time | FR-601 |
+| Job (`findme.job.v1`) | `ListActiveJobs` | AI | `posted_since`, `page`, `campus_organization_ids` (at most 50); active public jobs, plus the campus-only jobs of the named campuses, with `visibility` and `audience_organization_id`, for matching at recommendation (re)generation time (S13, ADR-0025 §12) | FR-601 |
 | Job | `GetApplications` | AI | `user_id`; the seeker's applications, used to exclude already-applied jobs from recommendations | FR-601 |
-| Job | `GetJobSummaries` | Chat | Request: `job_ids` (batch, at most 100). Response: per live job `job_id`, `organization_id`, `title`, `slug`, `status`; unknown or deleted jobs are omitted (S11, ADR-0023) | FR-402, FR-403 |
-| Job | `GetOrganizationSummaries` | Chat, User | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |
+| Job | `GetJobSummaries` | Chat, AI | Request: `job_ids` (batch, at most 100). Response: per live job `job_id`, `organization_id`, `title`, `slug`, `status`, `required_skill_ids`, `nice_to_have_skill_ids`, `visibility`, `audience_organization_id`, `listed` (active, not rejected by moderation, organization live); unknown or deleted jobs are omitted (S11, ADR-0023; AI also reads a job's skills for a skill gap, S13; AI drops recommended jobs that are no longer active, S13, ADR-0025 §6) | FR-402, FR-403, FR-601 |
+| Job | `GetOrganizationSummaries` | Chat, User, AI | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |
 | Job | `GetOrganizationBillingInfo` | Payment | `organization_id`; returns `organization_name`, `billing_contact_user_id` (the owner), `type`, `verification_status` | FR-517 |
 | Job | `GetMemberOrganization` | Payment, User, Chat | Request: `user_id`. Response: the user's live organization `organization_id`, `organization_name`, `type`, `member_role`, `can_manage` (billing permission: owner or hr, owner or campus_admin), `verification_status`; no organization is `NotFound` (owner decision 2026-11-10, S5) | FR-502, FR-508 |
 | Job | `GetAllJobs` | Admin | `admin_user_id`, filters; moderation queue | FR-711 |

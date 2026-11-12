@@ -66,9 +66,13 @@ GROUP BY status;
 -- name: ListActiveJobs :many
 -- Active public jobs of live organizations for AI matching (FR-601),
 -- keyset-paged by (posted_at, id) descending; rejected jobs are left out.
+-- Campus-only jobs are included only for the named campus organizations
+-- (S13, ADR-0025).
 SELECT id, organization_id, category_id, title, slug, description, requirements, employment_type, experience_level, location_city, location_province, is_remote, salary_min, salary_max, currency, duration_months, start_date, application_deadline, experience_years_min, required_skills, nice_to_have_skills, is_featured, is_sponsored, status, moderation_status, visibility, audience_organization_id, view_count, application_count, posted_at, closed_at, created_at, updated_at
 FROM jobs j
-WHERE j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
+WHERE j.status = 'active' AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
+  AND (j.visibility = 'public'
+       OR (j.visibility = 'campus_only' AND j.audience_organization_id = ANY(sqlc.arg(campus_ids)::uuid[])))
   AND EXISTS (SELECT 1 FROM organizations o WHERE o.id = j.organization_id AND o.deleted_at IS NULL)
   AND (sqlc.narg(posted_since)::timestamptz IS NULL OR posted_at >= sqlc.narg(posted_since)::timestamptz)
   AND (sqlc.narg(after_posted)::timestamptz IS NULL
@@ -108,5 +112,10 @@ SELECT id, name, slug, parent_id FROM job_categories WHERE id = $1;
 
 -- name: JobSummaries :many
 -- Display data of live jobs for Chat (GetJobSummaries, S11, ADR-0023).
-SELECT id, organization_id, title, slug, status FROM jobs
-WHERE id = ANY(@ids::uuid[]) AND deleted_at IS NULL;
+-- AI also reads the skills and visibility (skill gap against a job, S13).
+SELECT j.id, j.organization_id, j.title, j.slug, j.status, j.required_skills, j.nice_to_have_skills, j.visibility,
+       j.audience_organization_id,
+       (j.status = 'active' AND j.moderation_status <> 'rejected'
+        AND EXISTS (SELECT 1 FROM organizations o WHERE o.id = j.organization_id AND o.deleted_at IS NULL))::boolean AS listed
+FROM jobs j
+WHERE j.id = ANY(@ids::uuid[]) AND j.deleted_at IS NULL;

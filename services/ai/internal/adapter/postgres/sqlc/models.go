@@ -25,6 +25,20 @@ type CareerPath struct {
 	CreatedAt     time.Time
 }
 
+type JobRecommendation struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	JobID         uuid.UUID
+	MatchScore    float64
+	MatchReasons  []byte
+	MatchedSkills []byte
+	GapSkills     []byte
+	JobSnapshot   []byte
+	IsDismissed   bool
+	GeneratedAt   time.Time
+	CreatedAt     time.Time
+}
+
 type OutboxEvent struct {
 	ID            uuid.UUID
 	AggregateType string
@@ -43,6 +57,14 @@ type ProcessedEvent struct {
 	EventID     uuid.UUID
 	Subject     string
 	ProcessedAt time.Time
+}
+
+type RecommendationRun struct {
+	UserID        uuid.UUID
+	ProfileHash   string
+	GeneratedAt   time.Time
+	InvalidatedAt *time.Time
+	CampusOrgIds  []uuid.UUID
 }
 
 type ResumeAnalysis struct {

@@ -12,15 +12,19 @@ import "google/protobuf/timestamp.proto";
 // JobService exposes job data to other services.
 service JobService {
   // ListActiveJobs pages through the active, public, live jobs for
-  // recommendation matching (FR-601; caller: AI). Campus-only jobs are not
-  // listed: AI cannot check a seeker's campus affiliation.
+  // recommendation matching (FR-601; caller: AI). Campus-only jobs are
+  // listed only for the campus organizations the request names: AI passes
+  // the campuses that verified the seeker (User CheckCampusAudienceAccess;
+  // S13, ADR-0025).
   rpc ListActiveJobs(ListActiveJobsRequest) returns (ListActiveJobsResponse);
   // GetApplications returns the jobs a seeker applied to, so AI can leave
   // them out of recommendations (FR-601; caller: AI).
   rpc GetApplications(GetApplicationsRequest) returns (GetApplicationsResponse);
   // GetJobSummaries returns the display data of a batch of jobs, so Chat can
   // check that a conversation's job belongs to the employer's organization
-  // and name it (FR-402, FR-403; caller: Chat; added in S11, ADR-0023).
+  // and name it (FR-402, FR-403; caller: Chat; added in S11, ADR-0023), and
+  // AI can check that recommended jobs are still active and read a job's
+  // skills for a skill gap (FR-601, FR-621; caller: AI; S13, ADR-0025).
   // Unknown or deleted jobs are omitted.
   rpc GetJobSummaries(GetJobSummariesRequest) returns (GetJobSummariesResponse);
 }
@@ -53,6 +57,10 @@ message ActiveJob {
   google.protobuf.Timestamp posted_at = 20;
   // Unset when there is no deadline.
   google.protobuf.Timestamp application_deadline = 21;
+  // public or campus_only.
+  string visibility = 22;
+  // The campus organization of a campus_only job; empty for public jobs.
+  string audience_organization_id = 23;
 }
 
 message ListActiveJobsRequest {
@@ -60,6 +68,9 @@ message ListActiveJobsRequest {
   google.protobuf.Timestamp posted_since = 1;
   // At most 500 per page; 0 means 100.
   findme.common.v1.PageRequest page = 2;
+  // Campus organizations whose campus_only jobs are also listed (at most
+  // 50); empty lists public jobs only.
+  repeated string campus_organization_ids = 3;
 }
 
 message ListActiveJobsResponse {
@@ -91,6 +102,17 @@ message JobSummary {
   string slug = 4;
   // draft, active, closed or expired.
   string status = 5;
+  // The job's master-list skills, for AI's skill gap against a job
+  // (FR-621; S13, ADR-0025 §13).
+  repeated string required_skill_ids = 6;
+  repeated string nice_to_have_skill_ids = 7;
+  // public or campus_only; audience_organization_id is the campus of a
+  // campus_only job, empty otherwise.
+  string visibility = 8;
+  string audience_organization_id = 9;
+  // True when the job is listed publicly: active, not rejected by
+  // moderation, and its organization is live (as in ListActiveJobs).
+  bool listed = 10;
 }
 
 message GetJobSummariesRequest {

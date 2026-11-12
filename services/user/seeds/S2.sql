@@ -4,6 +4,31 @@
 -- 2. DEV ONLY: profiles for the S1 demo accounts (the auth seed bypasses the outbox, so
 --    no findme.user.registered.v1 creates them), and a sample seeker profile.
 
+-- Stable ids for the skills the demo jobs list (Job seed S13.sql, ADR-0025): Job
+-- stores skills as logical ids and cannot read this schema, so these ids are
+-- known in advance. They go in before the master below, which then skips
+-- these names. A database seeded before this keeps its random ids (reset it
+-- to get these).
+INSERT INTO skills (id, name, category) VALUES
+    ('01990000-0000-7000-8000-000000001301', 'JavaScript', 'technical'),
+    ('01990000-0000-7000-8000-000000001302', 'TypeScript', 'technical'),
+    ('01990000-0000-7000-8000-000000001303', 'Go', 'technical'),
+    ('01990000-0000-7000-8000-000000001304', 'SQL', 'technical'),
+    ('01990000-0000-7000-8000-000000001305', 'PostgreSQL', 'technical'),
+    ('01990000-0000-7000-8000-000000001306', 'Docker', 'tool'),
+    ('01990000-0000-7000-8000-000000001307', 'Git', 'tool'),
+    ('01990000-0000-7000-8000-000000001308', 'HTML', 'technical'),
+    ('01990000-0000-7000-8000-000000001309', 'CSS', 'technical'),
+    ('01990000-0000-7000-8000-000000001310', 'Svelte', 'technical'),
+    ('01990000-0000-7000-8000-000000001311', 'Python', 'technical'),
+    ('01990000-0000-7000-8000-000000001312', 'Flutter', 'technical'),
+    ('01990000-0000-7000-8000-000000001313', 'Dart', 'technical'),
+    ('01990000-0000-7000-8000-000000001314', 'Linux', 'technical'),
+    ('01990000-0000-7000-8000-000000001315', 'Copywriting', 'technical'),
+    ('01990000-0000-7000-8000-000000001316', 'SEO', 'technical'),
+    ('01990000-0000-7000-8000-000000001317', 'Microsoft Excel', 'tool')
+ON CONFLICT DO NOTHING;
+
 INSERT INTO skills (name, category) VALUES
     -- Programming and web
     ('JavaScript', 'technical'), ('TypeScript', 'technical'), ('Python', 'technical'),

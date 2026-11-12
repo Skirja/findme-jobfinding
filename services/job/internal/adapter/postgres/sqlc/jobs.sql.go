@@ -395,19 +395,29 @@ func (q *Queries) JobSlugsWithPrefix(ctx context.Context, base string) ([]string
 }
 
 const jobSummaries = `-- name: JobSummaries :many
-SELECT id, organization_id, title, slug, status FROM jobs
-WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
+SELECT j.id, j.organization_id, j.title, j.slug, j.status, j.required_skills, j.nice_to_have_skills, j.visibility,
+       j.audience_organization_id,
+       (j.status = 'active' AND j.moderation_status <> 'rejected'
+        AND EXISTS (SELECT 1 FROM organizations o WHERE o.id = j.organization_id AND o.deleted_at IS NULL))::boolean AS listed
+FROM jobs j
+WHERE j.id = ANY($1::uuid[]) AND j.deleted_at IS NULL
 `
 
 type JobSummariesRow struct {
-	ID             uuid.UUID
-	OrganizationID uuid.UUID
-	Title          string
-	Slug           string
-	Status         string
+	ID                     uuid.UUID
+	OrganizationID         uuid.UUID
+	Title                  string
+	Slug                   string
+	Status                 string
+	RequiredSkills         []byte
+	NiceToHaveSkills       []byte
+	Visibility             string
+	AudienceOrganizationID *uuid.UUID
+	Listed                 bool
 }
 
 // Display data of live jobs for Chat (GetJobSummaries, S11, ADR-0023).
+// AI also reads the skills and visibility (skill gap against a job, S13).
 func (q *Queries) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]JobSummariesRow, error) {
 	rows, err := q.db.Query(ctx, jobSummaries, ids)
 	if err != nil {
@@ -423,6 +433,11 @@ func (q *Queries) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]JobSumma
 			&i.Title,
 			&i.Slug,
 			&i.Status,
+			&i.RequiredSkills,
+			&i.NiceToHaveSkills,
+			&i.Visibility,
+			&i.AudienceOrganizationID,
+			&i.Listed,
 		); err != nil {
 			return nil, err
 		}
@@ -437,16 +452,19 @@ func (q *Queries) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]JobSumma
 const listActiveJobs = `-- name: ListActiveJobs :many
 SELECT id, organization_id, category_id, title, slug, description, requirements, employment_type, experience_level, location_city, location_province, is_remote, salary_min, salary_max, currency, duration_months, start_date, application_deadline, experience_years_min, required_skills, nice_to_have_skills, is_featured, is_sponsored, status, moderation_status, visibility, audience_organization_id, view_count, application_count, posted_at, closed_at, created_at, updated_at
 FROM jobs j
-WHERE j.status = 'active' AND j.visibility = 'public' AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
+WHERE j.status = 'active' AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
+  AND (j.visibility = 'public'
+       OR (j.visibility = 'campus_only' AND j.audience_organization_id = ANY($1::uuid[])))
   AND EXISTS (SELECT 1 FROM organizations o WHERE o.id = j.organization_id AND o.deleted_at IS NULL)
-  AND ($1::timestamptz IS NULL OR posted_at >= $1::timestamptz)
-  AND ($2::timestamptz IS NULL
-       OR (posted_at, id) < ($2::timestamptz, $3::uuid))
+  AND ($2::timestamptz IS NULL OR posted_at >= $2::timestamptz)
+  AND ($3::timestamptz IS NULL
+       OR (posted_at, id) < ($3::timestamptz, $4::uuid))
 ORDER BY posted_at DESC, id DESC
-LIMIT $4
+LIMIT $5
 `
 
 type ListActiveJobsParams struct {
+	CampusIds   []uuid.UUID
 	PostedSince *time.Time
 	AfterPosted *time.Time
 	AfterID     uuid.UUID
@@ -491,8 +509,11 @@ type ListActiveJobsRow struct {
 
 // Active public jobs of live organizations for AI matching (FR-601),
 // keyset-paged by (posted_at, id) descending; rejected jobs are left out.
+// Campus-only jobs are included only for the named campus organizations
+// (S13, ADR-0025).
 func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]ListActiveJobsRow, error) {
 	rows, err := q.db.Query(ctx, listActiveJobs,
+		arg.CampusIds,
 		arg.PostedSince,
 		arg.AfterPosted,
 		arg.AfterID,

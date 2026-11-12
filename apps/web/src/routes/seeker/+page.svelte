@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Empty } from '#lib/components/state/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import RecommendationsWidget from '#lib/features/recommendations/RecommendationsWidget.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 </script>
@@ -26,6 +26,12 @@
 			{m.saved_nav_searches()}
 		</a>
 		<a
+			href={resolve(localized('/seeker/recommendations'))}
+			class={buttonVariants({ variant: 'outline' })}
+		>
+			{m.rec_nav()}
+		</a>
+		<a
 			href={resolve(localized('/seeker/ai/resume'))}
 			class={buttonVariants({ variant: 'outline' })}
 		>
@@ -41,5 +47,5 @@
 			{m.apps_find_jobs()}
 		</a>
 	</div>
-	<Empty description={m.area_empty_body()} />
+	<RecommendationsWidget />
 </div>

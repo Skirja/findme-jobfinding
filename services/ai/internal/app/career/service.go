@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -185,4 +186,90 @@ func (s *Service) Get(ctx context.Context, a domain.Actor, id uuid.UUID) (domain
 		return domain.CareerPath{}, err
 	}
 	return s.d.Store.GetCareerPath(ctx, a.UserID, id)
+}
+
+// Job statuses and visibilities read for a skill gap against a job.
+const (
+	jobStatusActive      = "active"
+	visibilityCampusOnly = "campus_only"
+)
+
+// gapEstimate is the fixed learning-time estimate of a job's missing skill:
+// the job names no durations, so required skills get 4 weeks and
+// nice-to-have ones 2 (ADR-0025 §13).
+func gapEstimate(p domain.Priority, lang domain.Language) string {
+	switch {
+	case p == domain.PriorityHigh && lang == domain.LangEN:
+		return "4 weeks"
+	case p == domain.PriorityHigh:
+		return "4 minggu"
+	case lang == domain.LangEN:
+		return "2 weeks"
+	}
+	return "2 minggu"
+}
+
+// SkillGapForJob analyzes the gap between the caller's profile skills and
+// the skills of one job (FR-621, ADR-0025 §13): required skills are high
+// priority, nice-to-have ones medium. A job that is unknown, not active, or
+// campus-only for a campus that did not verify the caller is
+// domain.ErrNotFound. No LLM is called and nothing is stored.
+func (s *Service) SkillGapForJob(ctx context.Context, a domain.Actor, jobID uuid.UUID, lang domain.Language) (domain.SkillGap, error) {
+	if err := seekerOnly(a); err != nil {
+		return domain.SkillGap{}, err
+	}
+	job, err := s.d.Jobs.TargetJob(ctx, jobID)
+	if err != nil {
+		return domain.SkillGap{}, err
+	}
+	if job.Status != jobStatusActive {
+		return domain.SkillGap{}, domain.ErrNotFound
+	}
+	if job.Visibility == visibilityCampusOnly {
+		verified, err := s.d.Campuses.VerifiedCampuses(ctx, a.UserID)
+		if err != nil {
+			return domain.SkillGap{}, err
+		}
+		if !slices.Contains(verified, job.Audience) {
+			return domain.SkillGap{}, domain.ErrNotFound
+		}
+	}
+	names, err := s.d.Skills.Names(ctx, slices.Concat(job.Required, job.Nice))
+	if err != nil {
+		return domain.SkillGap{}, err
+	}
+	skills, err := s.d.Profiles.Skills(ctx, a.UserID)
+	if err != nil {
+		return domain.SkillGap{}, err
+	}
+	cur := make([]domain.CurrentSkill, len(skills))
+	out := domain.SkillGap{TargetRole: job.Title, CurrentSkills: make([]string, len(skills)), RequiredSkills: []string{}, GapSkills: []domain.SkillGapItem{}}
+	for i, sk := range skills {
+		cur[i] = domain.CurrentSkill{Name: sk.Name, Level: sk.Level}
+		out.CurrentSkills[i] = sk.Name
+	}
+	seen := map[uuid.UUID]bool{}
+	matched := 0
+	for _, list := range []struct {
+		ids      []uuid.UUID
+		priority domain.Priority
+	}{{job.Required, domain.PriorityHigh}, {job.Nice, domain.PriorityMedium}} {
+		for _, id := range list.ids {
+			name, ok := names[id]
+			if !ok || seen[id] {
+				continue
+			}
+			seen[id] = true
+			out.RequiredSkills = append(out.RequiredSkills, name)
+			if hasSkill(cur, name) {
+				matched++
+				continue
+			}
+			out.GapSkills = append(out.GapSkills, domain.SkillGapItem{Skill: name, Priority: list.priority, EstimatedTime: gapEstimate(list.priority, lang)})
+		}
+	}
+	if n := len(out.RequiredSkills); n > 0 {
+		out.MatchedPercentage = math.Round(1000*float64(matched)/float64(n)) / 10
+	}
+	return out, nil
 }

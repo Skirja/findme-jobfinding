@@ -198,7 +198,7 @@ func TestTC_JOB_301_GetSkillsRPC(t *testing.T) {
 	if _, err := srv.GetSkills(ctx, req); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("101 ids = %v", err)
 	}
-	if got := grpctransport.Allowlist[userv1.ProfileService_GetSkills_FullMethodName]; len(got) != 1 || got[0] != "job" {
+	if got := grpctransport.Allowlist[userv1.ProfileService_GetSkills_FullMethodName]; len(got) != 2 || got[0] != "job" || got[1] != "ai" {
 		t.Fatalf("allowlist = %v", got)
 	}
 }

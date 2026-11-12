@@ -28,6 +28,8 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/postgres"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/resumefile"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/career"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend/recommendtest"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/resume"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/resume/resumetest"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/config"
@@ -91,6 +93,28 @@ func (c careerProfiles) Skills(ctx context.Context, u uuid.UUID) ([]career.Profi
 	return out, err
 }
 
+// gapSkill is the skill of the jobs the skill gap tests target.
+var gapSkill = uuid.MustParse("00000000-0000-7000-8000-0000000000f1")
+
+// careerJobs serves career.Jobs from the recommendation test jobs.
+type careerJobs struct{ j *recommendtest.Jobs }
+
+func (c careerJobs) TargetJob(ctx context.Context, id uuid.UUID) (career.TargetJob, error) {
+	live, err := c.j.LiveJobs(ctx, []uuid.UUID{id})
+	if err != nil {
+		return career.TargetJob{}, err
+	}
+	l, ok := live[id]
+	if !ok {
+		return career.TargetJob{}, domain.ErrNotFound
+	}
+	return career.TargetJob{Title: l.Title, Status: l.Status, Visibility: "public", Required: []uuid.UUID{gapSkill}}, nil
+}
+
+type noCampuses struct{}
+
+func (noCampuses) VerifiedCampuses(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
 type env struct {
 	h        http.Handler
 	key      *rsa.PrivateKey
@@ -98,6 +122,8 @@ type env struct {
 	resumes  *resumetest.Resumes
 	profiles *resumetest.Profiles
 	llm      *switchLLM
+	recUsers *recommendtest.Profiles
+	recJobs  *recommendtest.Jobs
 }
 
 func newEnv(t *testing.T) *env {
@@ -114,18 +140,26 @@ func newEnv(t *testing.T) *env {
 	t.Cleanup(pool.Close)
 	e := &env{
 		key: testkit.RSAKey(t), pool: pool, resumes: resumetest.NewResumes(), profiles: resumetest.NewProfiles(),
-		llm: &switchLLM{gen: &llm.Generator{Provider: llm.Stub{}, Cache: llm.NewMemoryCache(), ID: "stub", TTL: time.Hour}},
+		llm:      &switchLLM{gen: &llm.Generator{Provider: llm.Stub{}, Cache: llm.NewMemoryCache(), ID: "stub", TTL: time.Hour}},
+		recUsers: recommendtest.NewProfiles(), recJobs: recommendtest.NewJobs(),
 	}
 	store := postgres.NewStore(pool)
 	resumes := resume.New(resume.DefaultConfig(), resume.Deps{
 		Resumes: e.resumes, Files: e.resumes, Extractor: resumefile.Extractor{}, Profiles: e.profiles,
 		LLM: e.llm, Store: store, Clock: time.Now,
 	})
-	careers := career.New(career.Deps{Profiles: careerProfiles{e.profiles}, LLM: e.llm, Store: store, Clock: time.Now})
+	careers := career.New(career.Deps{
+		Profiles: careerProfiles{e.profiles}, LLM: e.llm, Store: store, Clock: time.Now,
+		Jobs: careerJobs{e.recJobs}, Skills: recommendtest.Skills{gapSkill: "Kubernetes"}, Campuses: noCampuses{},
+	})
+	recs := recommend.New(recommend.Deps{
+		Profiles: e.recUsers, Jobs: e.recJobs, Skills: recommendtest.Skills{}, Logos: recommendtest.Logos{},
+		LLM: e.llm, Store: store, Clock: time.Now,
+	})
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	h, err := service.NewHTTPHandler(logger, gen.GetSpec, nil, func(api chi.Router) {
 		if err := httptransport.Mount(api, httptransport.Options{
-			Resume: resumes, Career: careers, Verifier: authjwt.NewVerifier(keySource{e.key}),
+			Resume: resumes, Career: careers, Recommend: recs, Verifier: authjwt.NewVerifier(keySource{e.key}),
 			Limiter: &memLimiter{n: map[string]int{}}, Logger: logger,
 		}); err != nil {
 			t.Fatal(err)
