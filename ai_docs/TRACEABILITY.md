@@ -190,19 +190,19 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-638 | Must | display skill badges on the public profile and in the applicant list (employer) | S14 | `TC-AI-638` | ✅ |
 | FR-641 | Could | an AI job description generator (employer inputs title + keywords; generates descri… | S15 | `TC-AI-641` | ✅ |
 | FR-642 | Could | use an OpenAI-compatible endpoint to generate descriptions | S15 | `TC-AI-642` | ✅ |
-| FR-701 | Must | an admin dashboard overview (total users, jobs, applications, organizations, revenu… | S17 | `TC-ADMIN-701` | ⬜ |
-| FR-702 | Must | list all users (admin; filter by role, status, search, sort) | S17 | `TC-ADMIN-702` | ⬜ |
-| FR-703 | Must | get user detail (admin) | S17 | `TC-ADMIN-703` | ⬜ |
-| FR-704 | Must | suspend user (admin, with reason + duration) | S17 | `TC-ADMIN-704` | ⬜ |
-| FR-705 | Must | ban user (admin, with reason) | S17 | `TC-ADMIN-705` | ⬜ |
-| FR-706 | Must | restore user (unban/unsuspend) | S17 | `TC-ADMIN-706` | ⬜ |
-| FR-707 | Must | delete user (soft delete) | S17 | `TC-ADMIN-707` | ⬜ |
-| FR-708 | Must | list pending organizations (admin, filter company/campus) | S17 | `TC-ADMIN-708` | ⬜ |
-| FR-709 | Must | verify organization (admin, company/campus) | S17 | `TC-ADMIN-709` | ⬜ |
-| FR-710 | Must | reject organization verification (admin, with reason) | S17 | `TC-ADMIN-710` | ⬜ |
-| FR-711 | Must | list jobs for moderation (admin, filter by status) | S17 | `TC-ADMIN-711` | ⬜ |
-| FR-712 | Must | approve job (admin) | S17 | `TC-ADMIN-712` | ⬜ |
-| FR-713 | Must | remove/flag job (admin, with reason, notify employer) | S17 | `TC-ADMIN-713` | ⬜ |
+| FR-701 | Must | an admin dashboard overview (total users, jobs, applications, organizations, revenu… | S17 | `TC-ADMIN-701` | ✅ |
+| FR-702 | Must | list all users (admin; filter by role, status, search, sort) | S17 | `TC-ADMIN-702` | ✅ |
+| FR-703 | Must | get user detail (admin) | S17 | `TC-ADMIN-703` | ✅ |
+| FR-704 | Must | suspend user (admin, with reason + duration) | S17 | `TC-ADMIN-704` | ✅ |
+| FR-705 | Must | ban user (admin, with reason) | S17 | `TC-ADMIN-705` | ✅ |
+| FR-706 | Must | restore user (unban/unsuspend) | S17 | `TC-ADMIN-706` | ✅ |
+| FR-707 | Must | delete user (soft delete) | S17 | `TC-ADMIN-707` | ✅ |
+| FR-708 | Must | list pending organizations (admin, filter company/campus) | S17 | `TC-ADMIN-708` | ✅ |
+| FR-709 | Must | verify organization (admin, company/campus) | S17 | `TC-ADMIN-709` | ✅ |
+| FR-710 | Must | reject organization verification (admin, with reason) | S17 | `TC-ADMIN-710` | ✅ |
+| FR-711 | Must | list jobs for moderation (admin, filter by status) | S17 | `TC-ADMIN-711` | ✅ |
+| FR-712 | Must | approve job (admin) | S17 | `TC-ADMIN-712` | ✅ |
+| FR-713 | Must | remove/flag job (admin, with reason, notify employer) | S17 | `TC-ADMIN-713` | ✅ |
 | FR-714 | Must | list reports (admin, filter by status, target_type) | S18 | `TC-ADMIN-714` | ⬜ |
 | FR-715 | Must | resolve report (admin, with action + note) | S18 | `TC-ADMIN-715` | ⬜ |
 | FR-716 | Must | platform analytics (admin, chart data per date range, metric filter) | S18 | `TC-ADMIN-716` | ⬜ |
@@ -210,7 +210,7 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-718 | Must | list all transactions (admin) | S18 | `TC-ADMIN-718` | ⬜ |
 | FR-719 | Must | CRUD plans (admin creates/updates/deletes subscription plans) | S18 | `TC-ADMIN-719` | ⬜ |
 | FR-720 | Must | a CMS (admin CRUD for content: page, blog, faq, terms, privacy) | S18 | `TC-ADMIN-720` | ⬜ |
-| FR-721 | Should | list moderation logs (admin; audit trail of all admin actions) | S17 | `TC-ADMIN-721` | ⬜ |
+| FR-721 | Should | list moderation logs (admin; audit trail of all admin actions) | S17 | `TC-ADMIN-721` | ✅ |
 | FR-722 | Should | daily platform stats (scheduled job aggregates data into platform_stats) | S18 | `TC-ADMIN-722` | ⬜ |
 | FR-801 | Should | a campus dashboard for organizations of type=campus (monitor students: list, statis… | S10 | `TC-CAMPUS-801` | ✅ |
 | FR-802 | Should | exclusive internship postings with visibility=campus_only and audience_organization_id | S10 | `TC-CAMPUS-802` | ✅ |
