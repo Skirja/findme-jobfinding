@@ -15,6 +15,7 @@
 	import SectionCard from '#lib/features/profile/SectionCard.svelte';
 	import SkillsSection from '#lib/features/profile/SkillsSection.svelte';
 	import VideoCvSection from '#lib/features/profile/VideoCvSection.svelte';
+	import BadgesSection from '#lib/features/assessments/BadgesSection.svelte';
 	import { periodOf } from '#lib/features/profile/form.js';
 	import { employmentLabel, portfolioLabel } from '#lib/features/profile/labels.js';
 	import {
@@ -144,6 +145,7 @@
 		</EntryList>
 
 		<SkillsSection />
+		<BadgesSection />
 		<ResumeManager />
 
 		<EntryList

@@ -213,15 +213,19 @@ func (s *Store) GetCareerPath(ctx context.Context, user, id uuid.UUID) (domain.C
 	return pathOf(r.ID, r.UserID, r.TargetRole, r.CurrentSkills, r.GapSkills, r.SuggestedPath, r.Resources, r.Language, r.GeneratedAt), nil
 }
 
-// DeleteUserData erases a user's analyses, career paths and
-// recommendations inside tx, the transaction of the findme.user.deleted.v1
-// consumer (ADR-0024 §13, ADR-0025 §10).
+// DeleteUserData erases a user's analyses, career paths, recommendations,
+// assessments and badges inside tx, the transaction of the
+// findme.user.deleted.v1 consumer (ADR-0024 §13, ADR-0025 §10, ADR-0026
+// §10).
 func (s *Store) DeleteUserData(ctx context.Context, tx pgx.Tx, user uuid.UUID) error {
 	q := sqlc.New(tx)
 	if err := q.DeleteUserResumeAnalyses(ctx, user); err != nil {
 		return err
 	}
 	if err := q.DeleteUserCareerPaths(ctx, user); err != nil {
+		return err
+	}
+	if err := deleteUserAssessments(ctx, q, user); err != nil {
 		return err
 	}
 	return deleteUserRecommendations(ctx, q, user)

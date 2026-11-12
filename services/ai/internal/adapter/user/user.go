@@ -1,6 +1,8 @@
 // Package user is the client of the User service (TDD §4.2): owner-checked
-// resumes for the analyzer (GetResumeForAnalysis, FR-611) and profile
-// skills for the analyzer and the career guide (GetUserProfile).
+// resumes for the analyzer (GetResumeForAnalysis, FR-611), profile skills
+// for the analyzer, the career guide and the assessments (GetUserProfile),
+// and skill verification after a passed assessment (MarkUserSkillVerified,
+// FR-635).
 package user
 
 import (

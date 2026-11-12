@@ -113,7 +113,7 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-337 | Must | update application status (employer): submitted → reviewed → shortlisted → in… | S8 | `TC-JOB-337` | ✅ |
 | FR-338 | Must | send an email notification to the seeker when the application status changes | S8 | `TC-JOB-338` | ✅ |
 | FR-339 | Should | bulk update of application status (employer, multiple applications at once) | S8 | `TC-JOB-339` | ✅ |
-| FR-340 | Should | display the candidate's ATS score and skill badges in the applicant list (employer) | S14 | `TC-JOB-340` | ⬜ |
+| FR-340 | Should | display the candidate's ATS score and skill badges in the applicant list (employer) | S14 | `TC-JOB-340` | ✅ |
 | FR-341 | Must | store a snapshot of resume_url at apply time (if the seeker later updates the resume, older… | S8 | `TC-JOB-341` | ✅ |
 | FR-351 | Must | save/bookmark job (seeker) | S9 | `TC-JOB-351` | ✅ |
 | FR-352 | Must | unsave job | S9 | `TC-JOB-352` | ✅ |
@@ -180,14 +180,14 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-623 | Must | display a suggested_path (array of steps: step, title, description, resources, estimated_time) | S12 | `TC-AI-623` | ✅ |
 | FR-624 | Should | display resources (courses, books, docs) for learning missing skills | S12 | `TC-AI-624` | ✅ |
 | FR-625 | Must | store career path history (seeker can view previous suggestions) | S12 | `TC-AI-625` | ✅ |
-| FR-631 | Must | list skill assessments (filter by skill) | S14 | `TC-AI-631` | ⬜ |
-| FR-632 | Must | start assessment (generate questions, set time_limit) | S14 | `TC-AI-632` | ⬜ |
-| FR-633 | Must | submit assessment (grade answers, calculate score) | S14 | `TC-AI-633` | ⬜ |
-| FR-634 | Must | issue a skill badge when an assessment is passed (score >= threshold) | S14 | `TC-AI-634` | ⬜ |
-| FR-635 | Must | mark user_skill.verified = true after the badge is issued | S14 | `TC-AI-635` | ⬜ |
-| FR-636 | Must | limit max_attempts per assessment (default 3) | S14 | `TC-AI-636` | ⬜ |
-| FR-637 | Must | list skill badges (seeker views earned badges) | S14 | `TC-AI-637` | ⬜ |
-| FR-638 | Must | display skill badges on the public profile and in the applicant list (employer) | S14 | `TC-AI-638` | ⬜ |
+| FR-631 | Must | list skill assessments (filter by skill) | S14 | `TC-AI-631` | ✅ |
+| FR-632 | Must | start assessment (generate questions, set time_limit) | S14 | `TC-AI-632` | ✅ |
+| FR-633 | Must | submit assessment (grade answers, calculate score) | S14 | `TC-AI-633` | ✅ |
+| FR-634 | Must | issue a skill badge when an assessment is passed (score >= threshold) | S14 | `TC-AI-634` | ✅ |
+| FR-635 | Must | mark user_skill.verified = true after the badge is issued | S14 | `TC-AI-635` | ✅ |
+| FR-636 | Must | limit max_attempts per assessment (default 3) | S14 | `TC-AI-636` | ✅ |
+| FR-637 | Must | list skill badges (seeker views earned badges) | S14 | `TC-AI-637` | ✅ |
+| FR-638 | Must | display skill badges on the public profile and in the applicant list (employer) | S14 | `TC-AI-638` | ✅ |
 | FR-641 | Could | an AI job description generator (employer inputs title + keywords; generates descri… | S15 | `TC-AI-641` | ⬜ |
 | FR-642 | Could | use an OpenAI-compatible endpoint to generate descriptions | S15 | `TC-AI-642` | ⬜ |
 | FR-701 | Must | an admin dashboard overview (total users, jobs, applications, organizations, revenu… | S17 | `TC-ADMIN-701` | ⬜ |

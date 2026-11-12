@@ -1,5 +1,6 @@
 // Package eventstransport holds the NATS consumers of AI (API.md §14):
-// account deletions erase the analyses and career paths (ADR-0024 §13).
+// account deletions erase the analyses, career paths, recommendations,
+// assessments and badges (ADR-0024 §13, ADR-0026 §10).
 package eventstransport
 
 import (

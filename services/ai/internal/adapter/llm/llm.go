@@ -1,7 +1,8 @@
 // Package llm is the LLM adapter of the AI service (ADR-0024 §1–§2): an
 // OpenAI-compatible chat completions client, a deterministic stub provider,
 // and a Generator that validates the JSON answer against the prompt's JSON
-// Schema (one retry) and caches valid answers by input hash.
+// Schema and its semantic Check (one retry) and caches valid answers by
+// input hash.
 package llm
 
 import (
@@ -47,9 +48,11 @@ type Generator struct {
 	schemas map[string]*jsonschema.Schema
 }
 
-// Generate returns the validated JSON answer of p. A provider error is
-// returned as is; an answer that is still invalid after one retry is
-// domain.ErrLLMFailed. Cache failures only cost a provider call.
+// Generate returns the validated JSON answer of p: it matches the schema
+// and passes p.Check. A provider error is returned as is; an answer that is
+// still invalid after one retry is domain.ErrLLMFailed. Only valid answers
+// are cached, and a cached value that is no longer valid is ignored. Cache
+// failures only cost a provider call.
 func (g *Generator) Generate(ctx context.Context, p domain.Prompt) (json.RawMessage, error) {
 	schema, err := g.schema(p)
 	if err != nil {
@@ -59,7 +62,7 @@ func (g *Generator) Generate(ctx context.Context, p domain.Prompt) (json.RawMess
 	if g.Cache != nil {
 		if b, ok, err := g.Cache.Get(ctx, key); err != nil {
 			g.log().WarnContext(ctx, "llm cache read failed", "error", err.Error())
-		} else if ok && validate(schema, b) == nil {
+		} else if ok && accept(schema, p, b) == nil {
 			return b, nil
 		}
 	}
@@ -70,7 +73,7 @@ func (g *Generator) Generate(ctx context.Context, p domain.Prompt) (json.RawMess
 			return nil, err
 		}
 		raw := []byte(out)
-		verr := validate(schema, raw)
+		verr := accept(schema, p, raw)
 		if verr == nil {
 			var compact bytes.Buffer
 			if err := json.Compact(&compact, raw); err == nil {
@@ -83,9 +86,9 @@ func (g *Generator) Generate(ctx context.Context, p domain.Prompt) (json.RawMess
 			}
 			return raw, nil
 		}
-		g.log().WarnContext(ctx, "llm answer failed schema validation", "prompt", p.Name, "attempt", attempt+1, "error", truncate(verr.Error(), 300))
+		g.log().WarnContext(ctx, "llm answer rejected", "prompt", p.Name, "attempt", attempt+1, "error", truncate(verr.Error(), 300))
 		note = "Your previous answer was rejected: " + truncate(verr.Error(), 500) +
-			". Answer again with only a JSON object that matches the schema."
+			". Answer again with only a JSON object that matches the schema and the instructions."
 	}
 	return nil, fmt.Errorf("%w: invalid answer to %s", domain.ErrLLMFailed, p.Name)
 }
@@ -132,6 +135,18 @@ func (g *Generator) schema(p domain.Prompt) (*jsonschema.Schema, error) {
 	}
 	g.schemas[p.Name] = s
 	return s, nil
+}
+
+// accept validates an answer against the prompt schema, then runs the
+// prompt's semantic Check on a schema-valid answer.
+func accept(s *jsonschema.Schema, p domain.Prompt, raw []byte) error {
+	if err := validate(s, raw); err != nil {
+		return err
+	}
+	if p.Check != nil {
+		return p.Check(raw)
+	}
+	return nil
 }
 
 func validate(s *jsonschema.Schema, raw []byte) error {

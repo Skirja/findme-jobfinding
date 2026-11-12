@@ -208,6 +208,12 @@ func (Stub) Complete(ctx context.Context, p domain.Prompt, _ string) (string, er
 			return "", err
 		}
 		out = m
+	case domain.PromptAssessmentQuestions:
+		q, err := stubAssessment(p.User)
+		if err != nil {
+			return "", err
+		}
+		out = q
 	default:
 		return "", fmt.Errorf("%w: stub has no answer for %s", domain.ErrLLMFailed, p.Name)
 	}

@@ -23,6 +23,81 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AssessmentListEnvelopeSuccess.
+const (
+	AssessmentListEnvelopeSuccessTrue AssessmentListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AssessmentListEnvelopeSuccess enum.
+func (e AssessmentListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AssessmentListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssessmentQuestionType.
+const (
+	MultipleChoice AssessmentQuestionType = "multiple_choice"
+)
+
+// Valid indicates whether the value is a known member of the AssessmentQuestionType enum.
+func (e AssessmentQuestionType) Valid() bool {
+	switch e {
+	case MultipleChoice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssessmentResultEnvelopeSuccess.
+const (
+	AssessmentResultEnvelopeSuccessTrue AssessmentResultEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AssessmentResultEnvelopeSuccess enum.
+func (e AssessmentResultEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AssessmentResultEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssessmentSessionEnvelopeSuccess.
+const (
+	AssessmentSessionEnvelopeSuccessTrue AssessmentSessionEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AssessmentSessionEnvelopeSuccess enum.
+func (e AssessmentSessionEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AssessmentSessionEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BadgeListEnvelopeSuccess.
+const (
+	BadgeListEnvelopeSuccessTrue BadgeListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the BadgeListEnvelopeSuccess enum.
+func (e BadgeListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case BadgeListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CareerPathEnvelopeSuccess.
 const (
 	CareerPathEnvelopeSuccessTrue CareerPathEnvelopeSuccess = true
@@ -376,6 +451,122 @@ type AnalyzeResumeRequest struct {
 	ResumeId openapi_types.UUID `json:"resume_id"`
 }
 
+// Assessment defines model for Assessment.
+type Assessment struct {
+	// ActiveSessionExpiresAt End of the open session; null when no session is open.
+	ActiveSessionExpiresAt *time.Time `json:"active_session_expires_at"`
+
+	// ActiveSessionRemainingSeconds Seconds left in the open session, measured by the server when it answered; null when no session is open. Clients decide between resume and start from this value, not from their own clock.
+	ActiveSessionRemainingSeconds *int32 `json:"active_session_remaining_seconds"`
+	AttemptsUsed                  int32  `json:"attempts_used"`
+
+	// BestScore Best graded score; null before the first graded attempt.
+	BestScore   *int32             `json:"best_score"`
+	Id          openapi_types.UUID `json:"id"`
+	MaxAttempts int32              `json:"max_attempts"`
+	Passed      bool               `json:"passed"`
+	Skill       AssessmentSkill    `json:"skill"`
+	Title       string             `json:"title"`
+}
+
+// AssessmentListEnvelope defines model for AssessmentListEnvelope.
+type AssessmentListEnvelope struct {
+	Data    []Assessment                  `json:"data"`
+	Success AssessmentListEnvelopeSuccess `json:"success"`
+}
+
+// AssessmentListEnvelopeSuccess defines model for AssessmentListEnvelope.Success.
+type AssessmentListEnvelopeSuccess bool
+
+// AssessmentQuestion defines model for AssessmentQuestion.
+type AssessmentQuestion struct {
+	Id       string                 `json:"id"`
+	Options  []string               `json:"options"`
+	Question string                 `json:"question"`
+	Type     AssessmentQuestionType `json:"type"`
+}
+
+// AssessmentQuestionType defines model for AssessmentQuestion.Type.
+type AssessmentQuestionType string
+
+// AssessmentResult defines model for AssessmentResult.
+type AssessmentResult struct {
+	AssessmentId openapi_types.UUID `json:"assessment_id"`
+	AttemptsUsed int32              `json:"attempts_used"`
+	Badge        *Badge             `json:"badge"`
+
+	// BadgeIssued True only on the submission that issued the badge.
+	BadgeIssued   bool  `json:"badge_issued"`
+	CorrectCount  int32 `json:"correct_count"`
+	MaxAttempts   int32 `json:"max_attempts"`
+	PassScore     int32 `json:"pass_score"`
+	Passed        bool  `json:"passed"`
+	QuestionCount int32 `json:"question_count"`
+	Score         int32 `json:"score"`
+
+	// SkillVerified The profile skill is verified (User `MarkUserSkillVerified` succeeded). False while the verification is still being retried.
+	SkillVerified bool `json:"skill_verified"`
+}
+
+// AssessmentResultEnvelope defines model for AssessmentResultEnvelope.
+type AssessmentResultEnvelope struct {
+	Data    AssessmentResult                `json:"data"`
+	Success AssessmentResultEnvelopeSuccess `json:"success"`
+}
+
+// AssessmentResultEnvelopeSuccess defines model for AssessmentResultEnvelope.Success.
+type AssessmentResultEnvelopeSuccess bool
+
+// AssessmentSession defines model for AssessmentSession.
+type AssessmentSession struct {
+	AssessmentId openapi_types.UUID   `json:"assessment_id"`
+	AttemptsUsed int32                `json:"attempts_used"`
+	ExpiresAt    time.Time            `json:"expires_at"`
+	MaxAttempts  int32                `json:"max_attempts"`
+	Questions    []AssessmentQuestion `json:"questions"`
+
+	// RemainingSeconds Seconds left until `expires_at`, measured by the server when it answered; the client runs its countdown from this value so a skewed device clock cannot shorten or overrun the session.
+	RemainingSeconds int32              `json:"remaining_seconds"`
+	SessionId        openapi_types.UUID `json:"session_id"`
+	StartedAt        time.Time          `json:"started_at"`
+	TimeLimitMinutes int32              `json:"time_limit_minutes"`
+}
+
+// AssessmentSessionEnvelope defines model for AssessmentSessionEnvelope.
+type AssessmentSessionEnvelope struct {
+	Data    AssessmentSession                `json:"data"`
+	Success AssessmentSessionEnvelopeSuccess `json:"success"`
+}
+
+// AssessmentSessionEnvelopeSuccess defines model for AssessmentSessionEnvelope.Success.
+type AssessmentSessionEnvelopeSuccess bool
+
+// AssessmentSkill defines model for AssessmentSkill.
+type AssessmentSkill struct {
+	Category string             `json:"category"`
+	Id       openapi_types.UUID `json:"id"`
+	Name     string             `json:"name"`
+}
+
+// Badge defines model for Badge.
+type Badge struct {
+	AssessmentId  openapi_types.UUID `json:"assessment_id"`
+	Id            openapi_types.UUID `json:"id"`
+	IssuedAt      time.Time          `json:"issued_at"`
+	Score         int32              `json:"score"`
+	Skill         AssessmentSkill    `json:"skill"`
+	SkillVerified bool               `json:"skill_verified"`
+}
+
+// BadgeListEnvelope defines model for BadgeListEnvelope.
+type BadgeListEnvelope struct {
+	Data    []Badge                  `json:"data"`
+	Success BadgeListEnvelopeSuccess `json:"success"`
+}
+
+// BadgeListEnvelopeSuccess defines model for BadgeListEnvelope.Success.
+type BadgeListEnvelopeSuccess bool
+
 // CareerPath defines model for CareerPath.
 type CareerPath struct {
 	CurrentSkills []CurrentSkill     `json:"current_skills"`
@@ -668,6 +859,13 @@ type SkillGapRequest struct {
 // SkillLevel defines model for SkillLevel.
 type SkillLevel string
 
+// SubmitAssessmentRequest defines model for SubmitAssessmentRequest.
+type SubmitAssessmentRequest struct {
+	// Answers Question id → index of the chosen option. Missing questions count as wrong.
+	Answers   map[string]int32   `json:"answers"`
+	SessionId openapi_types.UUID `json:"session_id"`
+}
+
 // Suggestion defines model for Suggestion.
 type Suggestion struct {
 	Message    string         `json:"message"`
@@ -700,6 +898,9 @@ type ValidationError struct {
 // AcceptLanguage defines model for AcceptLanguage.
 type AcceptLanguage = string
 
+// AssessmentId defines model for AssessmentId.
+type AssessmentId = openapi_types.UUID
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -718,6 +919,9 @@ type AiServiceUnavailable = ErrorEnvelope
 // BadRequest Body of every non-2xx response.
 type BadRequest = ErrorEnvelope
 
+// Conflict Body of every non-2xx response.
+type Conflict = ErrorEnvelope
+
 // Forbidden Body of every non-2xx response.
 type Forbidden = ErrorEnvelope
 
@@ -732,6 +936,17 @@ type Unauthorized = ErrorEnvelope
 
 // UnprocessableEntity Body of every non-2xx response.
 type UnprocessableEntity = ErrorEnvelope
+
+// ListAssessmentsParams defines parameters for ListAssessments.
+type ListAssessmentsParams struct {
+	SkillId *openapi_types.UUID `form:"skill_id,omitempty" json:"skill_id,omitempty"`
+}
+
+// StartAssessmentParams defines parameters for StartAssessment.
+type StartAssessmentParams struct {
+	// AcceptLanguage Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6.
+	AcceptLanguage *AcceptLanguage `json:"Accept-Language,omitempty"`
+}
 
 // CreateCareerGuideParams defines parameters for CreateCareerGuide.
 type CreateCareerGuideParams struct {
@@ -778,6 +993,9 @@ type AnalyzeSkillGapParams struct {
 	AcceptLanguage *AcceptLanguage `json:"Accept-Language,omitempty"`
 }
 
+// SubmitAssessmentJSONRequestBody defines body for SubmitAssessment for application/json ContentType.
+type SubmitAssessmentJSONRequestBody = SubmitAssessmentRequest
+
 // CreateCareerGuideJSONRequestBody defines body for CreateCareerGuide for application/json ContentType.
 type CreateCareerGuideJSONRequestBody = TargetRoleRequest
 
@@ -789,6 +1007,18 @@ type AnalyzeSkillGapJSONRequestBody = SkillGapRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListAssessments List my skill assessments
+	// (GET /ai/assessments)
+	ListAssessments(w http.ResponseWriter, r *http.Request, params ListAssessmentsParams)
+	// StartAssessment Start an assessment attempt
+	// (POST /ai/assessments/{assessment_id}/start)
+	StartAssessment(w http.ResponseWriter, r *http.Request, assessmentId AssessmentId, params StartAssessmentParams)
+	// SubmitAssessment Submit the answers of the open session
+	// (POST /ai/assessments/{assessment_id}/submit)
+	SubmitAssessment(w http.ResponseWriter, r *http.Request, assessmentId AssessmentId)
+	// ListBadges List my skill badges
+	// (GET /ai/badges)
+	ListBadges(w http.ResponseWriter, r *http.Request)
 	// CreateCareerGuide Generate a career guide for a target role
 	// (POST /ai/career-guide)
 	CreateCareerGuide(w http.ResponseWriter, r *http.Request, params CreateCareerGuideParams)
@@ -821,6 +1051,30 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ListAssessments List my skill assessments
+// (GET /ai/assessments)
+func (_ Unimplemented) ListAssessments(w http.ResponseWriter, r *http.Request, params ListAssessmentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartAssessment Start an assessment attempt
+// (POST /ai/assessments/{assessment_id}/start)
+func (_ Unimplemented) StartAssessment(w http.ResponseWriter, r *http.Request, assessmentId AssessmentId, params StartAssessmentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitAssessment Submit the answers of the open session
+// (POST /ai/assessments/{assessment_id}/submit)
+func (_ Unimplemented) SubmitAssessment(w http.ResponseWriter, r *http.Request, assessmentId AssessmentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListBadges List my skill badges
+// (GET /ai/badges)
+func (_ Unimplemented) ListBadges(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // CreateCareerGuide Generate a career guide for a target role
 // (POST /ai/career-guide)
@@ -884,6 +1138,129 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAssessments operation middleware
+func (siw *ServerInterfaceWrapper) ListAssessments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAssessmentsParams
+
+	// ------------- Optional query parameter "skill_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "skill_id", r.URL.Query(), &params.SkillId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "skill_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "skill_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAssessments(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartAssessment operation middleware
+func (siw *ServerInterfaceWrapper) StartAssessment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "assessment_id" -------------
+	var assessmentId AssessmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assessment_id", chi.URLParam(r, "assessment_id"), &assessmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assessment_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartAssessmentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Accept-Language" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Accept-Language")]; found {
+		var AcceptLanguage AcceptLanguage
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Accept-Language", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Accept-Language", valueList[0], &AcceptLanguage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Accept-Language", Err: err})
+			return
+		}
+
+		params.AcceptLanguage = &AcceptLanguage
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartAssessment(w, r, assessmentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitAssessment operation middleware
+func (siw *ServerInterfaceWrapper) SubmitAssessment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "assessment_id" -------------
+	var assessmentId AssessmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assessment_id", chi.URLParam(r, "assessment_id"), &assessmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assessment_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitAssessment(w, r, assessmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBadges operation middleware
+func (siw *ServerInterfaceWrapper) ListBadges(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBadges(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // CreateCareerGuide operation middleware
 func (siw *ServerInterfaceWrapper) CreateCareerGuide(w http.ResponseWriter, r *http.Request) {
@@ -1411,6 +1788,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ai/recommendations/{recommendation_id}/dismiss", wrapper.DismissRecommendation)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/assessments", wrapper.ListAssessments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/assessments/{assessment_id}/start", wrapper.StartAssessment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/assessments/{assessment_id}/submit", wrapper.SubmitAssessment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/badges", wrapper.ListBadges)
+	})
 
 	return r
 }
@@ -1428,6 +1817,8 @@ type AiServiceUnavailableJSONResponse struct {
 
 type BadRequestJSONResponse ErrorEnvelope
 
+type ConflictJSONResponse ErrorEnvelope
+
 type ForbiddenJSONResponse ErrorEnvelope
 
 type NotFoundJSONResponse ErrorEnvelope
@@ -1444,6 +1835,446 @@ type TooManyRequestsJSONResponse struct {
 type UnauthorizedJSONResponse ErrorEnvelope
 
 type UnprocessableEntityJSONResponse ErrorEnvelope
+
+type ListAssessmentsRequestObject struct {
+	Params ListAssessmentsParams
+}
+
+type ListAssessmentsResponseObject interface {
+	VisitListAssessmentsResponse(w http.ResponseWriter) error
+}
+
+type ListAssessments200JSONResponse AssessmentListEnvelope
+
+func (response ListAssessments200JSONResponse) VisitListAssessmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssessments400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListAssessments400JSONResponse) VisitListAssessmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssessments401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAssessments401JSONResponse) VisitListAssessmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssessments403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListAssessments403JSONResponse) VisitListAssessmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssessments429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ListAssessments429JSONResponse) VisitListAssessmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssessments503JSONResponse struct {
+	AiServiceUnavailableJSONResponse
+}
+
+func (response ListAssessments503JSONResponse) VisitListAssessmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAssessmentRequestObject struct {
+	AssessmentId AssessmentId `json:"assessment_id"`
+	Params       StartAssessmentParams
+}
+
+type StartAssessmentResponseObject interface {
+	VisitStartAssessmentResponse(w http.ResponseWriter) error
+}
+
+type StartAssessment200JSONResponse AssessmentSessionEnvelope
+
+func (response StartAssessment200JSONResponse) VisitStartAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAssessment400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartAssessment400JSONResponse) VisitStartAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAssessment401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartAssessment401JSONResponse) VisitStartAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAssessment403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response StartAssessment403JSONResponse) VisitStartAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAssessment404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartAssessment404JSONResponse) VisitStartAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAssessment409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartAssessment409JSONResponse) VisitStartAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAssessment429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response StartAssessment429JSONResponse) VisitStartAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAssessment502JSONResponse struct{ AiBadGatewayJSONResponse }
+
+func (response StartAssessment502JSONResponse) VisitStartAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAssessment503JSONResponse struct {
+	AiServiceUnavailableJSONResponse
+}
+
+func (response StartAssessment503JSONResponse) VisitStartAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAssessmentRequestObject struct {
+	AssessmentId AssessmentId `json:"assessment_id"`
+	Body         *SubmitAssessmentJSONRequestBody
+}
+
+type SubmitAssessmentResponseObject interface {
+	VisitSubmitAssessmentResponse(w http.ResponseWriter) error
+}
+
+type SubmitAssessment200JSONResponse AssessmentResultEnvelope
+
+func (response SubmitAssessment200JSONResponse) VisitSubmitAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAssessment400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SubmitAssessment400JSONResponse) VisitSubmitAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAssessment401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SubmitAssessment401JSONResponse) VisitSubmitAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAssessment403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SubmitAssessment403JSONResponse) VisitSubmitAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAssessment404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SubmitAssessment404JSONResponse) VisitSubmitAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAssessment409JSONResponse struct{ ConflictJSONResponse }
+
+func (response SubmitAssessment409JSONResponse) VisitSubmitAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAssessment422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response SubmitAssessment422JSONResponse) VisitSubmitAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAssessment429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response SubmitAssessment429JSONResponse) VisitSubmitAssessmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBadgesRequestObject struct {
+}
+
+type ListBadgesResponseObject interface {
+	VisitListBadgesResponse(w http.ResponseWriter) error
+}
+
+type ListBadges200JSONResponse BadgeListEnvelope
+
+func (response ListBadges200JSONResponse) VisitListBadgesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBadges401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListBadges401JSONResponse) VisitListBadgesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBadges403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListBadges403JSONResponse) VisitListBadgesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBadges429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ListBadges429JSONResponse) VisitListBadgesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBadges503JSONResponse struct {
+	AiServiceUnavailableJSONResponse
+}
+
+func (response ListBadges503JSONResponse) VisitListBadgesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type CreateCareerGuideRequestObject struct {
 	Params CreateCareerGuideParams
@@ -2425,6 +3256,18 @@ func (response AnalyzeSkillGap503JSONResponse) VisitAnalyzeSkillGapResponse(w ht
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListAssessments List my skill assessments
+	// (GET /ai/assessments)
+	ListAssessments(ctx context.Context, request ListAssessmentsRequestObject) (ListAssessmentsResponseObject, error)
+	// StartAssessment Start an assessment attempt
+	// (POST /ai/assessments/{assessment_id}/start)
+	StartAssessment(ctx context.Context, request StartAssessmentRequestObject) (StartAssessmentResponseObject, error)
+	// SubmitAssessment Submit the answers of the open session
+	// (POST /ai/assessments/{assessment_id}/submit)
+	SubmitAssessment(ctx context.Context, request SubmitAssessmentRequestObject) (SubmitAssessmentResponseObject, error)
+	// ListBadges List my skill badges
+	// (GET /ai/badges)
+	ListBadges(ctx context.Context, request ListBadgesRequestObject) (ListBadgesResponseObject, error)
 	// CreateCareerGuide Generate a career guide for a target role
 	// (POST /ai/career-guide)
 	CreateCareerGuide(ctx context.Context, request CreateCareerGuideRequestObject) (CreateCareerGuideResponseObject, error)
@@ -2491,6 +3334,116 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListAssessments operation middleware
+func (sh *strictHandler) ListAssessments(w http.ResponseWriter, r *http.Request, params ListAssessmentsParams) {
+	var request ListAssessmentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAssessments(ctx, request.(ListAssessmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAssessments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAssessmentsResponseObject); ok {
+		if err := validResponse.VisitListAssessmentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartAssessment operation middleware
+func (sh *strictHandler) StartAssessment(w http.ResponseWriter, r *http.Request, assessmentId AssessmentId, params StartAssessmentParams) {
+	var request StartAssessmentRequestObject
+
+	request.AssessmentId = assessmentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartAssessment(ctx, request.(StartAssessmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartAssessment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartAssessmentResponseObject); ok {
+		if err := validResponse.VisitStartAssessmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitAssessment operation middleware
+func (sh *strictHandler) SubmitAssessment(w http.ResponseWriter, r *http.Request, assessmentId AssessmentId) {
+	var request SubmitAssessmentRequestObject
+
+	request.AssessmentId = assessmentId
+
+	var body SubmitAssessmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SubmitAssessment(ctx, request.(SubmitAssessmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitAssessment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitAssessmentResponseObject); ok {
+		if err := validResponse.VisitSubmitAssessmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBadges operation middleware
+func (sh *strictHandler) ListBadges(w http.ResponseWriter, r *http.Request) {
+	var request ListBadgesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListBadges(ctx, request.(ListBadgesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBadges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBadgesResponseObject); ok {
+		if err := validResponse.VisitListBadgesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // CreateCareerGuide operation middleware
@@ -2753,84 +3706,112 @@ func (sh *strictHandler) AnalyzeSkillGap(w http.ResponseWriter, r *http.Request,
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"ijSdqwJXFIa/ofh/AwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

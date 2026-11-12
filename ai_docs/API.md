@@ -849,7 +849,7 @@ Response `200`:
 
 `GET /users/{user_id}` (Bearer: employer, campus, or admin, with permission `seeker_profile:read`)
 
-`seeker_profile:read` means the role: employer, campus and admin may read (owner decision 2026-11-09, TDD §5.2). Anonymous callers get `401`; seekers `403 ROLE_NOT_ALLOWED`; a user without a seeker profile `404`. The response never contains private contact data (phone, social links) or resume files. `skill_badges` stays empty until S14.
+`seeker_profile:read` means the role: employer, campus and admin may read (owner decision 2026-11-09, TDD §5.2). Anonymous callers get `401`; seekers `403 ROLE_NOT_ALLOWED`; a user without a seeker profile `404`. The response never contains private contact data (phone, social links) or resume files. `skill_badges` lists the profile skills verified by a passed AI assessment (`assessment_id`, `skill` id/name/category, `score`, `issued_at`; ADR-0026 §8).
 
 Response `200`:
 
@@ -869,7 +869,9 @@ Response `200`:
     "educations": [ ],
     "experiences": [ ],
     "portfolios": [ ],
-    "skill_badges": [ ]
+    "skill_badges": [
+      { "assessment_id": "0192a3b4-...", "skill": { "id": "0192a3b4-...", "name": "JavaScript", "category": "technical" }, "score": 85, "issued_at": "2026-07-24T10:12:00Z" }
+    ]
   }
 }
 ```
@@ -1563,6 +1565,7 @@ Paged by `page` / `per_page` (API §1.6, default 20, max 100). `job_id` (uuid) n
 | `sort` | string | `applied_at:desc`, `ats_score:desc` |
 | `skill_id` | uuid | Skill filter |
 | `min_ats_score` | int | Minimum ATS score (0–100); applicants without a score are left out |
+| `badge_skill_id` | uuid | Applicants holding an AI skill badge for this skill (FR-340, ADR-0026 §9) |
 | `page`, `per_page` | int | Page-based; `per_page` default 20, max 50 |
 
 Filtering and sorting happen before pagination on Job's own applicant search projection. Job keeps that projection current idempotently from `findme.user.skill_profile_updated.v1`, `findme.resume.analysis_completed.v1`, and `findme.skill.badge_issued.v1`; there are no cross-schema queries.
@@ -1601,7 +1604,7 @@ Response `200`:
 }
 ```
 
-Any member of the job's organization (`employer` or `campus`) may read and change applicants (ADR-0020). Another organization's job is `404 NOT_FOUND`. The profile fields come from User `GetUserProfile`; they are `null` for a deleted account. `ats_score` and `skill_badges` stay empty until the AI slices feed the projection.
+Any member of the job's organization (`employer` or `campus`) may read and change applicants (ADR-0020). Another organization's job is `404 NOT_FOUND`. The profile fields come from User `GetUserProfile`; they are `null` for a deleted account. `ats_score` and `skill_badges` come from the projection (fed by AI events since S14); badge skill names come from User `GetSkills`.
 
 `PATCH /applications/{application_id}/status` (Bearer: member of the job's organization). Emits `findme.application.status_changed.v1`.
 
@@ -2480,7 +2483,9 @@ Nothing is stored; limit 20/min per user. Instead of `target_role` the body may 
 
 ### 9.5 Skill assessments
 
-`GET /ai/assessments` (Bearer: seeker), query `skill_id` (uuid). Response `200`:
+Machine contract: `contracts/openapi/ai/assessments.yaml`. Decisions: ADR-0026. All four endpoints are seeker-only (`403 ROLE_NOT_ALLOWED`); another seeker's assessment is `404`.
+
+`GET /ai/assessments` (Bearer: seeker), query `skill_id` (uuid, optional). One assessment per skill on the caller's profile (created on first listing, stable id), ordered by skill name. Response `200`:
 
 ```json
 {
@@ -2488,59 +2493,53 @@ Nothing is stored; limit 20/min per user. Instead of `target_role` the body may 
   "data": [
     {
       "id": "0192a3b4-...",
-      "skill": {
-        "id": "0192a3b4-...",
-        "name": "JavaScript"
-      },
-      "title": "JavaScript Fundamentals",
+      "skill": { "id": "0192a3b4-...", "name": "JavaScript", "category": "technical" },
+      "title": "JavaScript",
       "max_attempts": 3,
       "attempts_used": 1,
       "passed": false,
-      "best_score": 65
+      "best_score": 65,
+      "active_session_expires_at": null,
+      "active_session_remaining_seconds": null
     }
   ]
 }
 ```
 
-`POST /ai/assessments/{assessment_id}/start` (Bearer: seeker), response `200`:
+`POST /ai/assessments/{assessment_id}/start` (Bearer: seeker, `Accept-Language`). Generates 10 multiple-choice questions (FR-632) and opens a session of `FINDME_AI_ASSESSMENT_TIME_LIMIT_MINUTES` (default 15). While a session is open the same session is returned and no attempt is used. `409 ASSESSMENT_ALREADY_PASSED`, `409 MAX_ATTEMPTS_REACHED` (FR-636); `502`/`503` on LLM failure (no attempt used). Correct answers are never returned. Response `200`:
 
 ```json
 {
   "success": true,
   "data": {
     "session_id": "0192a3b4-...",
+    "assessment_id": "0192a3b4-...",
     "questions": [
       {
         "id": "q1",
         "type": "multiple_choice",
         "question": "What is the output of: console.log(typeof null)?",
-        "options": ["null", "undefined", "object", "string"],
-        "correct_index": null
-      },
-      {
-        "id": "q2",
-        "type": "code",
-        "question": "Write a function to reverse a string",
-        "language": "javascript"
+        "options": ["null", "undefined", "object", "string"]
       }
     ],
-    "time_limit_minutes": 30,
-    "started_at": "2026-07-24T10:00:00Z"
+    "time_limit_minutes": 15,
+    "started_at": "2026-07-24T10:00:00Z",
+    "expires_at": "2026-07-24T10:15:00Z",
+    "remaining_seconds": 900,
+    "attempts_used": 1,
+    "max_attempts": 3
   }
 }
 ```
 
 `POST /ai/assessments/{assessment_id}/submit` (Bearer: seeker)
 
-On a passing score AI issues a badge, calls User `MarkUserSkillVerified(user_id, skill_id, assessment_id, score, idempotency_key)` (replay-safe), and emits `findme.skill.badge_issued.v1`.
+Grades the answers (`score = round(100 × correct / total)`, FR-633). On `score >= FINDME_AI_ASSESSMENT_PASS_SCORE` (default 70) AI issues one badge (FR-634), calls User `MarkUserSkillVerified(user_id, skill_id, assessment_id, score, idempotency_key)` (replay-safe, FR-635; retried in the background when User is unreachable) and emits `findme.skill.badge_issued.v1`. `409 SESSION_NOT_ACTIVE` for a session that is not the open one; `409 ASSESSMENT_TIME_EXPIRED` after the time limit plus 30 s grace (the session is closed without a score); `422` for an unknown question id or option index out of range.
 
 ```json
 {
   "session_id": "0192a3b4-...",
-  "answers": {
-    "q1": 2,
-    "q2": "function reverse(str) { return str.split('').reverse().join(''); }"
-  }
+  "answers": { "q1": 2, "q2": 0 }
 }
 ```
 
@@ -2550,34 +2549,29 @@ Response `200`:
 {
   "success": true,
   "data": {
-    "score": 85,
+    "assessment_id": "0192a3b4-...",
+    "score": 80,
     "passed": true,
+    "pass_score": 70,
+    "correct_count": 8,
+    "question_count": 10,
     "badge_issued": true,
-    "badge_url": "https://garage.findme.id/badges/0192a3b4.png",
-    "skill_verified": true
+    "badge": {
+      "id": "0192a3b4-...",
+      "assessment_id": "0192a3b4-...",
+      "skill": { "id": "0192a3b4-...", "name": "JavaScript", "category": "technical" },
+      "score": 80,
+      "issued_at": "2026-07-24T10:12:00Z",
+      "skill_verified": true
+    },
+    "skill_verified": true,
+    "attempts_used": 1,
+    "max_attempts": 3
   }
 }
 ```
 
-`GET /ai/badges` (Bearer: seeker), response `200`:
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "0192a3b4-...",
-      "skill": {
-        "name": "JavaScript",
-        "icon_url": "https://..."
-      },
-      "badge_url": "https://garage.findme.id/badges/0192a3b4.png",
-      "score": 85,
-      "issued_at": "2026-07-24T10:00:00Z"
-    }
-  ]
-}
-```
+`GET /ai/badges` (Bearer: seeker), newest first (FR-637). Response `200`: `data` is an array of the `badge` object above. There is no badge image: `ai.skill_badges.badge_url` stays null and the web draws the badge (ADR-0026 §5).
 
 ### 9.6 Generate job description
 

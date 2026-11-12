@@ -1,0 +1,416 @@
+# AI skill assessments and badges (API.md §9.5; FR-631–FR-638; ADR-0026).
+# Seeker only: any other role is `403 ROLE_NOT_ALLOWED`. Another seeker's
+# assessment is `404 NOT_FOUND`.
+paths:
+  assessments:
+    get:
+      operationId: listAssessments
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [ai]
+      summary: List my skill assessments
+      description: >-
+        FR-631, FR-636. One assessment per skill on the caller's profile (User
+        `GetUserProfile`), ordered by skill name. An assessment row is created
+        the first time its skill is listed, so its id is stable. `skill_id`
+        narrows the list to one skill (an empty list when the skill is not on
+        the profile).
+      parameters:
+        - name: skill_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The assessments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AiServiceUnavailable'
+
+  start:
+    parameters:
+      - $ref: '#/components/parameters/AssessmentId'
+    post:
+      operationId: startAssessment
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+      tags: [ai]
+      summary: Start an assessment attempt
+      description: >-
+        FR-632, FR-636. Generates multiple-choice questions for the skill and
+        opens a timed session; the attempt counts once the questions are
+        stored. While a session is still open, the same session is returned
+        and no attempt is used. A passed assessment is `409
+        ASSESSMENT_ALREADY_PASSED`; no attempt left is `409
+        MAX_ATTEMPTS_REACHED`. The correct answers are never returned.
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The open session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentSessionEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '502':
+          $ref: './schemas.yaml#/components/responses/AiBadGateway'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AiServiceUnavailable'
+
+  submit:
+    parameters:
+      - $ref: '#/components/parameters/AssessmentId'
+    post:
+      operationId: submitAssessment
+      x-rate-limit:
+        per: user
+        limit: 20
+        window: 60
+      tags: [ai]
+      summary: Submit the answers of the open session
+      description: >-
+        FR-633–FR-635. Grades the answers (score = correct / total × 100,
+        rounded; an unanswered question is wrong). A score at or above the
+        pass threshold (default 70) issues one badge, asks User
+        `MarkUserSkillVerified` to verify the profile skill and emits
+        `findme.skill.badge_issued.v1`. A `session_id` that is not the open
+        session is `409 SESSION_NOT_ACTIVE`; a submission after the time
+        limit (plus 30 s grace) is `409 ASSESSMENT_TIME_EXPIRED` and closes
+        the session without a score. An answer for an unknown question id or
+        an option index out of range is `422`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitAssessmentRequest'
+      responses:
+        '200':
+          description: The graded result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentResultEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  badges:
+    get:
+      operationId: listBadges
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [ai]
+      summary: List my skill badges
+      description: FR-637. The caller's badges, newest first.
+      responses:
+        '200':
+          description: The badges.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadgeListEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AiServiceUnavailable'
+
+components:
+  parameters:
+    AssessmentId:
+      name: assessment_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    AssessmentSkill:
+      type: object
+      additionalProperties: false
+      required: [id, name, category]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+
+    Assessment:
+      type: object
+      additionalProperties: false
+      required: [id, skill, title, max_attempts, attempts_used, passed, best_score, active_session_expires_at, active_session_remaining_seconds]
+      properties:
+        id:
+          type: string
+          format: uuid
+        skill:
+          $ref: '#/components/schemas/AssessmentSkill'
+        title:
+          type: string
+        max_attempts:
+          type: integer
+          format: int32
+        attempts_used:
+          type: integer
+          format: int32
+        passed:
+          type: boolean
+        best_score:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: Best graded score; null before the first graded attempt.
+        active_session_expires_at:
+          type: [string, 'null']
+          format: date-time
+          description: End of the open session; null when no session is open.
+        active_session_remaining_seconds:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          description: >-
+            Seconds left in the open session, measured by the server when it
+            answered; null when no session is open. Clients decide between
+            resume and start from this value, not from their own clock.
+
+    AssessmentListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assessment'
+
+    AssessmentQuestion:
+      type: object
+      additionalProperties: false
+      required: [id, type, question, options]
+      properties:
+        id:
+          type: string
+          pattern: '^q[0-9]{1,2}$'
+        type:
+          type: string
+          enum: [multiple_choice]
+        question:
+          type: string
+        options:
+          type: array
+          minItems: 2
+          maxItems: 6
+          items:
+            type: string
+
+    AssessmentSession:
+      type: object
+      additionalProperties: false
+      required: [session_id, assessment_id, questions, time_limit_minutes, started_at, expires_at, remaining_seconds, attempts_used, max_attempts]
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        assessment_id:
+          type: string
+          format: uuid
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssessmentQuestion'
+        time_limit_minutes:
+          type: integer
+          format: int32
+        started_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        remaining_seconds:
+          type: integer
+          format: int32
+          minimum: 0
+          description: >-
+            Seconds left until `expires_at`, measured by the server when it
+            answered; the client runs its countdown from this value so a
+            skewed device clock cannot shorten or overrun the session.
+        attempts_used:
+          type: integer
+          format: int32
+        max_attempts:
+          type: integer
+          format: int32
+
+    AssessmentSessionEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/AssessmentSession'
+
+    SubmitAssessmentRequest:
+      type: object
+      additionalProperties: false
+      required: [session_id, answers]
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        answers:
+          type: object
+          description: Question id → index of the chosen option. Missing questions count as wrong.
+          maxProperties: 50
+          additionalProperties:
+            type: integer
+            format: int32
+            minimum: 0
+
+    AssessmentResult:
+      type: object
+      additionalProperties: false
+      required: [assessment_id, score, passed, pass_score, correct_count, question_count, badge_issued, badge, skill_verified, attempts_used, max_attempts]
+      properties:
+        assessment_id:
+          type: string
+          format: uuid
+        score:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+        passed:
+          type: boolean
+        pass_score:
+          type: integer
+          format: int32
+        correct_count:
+          type: integer
+          format: int32
+        question_count:
+          type: integer
+          format: int32
+        badge_issued:
+          type: boolean
+          description: True only on the submission that issued the badge.
+        badge:
+          oneOf:
+            - $ref: '#/components/schemas/Badge'
+            - type: 'null'
+        skill_verified:
+          type: boolean
+          description: >-
+            The profile skill is verified (User `MarkUserSkillVerified`
+            succeeded). False while the verification is still being retried.
+        attempts_used:
+          type: integer
+          format: int32
+        max_attempts:
+          type: integer
+          format: int32
+
+    AssessmentResultEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/AssessmentResult'
+
+    Badge:
+      type: object
+      additionalProperties: false
+      required: [id, assessment_id, skill, score, issued_at, skill_verified]
+      properties:
+        id:
+          type: string
+          format: uuid
+        assessment_id:
+          type: string
+          format: uuid
+        skill:
+          $ref: '#/components/schemas/AssessmentSkill'
+        score:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+        issued_at:
+          type: string
+          format: date-time
+        skill_verified:
+          type: boolean
+
+    BadgeListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Badge'

@@ -1,8 +1,8 @@
 // Package applications holds the application use cases of the Job service
 // (SRS FR-331–FR-339, FR-341; ADR-0020): apply and quick apply with an
 // immutable resume snapshot, the seeker's tracker, the employer's applicant
-// list and status changes, the applicant projection fed by User events and
-// the employer analytics. Adapters implement the ports in this file.
+// list and status changes, the applicant projection fed by User and AI
+// events (FR-340) and the employer analytics. Adapters implement the ports in this file.
 package applications
 
 import (
@@ -61,19 +61,27 @@ type ApplicantFilter struct {
 	Status      *domain.ApplicationStatus
 	SkillID     *uuid.UUID
 	MinAtsScore *int32
-	ByAtsScore  bool
-	Limit       int
-	Offset      int
+	// BadgeSkillID keeps applicants holding an AI badge for the skill
+	// (FR-340).
+	BadgeSkillID *uuid.UUID
+	ByAtsScore   bool
+	Limit        int
+	Offset       int
 }
 
-// Badge is one AI skill badge of the applicant projection.
+// Badge is one AI skill badge of the applicant projection (ADR-0026 §9);
+// the projection stores the skill id, the list names it.
 type Badge struct {
-	ID            uuid.UUID `json:"id"`
-	SkillID       uuid.UUID `json:"skill_id"`
-	SkillName     string    `json:"skill_name"`
-	SkillCategory string    `json:"skill_category"`
-	Score         int32     `json:"score"`
-	IssuedAt      time.Time `json:"issued_at"`
+	ID       uuid.UUID
+	SkillID  uuid.UUID
+	Score    int32
+	IssuedAt time.Time
+}
+
+// NamedBadge is a badge with its skill as the User master list names it.
+type NamedBadge struct {
+	Badge
+	Skill Skill
 }
 
 // ApplicantRow is an application with the projection of its applicant.
@@ -103,6 +111,23 @@ type SkillProfile struct {
 	Version        int64
 	SkillIDs       []uuid.UUID
 	VerifiedSkills []uuid.UUID
+}
+
+// ResumeAnalysis is the content of findme.resume.analysis_completed.v1.
+type ResumeAnalysis struct {
+	UserID     uuid.UUID
+	ResumeID   uuid.UUID
+	AtsScore   int32
+	AnalyzedAt time.Time
+}
+
+// IssuedBadge is the content of findme.skill.badge_issued.v1.
+type IssuedBadge struct {
+	UserID   uuid.UUID
+	SkillID  uuid.UUID
+	BadgeID  uuid.UUID
+	Score    int32
+	IssuedAt time.Time
 }
 
 // ListingStat is one row of the listing analytics.
@@ -164,6 +189,13 @@ type Tx interface {
 	// ApplySkillProfile stores the profile unless a version at least as new
 	// is stored; it reports whether it changed anything.
 	ApplySkillProfile(ctx context.Context, p SkillProfile, eventID uuid.UUID, at time.Time) (bool, error)
+	// ApplyResumeAnalysis stores the analysis, creating a missing row,
+	// unless an analysis at least as new is stored; it reports whether it
+	// changed anything.
+	ApplyResumeAnalysis(ctx context.Context, a ResumeAnalysis, eventID uuid.UUID, at time.Time) (bool, error)
+	// ApplySkillBadge stores the badge in place of the user's badge of the
+	// same skill, creating a missing row.
+	ApplySkillBadge(ctx context.Context, b IssuedBadge, eventID uuid.UUID, at time.Time) error
 
 	ListingStats(ctx context.Context, orgID uuid.UUID, jobID *uuid.UUID, r Range) ([]ListingStat, error)
 	Funnel(ctx context.Context, orgID uuid.UUID, r Range) (Funnel, error)
@@ -232,6 +264,19 @@ type Profile struct {
 // cannot answer.
 type ProfileDirectory interface {
 	Profiles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Profile, error)
+}
+
+// Skill is a master-list skill from User GetSkills.
+type Skill struct {
+	Name     string
+	Category string
+}
+
+// SkillCatalog names master-list skills (User GetSkills). Unknown ids are
+// missing from the result; it fails with domain.ErrUnavailable when User
+// cannot answer.
+type SkillCatalog interface {
+	Catalog(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Skill, error)
 }
 
 // MediaSigner presigns 5-minute GETs of images in findme-media.

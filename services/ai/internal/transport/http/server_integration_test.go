@@ -27,6 +27,8 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/llm"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/postgres"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/resumefile"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/assessment"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/assessment/assessmenttest"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/career"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend/recommendtest"
@@ -124,6 +126,9 @@ type env struct {
 	llm      *switchLLM
 	recUsers *recommendtest.Profiles
 	recJobs  *recommendtest.Jobs
+	// users and assess serve the skill assessments (ADR-0026).
+	users  *assessmenttest.Users
+	assess *assessment.Service
 }
 
 func newEnv(t *testing.T) *env {
@@ -141,7 +146,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{
 		key: testkit.RSAKey(t), pool: pool, resumes: resumetest.NewResumes(), profiles: resumetest.NewProfiles(),
 		llm:      &switchLLM{gen: &llm.Generator{Provider: llm.Stub{}, Cache: llm.NewMemoryCache(), ID: "stub", TTL: time.Hour}},
-		recUsers: recommendtest.NewProfiles(), recJobs: recommendtest.NewJobs(),
+		recUsers: recommendtest.NewProfiles(), recJobs: recommendtest.NewJobs(), users: assessmenttest.NewUsers(),
 	}
 	store := postgres.NewStore(pool)
 	resumes := resume.New(resume.DefaultConfig(), resume.Deps{
@@ -156,10 +161,13 @@ func newEnv(t *testing.T) *env {
 		Profiles: e.recUsers, Jobs: e.recJobs, Skills: recommendtest.Skills{}, Logos: recommendtest.Logos{},
 		LLM: e.llm, Store: store, Clock: time.Now,
 	})
+	e.assess = assessment.New(assessment.DefaultConfig(), assessment.Deps{
+		Profiles: e.users, Skills: e.users, Verifier: e.users, LLM: e.llm, Store: store, Clock: time.Now,
+	})
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	h, err := service.NewHTTPHandler(logger, gen.GetSpec, nil, func(api chi.Router) {
 		if err := httptransport.Mount(api, httptransport.Options{
-			Resume: resumes, Career: careers, Recommend: recs, Verifier: authjwt.NewVerifier(keySource{e.key}),
+			Resume: resumes, Career: careers, Recommend: recs, Assessment: e.assess, Verifier: authjwt.NewVerifier(keySource{e.key}),
 			Limiter: &memLimiter{n: map[string]int{}}, Logger: logger,
 		}); err != nil {
 			t.Fatal(err)

@@ -72,8 +72,9 @@ WHERE a.id = $1;
 SELECT id FROM jobs WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL;
 
 -- name: Applicants :many
--- FR-336: filtering and sorting run on the projection before the page is
--- cut; applicants without a projection row have no skills and no score.
+-- FR-336, FR-340: filtering and sorting run on the projection before the
+-- page is cut; applicants without a projection row have no skills, no
+-- score and no badges.
 SELECT a.id, a.job_id, a.user_id, a.status, a.cover_letter, a.resume_id, a.resume_object_key, a.resume_file_name, a.resume_content_type, a.resume_checksum_sha256, a.answers, a.idempotency_key, a.idempotency_request_hash, a.applied_at, a.status_updated_at,
        p.ats_score, coalesce(p.skill_badges, '[]'::jsonb)::jsonb AS skill_badges,
        count(*) OVER () AS total
@@ -83,6 +84,8 @@ WHERE a.job_id = sqlc.arg(job_id)
   AND (sqlc.narg(status)::text IS NULL OR a.status = sqlc.narg(status)::text)
   AND (sqlc.narg(skill_id)::text IS NULL OR p.skill_ids @> jsonb_build_array(sqlc.narg(skill_id)::text))
   AND (sqlc.narg(min_ats_score)::int IS NULL OR p.ats_score >= sqlc.narg(min_ats_score)::int)
+  AND (sqlc.narg(badge_skill_id)::text IS NULL
+       OR p.skill_badges @> jsonb_build_array(jsonb_build_object('skill_id', sqlc.narg(badge_skill_id)::text)))
 ORDER BY
     CASE WHEN sqlc.arg(by_ats_score)::boolean THEN p.ats_score END DESC NULLS LAST,
     a.applied_at DESC, a.id DESC
@@ -114,6 +117,34 @@ ON CONFLICT (user_id) DO UPDATE SET
     profile_source_event_id = EXCLUDED.profile_source_event_id,
     updated_at = EXCLUDED.updated_at
 WHERE applicant_search_projection.profile_version < EXCLUDED.profile_version;
+
+-- name: ApplyResumeAnalysis :execrows
+-- ADR-0026 §9: applied only when the analysis is newer than the stored one;
+-- the skill and badge columns stay as they are.
+INSERT INTO applicant_search_projection (user_id, latest_resume_id, ats_score, ats_analyzed_at, analysis_source_event_id, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (user_id) DO UPDATE SET
+    latest_resume_id = EXCLUDED.latest_resume_id,
+    ats_score = EXCLUDED.ats_score,
+    ats_analyzed_at = EXCLUDED.ats_analyzed_at,
+    analysis_source_event_id = EXCLUDED.analysis_source_event_id,
+    updated_at = EXCLUDED.updated_at
+WHERE applicant_search_projection.ats_analyzed_at IS NULL
+   OR applicant_search_projection.ats_analyzed_at < EXCLUDED.ats_analyzed_at;
+
+-- name: ApplySkillBadge :execrows
+-- ADR-0026 §9: the badge replaces the entry of the same skill_id, so the
+-- array keeps one badge per skill; the other entries keep their order.
+INSERT INTO applicant_search_projection (user_id, skill_badges, badge_source_event_id, updated_at)
+VALUES (sqlc.arg(user_id), jsonb_build_array(sqlc.arg(badge)::jsonb), sqlc.arg(badge_source_event_id), sqlc.arg(updated_at))
+ON CONFLICT (user_id) DO UPDATE SET
+    skill_badges = coalesce((
+        SELECT jsonb_agg(b.entry ORDER BY b.ord)
+        FROM jsonb_array_elements(applicant_search_projection.skill_badges) WITH ORDINALITY AS b(entry, ord)
+        WHERE b.entry->>'skill_id' IS DISTINCT FROM EXCLUDED.skill_badges->0->>'skill_id'
+    ), '[]'::jsonb) || EXCLUDED.skill_badges,
+    badge_source_event_id = EXCLUDED.badge_source_event_id,
+    updated_at = EXCLUDED.updated_at;
 
 -- name: ListingStats :many
 -- Listing analytics: one row per published job of the organization, with

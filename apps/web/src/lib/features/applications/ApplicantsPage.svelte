@@ -50,10 +50,18 @@
 	let skillId = $state('');
 	let minScoreInput = $state<number | null>(null);
 	let minAtsScore = $state<number | null>(null);
+	let badgeSkillId = $state('');
 	let page = $state(1);
 	const applicants = createApplicantsQuery(
 		() => jobId,
-		() => ({ status, sort, skillId: skillId || null, minAtsScore, page })
+		() => ({
+			status,
+			sort,
+			skillId: skillId || null,
+			minAtsScore,
+			badgeSkillId: badgeSkillId || null,
+			page
+		})
 	);
 	const update = createUpdateStatus();
 	const bulk = createBulkStatus();
@@ -82,6 +90,27 @@
 			seen[s.id] = true;
 			return true;
 		});
+	});
+	/**
+	 * The badge filter's skills (FR-340): the job's skills, then any other skill a listed
+	 * applicant holds a badge for. The chosen one stays an option while it filters the list.
+	 */
+	const badgeSkills = $derived.by(() => {
+		const out: { id: string; name: string | null }[] = [];
+		const byId: Record<string, { id: string; name: string | null }> = {};
+		const add = (id: string, name: string | null) => {
+			const known = byId[id];
+			if (known) {
+				// A name carried by a badge replaces a job skill whose name is unknown.
+				known.name ??= name;
+				return;
+			}
+			byId[id] = { id, name };
+			out.push(byId[id]);
+		};
+		for (const s of skills) add(s.id, s.name ?? null);
+		for (const a of items) for (const b of a.skill_badges) add(b.skill.id, b.skill.name);
+		return out.map((s) => ({ id: s.id, name: s.name ?? m.jobs_skill_unknown() }));
 	});
 	const scoreInvalid = $derived(minScoreInput !== null && !validScore(minScoreInput));
 	// The bulk bar counts and acts on the selected rows still on screen: a row that left the
@@ -235,7 +264,7 @@
 
 		<div class="flex flex-col gap-3">
 			<StatusTabs value={status} onChoose={chooseStatus} />
-			<div class="grid gap-3 sm:grid-cols-3">
+			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 				<label class="flex flex-col gap-1 text-sm">
 					<span class="text-muted-foreground">{m.apps_sort()}</span>
 					<select
@@ -259,6 +288,20 @@
 						<option value="">{m.apps_filter_skill_any()}</option>
 						{#each skills as s (s.id)}
 							<option value={s.id}>{s.name ?? m.jobs_skill_unknown()}</option>
+						{/each}
+					</select>
+				</label>
+				<label class="flex flex-col gap-1 text-sm">
+					<span class="text-muted-foreground">{m.apps_filter_badge()}</span>
+					<select
+						class={selectClass}
+						bind:value={badgeSkillId}
+						onchange={refilter}
+						data-testid="applicants-badge-skill"
+					>
+						<option value="">{m.apps_filter_badge_any()}</option>
+						{#each badgeSkills as s (s.id)}
+							<option value={s.id}>{s.name}</option>
 						{/each}
 					</select>
 				</label>
@@ -335,10 +378,10 @@
 			<ErrorState error={applicants.error} retry={() => applicants.refetch()} />
 		{:else if items.length === 0}
 			<Empty
-				title={status === null && !skillId && minAtsScore === null
+				title={status === null && !skillId && !badgeSkillId && minAtsScore === null
 					? m.apps_applicants_empty_title()
 					: m.apps_empty_filtered()}
-				description={status === null && !skillId && minAtsScore === null
+				description={status === null && !skillId && !badgeSkillId && minAtsScore === null
 					? m.apps_applicants_empty_body()
 					: undefined}
 			/>
@@ -407,13 +450,19 @@
 										>
 									</Avatar.Root>
 									<div class="flex min-w-0 flex-col">
-										<span
-											class={[
-												'font-medium break-words',
-												!a.user.full_name && 'text-muted-foreground italic'
-											]}
-											data-testid="applicant-name">{name}</span
-										>
+										{#if a.user.full_name}
+											<a
+												href={resolve(localized(`/${area}/applicants/${jobId}/${a.user.id}`))}
+												class="font-medium break-words hover:underline"
+												aria-label={m.apps_view_profile_of({ name })}
+												data-testid="applicant-name">{name}</a
+											>
+										{:else}
+											<span
+												class="font-medium break-words text-muted-foreground italic"
+												data-testid="applicant-name">{name}</span
+											>
+										{/if}
 										{#if a.user.headline}
 											<span class="text-xs break-words text-muted-foreground"
 												>{a.user.headline}</span

@@ -422,7 +422,8 @@ func (r *txRepo) ListUserSkills(ctx context.Context, profileID uuid.UUID) ([]dom
 	for i, s := range rows {
 		out[i] = domain.UserSkill{
 			ID: s.ID, ProfileID: s.ProfileID, SkillID: s.SkillID, Name: s.Name, Category: s.Category, Level: s.Level,
-			Verified: s.Verified, VerifiedAt: s.VerifiedAt,
+			Verified: s.Verified, VerifiedAt: s.VerifiedAt, VerificationReferenceID: s.VerificationReferenceID,
+			VerificationScore: s.VerificationScore,
 		}
 	}
 	return out, err
@@ -432,7 +433,8 @@ func (r *txRepo) UserSkill(ctx context.Context, profileID, id uuid.UUID) (domain
 	s, err := r.q.UserSkillByID(ctx, sqlc.UserSkillByIDParams{ID: id, ProfileID: profileID})
 	return domain.UserSkill{
 		ID: s.ID, ProfileID: s.ProfileID, SkillID: s.SkillID, Name: s.Name, Category: s.Category, Level: s.Level,
-		Verified: s.Verified, VerifiedAt: s.VerifiedAt,
+		Verified: s.Verified, VerifiedAt: s.VerifiedAt, VerificationReferenceID: s.VerificationReferenceID,
+		VerificationScore: s.VerificationScore,
 	}, notFound(err)
 }
 

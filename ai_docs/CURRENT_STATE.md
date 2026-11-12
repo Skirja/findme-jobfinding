@@ -1,19 +1,20 @@
 # Current State
 
-**Diperbarui:** 2026-11-12 WIB (sesi 18)
+**Diperbarui:** 2026-11-12 WIB (sesi 20)
 
 ## Sedang dikerjakan
-- **S13** (AI job recommendations): **completed lokal**, PR #24 terbuka; sesi 18 menambahkan semua tindak lanjut (campus_only, skill gap per lowongan, regenerasi latar, purge dismissal, seed skill stabil) ke PR yang sama.
-  - Branch `slice/S13-ai-recommendations` di atas `037da67` (S12 sudah di-merge lewat PR #23).
-  - `/code-review xhigh` 2×: 11 temuan (9 fixed, 2 dilewati), lalu 7 temuan (5 fixed, 2 dilewati).
-  - Tes browser: demo 12/13 + 1 parsial → 1 perbaikan (judul empty state filter); tes akhir 16/17 + 1 PASS parsial. E2E `TC-AI` 4/4.
+- **S14** (skill assessments, badges, sinyal AI pelamar): **completed lokal**, PR dibuka di akhir sesi 19 dari branch `slice/S14-skill-assessments` (di atas `d6abde1`, S13 sudah di-merge lewat PR #24).
+  - `/code-review xhigh` 2×: 10 temuan (8 fixed, 2 dilewati), lalu 5 temuan (5 fixed).
+  - Sesi 20 (cek ulang atas permintaan owner): halaman profil pelamar `/{employer|campus}/applicants/{job_id}/{user_id}` (FR-638 di UI employer), review inline perbaikan putaran 2 tanpa temuan, e2e `assessments-journey` 3/3, tes browser 6 PASS + 1 N/A.
+  - Tes browser: demo 7/12 PASS (+3 FAIL karena DB lama dan 3 bug web yang lalu diperbaiki); tes akhir 11/11 PASS. E2E `assessments-journey` 2/2.
 
 ## Terakhir selesai
-- **S13:** FR-601..607 ✅ di TRACEABILITY.
-  - AI REST: `GET /ai/recommendations` (limit/min_score/cursor), `POST /ai/recommendations/{id}/dismiss`.
-  - Tabel `ai.job_recommendations` (+`job_snapshot`, UNIQUE user+job) dan `ai.recommendation_runs`. Consumer `ai-job-posted` (FINDME_JOB). Retensi rekomendasi 90 hari tiap jam.
-  - Web: `/seeker/recommendations`, widget dasbor, `#lib/features/recommendations/**`, shadcn `popover`.
-- **Kode tersentuh:** `services/ai/**` (recommend*, adapter job/logo/user/postgres, config, main), allowlist gRPC Job/User, kontrak `openapi/ai/recommendations.yaml`, `apps/web/src/{lib/features/recommendations,routes/seeker/recommendations,routes/seeker/+page.svelte,lib/components/ui/popover}`, `apps/web/messages/*`, `tests/e2e/stack/recommendations-journey.e2e.ts`, `compose.yaml`, `ai_docs/*`, `adr/0025`.
+- **S14:** FR-631..638 dan FR-340 ✅ di TRACEABILITY.
+  - AI REST: `GET /ai/assessments`, `POST /ai/assessments/{id}/start|submit`, `GET /ai/badges`; event `findme.skill.badge_issued.v1`; worker verifikasi tiap menit.
+  - User gRPC `MarkUserSkillVerified` (ledger `skill_verification_requests`); badge di `GET /users/{id}`.
+  - Job consumer `job-applicant-ai` (FINDME_AI) mengisi `applicant_search_projection` (ATS + badge), filter `badge_skill_id`.
+  - Web: `/seeker/assessments`, `/seeker/assessments/[id]`, lencana di profil/preview, filter badge di daftar pelamar.
+- **Kode tersentuh:** `services/ai/**` (assessment*, llm Generator Check, adapter user/postgres, config, main), `services/user/**` (verification*, grpc allowlist, profile handlers), `services/job/**` (projection*, applications, consumer, main), kontrak `openapi/ai/assessments.yaml`, `openapi/job/applications.yaml`, `openapi/user/profile-schemas.yaml`, `events/skill/badge_issued.v1`, `apps/web/src/{lib/features/assessments,lib/features/applications,lib/features/profile,routes/seeker/assessments,routes/seeker/profile,routes/seeker/+page.svelte}`, `apps/web/messages/*`, `tests/e2e/stack/assessments-journey.e2e.ts`, `compose.yaml`, `.env.example`, `ai_docs/*`, `adr/0026`.
 
 ## Keputusan yang dikunci
 
@@ -488,6 +489,16 @@
 - Rate limit per user: list 30/menit, dismiss 60/menit. Web: filter `?min_score=` hanya 0/50/70 (nilai lain → 50); badge skor dibulatkan ke bawah.
 - Sesi 18: list kedaluwarsa/ter-invalidasi disajikan dulu lalu diregenerasi di latar (`Deps.Async` di `d.Group`, recover, 1 menit, satu per seeker); profil berubah → sinkron. Purge dismissal >90 hari harian bila Job tidak lagi me-list job-nya. `campus_only`: `ListActiveJobs.campus_organization_ids`, AI → User `CheckCampusAudienceAccess`, `recommendation_runs.campus_org_ids`, badge "Khusus kampus". `POST /ai/skill-gap` + `target_job_id` (JobSummary: skills, visibility, audience, `listed`), dialog "Skill gap". Web tidak retry error ber-`Retry-After`.
 
+### Skill assessments (S14) — agent decided 2026-11-12 (ADR-0026, Proposed)
+- Satu asesmen per skill profil, baris lazy (`UNIQUE(user_id, skill_id)`); 10 soal pilihan ganda × 4 opsi; 15 menit + grace 30 dtk; lulus ≥ 70 (`FINDME_AI_ASSESSMENT_PASS_SCORE`); 3 percobaan; sesi terbuka di-resume tanpa memakai percobaan.
+- Kode 409: `ASSESSMENT_ALREADY_PASSED`, `MAX_ATTEMPTS_REACHED`, `SESSION_NOT_ACTIVE`, `ASSESSMENT_TIME_EXPIRED`; 422 `VALIDATION_FAILED`.
+- Prompt `assessment_questions` memuat `assessment_id` (cache per seeker + attempt + bahasa); `domain.Prompt.Check` = validasi semantik sebelum cache (dipakai Generator untuk semua prompt yang mengisinya).
+- Stub: jawaban benar soal n percobaan a = `(a + n) % 4` (`llm.StubCorrectIndex`); e2e bergantung pada ini.
+- Waktu dari server: `remaining_seconds` (sesi) dan `active_session_remaining_seconds` (list); web tidak membandingkan `expires_at` dengan jam perangkat. Jawaban sesi terbuka disimpan di `sessionStorage` `findme:assessment:<session_id>` (hanya jawaban).
+- Verifikasi setelah commit dengan key `assessment:<id>`; status badge `pending|verified|skill_missing|failed`; hanya kode gRPC transient yang tetap `pending` (worker 1 menit); listing menandai `pending` untuk skill yang dihapus lalu ditambah lagi.
+- Tanpa gambar badge; badge profil publik = skill terverifikasi di User (`PublicSkillBadge`, id = assessment id).
+- Job: `ats_analyzed_at` untuk urutan analisis; badge digabung per `skill_id`; daftar pelamar tetap 200 dengan badge kosong saat `GetSkills` gagal.
+
 ### Gateway (Traefik)
 - Router `api-fallback` (S5): `PathPrefix(/api/) || PathPrefix(/webhooks/)`, priority 2, ke auth. Path API yang tidak dimiliki service mendapat JSON 404 envelope; web tetap priority 1.
 - `routes.yml` adalah template dari `FINDME_UPSTREAM`.
@@ -530,7 +541,9 @@
 - Jalankan steps-done sebelum PR.
 
 ## Temuan / blocker terbuka
-- **S13:** ADR-0025 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (id stabil + upsert batch, skill dua daftar, kata studi generik, filter URL) belum direview ulang. Temuan dilewati: race dismiss vs regenerasi (jendela ms), seed S13 (data turunan), purge dismissed seeker tidak aktif (bertentangan FR-605), paralelisasi Run+Profile.
+- **S14:** ADR-0026 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 sudah direview inline di sesi 20 (tanpa temuan). Temuan dilewati: dua query list di katalog berfilter, upsert di GET katalog. Sebagian tes AI/Web tidak red-first.
+- **Tindak lanjut S14 (belum dikerjakan):** label skill job "Keahlian" saat User cold start (nama skill job null tersimpan, perilaku S6/S8); campus mendapat 200 di `GET /users/profile` (terlihat di tes akhir, belum dicek).
+- **S13:** (PR #24 sudah di-merge) ADR-0025 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (id stabil + upsert batch, skill dua daftar, kata studi generik, filter URL) belum direview ulang. Temuan dilewati: race dismiss vs regenerasi (jendela ms), seed S13 (data turunan), purge dismissed seeker tidak aktif (bertentangan FR-605), paralelisasi Run+Profile.
 - **Tindak lanjut S13:** sudah dikerjakan di sesi 18 (lihat arsip 18). Commit terakhir `f185e3f` (dialog 0% + pembulatan badge) tidak direview, hanya dites. Tes follow-up SWR/purge/campus AI/skill gap per lowongan tidak red-first.
 - **S12:** (PR #23 sudah di-merge) ADR-0024 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (hasil terbaru vs halaman riwayat, kode validator, key i18n, `z.uuid`) belum direview ulang. Temuan dilewati: log 500 saat klien batal, cache Valkey `ai:llm:*` tidak dihapus saat user.deleted (TTL 24 jam), e2e mengisi ulang input karena superforms menulis balik nilai submit, count+list dua query, markup riwayat ganda, ekstraksi teks duplikat dari User, batas kata stub per byte.
 - **Tindak lanjut S12 (belum dikerjakan):** `target_job_id` skill gap (bersama Job reads S13); pindahkan ekstraksi teks PDF/DOCX ke go-kit; parser User tidak menambahkan skill dari baris "Skills: Go, SQL"; polling notifikasi terlihat sering di tes browser.
@@ -561,6 +574,12 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Skill assessments (S14):**
+  - LLM asli belum diuji untuk `assessment_questions` (hanya stub);
+  - seed S14 (User/AI/Job) memakai skill Go `…1303` milik seeker demo; DB dengan id skill acak tidak dapat badge demo — reset DB;
+  - integrasi testcontainers di Windows perlu `TESTCONTAINERS_RYUK_DISABLED=true` (Ryuk gagal start "removing") selain `-p 1`;
+  - `golangci-lint` dipanggil langsung (binary terpasang), bukan `go tool golangci-lint`;
+  - `applications-journey` sempat gagal sekali di publish job tepat setelah `db:reset` (lulus saat diulang).
 - **AI recommendations (S13):**
   - scan dibatasi `FINDME_AI_RECOMMEND_MAX_JOBS` (default 2000); `industries` hanya dipakai prompt semantik; LLM asli belum diuji (tanpa kunci);
   - seed: User S2 memberi id tetap skill demo, Job S13 mengisi skill lowongan demo. DB dev lama tetap id acak — jangan jalankan ulang `job seed` di sana (lowongan demo kosong jadi berisi id tak dikenal); reset DB untuk demo skill. Di stack dev, skill job `…0701`, `…0714`, `…0716`, `01a1c91e-cb20-…` diisi manual via SQL;
@@ -643,7 +662,7 @@
 
 
 ## Next action
-- Owner review dan merge PR S13 (termasuk keputusan ADR-0025; ADR-0020..0024 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
+- Owner review dan merge PR S14 (#25) (termasuk keputusan ADR-0026; ADR-0020..0025 juga masih Proposed). Setelah merge, cek CI `main` dan jalankan e2e manual.
 
 ## Arsip terakhir
-- ai_docs/steps_done/18-s13-recommendation-follow-ups.md
+- ai_docs/steps_done/20-s14-recheck-applicant-profile.md

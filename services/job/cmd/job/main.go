@@ -117,6 +117,7 @@ func serve(ctx context.Context) error {
 		campusS *campus.Service
 	)
 	audience := useradapter.CampusAudience{Client: userv1.NewProfileServiceClient(userConn)}
+	skills := useradapter.Skills{Client: userv1.NewProfileServiceClient(userConn)}
 	// build creates the use cases once, so HTTP, gRPC and the consumers
 	// share them.
 	build := func(d *service.Deps) (*organization.Service, *jobs.Service, *applications.Service, *saved.Service) {
@@ -132,14 +133,14 @@ func serve(ctx context.Context) error {
 				Views:        valkey.SearchViews{Client: d.Redis},
 				Logos:        s3adapter.SearchLogos{Objects: objects},
 				Entitlements: paymentadapter.Entitlements{Client: paymentv1.NewEntitlementServiceClient(paymentConn)},
-				Skills:       useradapter.Skills{Client: userv1.NewProfileServiceClient(userConn)},
+				Skills:       skills,
 				Audience:     audience,
 				Logger:       d.Logger,
 			})
 			userClient := useradapter.Applications{Client: userv1.NewProfileServiceClient(userConn)}
 			snapshots := s3adapter.Snapshots{Client: objects.Client}
 			appsSvc = applications.New(applications.DefaultConfig(), applications.Deps{
-				Store: postgres.NewApplicationStore(d.Pool), Resumes: userClient, Profiles: userClient,
+				Store: postgres.NewApplicationStore(d.Pool), Resumes: userClient, Profiles: userClient, Skills: skills,
 				Files: snapshots, Media: snapshots,
 				Plans:  paymentadapter.Entitlements{Client: paymentv1.NewEntitlementServiceClient(paymentConn)},
 				Campus: audience,
@@ -199,6 +200,12 @@ func serve(ctx context.Context) error {
 				return err
 			}
 			d.Group.Go(func(ctx context.Context) error { return projection.StartWithRetry(ctx, d.Logger) })
+			aiSignals, err := natsx.NewConsumer(d.JS, eventstransport.ApplicantAIConsumer, pgtx.Pool{DB: d.Pool}, d.Events,
+				eventstransport.ApplicantAIHandler(apps, postgres.NewApplicationStore(d.Pool)), d.Logger)
+			if err != nil {
+				return err
+			}
+			d.Group.Go(func(ctx context.Context) error { return aiSignals.StartWithRetry(ctx, d.Logger) })
 			matcher, err := natsx.NewConsumer(d.JS, eventstransport.AlertMatcherConsumer, pgtx.Pool{DB: d.Pool}, d.Events,
 				eventstransport.AlertMatcherHandler(sv, postgres.NewSavedStore(d.Pool)), d.Logger)
 			if err != nil {

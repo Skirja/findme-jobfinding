@@ -100,12 +100,14 @@ func (s *Service) ResumeDownload(ctx context.Context, a Actor, id uuid.UUID) (st
 	return s.d.Files.DownloadURL(ctx, key)
 }
 
-// ApplicantView is an applicant with their current profile; Profile is nil
-// for a deleted account.
+// ApplicantView is an applicant with their current profile and named
+// badges; Profile is nil for a deleted account.
 type ApplicantView struct {
 	ApplicantRow
 	Profile   *Profile
 	AvatarURL *string
+	// SkillBadges are the applicant's badges, newest first (FR-340).
+	SkillBadges []NamedBadge
 }
 
 // ApplicantPage is a page of a job's applicants.
@@ -115,7 +117,7 @@ type ApplicantPage struct {
 }
 
 // Applicants lists a job's applicants for members of its organization
-// (FR-336); another organization's job is ErrNotFound.
+// (FR-336, FR-340); another organization's job is ErrNotFound.
 func (s *Service) Applicants(ctx context.Context, a Actor, jobID uuid.UUID, f ApplicantFilter) (ApplicantPage, error) {
 	var page ApplicantPage
 	var rows []ApplicantRow
@@ -144,9 +146,10 @@ func (s *Service) Applicants(ctx context.Context, a Actor, jobID uuid.UUID, f Ap
 			return ApplicantPage{}, err
 		}
 	}
+	badges := s.nameBadges(ctx, rows)
 	page.Items = make([]ApplicantView, len(rows))
 	for i, r := range rows {
-		v := ApplicantView{ApplicantRow: r}
+		v := ApplicantView{ApplicantRow: r, SkillBadges: badges[i]}
 		if p, ok := profiles[r.UserID]; ok {
 			v.Profile = &p
 			if p.AvatarKey != nil {

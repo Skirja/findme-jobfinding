@@ -208,6 +208,7 @@ paths:
         - $ref: '#/components/parameters/ApplicantsSort'
         - $ref: '#/components/parameters/SkillIdFilter'
         - $ref: '#/components/parameters/MinAtsScore'
+        - $ref: '#/components/parameters/BadgeSkillIdFilter'
         - $ref: '../shared/components.yaml#/components/parameters/Page'
         - $ref: '#/components/parameters/ApplicantsPerPage'
       responses:
@@ -364,6 +365,14 @@ components:
       in: query
       required: false
       description: Applicants who list this skill.
+      schema:
+        type: string
+        format: uuid
+    BadgeSkillIdFilter:
+      name: badge_skill_id
+      in: query
+      required: false
+      description: Applicants who hold an AI skill badge for this skill (FR-340, ADR-0026).
       schema:
         type: string
         format: uuid

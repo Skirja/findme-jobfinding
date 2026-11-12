@@ -2448,6 +2448,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my skill assessments
+         * @description FR-631, FR-636. One assessment per skill on the caller's profile (User `GetUserProfile`), ordered by skill name. An assessment row is created the first time its skill is listed, so its id is stable. `skill_id` narrows the list to one skill (an empty list when the skill is not on the profile).
+         */
+        get: operations["listAssessments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/assessments/{assessment_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessment_id: components["parameters"]["AssessmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an assessment attempt
+         * @description FR-632, FR-636. Generates multiple-choice questions for the skill and opens a timed session; the attempt counts once the questions are stored. While a session is still open, the same session is returned and no attempt is used. A passed assessment is `409 ASSESSMENT_ALREADY_PASSED`; no attempt left is `409 MAX_ATTEMPTS_REACHED`. The correct answers are never returned.
+         */
+        post: operations["startAssessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/assessments/{assessment_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessment_id: components["parameters"]["AssessmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit the answers of the open session
+         * @description FR-633–FR-635. Grades the answers (score = correct / total × 100, rounded; an unanswered question is wrong). A score at or above the pass threshold (default 70) issues one badge, asks User `MarkUserSkillVerified` to verify the profile skill and emits `findme.skill.badge_issued.v1`. A `session_id` that is not the open session is `409 SESSION_NOT_ACTIVE`; a submission after the time limit (plus 30 s grace) is `409 ASSESSMENT_TIME_EXPIRED` and closes the session without a score. An answer for an unknown question id or an option index out of range is `422`.
+         */
+        post: operations["submitAssessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my skill badges
+         * @description FR-637. The caller's badges, newest first.
+         */
+        get: operations["listBadges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -2832,6 +2916,26 @@ export interface components {
             type: components["schemas"]["PortfolioType"];
             description: string | null;
         };
+        PublicSkillBadge: {
+            /**
+             * Format: uuid
+             * @description The AI assessment that verified the skill.
+             */
+            assessment_id: string;
+            skill: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                category: string;
+            };
+            /** Format: int32 */
+            score: number;
+            /**
+             * Format: date-time
+             * @description Verification time.
+             */
+            issued_at: string;
+        };
         /** @description Seeker profile for authorized readers (FR-212). Never contains contact data (phone, email, social links) or resume files. */
         PublicProfile: {
             /** Format: uuid */
@@ -2849,8 +2953,8 @@ export interface components {
             educations: components["schemas"]["Education"][];
             experiences: components["schemas"]["Experience"][];
             portfolios: components["schemas"]["Portfolio"][];
-            /** @description Skill badges (FR-638); filled from S14, empty until then. */
-            skill_badges: Record<string, never>[];
+            /** @description Skill badges (FR-638): the profile skills verified by a passed AI assessment (User `MarkUserSkillVerified`, ADR-0026), newest first. */
+            skill_badges: components["schemas"]["PublicSkillBadge"][];
             /** @description Campuses that verified the seeker's student affiliation (FR-804, "Verified Student" badge); empty for other roles. */
             verified_campuses: components["schemas"]["VerifiedCampus"][];
         };
@@ -4800,6 +4904,129 @@ export interface components {
             success: true;
             data: components["schemas"]["DismissedRecommendation"];
         };
+        AssessmentSkill: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            category: string;
+        };
+        Assessment: {
+            /** Format: uuid */
+            id: string;
+            skill: components["schemas"]["AssessmentSkill"];
+            title: string;
+            /** Format: int32 */
+            max_attempts: number;
+            /** Format: int32 */
+            attempts_used: number;
+            passed: boolean;
+            /**
+             * Format: int32
+             * @description Best graded score; null before the first graded attempt.
+             */
+            best_score: number | null;
+            /**
+             * Format: date-time
+             * @description End of the open session; null when no session is open.
+             */
+            active_session_expires_at: string | null;
+            /**
+             * Format: int32
+             * @description Seconds left in the open session, measured by the server when it answered; null when no session is open. Clients decide between resume and start from this value, not from their own clock.
+             */
+            active_session_remaining_seconds: number | null;
+        };
+        AssessmentListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Assessment"][];
+        };
+        AssessmentQuestion: {
+            id: string;
+            /** @enum {string} */
+            type: "multiple_choice";
+            question: string;
+            options: string[];
+        };
+        AssessmentSession: {
+            /** Format: uuid */
+            session_id: string;
+            /** Format: uuid */
+            assessment_id: string;
+            questions: components["schemas"]["AssessmentQuestion"][];
+            /** Format: int32 */
+            time_limit_minutes: number;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /**
+             * Format: int32
+             * @description Seconds left until `expires_at`, measured by the server when it answered; the client runs its countdown from this value so a skewed device clock cannot shorten or overrun the session.
+             */
+            remaining_seconds: number;
+            /** Format: int32 */
+            attempts_used: number;
+            /** Format: int32 */
+            max_attempts: number;
+        };
+        AssessmentSessionEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AssessmentSession"];
+        };
+        SubmitAssessmentRequest: {
+            /** Format: uuid */
+            session_id: string;
+            /** @description Question id → index of the chosen option. Missing questions count as wrong. */
+            answers: {
+                [key: string]: number;
+            };
+        };
+        Badge: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            assessment_id: string;
+            skill: components["schemas"]["AssessmentSkill"];
+            /** Format: int32 */
+            score: number;
+            /** Format: date-time */
+            issued_at: string;
+            skill_verified: boolean;
+        };
+        AssessmentResult: {
+            /** Format: uuid */
+            assessment_id: string;
+            /** Format: int32 */
+            score: number;
+            passed: boolean;
+            /** Format: int32 */
+            pass_score: number;
+            /** Format: int32 */
+            correct_count: number;
+            /** Format: int32 */
+            question_count: number;
+            /** @description True only on the submission that issued the badge. */
+            badge_issued: boolean;
+            badge: components["schemas"]["Badge"] | null;
+            /** @description The profile skill is verified (User `MarkUserSkillVerified` succeeded). False while the verification is still being retried. */
+            skill_verified: boolean;
+            /** Format: int32 */
+            attempts_used: number;
+            /** Format: int32 */
+            max_attempts: number;
+        };
+        AssessmentResultEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AssessmentResult"];
+        };
+        BadgeListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Badge"][];
+        };
         /**
          * @description Kind of in-app notification (FR-901, ERD §11.1).
          * @enum {string}
@@ -5106,6 +5333,8 @@ export interface components {
         SkillIdFilter: string;
         /** @description Applicants whose latest ATS score is at least this; applicants without a score are left out. */
         MinAtsScore: number;
+        /** @description Applicants who hold an AI skill badge for this skill (FR-340, ADR-0026). */
+        BadgeSkillIdFilter: string;
         ApplicantsPerPage: number;
         MyApplicationsSort: "applied_at:desc" | "status_updated_at:desc";
         ApplicationId: string;
@@ -5123,6 +5352,7 @@ export interface components {
         /** @description Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6. */
         AcceptLanguage: string;
         HistoryPerPage: number;
+        AssessmentId: string;
         NotificationId: string;
     };
     requestBodies: never;
@@ -7938,6 +8168,8 @@ export interface operations {
                 skill_id?: components["parameters"]["SkillIdFilter"];
                 /** @description Applicants whose latest ATS score is at least this; applicants without a score are left out. */
                 min_ats_score?: components["parameters"]["MinAtsScore"];
+                /** @description Applicants who hold an AI skill badge for this skill (FR-340, ADR-0026). */
+                badge_skill_id?: components["parameters"]["BadgeSkillIdFilter"];
                 page?: components["parameters"]["Page"];
                 per_page?: components["parameters"]["ApplicantsPerPage"];
             };
@@ -9229,6 +9461,123 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listAssessments: {
+        parameters: {
+            query?: {
+                skill_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assessments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AiServiceUnavailable"];
+        };
+    };
+    startAssessment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Language of the generated free text (`en` when it starts with `en`, otherwise Indonesian). ADR-0024 §6. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                assessment_id: components["parameters"]["AssessmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentSessionEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["AiBadGateway"];
+            503: components["responses"]["AiServiceUnavailable"];
+        };
+    };
+    submitAssessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessment_id: components["parameters"]["AssessmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitAssessmentRequest"];
+            };
+        };
+        responses: {
+            /** @description The graded result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResultEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listBadges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The badges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadgeListEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AiServiceUnavailable"];
         };
     };
     listNotifications: {

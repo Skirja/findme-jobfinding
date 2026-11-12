@@ -53,6 +53,10 @@ type Config struct {
 	// RecommendMaxJobs caps the active jobs scored per recommendation
 	// regeneration (ADR-0025 §1).
 	RecommendMaxJobs int `env:"FINDME_AI_RECOMMEND_MAX_JOBS" default:"2000"`
+	// AssessmentTimeLimitMinutes is the length of an assessment session and
+	// AssessmentPassScore the lowest passing score (ADR-0026 §2, §4).
+	AssessmentTimeLimitMinutes int `env:"FINDME_AI_ASSESSMENT_TIME_LIMIT_MINUTES" default:"15"`
+	AssessmentPassScore        int `env:"FINDME_AI_ASSESSMENT_PASS_SCORE" default:"70"`
 	// Timeout bounds one provider attempt; MaxOutputTokens caps the answer.
 	Timeout         time.Duration `env:"FINDME_AI_TIMEOUT" default:"30s"`
 	MaxOutputTokens int           `env:"FINDME_AI_MAX_OUTPUT_TOKENS" default:"2000"`
@@ -84,6 +88,12 @@ func Load() (Config, error) {
 	}
 	if c.RecommendMaxJobs < 1 || c.RecommendMaxJobs > 20000 {
 		return c, fmt.Errorf("config: FINDME_AI_RECOMMEND_MAX_JOBS must be between 1 and 20000")
+	}
+	if c.AssessmentTimeLimitMinutes < 1 || c.AssessmentTimeLimitMinutes > 180 {
+		return c, fmt.Errorf("config: FINDME_AI_ASSESSMENT_TIME_LIMIT_MINUTES must be between 1 and 180")
+	}
+	if c.AssessmentPassScore < 1 || c.AssessmentPassScore > 100 {
+		return c, fmt.Errorf("config: FINDME_AI_ASSESSMENT_PASS_SCORE must be between 1 and 100")
 	}
 	return c, nil
 }

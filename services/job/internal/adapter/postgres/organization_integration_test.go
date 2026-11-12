@@ -644,7 +644,14 @@ func TestTC_ORG_221_MigrationDownUp(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	var n int
-	// S9: saved jobs, saved searches and job alerts go first.
+	// S14: the AI analysis time of the applicant projection goes first.
+	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'job' AND table_name = 'applicant_search_projection' AND column_name = 'ats_analyzed_at'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("ats_analyzed_at after down = %d %v", n, err)
+	}
+	// S9: saved jobs, saved searches and job alerts go next.
 	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -719,6 +726,17 @@ func TestS3SeedIdempotent(t *testing.T) {
 	}
 	if apps != 1 || counted != 1 {
 		t.Fatalf("seeded applications = %d counted = %d", apps, counted)
+	}
+	// S14: the demo seeker's ATS score and one Go badge, seeded once.
+	var score int
+	var badges string
+	if err := e.pool.QueryRow(ctx, `SELECT ats_score, skill_badges::text FROM job.applicant_search_projection
+		WHERE user_id = '01990000-0000-7000-8000-000000000001'`).Scan(&score, &badges); err != nil {
+		t.Fatal(err)
+	}
+	if score != 78 || strings.Count(badges, "01990000-0000-7000-8000-000000001303") != 1 ||
+		!strings.Contains(badges, "01900000-0000-7000-8000-000000001402") {
+		t.Fatalf("seeded projection = %d %s", score, badges)
 	}
 }
 

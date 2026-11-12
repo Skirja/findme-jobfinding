@@ -219,6 +219,18 @@ func Int32(n int) int32 {
 	return int32(n)
 }
 
+// Int16 converts a bounded value, such as a score, to int16, saturating
+// out-of-range values.
+func Int16(n int) int16 {
+	switch {
+	case n > math.MaxInt16:
+		return math.MaxInt16
+	case n < math.MinInt16:
+		return math.MinInt16
+	}
+	return int16(n)
+}
+
 // Counts are the list sizes the completeness formula and caps use.
 type Counts struct {
 	Educations  int
@@ -431,6 +443,10 @@ type UserSkill struct {
 	Level      string
 	Verified   bool
 	VerifiedAt *time.Time
+	// VerificationReferenceID is the AI assessment that verified the skill
+	// and VerificationScore its score (FR-635, ADR-0026 §7).
+	VerificationReferenceID *uuid.UUID
+	VerificationScore       *int16
 }
 
 // MaxVideoSeconds is the video CV duration limit (FR-211).

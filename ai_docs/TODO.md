@@ -495,10 +495,12 @@ Tasks
 - **Events:** `findme.skill.badge_issued.v1`. Job consumes `findme.resume.analysis_completed.v1` and `findme.skill.badge_issued.v1`.
 
 Tasks
-- [ ] Contract: list assessments, start (generated questions, time limit), submit, list badges.
-- [ ] Implement User `MarkUserSkillVerified` (idempotent).
-- [ ] Tests: `max_attempts` (3) is enforced; a submission after the time limit is rejected; a pass issues the badge exactly once; the badge appears on the public profile and in the applicant list; the projection updates from events (FR-340).
-- [ ] Web: the assessment catalog, the timed test runner, the result page and the badges on the profile. Employer applicant list columns: ATS score and badges with sort and filter.
+- [x] Contract: list assessments, start (generated questions, time limit), submit, list badges.
+- [x] Implement User `MarkUserSkillVerified` (idempotent).
+- [x] Tests: `max_attempts` (3) is enforced; a submission after the time limit is rejected; a pass issues the badge exactly once; the badge appears on the public profile and in the applicant list; the projection updates from events (FR-340).
+- [x] Web: the assessment catalog, the timed test runner, the result page and the badges on the profile. Employer applicant list columns: ATS score and badges with sort and filter.
+
+Delivered note (2026-11-12): owner delegated the open decisions to the agent; recorded in ADR-0026 and API §5.4, §6 (applicants), §9.5, ERD §6.6, §9.3–9.4, TDD §10. One assessment per profile skill, created lazily; 10 multiple-choice questions per attempt generated through the S12 Generator (cache per assessment and attempt, semantic check before caching), 15 min limit with 30 s grace, pass at 70, 3 attempts; an open session is resumed without using an attempt and the session/list carry server-measured remaining seconds. A pass stores the badge and `findme.skill.badge_issued.v1` in one transaction, then calls User `MarkUserSkillVerified` (ledger `user_profile.skill_verification_requests`); statuses pending/verified/skill_missing/failed, pending retried every minute, a re-added skill is re-verified. No badge image (`badge_url` stays null). Public profile badges are derived by User from verified user skills (`PublicSkillBadge`). Job consumes both AI events into `applicant_search_projection` (new `ats_analyzed_at`), names badges via User `GetSkills` (degrades to no badges when User is down) and adds the `badge_skill_id` filter. Additions outside *Owns*, kept minimal: AI wiring (`cmd`, `config`, `domain`, `adapter/{llm,user,postgres}`, `transport/{http,events}`), User grpc transport/allowlist, Job applications app/adapter/handler, public profile, applicant profile page and preview components, seeker dashboard link and profile badges section, compose env, messages. The applicant list links to an applicant profile page (`/{employer|campus}/applicants/{job_id}/{user_id}`, `GET /users/{id}`) that shows the badges (FR-638).
 
 ---
 

@@ -47,8 +47,10 @@ type Deps struct {
 	Resumes  ResumeSource
 	Files    SnapshotFiles
 	Profiles ProfileDirectory
-	Media    MediaSigner
-	Plans    PlanFeatures
+	// Skills names the skills of the applicants' badges (FR-340).
+	Skills SkillCatalog
+	Media  MediaSigner
+	Plans  PlanFeatures
 	// Campus checks a student's access to campus_only jobs (S10).
 	Campus CampusAccess
 	Clock  func() time.Time

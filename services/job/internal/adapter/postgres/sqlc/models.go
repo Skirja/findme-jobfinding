@@ -22,6 +22,7 @@ type ApplicantSearchProjection struct {
 	AnalysisSourceEventID *uuid.UUID
 	BadgeSourceEventID    *uuid.UUID
 	UpdatedAt             time.Time
+	AtsAnalyzedAt         *time.Time
 }
 
 type Application struct {

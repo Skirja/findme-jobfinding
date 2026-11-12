@@ -33,6 +33,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/postgres"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/resumefile"
 	useradapter "github.com/Skirja/findme-jobfinding/services/ai/internal/adapter/user"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/assessment"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/career"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/resume"
@@ -74,6 +75,9 @@ const (
 	// dismissedPurgeInterval spaces the Job checks of old dismissals.
 	dismissedPurgeInterval = 24 * time.Hour
 	rawRetention           = 90 * 24 * time.Hour
+	// verificationInterval spaces the retries of pending badge
+	// verifications (ADR-0026 §6).
+	verificationInterval = time.Minute
 )
 
 // provider builds the configured LLM provider.
@@ -126,6 +130,25 @@ func runRetention(ctx context.Context, store *postgres.Store, recs *recommend.Se
 	}
 }
 
+// runVerificationRetry retries the pending badge verifications every
+// minute (ADR-0026 §6).
+func runVerificationRetry(ctx context.Context, svc *assessment.Service, logger *slog.Logger) error {
+	t := time.NewTicker(verificationInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+		}
+		if n, err := svc.RetryVerifications(ctx); err != nil && ctx.Err() == nil {
+			logger.WarnContext(ctx, "ai badge verification retry failed", "error", err.Error())
+		} else if n > 0 {
+			logger.InfoContext(ctx, "ai badge verifications settled", "badges", n)
+		}
+	}
+}
+
 func serve(ctx context.Context) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -158,6 +181,7 @@ func serve(ctx context.Context) error {
 		resumes *resume.Service
 		careers *career.Service
 		recs    *recommend.Service
+		assess  *assessment.Service
 	)
 	build := func(d *service.Deps) {
 		once.Do(func() {
@@ -180,6 +204,12 @@ func serve(ctx context.Context) error {
 					d.Group.Go(func(ctx context.Context) error { f(ctx); return nil })
 				},
 			})
+			assessUsers := useradapter.AssessmentUsers{Client: users}
+			assess = assessment.New(assessment.Config{
+				TimeLimitMinutes: cfg.AssessmentTimeLimitMinutes, PassScore: cfg.AssessmentPassScore,
+			}, assessment.Deps{
+				Profiles: assessUsers, Skills: assessUsers, Verifier: assessUsers, LLM: gen, Store: store, Logger: d.Logger,
+			})
 		})
 	}
 	return service.Run(ctx, service.Spec{
@@ -193,7 +223,7 @@ func serve(ctx context.Context) error {
 			build(d)
 			marks := authjwt.RedisRevocations{Client: d.Redis}
 			return httptransport.Mount(api, httptransport.Options{
-				Resume: resumes, Career: careers, Recommend: recs,
+				Resume: resumes, Career: careers, Recommend: recs, Assessment: assess,
 				Verifier: authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
 				Limiter:  ratelimit.NewRedis(d.Redis, config.Name),
 				Logger:   d.Logger,
@@ -221,6 +251,7 @@ func serve(ctx context.Context) error {
 			}
 			d.Group.Go(func(ctx context.Context) error { return posted.StartWithRetry(ctx, d.Logger) })
 			d.Group.Go(func(ctx context.Context) error { return runRetention(ctx, store, recs, d.Logger) })
+			d.Group.Go(func(ctx context.Context) error { return runVerificationRetry(ctx, assess, d.Logger) })
 			return nil
 		},
 	})

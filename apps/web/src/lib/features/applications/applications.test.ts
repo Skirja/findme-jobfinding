@@ -104,6 +104,7 @@ describe('applicantsQuery (TC-JOB-336)', () => {
 		sort: 'applied_at:desc' as const,
 		skillId: null,
 		minAtsScore: null,
+		badgeSkillId: null,
 		page: 1
 	};
 
@@ -139,6 +140,21 @@ describe('applicantsQuery (TC-JOB-336)', () => {
 		expect(validScore(-1)).toBe(false);
 		expect(validScore(50.5)).toBe(false);
 		expect(applicantsQuery({ ...base, minAtsScore: 101 })).not.toHaveProperty('min_ats_score');
+	});
+
+	// TC-JOB-340 (web): the badge filter sends `badge_skill_id` (applicants holding an AI skill
+	// badge for that skill) next to the ATS sort and minimum score.
+	it('sends the badge skill filter when set', () => {
+		expect(applicantsQuery(base)).not.toHaveProperty('badge_skill_id');
+		expect(
+			applicantsQuery({ ...base, sort: 'ats_score:desc', minAtsScore: 70, badgeSkillId: RESUME })
+		).toEqual({
+			sort: 'ats_score:desc',
+			min_ats_score: 70,
+			badge_skill_id: RESUME,
+			page: 1,
+			per_page: APPLICANTS_PER_PAGE
+		});
 	});
 });
 

@@ -9,6 +9,7 @@
 	import { employmentLabel, levelLabel, portfolioLabel } from './labels';
 	import SectionCard from './SectionCard.svelte';
 	import VerifiedStudentBadge from '#lib/features/campus/VerifiedStudentBadge.svelte';
+	import SkillBadgeItem from '#lib/features/assessments/SkillBadgeItem.svelte';
 	import type { PublicProfile } from './types';
 
 	/**
@@ -68,6 +69,20 @@
 								<BadgeCheckIcon aria-label={m.profile_skills_verified()} />
 							{/if}
 						</Badge>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</SectionCard>
+
+	<SectionCard title={m.assess_badges_title()}>
+		{#if profile.skill_badges.length === 0}
+			<p class="text-sm text-muted-foreground">{m.assess_public_badges_empty()}</p>
+		{:else}
+			<ul class="grid gap-3 sm:grid-cols-2" data-testid="public-skill-badges">
+				{#each profile.skill_badges as b (b.assessment_id)}
+					<li>
+						<SkillBadgeItem name={b.skill.name} score={b.score} issuedAt={b.issued_at} />
 					</li>
 				{/each}
 			</ul>
