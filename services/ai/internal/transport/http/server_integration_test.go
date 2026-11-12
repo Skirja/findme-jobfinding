@@ -30,6 +30,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/assessment"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/assessment/assessmenttest"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/career"
+	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/jobdesc"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/recommend/recommendtest"
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/app/resume"
@@ -167,8 +168,9 @@ func newEnv(t *testing.T) *env {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	h, err := service.NewHTTPHandler(logger, gen.GetSpec, nil, func(api chi.Router) {
 		if err := httptransport.Mount(api, httptransport.Options{
-			Resume: resumes, Career: careers, Recommend: recs, Assessment: e.assess, Verifier: authjwt.NewVerifier(keySource{e.key}),
-			Limiter: &memLimiter{n: map[string]int{}}, Logger: logger,
+			Resume: resumes, Career: careers, Recommend: recs, Assessment: e.assess, JobDesc: jobdesc.New(jobdesc.Deps{LLM: e.llm}),
+			Verifier: authjwt.NewVerifier(keySource{e.key}),
+			Limiter:  &memLimiter{n: map[string]int{}}, Logger: logger,
 		}); err != nil {
 			t.Fatal(err)
 		}
