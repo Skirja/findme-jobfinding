@@ -53,7 +53,7 @@ func New(d Deps) *Service {
 		d.SemanticTimeout = defaultSemanticTimeout
 	}
 	if d.Async == nil {
-		d.Async = func(f func()) { go f() }
+		d.Async = func(f func(context.Context)) { go f(context.Background()) }
 	}
 	return &Service{d: d}
 }
@@ -223,16 +223,22 @@ func (s *Service) List(ctx context.Context, a domain.Actor, q Query) (Page, erro
 }
 
 // refresh regenerates a seeker's list in the background, at most once at a
-// time per seeker. The work outlives the request, so it gets its own
-// deadline instead of the request's cancellation.
+// time per seeker. The work outlives the request: it runs on the service's
+// lifecycle context (Deps.Async) with its own deadline.
 func (s *Service) refresh(ctx context.Context, user uuid.UUID, p Profile, hash string) {
 	if _, busy := s.inflight.LoadOrStore(user, struct{}{}); busy {
 		return
 	}
-	bg := context.WithoutCancel(ctx)
-	s.d.Async(func() {
+	s.d.Async(func(base context.Context) {
 		defer s.inflight.Delete(user)
-		rctx, cancel := context.WithTimeout(bg, backgroundTimeout)
+		// A panic here is outside any request's recover middleware: log it
+		// instead of crashing the service.
+		defer func() {
+			if r := recover(); r != nil {
+				s.d.Logger.ErrorContext(ctx, "recommendations: background regeneration panicked", "panic", fmt.Sprint(r))
+			}
+		}()
+		rctx, cancel := context.WithTimeout(base, backgroundTimeout)
 		defer cancel()
 		if err := s.regenerate(rctx, user, p, hash); err != nil {
 			s.d.Logger.WarnContext(rctx, "recommendations: background regeneration failed", "error", err.Error())

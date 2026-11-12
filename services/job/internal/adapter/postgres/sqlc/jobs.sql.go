@@ -395,9 +395,12 @@ func (q *Queries) JobSlugsWithPrefix(ctx context.Context, base string) ([]string
 }
 
 const jobSummaries = `-- name: JobSummaries :many
-SELECT id, organization_id, title, slug, status, required_skills, nice_to_have_skills, visibility, audience_organization_id
-FROM jobs
-WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
+SELECT j.id, j.organization_id, j.title, j.slug, j.status, j.required_skills, j.nice_to_have_skills, j.visibility,
+       j.audience_organization_id,
+       (j.status = 'active' AND j.moderation_status <> 'rejected'
+        AND EXISTS (SELECT 1 FROM organizations o WHERE o.id = j.organization_id AND o.deleted_at IS NULL))::boolean AS listed
+FROM jobs j
+WHERE j.id = ANY($1::uuid[]) AND j.deleted_at IS NULL
 `
 
 type JobSummariesRow struct {
@@ -410,6 +413,7 @@ type JobSummariesRow struct {
 	NiceToHaveSkills       []byte
 	Visibility             string
 	AudienceOrganizationID *uuid.UUID
+	Listed                 bool
 }
 
 // Display data of live jobs for Chat (GetJobSummaries, S11, ADR-0023).
@@ -433,6 +437,7 @@ func (q *Queries) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]JobSumma
 			&i.NiceToHaveSkills,
 			&i.Visibility,
 			&i.AudienceOrganizationID,
+			&i.Listed,
 		); err != nil {
 			return nil, err
 		}

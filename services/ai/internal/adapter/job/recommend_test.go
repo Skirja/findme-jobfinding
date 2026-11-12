@@ -82,6 +82,11 @@ func (f *fakeJobService) GetJobSummaries(_ context.Context, req *jobv1.GetJobSum
 		s.SetTitle("T")
 		s.SetSlug("s")
 		s.SetStatus("closed")
+		if len(out) == 0 {
+			// The first job is active but not listed (rejected or its
+			// organization deleted).
+			s.SetStatus("active")
+		}
 		out = append(out, s)
 	}
 	res := &jobv1.GetJobSummariesResponse{}
@@ -154,7 +159,7 @@ func TestTC_AI_606_Reads(t *testing.T) {
 		ids[i] = uuid.New()
 	}
 	live, err := c.LiveJobs(t.Context(), ids)
-	if err != nil || len(live) != 150 || live[ids[0]].Status != "closed" || len(f.summary) != 2 || len(f.summary[0]) != 100 {
+	if err != nil || len(live) != 150 || live[ids[0]].Status == "active" || live[ids[1]].Status != "closed" || len(f.summary) != 2 || len(f.summary[0]) != 100 {
 		t.Fatalf("live %d batches %d err %v", len(live), len(f.summary), err)
 	}
 	orgs, err := c.Organizations(t.Context(), ids[:2])

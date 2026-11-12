@@ -113,6 +113,9 @@ SELECT id, name, slug, parent_id FROM job_categories WHERE id = $1;
 -- name: JobSummaries :many
 -- Display data of live jobs for Chat (GetJobSummaries, S11, ADR-0023).
 -- AI also reads the skills and visibility (skill gap against a job, S13).
-SELECT id, organization_id, title, slug, status, required_skills, nice_to_have_skills, visibility, audience_organization_id
-FROM jobs
-WHERE id = ANY(@ids::uuid[]) AND deleted_at IS NULL;
+SELECT j.id, j.organization_id, j.title, j.slug, j.status, j.required_skills, j.nice_to_have_skills, j.visibility,
+       j.audience_organization_id,
+       (j.status = 'active' AND j.moderation_status <> 'rejected'
+        AND EXISTS (SELECT 1 FROM organizations o WHERE o.id = j.organization_id AND o.deleted_at IS NULL))::boolean AS listed
+FROM jobs j
+WHERE j.id = ANY(@ids::uuid[]) AND j.deleted_at IS NULL;

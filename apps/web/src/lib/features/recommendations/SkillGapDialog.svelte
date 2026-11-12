@@ -9,7 +9,7 @@
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { recommendationErrorMessage } from './errors';
+	import { skillGapErrorMessage } from './errors';
 	import { createJobSkillGapQuery } from './queries';
 
 	/**
@@ -41,7 +41,7 @@
 		{#if gap.isPending}
 			<Loading rows={3} />
 		{:else if gap.isError}
-			<FormAlert message={recommendationErrorMessage(gap.error)} />
+			<FormAlert message={skillGapErrorMessage(gap.error)} />
 		{:else}
 			{@const g = gap.data}
 			<p class="text-sm" data-testid="rec-gap-percent">

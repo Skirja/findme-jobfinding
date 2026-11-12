@@ -1,6 +1,13 @@
 import { isApiError } from '#lib/api/errors.js';
 import { m } from '#lib/paraglide/messages.js';
 
+/** A message for a failed skill gap against a job: a 404 means the job is no longer open. */
+export function skillGapErrorMessage(err: unknown): string {
+	return isApiError(err) && err.code === 'NOT_FOUND'
+		? m.rec_gap_err_gone()
+		: recommendationErrorMessage(err);
+}
+
 /** A message for a failed recommendations call (ADR-0025 §5, §8). */
 export function recommendationErrorMessage(err: unknown): string {
 	if (!isApiError(err)) return m.rec_err_generic();

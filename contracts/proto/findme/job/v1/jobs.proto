@@ -110,6 +110,9 @@ message JobSummary {
   // campus_only job, empty otherwise.
   string visibility = 8;
   string audience_organization_id = 9;
+  // True when the job is listed publicly: active, not rejected by
+  // moderation, and its organization is live (as in ListActiveJobs).
+  bool listed = 10;
 }
 
 message GetJobSummariesRequest {

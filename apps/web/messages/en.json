@@ -1536,5 +1536,6 @@
 	"rec_gap_matched": "You already have {percent}% of the skills this job lists.",
 	"rec_gap_no_skills": "This job lists no skills.",
 	"rec_gap_none": "You have every skill this job lists.",
-	"rec_gap_career": "Plan your learning in the career guide"
+	"rec_gap_career": "Plan your learning in the career guide",
+	"rec_gap_err_gone": "This job is no longer open."
 }

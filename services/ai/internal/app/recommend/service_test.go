@@ -223,7 +223,7 @@ func (f *fixture) service(maxJobs int, semantic time.Duration) *recommend.Servic
 		Profiles: f.profiles, Jobs: f.jobs, Skills: skills, Logos: recommendtest.Logos{}, LLM: f.llm, Store: f.store,
 		Clock: func() time.Time { return *f.clock }, MaxJobs: maxJobs, SemanticTimeout: semantic,
 		// Background regenerations run at once, so the tests are deterministic.
-		Async: func(fn func()) { fn() },
+		Async: func(fn func(context.Context)) { fn(context.Background()) },
 	})
 }
 
@@ -546,11 +546,11 @@ func TestTC_AI_605_IDsSurviveRegeneration(t *testing.T) {
 func TestTC_AI_606_BackgroundRefreshRunsOnce(t *testing.T) {
 	f := newFixture(t, jobA(), jobB())
 	f.list(t, all)
-	var queued []func()
+	var queued []func(context.Context)
 	svc := recommend.New(recommend.Deps{
 		Profiles: f.profiles, Jobs: f.jobs, Skills: recommendtest.Skills{}, Logos: recommendtest.Logos{},
 		LLM: f.llm, Store: f.store, Clock: func() time.Time { return *f.clock },
-		Async: func(fn func()) { queued = append(queued, fn) },
+		Async: func(fn func(context.Context)) { queued = append(queued, fn) },
 	})
 	f.store.invalidate(f.seeker.UserID)
 	for range 3 {
@@ -561,7 +561,7 @@ func TestTC_AI_606_BackgroundRefreshRunsOnce(t *testing.T) {
 	if len(queued) != 1 {
 		t.Fatalf("background regenerations queued: %d, want 1", len(queued))
 	}
-	queued[0]()
+	queued[0](t.Context())
 	if f.jobs.Scans() != 2 {
 		t.Fatalf("scans %d", f.jobs.Scans())
 	}
@@ -623,5 +623,33 @@ func TestTC_AI_601_CampusOnlyForVerifiedStudents(t *testing.T) {
 	f.profiles.Set(f.seeker.UserID, fixtureProfile())
 	if got := jobIDs(f.list(t, all)); slices.Contains(got, cj.ID) {
 		t.Fatalf("campus job kept after the verification was lost: %v", got)
+	}
+}
+
+// panickyJobs panics on the job scan, as a bug in a dependency would.
+type panickyJobs struct{ *recommendtest.Jobs }
+
+func (panickyJobs) ActiveJobs(context.Context, int, []uuid.UUID) ([]recommend.Job, error) {
+	panic("scan bug")
+}
+
+// TC-AI-606: a panic in a background regeneration is contained: the stale
+// list is still served and the service keeps running.
+func TestTC_AI_606_BackgroundPanicIsContained(t *testing.T) {
+	f := newFixture(t, jobA())
+	f.list(t, all)
+	svc := recommend.New(recommend.Deps{
+		Profiles: f.profiles, Jobs: panickyJobs{f.jobs}, Skills: recommendtest.Skills{}, Logos: recommendtest.Logos{},
+		LLM: f.llm, Store: f.store, Clock: func() time.Time { return *f.clock },
+		Async: func(fn func(context.Context)) { fn(t.Context()) },
+	})
+	f.store.invalidate(f.seeker.UserID)
+	p, err := svc.List(t.Context(), f.seeker, all)
+	if err != nil || len(p.Items) != 1 {
+		t.Fatalf("stale list %v %+v", err, p)
+	}
+	// The in-flight marker was released, so a later read may try again.
+	if _, err := svc.List(t.Context(), f.seeker, all); err != nil {
+		t.Fatal(err)
 	}
 }

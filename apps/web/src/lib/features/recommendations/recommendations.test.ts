@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '#lib/api/errors.js';
 import { m } from '#lib/paraglide/messages.js';
-import { recommendationErrorMessage } from './errors';
+import { recommendationErrorMessage, skillGapErrorMessage } from './errors';
 import { scoreBand } from './labels';
 import { withoutRecommendation, type RecommendationPages } from './queries';
 import { MIN_SCORE_OPTIONS, parseMinScore, recommendationQuerySchema } from './schemas';
@@ -106,5 +106,13 @@ describe('recommendationErrorMessage', () => {
 		);
 		expect(recommendationErrorMessage(err('NETWORK_ERROR', 0))).toBe(m.rec_err_network());
 		expect(recommendationErrorMessage(new Error('x'))).toBe(m.rec_err_generic());
+	});
+});
+
+// TC-AI-621 (web): a skill gap 404 says the job closed, not the recommendation.
+describe('skillGapErrorMessage', () => {
+	it('words a missing job', () => {
+		expect(skillGapErrorMessage(err('NOT_FOUND', 404))).toBe(m.rec_gap_err_gone());
+		expect(skillGapErrorMessage(err('ROLE_NOT_ALLOWED', 403))).toBe(m.rec_err_role());
 	});
 });

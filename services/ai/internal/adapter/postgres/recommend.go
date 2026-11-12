@@ -94,12 +94,17 @@ func (s *Store) List(ctx context.Context, user uuid.UUID) ([]domain.Recommendati
 	}
 	out := make([]domain.Recommendation, len(rows))
 	for i, r := range rows {
+		job := fromJSON[domain.JobSnapshot](r.JobSnapshot)
+		if job.Visibility == "" {
+			// Rows stored before campus support are public.
+			job.Visibility = domain.VisibilityPublic
+		}
 		out[i] = domain.Recommendation{
 			ID: r.ID, UserID: r.UserID, JobID: r.JobID, Score: r.MatchScore,
 			Reasons:       nonNil(fromJSON[[]domain.Reason](r.MatchReasons)),
 			MatchedSkills: nonNil(fromJSON[[]string](r.MatchedSkills)),
 			GapSkills:     nonNil(fromJSON[[]string](r.GapSkills)),
-			Job:           fromJSON[domain.JobSnapshot](r.JobSnapshot),
+			Job:           job,
 			GeneratedAt:   r.GeneratedAt.UTC(),
 		}
 	}

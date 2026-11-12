@@ -176,6 +176,8 @@ type Deps struct {
 	MaxJobs int
 	// SemanticTimeout bounds the optional LLM assist (default 10 s).
 	SemanticTimeout time.Duration
-	// Async runs a background regeneration (default: a new goroutine).
-	Async func(func())
+	// Async runs a background regeneration with the service's lifecycle
+	// context, so shutdown cancels it (default: a new goroutine with a
+	// background context).
+	Async func(func(context.Context))
 }

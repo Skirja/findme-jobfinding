@@ -172,6 +172,7 @@ func (s *JobServer) GetJobSummaries(ctx context.Context, req *jobv1.GetJobSummar
 		m.SetRequiredSkillIds(idStrings(j.RequiredSkills))
 		m.SetNiceToHaveSkillIds(idStrings(j.NiceSkills))
 		m.SetVisibility(string(j.Visibility))
+		m.SetListed(j.Listed)
 		if j.AudienceOrgID != nil {
 			m.SetAudienceOrganizationId(j.AudienceOrgID.String())
 		}

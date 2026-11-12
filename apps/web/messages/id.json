@@ -1509,5 +1509,6 @@
 	"rec_gap_matched": "Kamu sudah punya {percent}% skill yang diminta lowongan ini.",
 	"rec_gap_no_skills": "Lowongan ini tidak mencantumkan skill.",
 	"rec_gap_none": "Kamu sudah punya semua skill yang diminta lowongan ini.",
-	"rec_gap_career": "Susun rencana belajar di panduan karier"
+	"rec_gap_career": "Susun rencana belajar di panduan karier",
+	"rec_gap_err_gone": "Lowongan ini sudah tidak dibuka."
 }

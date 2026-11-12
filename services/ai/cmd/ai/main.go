@@ -71,7 +71,9 @@ func streamConfig() *jetstream.StreamConfig {
 const (
 	llmCacheTTL       = 24 * time.Hour
 	retentionInterval = time.Hour
-	rawRetention      = 90 * 24 * time.Hour
+	// dismissedPurgeInterval spaces the Job checks of old dismissals.
+	dismissedPurgeInterval = 24 * time.Hour
+	rawRetention           = 90 * 24 * time.Hour
 )
 
 // provider builds the configured LLM provider.
@@ -91,6 +93,7 @@ func provider(cfg config.Config) (llm.Provider, string) {
 func runRetention(ctx context.Context, store *postgres.Store, recs *recommend.Service, logger *slog.Logger) error {
 	t := time.NewTicker(retentionInterval)
 	defer t.Stop()
+	var lastDismissedPurge time.Time
 	for {
 		before := time.Now().Add(-rawRetention)
 		if n, err := store.PurgeRawResponses(ctx, before); err != nil && ctx.Err() == nil {
@@ -103,10 +106,17 @@ func runRetention(ctx context.Context, store *postgres.Store, recs *recommend.Se
 		} else if n > 0 {
 			logger.InfoContext(ctx, "ai recommendations purged", "rows", n)
 		}
-		if n, err := recs.PurgeDismissed(ctx, before); err != nil && ctx.Err() == nil {
-			logger.WarnContext(ctx, "ai dismissed recommendation purge failed", "error", err.Error())
-		} else if n > 0 {
-			logger.InfoContext(ctx, "ai dismissed recommendations of closed jobs purged", "rows", n)
+		// Dismissals of still-active jobs are kept and checked again, so this
+		// costs Job calls per old dismissal: once a day is enough.
+		if time.Since(lastDismissedPurge) >= dismissedPurgeInterval {
+			if n, err := recs.PurgeDismissed(ctx, before); err != nil && ctx.Err() == nil {
+				logger.WarnContext(ctx, "ai dismissed recommendation purge failed", "error", err.Error())
+			} else {
+				lastDismissedPurge = time.Now()
+				if n > 0 {
+					logger.InfoContext(ctx, "ai dismissed recommendations of closed jobs purged", "rows", n)
+				}
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -165,6 +175,10 @@ func serve(ctx context.Context) error {
 			recs = recommend.New(recommend.Deps{
 				Profiles: profiles, Jobs: jobs, Skills: profiles, Logos: logos, LLM: gen, Store: store, Logger: d.Logger,
 				MaxJobs: cfg.RecommendMaxJobs,
+				// Background regenerations stop with the service.
+				Async: func(f func(context.Context)) {
+					d.Group.Go(func(ctx context.Context) error { f(ctx); return nil })
+				},
 			})
 		})
 	}

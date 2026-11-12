@@ -379,7 +379,7 @@ func (r *txRepo) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]jobs.JobS
 		out[i] = jobs.JobSummary{
 			ID: j.ID, OrganizationID: j.OrganizationID, Title: j.Title, Slug: j.Slug, Status: j.Status,
 			RequiredSkills: req, NiceSkills: nice,
-			Visibility: domain.Visibility(j.Visibility), AudienceOrgID: j.AudienceOrganizationID,
+			Visibility: domain.Visibility(j.Visibility), AudienceOrgID: j.AudienceOrganizationID, Listed: j.Listed,
 		}
 	}
 	return out, nil

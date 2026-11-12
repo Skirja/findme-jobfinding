@@ -37,11 +37,23 @@ func date(s string) time.Time {
 // Profile implements recommend.Profiles. A profile that does not exist yet
 // (NotFound) is returned with Exists false.
 func (r RecommendProfiles) Profile(ctx context.Context, userID uuid.UUID) (recommend.Profile, error) {
+	// The verified campuses do not depend on the profile: read them at the
+	// same time.
+	type campusResult struct {
+		ids []uuid.UUID
+		err error
+	}
+	cc := make(chan campusResult, 1)
+	go func() {
+		ids, err := r.VerifiedCampuses(ctx, userID)
+		cc <- campusResult{ids, err}
+	}()
 	req := &userv1.GetUserProfileRequest{}
 	req.SetUserId(userID.String())
 	cctx, cancel := context.WithTimeout(ctx, deadline)
 	res, err := r.Client.Profile.GetUserProfile(cctx, req)
 	cancel()
+	camp := <-cc
 	switch status.Code(err) {
 	case codes.OK:
 	case codes.NotFound:
@@ -65,11 +77,10 @@ func (r RecommendProfiles) Profile(ctx context.Context, userID uuid.UUID) (recom
 			Position: e.GetPosition(), Start: date(e.GetStartDate()), End: date(e.GetEndDate()), Current: e.GetIsCurrent(),
 		})
 	}
-	campuses, err := r.VerifiedCampuses(ctx, userID)
-	if err != nil {
-		return recommend.Profile{}, err
+	if camp.err != nil {
+		return recommend.Profile{}, camp.err
 	}
-	p.Campuses = campuses
+	p.Campuses = camp.ids
 	if pr := res.GetPreferences(); pr != nil {
 		p.Preferences = recommend.Preferences{
 			EmploymentTypes: pr.GetEmploymentType(), ExperienceLevels: pr.GetExperienceLevel(),

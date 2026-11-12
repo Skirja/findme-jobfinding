@@ -328,6 +328,9 @@ type JobSummary struct {
 	RequiredSkills, NiceSkills []uuid.UUID
 	Visibility                 domain.Visibility
 	AudienceOrgID              *uuid.UUID
+	// Listed is true for an active, non-rejected job of a live
+	// organization.
+	Listed bool
 }
 
 // MaxJobSummaries caps the ids of one JobSummaries call.

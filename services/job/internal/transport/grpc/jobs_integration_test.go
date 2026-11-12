@@ -245,8 +245,8 @@ func TestTC_CHAT_403_GetJobSummariesRPC(t *testing.T) {
 	}
 	// AI's skill gap against a job reads the skills and visibility (S13).
 	if !slices.Equal(j.GetRequiredSkillIds(), []string{skill.String()}) || len(j.GetNiceToHaveSkillIds()) != 0 ||
-		j.GetVisibility() != "public" || j.GetAudienceOrganizationId() != "" {
-		t.Fatalf("summary skills = %v", j)
+		j.GetVisibility() != "public" || j.GetAudienceOrganizationId() != "" || j.GetListed() {
+		t.Fatalf("summary skills = %v (a draft is not listed)", j)
 	}
 	// AI reads summaries for recommendation liveness (S13, ADR-0025 §9).
 	if res, err := c["ai"].GetJobSummaries(ctx, req); err != nil || len(res.GetJobs()) != 1 {

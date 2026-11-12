@@ -145,7 +145,7 @@ func (c Client) LiveJobs(ctx context.Context, jobIDs []uuid.UUID) (map[uuid.UUID
 		}
 		for _, s := range res.GetJobs() {
 			if id, err := uuid.Parse(s.GetJobId()); err == nil {
-				out[id] = recommend.LiveJob{Title: s.GetTitle(), Slug: s.GetSlug(), Status: s.GetStatus()}
+				out[id] = recommend.LiveJob{Title: s.GetTitle(), Slug: s.GetSlug(), Status: listedStatus(s)}
 			}
 		}
 	}
@@ -197,7 +197,7 @@ func (c CareerJobs) TargetJob(ctx context.Context, id uuid.UUID) (career.TargetJ
 			continue
 		}
 		t := career.TargetJob{
-			Title: s.GetTitle(), Status: s.GetStatus(), Visibility: s.GetVisibility(),
+			Title: s.GetTitle(), Status: listedStatus(s), Visibility: s.GetVisibility(),
 			Required: ids(s.GetRequiredSkillIds()), Nice: ids(s.GetNiceToHaveSkillIds()),
 		}
 		if a := s.GetAudienceOrganizationId(); a != "" {
@@ -208,4 +208,13 @@ func (c CareerJobs) TargetJob(ctx context.Context, id uuid.UUID) (career.TargetJ
 		return t, nil
 	}
 	return career.TargetJob{}, domain.ErrNotFound
+}
+
+// listedStatus is the job's status, except that a job Job does not list
+// (rejected by moderation, organization deleted) is never "active" for AI.
+func listedStatus(s *jobv1.JobSummary) string {
+	if s.GetStatus() == recommend.JobStatusActive && !s.GetListed() {
+		return "unlisted"
+	}
+	return s.GetStatus()
 }
