@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SparklesIcon from '@lucide/svelte/icons/sparkles';
+	import { get } from 'svelte/store';
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
@@ -68,7 +69,11 @@
 		validators: zod4(aiGenerateSchema),
 		async onUpdate({ form: f }) {
 			formError = null;
-			if (!f.valid) return;
+			if (!f.valid) {
+				// Superforms applies a refused submit a moment later; keep what was typed meanwhile.
+				f.data = { ...get(form.form) };
+				return;
+			}
 			const body = generateBody(f.data, {
 				employment_type: employmentType,
 				experience_level: experienceLevel,
