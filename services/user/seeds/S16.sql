@@ -3,8 +3,10 @@
 -- Andi (not opted in). The S1 demo seeker Budi is opted in once, so the
 -- talent search has two candidates (ADR-0028). Seeds bypass the outbox, so
 -- Job's projection rows come from the Job seed S16.sql. Idempotent: existing
--- profiles and lists are left as they are, and Budi's choice is set only
--- while his preferences carry none.
+-- profiles and lists are left as they are, and Budi is opted in only by the
+-- run that first creates these profiles, so a later opt-out (stored as no
+-- talent_pool key) survives a re-seed.
+WITH seeded AS (
 INSERT INTO profiles (user_id, role, full_name, headline, bio, location_city, location_province, language,
                       preferences, profile_completeness)
 VALUES
@@ -15,7 +17,13 @@ VALUES
     ('01990000-0000-7000-8000-000000001603', 'seeker', 'Andi Wijaya', 'Mahasiswa Teknik Elektro',
      'Tertarik pada IoT dan sistem tertanam.', 'Surabaya', 'Jawa Timur', 'id',
      '{"employment_type":["internship"],"experience_level":["internship"]}', 35)
-ON CONFLICT (user_id) DO NOTHING;
+ON CONFLICT (user_id) DO NOTHING
+RETURNING user_id
+)
+UPDATE profiles
+SET preferences = coalesce(preferences, '{}'::jsonb) || '{"talent_pool": true}'::jsonb
+WHERE user_id = '01990000-0000-7000-8000-000000000001'
+  AND EXISTS (SELECT 1 FROM seeded WHERE seeded.user_id = '01990000-0000-7000-8000-000000001602');
 
 INSERT INTO user_skills (profile_id, skill_id, level)
 SELECT p.id, s.id, v.level
@@ -28,8 +36,3 @@ JOIN (VALUES ('01990000-0000-7000-8000-000000001602', 'SQL', 'advanced'),
     ON p.user_id = v.user_id::uuid
 JOIN skills s ON s.name = v.name
 ON CONFLICT (profile_id, skill_id) DO NOTHING;
-
-UPDATE profiles
-SET preferences = coalesce(preferences, '{}'::jsonb) || '{"talent_pool": true}'::jsonb
-WHERE user_id = '01990000-0000-7000-8000-000000000001'
-  AND NOT coalesce(preferences, '{}'::jsonb) ? 'talent_pool';

@@ -134,7 +134,9 @@ WHERE applicant_search_projection.ats_analyzed_at IS NULL
 
 -- name: ApplySkillBadge :execrows
 -- ADR-0026 §9: the badge replaces the entry of the same skill_id, so the
--- array keeps one badge per skill; the other entries keep their order.
+-- array keeps one badge per skill; the other entries keep their order. A
+-- deleted user's tombstone (talent_version the largest bigint, S16) takes
+-- no badge.
 INSERT INTO applicant_search_projection (user_id, skill_badges, badge_source_event_id, updated_at)
 VALUES (sqlc.arg(user_id), jsonb_build_array(sqlc.arg(badge)::jsonb), sqlc.arg(badge_source_event_id), sqlc.arg(updated_at))
 ON CONFLICT (user_id) DO UPDATE SET
@@ -144,7 +146,8 @@ ON CONFLICT (user_id) DO UPDATE SET
         WHERE b.entry->>'skill_id' IS DISTINCT FROM EXCLUDED.skill_badges->0->>'skill_id'
     ), '[]'::jsonb) || EXCLUDED.skill_badges,
     badge_source_event_id = EXCLUDED.badge_source_event_id,
-    updated_at = EXCLUDED.updated_at;
+    updated_at = EXCLUDED.updated_at
+WHERE applicant_search_projection.talent_version < 9223372036854775807;
 
 -- name: ListingStats :many
 -- Listing analytics: one row per published job of the organization, with

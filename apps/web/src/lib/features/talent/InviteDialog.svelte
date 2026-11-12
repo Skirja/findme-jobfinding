@@ -19,14 +19,12 @@
 
 	const jobs = createOpenJobsQuery(() => candidate !== null);
 	const invitable = $derived(invitableJobs(jobs.data ?? []));
-	// The title keeps the last name while the dialog fades out after closing.
-	let lastName = '';
-	const title = $derived.by(() => {
-		if (candidate) lastName = candidate.full_name;
-		return m.talent_invite_title({ name: lastName });
-	});
+	// The title keeps the closed candidate's name while the dialog fades out.
+	let closedName = $state('');
+	const title = $derived(m.talent_invite_title({ name: candidate?.full_name ?? closedName }));
 
 	function close() {
+		closedName = candidate?.full_name ?? closedName;
 		candidate = null;
 	}
 

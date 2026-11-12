@@ -35,13 +35,6 @@ func (t *TalentStore) Bind(tx pgx.Tx) talent.Tx { return t.s.repo(tx) }
 
 var _ talent.Tx = (*txRepo)(nil)
 
-func nonNilStrings(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
-}
-
 // likeText makes LIKE wildcards in a search term literal (the escaping of
 // the campus search).
 func likeText(q *string) *string {
@@ -187,11 +180,11 @@ func (r *txRepo) SetCandidateInvitationStatus(ctx context.Context, id uuid.UUID,
 
 // ApplyTalentProfile implements talent.Tx.
 func (r *txRepo) ApplyTalentProfile(ctx context.Context, p talent.Profile, eventID uuid.UUID, at time.Time) (bool, error) {
-	types, err := toJSON(nonNilStrings(p.EmploymentTypes))
+	types, err := toJSON(nonNil(p.EmploymentTypes))
 	if err != nil {
 		return false, err
 	}
-	levels, err := toJSON(nonNilStrings(p.ExperienceLevels))
+	levels, err := toJSON(nonNil(p.ExperienceLevels))
 	if err != nil {
 		return false, err
 	}

@@ -58,15 +58,16 @@ FROM candidate_invitations
 WHERE organization_id = $1 AND user_id = $2 AND job_id = $3;
 
 -- name: SeekerInvitations :many
--- The seeker's invitations to live jobs of live organizations, newest
--- first, with whether the seeker applied to the job.
+-- The seeker's invitations to live jobs (not deleted, not rejected by
+-- moderation) of live organizations, newest first, with whether the seeker
+-- applied to the job.
 SELECT i.id, i.organization_id, i.user_id, i.job_id, i.message, i.status, i.created_at, i.expires_at,
        j.slug AS job_slug, j.title AS job_title, j.status AS job_status,
        o.name AS org_name, o.slug AS org_slug, o.logo_url AS org_logo_key,
        EXISTS (SELECT 1 FROM applications a WHERE a.job_id = i.job_id AND a.user_id = i.user_id)::boolean AS applied,
        count(*) OVER () AS total
 FROM candidate_invitations i
-JOIN jobs j ON j.id = i.job_id AND j.deleted_at IS NULL
+JOIN jobs j ON j.id = i.job_id AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
 JOIN organizations o ON o.id = i.organization_id AND o.deleted_at IS NULL
 WHERE i.user_id = sqlc.arg(user_id)
 ORDER BY i.created_at DESC, i.id DESC
@@ -78,14 +79,14 @@ SELECT i.id, i.organization_id, i.user_id, i.job_id, i.message, i.status, i.crea
        o.name AS org_name, o.slug AS org_slug, o.logo_url AS org_logo_key,
        EXISTS (SELECT 1 FROM applications a WHERE a.job_id = i.job_id AND a.user_id = i.user_id)::boolean AS applied
 FROM candidate_invitations i
-JOIN jobs j ON j.id = i.job_id AND j.deleted_at IS NULL
+JOIN jobs j ON j.id = i.job_id AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
 JOIN organizations o ON o.id = i.organization_id AND o.deleted_at IS NULL
 WHERE i.id = $1 AND i.user_id = $2;
 
 -- name: LockSeekerInvitation :one
 SELECT i.id, i.organization_id, i.user_id, i.job_id, i.message, i.status, i.created_at, i.expires_at
 FROM candidate_invitations i
-JOIN jobs j ON j.id = i.job_id AND j.deleted_at IS NULL
+JOIN jobs j ON j.id = i.job_id AND j.deleted_at IS NULL AND j.moderation_status <> 'rejected'
 JOIN organizations o ON o.id = i.organization_id AND o.deleted_at IS NULL
 WHERE i.id = $1 AND i.user_id = $2
 FOR UPDATE OF i;
@@ -113,13 +114,16 @@ WHERE applicant_search_projection.talent_version < EXCLUDED.talent_version;
 
 -- name: TombstoneApplicantProjection :exec
 -- findme.user.deleted.v1 (ERD §12.3, ADR-0028): the deleted user leaves
--- every search. The row stays as an empty tombstone whose talent_version
--- is the largest bigint, so a talent event still in flight from before
--- the deletion cannot put the user back in the talent pool.
-INSERT INTO applicant_search_projection (user_id, talent_version, updated_at)
-VALUES ($1, 9223372036854775807, $2)
+-- every search. The row stays as an empty tombstone whose versions are at
+-- their end (talent_version and profile_version the largest bigint,
+-- ats_analyzed_at infinity), so a talent, skill or analysis event still in
+-- flight from before the deletion cannot bring the user back; ApplySkillBadge
+-- skips a row whose talent_version is the largest bigint.
+INSERT INTO applicant_search_projection (user_id, profile_version, ats_analyzed_at, talent_version, updated_at)
+VALUES ($1, 9223372036854775807, 'infinity', 9223372036854775807, $2)
 ON CONFLICT (user_id) DO UPDATE SET
-    skill_ids = '[]', verified_skill_ids = '[]', latest_resume_id = NULL, ats_score = NULL, ats_analyzed_at = NULL,
+    skill_ids = '[]', verified_skill_ids = '[]', latest_resume_id = NULL, ats_score = NULL,
+    ats_analyzed_at = EXCLUDED.ats_analyzed_at, profile_version = EXCLUDED.profile_version,
     skill_badges = '[]', talent_visible = false, full_name = NULL, headline = NULL, location_city = NULL,
     employment_types = '[]', experience_levels = '[]', talent_version = EXCLUDED.talent_version,
     updated_at = EXCLUDED.updated_at;

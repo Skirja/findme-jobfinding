@@ -335,11 +335,13 @@ func (r *txRepo) ApplySkillBadge(ctx context.Context, b applications.IssuedBadge
 	return err
 }
 
-func nonNil(ids []uuid.UUID) []uuid.UUID {
-	if ids == nil {
-		return []uuid.UUID{}
+// nonNil turns a nil slice into an empty one, so it is stored as a JSON
+// array, not null.
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
 	}
-	return ids
+	return s
 }
 
 func meanDays(offers int64, days float64) *float64 {

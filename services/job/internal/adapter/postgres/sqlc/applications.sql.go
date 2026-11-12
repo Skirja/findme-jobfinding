@@ -265,6 +265,7 @@ ON CONFLICT (user_id) DO UPDATE SET
     ), '[]'::jsonb) || EXCLUDED.skill_badges,
     badge_source_event_id = EXCLUDED.badge_source_event_id,
     updated_at = EXCLUDED.updated_at
+WHERE applicant_search_projection.talent_version < 9223372036854775807
 `
 
 type ApplySkillBadgeParams struct {
@@ -275,7 +276,9 @@ type ApplySkillBadgeParams struct {
 }
 
 // ADR-0026 §9: the badge replaces the entry of the same skill_id, so the
-// array keeps one badge per skill; the other entries keep their order.
+// array keeps one badge per skill; the other entries keep their order. A
+// deleted user's tombstone (talent_version the largest bigint, S16) takes
+// no badge.
 func (q *Queries) ApplySkillBadge(ctx context.Context, arg ApplySkillBadgeParams) (int64, error) {
 	result, err := q.db.Exec(ctx, applySkillBadge,
 		arg.UserID,

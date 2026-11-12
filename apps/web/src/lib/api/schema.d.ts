@@ -4238,7 +4238,7 @@ export interface components {
         CandidateInvitationCreate: {
             /** Format: uuid */
             job_id: string;
-            /** @description Trimmed; an empty message is stored as null. */
+            /** @description At most 1000 characters as sent, then trimmed; an empty message is stored as null. */
             message?: string | null;
         };
         SentInvitation: {

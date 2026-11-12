@@ -48,9 +48,9 @@
 </script>
 
 <div class="flex flex-col gap-2">
-	<label for={id} class="text-sm font-medium">{label}</label>
 	{#if value}
-		<div>
+		<span id="{id}-label" class="text-sm font-medium">{label}</span>
+		<div role="group" aria-labelledby="{id}-label">
 			<Badge variant="secondary" class="gap-1 pr-1">
 				{value.name}
 				<button
@@ -64,6 +64,7 @@
 			</Badge>
 		</div>
 	{:else}
+		<label for={id} class="text-sm font-medium">{label}</label>
 		<Input
 			{id}
 			type="search"

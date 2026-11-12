@@ -349,7 +349,7 @@ components:
         message:
           type: [string, 'null']
           maxLength: 1000
-          description: Trimmed; an empty message is stored as null.
+          description: At most 1000 characters as sent, then trimmed; an empty message is stored as null.
 
     CandidateInvitationStatus:
       type: string

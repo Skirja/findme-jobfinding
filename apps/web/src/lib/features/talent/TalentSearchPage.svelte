@@ -258,6 +258,8 @@
 							{/if}
 						{/snippet}
 					</Empty>
+					<!-- A page whose candidates all left User meanwhile still counts them (ADR-0028). -->
+					<Pager bind:page={filter.page} total={totalPages} />
 				{:else}
 					<p class="text-sm text-muted-foreground" data-testid="talent-total">
 						{m.talent_total({ count: talent.data.meta.total })}

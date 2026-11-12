@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/postgres"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/applications"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs/jobstest"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/talent"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/talent/talenttest"
@@ -444,6 +445,26 @@ func TestTC_JOB_362_InviteCandidate(t *testing.T) {
 	if len(list(r)) != 1 {
 		t.Fatalf("after job delete = %v", list(r))
 	}
+	// So does the invitation of a job rejected by moderation: its page is
+	// not public, so it cannot be answered either.
+	otherInv := list(r)[0]["id"].(string)
+	moderate := func(status string) {
+		t.Helper()
+		if _, err := e.pool.Exec(t.Context(), `UPDATE jobs SET moderation_status = $2 WHERE id = $1`, otherJob, status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	moderate("rejected")
+	r = e.do(t, http.MethodGet, "/api/v1/talent-pool/invitations", budiTok, nil)
+	if len(list(r)) != 0 || r.Body["meta"].(map[string]any)["total"] != float64(0) {
+		t.Fatalf("after rejection = %v", r.Body)
+	}
+	want(t, respond(budiTok, otherInv, "accepted"), 404, "NOT_FOUND")
+	moderate("approved")
+	r = e.do(t, http.MethodGet, "/api/v1/talent-pool/invitations", budiTok, nil)
+	if len(list(r)) != 1 {
+		t.Fatalf("after approval = %v", list(r))
+	}
 
 	// A deleted account leaves the pool and its invitations are erased.
 	if err := e.store.InTx(t.Context(), func(ctx context.Context, tx talent.Tx) error {
@@ -466,4 +487,25 @@ func TestTC_JOB_362_InviteCandidate(t *testing.T) {
 		t.Fatal("a late talent event was applied after the deletion")
 	}
 	want(t, e.do(t, http.MethodPost, path(budi), tok, map[string]any{"job_id": campusJob}), 404, "NOT_FOUND")
+	// Nor do late skill, analysis or badge events (ERD §12.3: the deleted
+	// user leaves every search).
+	apps := applications.New(applications.DefaultConfig(), applications.Deps{Store: postgres.NewApplicationStore(e.pool)})
+	late := time.Now().Add(time.Hour)
+	if changed, err := apps.ApplySkillProfile(t.Context(), uuid.Must(uuid.NewV7()), applications.SkillProfile{UserID: budi, Version: 1 << 40, SkillIDs: []uuid.UUID{e.ts}}); err != nil || changed {
+		t.Fatalf("late skill profile = %v %v", changed, err)
+	}
+	if changed, err := apps.ApplyResumeAnalysis(t.Context(), uuid.Must(uuid.NewV7()), applications.ResumeAnalysis{UserID: budi, ResumeID: uuid.Must(uuid.NewV7()), AtsScore: 90, AnalyzedAt: late}); err != nil || changed {
+		t.Fatalf("late analysis = %v %v", changed, err)
+	}
+	if _, err := apps.ApplySkillBadge(t.Context(), uuid.Must(uuid.NewV7()), applications.IssuedBadge{UserID: budi, SkillID: e.ts, BadgeID: uuid.Must(uuid.NewV7()), Score: 90, IssuedAt: late}); err != nil {
+		t.Fatal(err)
+	}
+	var skills, badges string
+	var ats *int32
+	if err := e.pool.QueryRow(t.Context(), `SELECT skill_ids::text, skill_badges::text, ats_score FROM applicant_search_projection WHERE user_id = $1`, budi).Scan(&skills, &badges, &ats); err != nil {
+		t.Fatal(err)
+	}
+	if skills != "[]" || badges != "[]" || ats != nil {
+		t.Fatalf("tombstone refilled: skills %s badges %s ats %v", skills, badges, ats)
+	}
 }
