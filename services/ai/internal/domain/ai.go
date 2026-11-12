@@ -17,7 +17,7 @@ import (
 var (
 	// ErrNotFound is a missing resource or one of another seeker (404).
 	ErrNotFound = errors.New("not found")
-	// ErrRoleNotAllowed is a caller who is not a seeker (403).
+	// ErrRoleNotAllowed is a caller whose role may not use the endpoint (403).
 	ErrRoleNotAllowed = errors.New("role not allowed")
 	// ErrUnavailable is a dependency (User, storage) that cannot answer (503).
 	ErrUnavailable = errors.New("service unavailable")

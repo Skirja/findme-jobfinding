@@ -35,6 +35,8 @@
 		type Audience
 	} from './schemas';
 	import CampusPicker from '#lib/features/campus/CampusPicker.svelte';
+	import { session } from '#lib/session.svelte.js';
+	import AiGenerate from './ai-generate.svelte';
 	import SkillPicker from './SkillPicker.svelte';
 	import type { Job } from './types';
 
@@ -46,11 +48,14 @@
 	let {
 		job,
 		campus,
+		companyName = '',
 		onSaved
 	}: {
 		job?: Job;
 		/** Fixes a new job to campus_only for this campus (a campus organization, FR-802). */
 		campus?: Audience;
+		/** The caller's organization name, named in an AI draft (FR-641). */
+		companyName?: string;
 		onSaved: (job: Job, created: boolean) => void;
 	} = $props();
 
@@ -94,6 +99,8 @@
 	);
 	const { form: formData, enhance, submitting, errors } = form;
 
+	// Only employers generate job descriptions with AI (ADR-0027 §1).
+	const aiAllowed = $derived(session.role === 'employer');
 	const featuredAllowed = $derived(entitlements.data?.featured ?? false);
 	const sponsoredAllowed = $derived(entitlements.data?.sponsored ?? false);
 	const descriptionLength = $derived($formData.description.trim().length);
@@ -253,9 +260,28 @@
 	<section class="flex flex-col gap-4" aria-labelledby="job-content">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<h2 id="job-content" class="text-lg font-semibold">{m.jobs_section_content()}</h2>
-			<Button variant="outline" size="sm" onclick={() => (preview = !preview)}>
-				{preview ? m.jobs_preview_hide() : m.jobs_preview_show()}
-			</Button>
+			<div class="flex flex-wrap gap-2">
+				{#if aiAllowed}
+					<AiGenerate
+						title={$formData.title}
+						skills={[...$formData.required_skills, ...$formData.nice_to_have_skills]}
+						employmentType={$formData.employment_type}
+						experienceLevel={$formData.experience_level}
+						{companyName}
+						hasContent={$formData.description.trim() !== '' || $formData.requirements.trim() !== ''}
+						onApply={(draft, title) => {
+							// The job takes the title the draft was written for (the dialog warns).
+							$formData.title = title;
+							$formData.description = draft.description;
+							$formData.requirements = draft.requirements;
+							toast.success(m.jobs_ai_applied());
+						}}
+					/>
+				{/if}
+				<Button variant="outline" size="sm" onclick={() => (preview = !preview)}>
+					{preview ? m.jobs_preview_hide() : m.jobs_preview_show()}
+				</Button>
+			</div>
 		</div>
 		<Form.Field {form} name="description">
 			<Form.Control>

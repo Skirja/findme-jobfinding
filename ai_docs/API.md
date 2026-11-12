@@ -424,7 +424,7 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | POST | `/ai/assessments/{assessment_id}/start` | AI | Bearer (seeker) | |
 | POST | `/ai/assessments/{assessment_id}/submit` | AI | Bearer (seeker) | FR-635, FR-638 |
 | GET | `/ai/badges` | AI | Bearer (seeker) | FR-638 |
-| POST | `/ai/generate-job-description` | AI | Bearer (employer) | |
+| POST | `/ai/generate-job-description` | AI | Bearer (employer) | FR-641 |
 | GET | `/admin/dashboard` | Admin | Bearer (admin) | |
 | GET | `/admin/users` | Admin | Bearer (admin) | FR-702 |
 | GET | `/admin/users/{user_id}` | Admin | Bearer (admin) | FR-703 |
@@ -2263,7 +2263,7 @@ Response `200`:
 
 ## 9. AI Service
 
-The AI Service calls an OpenAI-compatible provider (Gemini or Ollama). Endpoints return complete JSON responses; a streaming (SSE) variant is used only where the OpenAPI contract declares one. A provider that rejects the request (`4xx`) or keeps answering invalid JSON after one retry returns `502 AI_SERVICE_ERROR`; a provider timeout, or a provider that stays overloaded/unreachable after 3 attempts, returns `503 SERVICE_UNAVAILABLE` with `Retry-After: 30` (S12, [ADR-0024](adr/0024-ai-resume-analyzer-and-career-guide.md)). All S12 endpoints are seeker-only (`403 ROLE_NOT_ALLOWED`); another seeker's resource is `404`. Free text is written in the `Accept-Language` language (`en`, else Indonesian).
+The AI Service calls an OpenAI-compatible provider (Gemini or Ollama). Endpoints return complete JSON responses; a streaming (SSE) variant is used only where the OpenAPI contract declares one. A provider that rejects the request (`4xx`) or keeps answering invalid JSON after one retry returns `502 AI_SERVICE_ERROR`; a provider timeout, or a provider that stays overloaded/unreachable after 3 attempts, returns `503 SERVICE_UNAVAILABLE` with `Retry-After: 30` (S12, [ADR-0024](adr/0024-ai-resume-analyzer-and-career-guide.md)). All S12 endpoints are seeker-only (`403 ROLE_NOT_ALLOWED`); another seeker's resource is `404`. The job description generator (§9.6) is employer-only. Free text is written in the `Accept-Language` language (`en`, else Indonesian).
 
 ### 9.1 Job recommendations
 
@@ -2594,10 +2594,13 @@ Response `200`:
   "success": true,
   "data": {
     "description": "We are looking for a motivated Frontend Intern to join our team at Tokopedia...",
-    "requirements": "Requirements:\n- Familiar with Svelte\n- Basic understanding of TypeScript\n- Knowledge of Tailwind CSS\n- Eagerness to learn"
+    "requirements": "- Familiar with Svelte\n- Basic understanding of TypeScript\n- Knowledge of Tailwind CSS\n- Eagerness to learn",
+    "language": "en"
   }
 }
 ```
+
+Machine contract: `contracts/openapi/ai/jobdesc.yaml`. Decisions: [ADR-0027](adr/0027-ai-job-description-generator.md) (S15). Employer only (`403 ROLE_NOT_ALLOWED`); no organization membership is checked and nothing is stored. Only `title` is required: 5–255 characters after trimming and collapsing spaces; `keywords` at most 20, each 1–50 characters (duplicates ignoring case dropped); `employment_type` and `experience_level` use the job enums; `company_name` at most 255 characters, empty means none; control characters are `422` (`invalid`); these limits apply after normalizing (the schema only bounds raw sizes). Both texts are plain text in the job format (paragraphs split by a blank line, list lines starting with `- `), in the `Accept-Language` language (`language` in the response); control characters other than line breaks and tabs are dropped, and the description is always at least 50 characters and at most 20000 UTF-16 units, the requirements 1 character to 10000 units, so the draft saves as a job (FR-310). The same input answers the same draft for 24 h (LLM cache). `502`/`503` as in §9. Limit 10/min per user.
 
 ---
 
