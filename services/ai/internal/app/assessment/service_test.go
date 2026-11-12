@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strconv"
 	"strings"
 	"sync"
@@ -72,14 +73,18 @@ var (
 	skPublic = domain.SkillInfo{ID: uuid.MustParse("00000000-0000-7000-8000-000000000a03"), Name: "Public Speaking", Category: "soft"}
 )
 
-func newEnv() *env {
+func newEnv() *env { return newEnvWith(llm.Stub{}, nil) }
+
+// newEnvWith builds an env whose generator asks provider; logger nil is
+// the default logger.
+func newEnvWith(provider llm.Provider, logger *slog.Logger) *env {
 	e := &env{
 		users: assessmenttest.NewUsers(), store: assessmenttest.NewStore(),
-		llm:   &countingLLM{gen: &llm.Generator{Provider: llm.Stub{}, Cache: llm.NewMemoryCache(), ID: "stub", TTL: time.Hour}},
+		llm:   &countingLLM{gen: &llm.Generator{Provider: provider, Cache: llm.NewMemoryCache(), ID: "stub", TTL: time.Hour}},
 		clock: &clock{t: time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC)},
 	}
 	e.svc = assessment.New(assessment.DefaultConfig(), assessment.Deps{
-		Profiles: e.users, Skills: e.users, Verifier: e.users, LLM: e.llm, Store: e.store, Clock: e.clock.Now,
+		Profiles: e.users, Skills: e.users, Verifier: e.users, LLM: e.llm, Store: e.store, Clock: e.clock.Now, Logger: logger,
 	})
 	return e
 }

@@ -56,6 +56,9 @@ type SessionView struct {
 	TimeLimitMinutes int
 	StartedAt        time.Time
 	ExpiresAt        time.Time
+	// RemainingSeconds is the time left until ExpiresAt at the server time
+	// of the response, in whole seconds rounded up, never negative.
+	RemainingSeconds int
 	AttemptsUsed     int
 	MaxAttempts      int
 }
@@ -102,7 +105,8 @@ func (s *Service) now() time.Time { return s.d.Clock().UTC().Truncate(time.Micro
 
 // List returns one assessment per skill on the caller's profile, ordered by
 // skill name, creating the missing ones (FR-631, ADR-0026 §1). skillID
-// narrows the list to that skill.
+// narrows the list to that skill. A passed assessment whose profile skill
+// is not verified any more is verified again (FR-635).
 func (s *Service) List(ctx context.Context, a domain.Actor, skillID *uuid.UUID) ([]View, error) {
 	if err := seekerOnly(a); err != nil {
 		return nil, err
@@ -138,6 +142,9 @@ func (s *Service) List(ctx context.Context, a domain.Actor, skillID *uuid.UUID) 
 	now := s.now()
 	out := make([]View, 0, len(rows))
 	for _, r := range rows {
+		if r.Passed && !byID[r.SkillID].Verified {
+			s.reverify(ctx, r)
+		}
 		v := View{Assessment: r, Skill: byID[r.SkillID]}
 		if r.OpenAt(now) {
 			v.ActiveExpiresAt = r.ExpiresAt
@@ -153,10 +160,43 @@ func (s *Service) List(ctx context.Context, a domain.Actor, skillID *uuid.UUID) 
 	return out, nil
 }
 
-func (s *Service) sessionView(a domain.Assessment) SessionView {
+// reverify asks User again to verify the skill of a passed assessment that
+// the profile shows unverified while its badge is verified or
+// skill_missing: the seeker removed and re-added the skill, which cleared
+// the verification and deleted its ledger row, so the idempotency key
+// assessment:<id> is free again (ADR-0026 §6–§7). A pending badge is left
+// to the retry worker and a failed one is final. It outlives a cancelled
+// request (the adapter bounds the call); failures only log.
+func (s *Service) reverify(ctx context.Context, a domain.Assessment) {
+	ctx = context.WithoutCancel(ctx)
+	b, err := s.d.Store.AssessmentBadge(ctx, a.UserID, a.ID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return
+	}
+	if err != nil {
+		s.d.Logger.WarnContext(ctx, "badge of a passed assessment unavailable", "assessment_id", a.ID.String(), "error", err.Error())
+		return
+	}
+	if b.Verification == domain.VerificationVerified || b.Verification == domain.VerificationSkillMissing {
+		s.verify(ctx, b)
+	}
+}
+
+// remainingSeconds is the time left until expires at now in whole
+// seconds, rounded up and never negative.
+func remainingSeconds(expires, now time.Time) int {
+	d := expires.Sub(now)
+	if d <= 0 {
+		return 0
+	}
+	return int((d + time.Second - 1) / time.Second)
+}
+
+func (s *Service) sessionView(a domain.Assessment, now time.Time) SessionView {
 	return SessionView{
 		AssessmentID: a.ID, SessionID: *a.SessionID, Questions: a.Questions, TimeLimitMinutes: s.cfg.TimeLimitMinutes,
-		StartedAt: *a.StartedAt, ExpiresAt: *a.ExpiresAt, AttemptsUsed: a.AttemptsUsed, MaxAttempts: a.MaxAttempts,
+		StartedAt: *a.StartedAt, ExpiresAt: *a.ExpiresAt, RemainingSeconds: remainingSeconds(*a.ExpiresAt, now),
+		AttemptsUsed: a.AttemptsUsed, MaxAttempts: a.MaxAttempts,
 	}
 }
 
@@ -185,14 +225,15 @@ func (s *Service) Start(ctx context.Context, a domain.Actor, id uuid.UUID, lang 
 		if err != nil {
 			return SessionView{}, err
 		}
-		open, err := startable(as, s.now())
+		now := s.now()
+		open, err := startable(as, now)
 		if err != nil {
 			return SessionView{}, err
 		}
 		if open {
-			return s.sessionView(as), nil
+			return s.sessionView(as, now), nil
 		}
-		p, err := questionsPrompt(as.Title, as.AttemptsUsed+1, lang)
+		p, err := questionsPrompt(as.ID, as.Title, as.AttemptsUsed+1, lang)
 		if err != nil {
 			return SessionView{}, err
 		}
@@ -208,7 +249,7 @@ func (s *Service) Start(ctx context.Context, a domain.Actor, id uuid.UUID, lang 
 		if err != nil {
 			return SessionView{}, err
 		}
-		now := s.now()
+		now = s.now()
 		sess := Session{
 			AssessmentID: as.ID, UserID: a.UserID, SessionID: sid, Questions: questions, StartedAt: now,
 			ExpiresAt: now.Add(time.Duration(s.cfg.TimeLimitMinutes) * time.Minute), AttemptsBefore: as.AttemptsUsed, Now: now,
@@ -220,7 +261,7 @@ func (s *Service) Start(ctx context.Context, a domain.Actor, id uuid.UUID, lang 
 		if ok {
 			as.SessionID, as.Questions, as.StartedAt, as.ExpiresAt = &sid, questions, &sess.StartedAt, &sess.ExpiresAt
 			as.AttemptsUsed++
-			return s.sessionView(as), nil
+			return s.sessionView(as, s.now()), nil
 		}
 		// Another request opened a session or used an attempt meanwhile:
 		// decide again from the stored state.
@@ -347,7 +388,8 @@ func (s *Service) skillOf(ctx context.Context, b domain.Badge) domain.SkillInfo 
 }
 
 // verify asks User to verify the badge's profile skill and stores the
-// outcome: verified, skill_missing (NotFound, final) or pending (retried).
+// outcome: verified, skill_missing (NotFound, final), failed (a
+// non-retryable refusal, final) or pending (retried by the worker).
 func (s *Service) verify(ctx context.Context, b domain.Badge) domain.VerificationStatus {
 	err := s.d.Verifier.MarkSkillVerified(ctx, Verification{
 		UserID: b.UserID, SkillID: b.SkillID, AssessmentID: b.AssessmentID, Score: b.Score,
@@ -358,8 +400,17 @@ func (s *Service) verify(ctx context.Context, b domain.Badge) domain.Verificatio
 	case err == nil:
 	case errors.Is(err, domain.ErrNotFound):
 		st = domain.VerificationSkillMissing
+	case errors.Is(err, domain.ErrVerificationRejected):
+		st = domain.VerificationFailed
+		s.d.Logger.ErrorContext(ctx, "skill verification rejected, not retried", "badge_id", b.ID.String(), "error", err.Error())
 	default:
 		s.d.Logger.WarnContext(ctx, "skill verification failed, will retry", "badge_id", b.ID.String(), "error", err.Error())
+		// A settled badge verified again goes back to the retry worker.
+		if b.Verification != domain.VerificationPending {
+			if err := s.d.Store.SetBadgeVerification(ctx, b.ID, domain.VerificationPending); err != nil {
+				s.d.Logger.WarnContext(ctx, "badge not marked pending", "badge_id", b.ID.String(), "error", err.Error())
+			}
+		}
 		return domain.VerificationPending
 	}
 	if err := s.d.Store.SetBadgeVerification(ctx, b.ID, st); err != nil {

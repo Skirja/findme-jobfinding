@@ -31,8 +31,9 @@ type Config struct {
 // DefaultConfig returns the defaults of FINDME_AI_ASSESSMENT_*.
 func DefaultConfig() Config { return Config{TimeLimitMinutes: 15, PassScore: 70} }
 
-// Profiles reads the skills on the seeker's profile. A profile that does
-// not exist yet has no skills; an unreachable User is domain.ErrUnavailable.
+// Profiles reads the skills on the seeker's profile, with their verified
+// flag. A profile that does not exist yet has no skills; an unreachable
+// User is domain.ErrUnavailable.
 type Profiles interface {
 	ProfileSkills(ctx context.Context, userID uuid.UUID) ([]domain.SkillInfo, error)
 }
@@ -53,7 +54,8 @@ type Verification struct {
 }
 
 // Verifier marks a profile skill verified. A skill that is not on the
-// profile is domain.ErrNotFound; any other error leaves the badge pending.
+// profile is domain.ErrNotFound; a non-retryable refusal is
+// domain.ErrVerificationRejected; any other error leaves the badge pending.
 type Verifier interface {
 	MarkSkillVerified(ctx context.Context, v Verification) error
 }
@@ -112,6 +114,9 @@ type Store interface {
 	// not the open session any more (nothing is stored).
 	SaveGrade(ctx context.Context, g Grade, badge *domain.Badge, ev *outbox.Event) (Attempts, bool, error)
 	SetBadgeVerification(ctx context.Context, badgeID uuid.UUID, st domain.VerificationStatus) error
+	// AssessmentBadge returns the badge of the user's assessment;
+	// domain.ErrNotFound when it has none.
+	AssessmentBadge(ctx context.Context, userID, assessmentID uuid.UUID) (domain.Badge, error)
 	PendingBadges(ctx context.Context, limit int) ([]domain.Badge, error)
 	// ListBadges returns the user's badges, newest first.
 	ListBadges(ctx context.Context, userID uuid.UUID) ([]domain.Badge, error)

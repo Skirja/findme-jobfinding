@@ -77,7 +77,8 @@ func (s *Server) StartAssessment(ctx context.Context, req gen.StartAssessmentReq
 	}
 	return gen.StartAssessment200JSONResponse{Success: true, Data: gen.AssessmentSession{
 		SessionId: v.SessionID, AssessmentId: v.AssessmentID, Questions: qs, TimeLimitMinutes: toInt32(v.TimeLimitMinutes),
-		StartedAt: v.StartedAt, ExpiresAt: v.ExpiresAt, AttemptsUsed: toInt32(v.AttemptsUsed), MaxAttempts: toInt32(v.MaxAttempts),
+		StartedAt: v.StartedAt, ExpiresAt: v.ExpiresAt, RemainingSeconds: toInt32(v.RemainingSeconds),
+		AttemptsUsed: toInt32(v.AttemptsUsed), MaxAttempts: toInt32(v.MaxAttempts),
 	}}, nil
 }
 

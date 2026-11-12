@@ -3,6 +3,7 @@
 package httptransport_test
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"testing"
@@ -351,5 +352,83 @@ func TestTC_AI_636_StartRateLimited(t *testing.T) {
 	want(t, r, 429, "RATE_LIMITED")
 	if r.Header.Get("Retry-After") == "" {
 		t.Fatal("no Retry-After")
+	}
+}
+
+// TC-AI-632: remaining_seconds is the time left measured by the server: the
+// full time limit on a fresh start, less on a resumed session.
+func TestTC_AI_632_RemainingSecondsAPI(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	e.users.SetSkills(owner, skillGo)
+	tok := e.token(t, owner, "seeker")
+	id := e.assessmentOf(t, tok, skillGo)["id"].(string)
+	r := e.start(t, tok, id)
+	if r.Code != 200 || data(r)["remaining_seconds"] != float64(15*60) {
+		t.Fatalf("fresh start %d %v", r.Code, r.Body)
+	}
+	expires := time.Now().Add(2 * time.Minute)
+	if _, err := e.pool.Exec(t.Context(), `UPDATE ai.skill_assessments SET expires_at = $2 WHERE id = $1`, id, expires); err != nil {
+		t.Fatal(err)
+	}
+	reload := e.start(t, tok, id)
+	left, ok := data(reload)["remaining_seconds"].(float64)
+	if reload.Code != 200 || data(reload)["session_id"] != data(r)["session_id"] || !ok || left > 120 || left < 110 {
+		t.Fatalf("resumed %d %v", reload.Code, reload.Body)
+	}
+}
+
+// TC-AI-635: a seeker who removes and re-adds a verified skill gets it
+// verified again on the next listing (same key); a permanent refusal by
+// User is stored as the final status failed and never retried.
+func TestTC_AI_635_ReverifyAndRejectionAPI(t *testing.T) {
+	e := newEnv(t)
+	owner := uuid.New()
+	e.users.SetSkills(owner, skillGo, skillDesign)
+	tok := e.token(t, owner, "seeker")
+	status := func(assessmentID string) string {
+		t.Helper()
+		var st string
+		if err := e.pool.QueryRow(t.Context(), `SELECT verification_status FROM ai.skill_badges WHERE assessment_id = $1`, assessmentID).Scan(&st); err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+
+	goID := e.assessmentOf(t, tok, skillGo)["id"].(string)
+	s := data(e.start(t, tok, goID))
+	if r := e.submit(t, tok, goID, s["session_id"], stubAnswers(1, 10)); r.Code != 200 || data(r)["skill_verified"] != true {
+		t.Fatalf("pass %d %v", r.Code, r.Body)
+	}
+	e.users.RemoveSkill(owner, skillGo.ID)
+	e.users.AddSkill(owner, skillGo)
+	if a := e.assessmentOf(t, tok, skillGo); a["passed"] != true || a["id"] != goID {
+		t.Fatalf("listed %v", a)
+	}
+	calls := e.users.VerifyCalls()
+	if len(calls) != 2 || calls[1].IdempotencyKey != "assessment:"+goID || !e.users.SkillVerified(owner, skillGo.ID) || status(goID) != "verified" {
+		t.Fatalf("re-verification %+v status %q", calls, status(goID))
+	}
+	e.assessmentOf(t, tok, skillGo)
+	if n := len(e.users.VerifyCalls()); n != 2 {
+		t.Fatalf("verified again after it settled: %d calls", n)
+	}
+
+	e.users.FailVerify(fmt.Errorf("%w: AlreadyExists", domain.ErrVerificationRejected))
+	designID := e.assessmentOf(t, tok, skillDesign)["id"].(string)
+	s = data(e.start(t, tok, designID))
+	r := e.submit(t, tok, designID, s["session_id"], stubAnswers(1, 10))
+	if r.Code != 200 || data(r)["badge_issued"] != true || data(r)["skill_verified"] != false {
+		t.Fatalf("rejected submit %d %v", r.Code, r.Body)
+	}
+	if st := status(designID); st != "failed" {
+		t.Fatalf("status %q, want failed", st)
+	}
+	if n, err := e.assess.RetryVerifications(t.Context()); err != nil || n != 0 || len(e.users.VerifyCalls()) != 3 {
+		t.Fatalf("a failed badge is retried: %d %v", n, err)
+	}
+	e.assessmentOf(t, tok, skillDesign)
+	if n := len(e.users.VerifyCalls()); n != 3 {
+		t.Fatalf("a failed badge is verified again on listing: %d calls", n)
 	}
 }

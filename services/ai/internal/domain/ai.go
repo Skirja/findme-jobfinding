@@ -4,6 +4,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"unicode"
@@ -125,6 +126,10 @@ type Prompt struct {
 	System string
 	// User is the JSON-encoded input of the prompt.
 	User string
+	// Check, when set, is a semantic check of a schema-valid answer (counts,
+	// ranges, uniqueness) the schema cannot express. It is not part of the
+	// cache key; an answer that fails it is never cached or returned.
+	Check func(json.RawMessage) error
 }
 
 // Actor is the authenticated caller.

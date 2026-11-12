@@ -35,6 +35,9 @@ var (
 	ErrSessionNotActive = errors.New("session not active")
 	// ErrTimeExpired is a submission after the time limit plus the grace.
 	ErrTimeExpired = errors.New("assessment time expired")
+	// ErrVerificationRejected is a User verification refused with a
+	// non-retryable code (ADR-0026 §6): the badge is final as failed.
+	ErrVerificationRejected = errors.New("skill verification rejected")
 )
 
 // Question is one stored multiple-choice question; Correct is never
@@ -81,6 +84,8 @@ const (
 	VerificationPending      VerificationStatus = "pending"
 	VerificationVerified     VerificationStatus = "verified"
 	VerificationSkillMissing VerificationStatus = "skill_missing"
+	// VerificationFailed is final: User rejected the request permanently.
+	VerificationFailed VerificationStatus = "failed"
 )
 
 // Badge is a skill badge issued for a passed assessment (ERD §9.4).
@@ -97,9 +102,11 @@ type Badge struct {
 	Title string
 }
 
-// SkillInfo names a master-list skill.
+// SkillInfo names a master-list skill. Verified is set only on a profile
+// skill: User has verified it (UserSkill.verified).
 type SkillInfo struct {
 	ID       uuid.UUID
 	Name     string
 	Category string
+	Verified bool
 }

@@ -150,6 +150,18 @@ func (s *Store) SetBadgeVerification(ctx context.Context, id uuid.UUID, st domai
 	return s.q.SetSkillBadgeVerification(ctx, sqlc.SetSkillBadgeVerificationParams{VerificationStatus: string(st), ID: id})
 }
 
+// AssessmentBadge implements assessment.Store.
+func (s *Store) AssessmentBadge(ctx context.Context, user, assessmentID uuid.UUID) (domain.Badge, error) {
+	r, err := s.q.GetAssessmentSkillBadge(ctx, sqlc.GetAssessmentSkillBadgeParams{AssessmentID: assessmentID, UserID: user})
+	if err != nil {
+		return domain.Badge{}, notFound(err)
+	}
+	return domain.Badge{
+		ID: r.ID, AssessmentID: r.AssessmentID, UserID: r.UserID, SkillID: r.SkillID, Score: int(r.Score),
+		Verification: domain.VerificationStatus(r.VerificationStatus), IssuedAt: r.IssuedAt.UTC(),
+	}, nil
+}
+
 // PendingBadges implements assessment.Store.
 func (s *Store) PendingBadges(ctx context.Context, limit int) ([]domain.Badge, error) {
 	rows, err := s.q.ListPendingSkillBadges(ctx, toInt32(limit))

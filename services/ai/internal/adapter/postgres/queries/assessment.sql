@@ -46,6 +46,11 @@ VALUES (@id, @assessment_id, @user_id, @skill_id, @score, @verification_status, 
 -- name: SetSkillBadgeVerification :exec
 UPDATE skill_badges SET verification_status = @verification_status WHERE id = @id;
 
+-- name: GetAssessmentSkillBadge :one
+SELECT id, assessment_id, user_id, skill_id, score, verification_status, issued_at
+FROM skill_badges
+WHERE assessment_id = @assessment_id AND user_id = @user_id;
+
 -- name: ListPendingSkillBadges :many
 SELECT id, assessment_id, user_id, skill_id, score, verification_status, issued_at
 FROM skill_badges

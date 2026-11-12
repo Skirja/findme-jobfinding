@@ -57,6 +57,42 @@ func (q *Queries) ExpireAssessmentSession(ctx context.Context, arg ExpireAssessm
 	return result.RowsAffected(), nil
 }
 
+const getAssessmentSkillBadge = `-- name: GetAssessmentSkillBadge :one
+SELECT id, assessment_id, user_id, skill_id, score, verification_status, issued_at
+FROM skill_badges
+WHERE assessment_id = $1 AND user_id = $2
+`
+
+type GetAssessmentSkillBadgeParams struct {
+	AssessmentID uuid.UUID
+	UserID       uuid.UUID
+}
+
+type GetAssessmentSkillBadgeRow struct {
+	ID                 uuid.UUID
+	AssessmentID       uuid.UUID
+	UserID             uuid.UUID
+	SkillID            uuid.UUID
+	Score              int32
+	VerificationStatus string
+	IssuedAt           time.Time
+}
+
+func (q *Queries) GetAssessmentSkillBadge(ctx context.Context, arg GetAssessmentSkillBadgeParams) (GetAssessmentSkillBadgeRow, error) {
+	row := q.db.QueryRow(ctx, getAssessmentSkillBadge, arg.AssessmentID, arg.UserID)
+	var i GetAssessmentSkillBadgeRow
+	err := row.Scan(
+		&i.ID,
+		&i.AssessmentID,
+		&i.UserID,
+		&i.SkillID,
+		&i.Score,
+		&i.VerificationStatus,
+		&i.IssuedAt,
+	)
+	return i, err
+}
+
 const getSkillAssessment = `-- name: GetSkillAssessment :one
 SELECT id, user_id, skill_id, title, questions, score, best_score, passed, max_attempts, attempts_used,
        session_id, started_at, expires_at, completed_at

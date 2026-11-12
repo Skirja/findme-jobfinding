@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -18,16 +19,20 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/ai/internal/domain"
 )
 
-// Users serves profile skills, skill names and verifications like User.
+// Users serves profile skills, skill names and verifications like User: a
+// verification marks the profile skill verified, and removing a skill
+// drops its verification with it.
 type Users struct {
-	mu      sync.Mutex
-	skills  map[uuid.UUID][]domain.SkillInfo
-	master  map[uuid.UUID]domain.SkillInfo
-	err     error
-	verErr  error
-	missing map[uuid.UUID]bool
+	mu     sync.Mutex
+	skills map[uuid.UUID][]domain.SkillInfo
+	master map[uuid.UUID]domain.SkillInfo
+	err    error
+	verErr error
 	// Calls are the verification requests received, in order.
 	Calls []assessment.Verification
+	// FailVerifyOnCancel makes a verification with a cancelled context fail
+	// like the gRPC adapter does.
+	FailVerifyOnCancel bool
 }
 
 var (
@@ -38,17 +43,46 @@ var (
 
 // NewUsers builds an empty Users.
 func NewUsers() *Users {
-	return &Users{skills: map[uuid.UUID][]domain.SkillInfo{}, master: map[uuid.UUID]domain.SkillInfo{}, missing: map[uuid.UUID]bool{}}
+	return &Users{skills: map[uuid.UUID][]domain.SkillInfo{}, master: map[uuid.UUID]domain.SkillInfo{}}
 }
 
-// SetSkills puts the skills on a user's profile and in the master list.
+// masterOf is a skill as the master list names it (never verified).
+func masterOf(s domain.SkillInfo) domain.SkillInfo {
+	s.Verified = false
+	return s
+}
+
+// SetSkills puts the skills on a user's profile (with their Verified flag)
+// and in the master list.
 func (f *Users) SetSkills(u uuid.UUID, skills ...domain.SkillInfo) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.skills[u] = skills
+	f.skills[u] = slices.Clone(skills)
 	for _, s := range skills {
-		f.master[s.ID] = s
+		f.master[s.ID] = masterOf(s)
 	}
+}
+
+// AddSkill adds an unverified skill to the profile of u, as a seeker who
+// adds a skill again after removing it.
+func (f *Users) AddSkill(u uuid.UUID, skill domain.SkillInfo) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	skill.Verified = false
+	f.skills[u] = append(f.skills[u], skill)
+	f.master[skill.ID] = skill
+}
+
+// SkillVerified reports whether the skill on the profile of u is verified.
+func (f *Users) SkillVerified(u, skill uuid.UUID) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, s := range f.skills[u] {
+		if s.ID == skill {
+			return s.Verified
+		}
+	}
+	return false
 }
 
 // Fail makes every profile and skill read return err (nil restores).
@@ -65,13 +99,12 @@ func (f *Users) FailVerify(err error) {
 	f.verErr = err
 }
 
-// RemoveSkill takes a skill off the profile of u: its verification is
-// domain.ErrNotFound.
+// RemoveSkill takes a skill off the profile of u with its verification: a
+// verification of it is domain.ErrNotFound until it is added again.
 func (f *Users) RemoveSkill(u, skill uuid.UUID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.skills[u] = slices.DeleteFunc(f.skills[u], func(s domain.SkillInfo) bool { return s.ID == skill })
-	f.missing[skill] = true
 }
 
 // VerifyCalls returns a copy of the verification requests.
@@ -107,17 +140,23 @@ func (f *Users) Lookup(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]domain
 	return out, nil
 }
 
-// MarkSkillVerified implements assessment.Verifier.
-func (f *Users) MarkSkillVerified(_ context.Context, v assessment.Verification) error {
+// MarkSkillVerified implements assessment.Verifier: a skill that is not on
+// the profile is domain.ErrNotFound, otherwise it becomes verified.
+func (f *Users) MarkSkillVerified(ctx context.Context, v assessment.Verification) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Calls = append(f.Calls, v)
 	if f.verErr != nil {
 		return f.verErr
 	}
-	if f.missing[v.SkillID] {
+	if f.FailVerifyOnCancel && ctx.Err() != nil {
+		return fmt.Errorf("%w: %w", domain.ErrUnavailable, ctx.Err())
+	}
+	i := slices.IndexFunc(f.skills[v.UserID], func(s domain.SkillInfo) bool { return s.ID == v.SkillID })
+	if i < 0 {
 		return domain.ErrNotFound
 	}
+	f.skills[v.UserID][i].Verified = true
 	return nil
 }
 
@@ -134,6 +173,8 @@ type Store struct {
 	Events []outbox.Event
 	// FailVerificationWrite makes SetBadgeVerification fail.
 	FailVerificationWrite error
+	// FailBadgeRead makes AssessmentBadge fail.
+	FailBadgeRead error
 }
 
 var _ assessment.Store = (*Store)(nil)
@@ -291,6 +332,30 @@ func (s *Store) SetBadgeVerification(_ context.Context, id uuid.UUID, st domain.
 	b.Verification = st
 	s.badges[id] = b
 	return nil
+}
+
+// AssessmentBadge implements assessment.Store.
+func (s *Store) AssessmentBadge(_ context.Context, u, assessmentID uuid.UUID) (domain.Badge, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.FailBadgeRead != nil {
+		return domain.Badge{}, s.FailBadgeRead
+	}
+	for _, b := range s.badges {
+		if b.AssessmentID == assessmentID && b.UserID == u {
+			return b, nil
+		}
+	}
+	return domain.Badge{}, domain.ErrNotFound
+}
+
+// SetVerification changes the verification status of a stored badge.
+func (s *Store) SetVerification(id uuid.UUID, st domain.VerificationStatus) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b := s.badges[id]
+	b.Verification = st
+	s.badges[id] = b
 }
 
 // PendingBadges implements assessment.Store.

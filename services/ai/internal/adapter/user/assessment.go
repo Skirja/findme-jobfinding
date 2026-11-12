@@ -27,8 +27,8 @@ var (
 	_ assessment.Verifier = AssessmentUsers{}
 )
 
-// ProfileSkills implements assessment.Profiles. A profile that does not
-// exist yet (NotFound) has no skills.
+// ProfileSkills implements assessment.Profiles with the verified flag of
+// each skill. A profile that does not exist yet (NotFound) has no skills.
 func (a AssessmentUsers) ProfileSkills(ctx context.Context, userID uuid.UUID) ([]domain.SkillInfo, error) {
 	req := &userv1.GetUserProfileRequest{}
 	req.SetUserId(userID.String())
@@ -45,7 +45,7 @@ func (a AssessmentUsers) ProfileSkills(ctx context.Context, userID uuid.UUID) ([
 	out := make([]domain.SkillInfo, 0, len(res.GetSkills()))
 	for _, s := range res.GetSkills() {
 		if id, err := uuid.Parse(s.GetSkillId()); err == nil {
-			out = append(out, domain.SkillInfo{ID: id, Name: s.GetName(), Category: s.GetCategory()})
+			out = append(out, domain.SkillInfo{ID: id, Name: s.GetName(), Category: s.GetCategory(), Verified: s.GetVerified()})
 		}
 	}
 	return out, nil
@@ -80,7 +80,9 @@ func (a AssessmentUsers) Lookup(ctx context.Context, ids []uuid.UUID) (map[uuid.
 
 // MarkSkillVerified implements assessment.Verifier with the idempotent
 // MarkUserSkillVerified. A skill that is not on the profile (NotFound) is
-// domain.ErrNotFound.
+// domain.ErrNotFound; a transient failure is domain.ErrUnavailable (the
+// badge stays pending and is retried); any other code is a permanent
+// refusal, domain.ErrVerificationRejected.
 func (a AssessmentUsers) MarkSkillVerified(ctx context.Context, v assessment.Verification) error {
 	req := &userv1.MarkUserSkillVerifiedRequest{}
 	req.SetUserId(v.UserID.String())
@@ -96,6 +98,9 @@ func (a AssessmentUsers) MarkSkillVerified(ctx context.Context, v assessment.Ver
 		return nil
 	case codes.NotFound:
 		return domain.ErrNotFound
+	case codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted, codes.Aborted, codes.Internal,
+		codes.Unknown, codes.Canceled:
+		return fmt.Errorf("%w: %w", domain.ErrUnavailable, err)
 	}
-	return fmt.Errorf("%w: %w", domain.ErrUnavailable, err)
+	return fmt.Errorf("%w: %w", domain.ErrVerificationRejected, err)
 }
