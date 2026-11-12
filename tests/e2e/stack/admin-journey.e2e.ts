@@ -137,8 +137,11 @@ test("TC-ADMIN-704 suspend and restore an account", async ({ browser }) => {
   await expect(entries.nth(1).getByTestId("log-action")).toHaveText(
     "Tangguhkan",
   );
-  await expect(entries.nth(1)).toContainText("active");
-  await expect(entries.nth(1)).toContainText("suspended");
+  // Known status values show as their labels, not as stored
+  // ("active" -> "suspended").
+  await expect(entries.nth(1)).toContainText(
+    /Status: Aktif\s*→\s*menjadi\s*Ditangguhkan/,
+  );
   await admin.context().close();
 });
 
@@ -220,6 +223,9 @@ test("TC-ADMIN-709 verify an organization and remove a job", async ({
   await job.getByTestId("job-remove").click();
   const jobDialog = admin.getByTestId("job-remove-dialog");
   await expect(jobDialog.getByTestId("remove-notify")).toBeChecked();
+  await expect(
+    jobDialog.getByRole("textbox", { name: "Alasan" }),
+  ).toBeVisible();
   await jobDialog.getByTestId("remove-submit").click();
   await expect(jobDialog.getByText("Isi alasan.")).toBeVisible();
   await jobDialog

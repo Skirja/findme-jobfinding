@@ -42,6 +42,7 @@
 				<Form.Label>{m.admin_field_reason()}</Form.Label>
 				<Textarea
 					{...props}
+					aria-label={m.admin_field_reason()}
 					rows={4}
 					placeholder={m.admin_org_reject_placeholder()}
 					bind:value={$formData.reason}

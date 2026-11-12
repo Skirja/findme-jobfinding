@@ -42,6 +42,7 @@
 				<Form.Label>{m.admin_field_note()}</Form.Label>
 				<Textarea
 					{...props}
+					aria-label={m.admin_field_note()}
 					rows={3}
 					placeholder={m.admin_field_note_placeholder()}
 					bind:value={$formData.note}

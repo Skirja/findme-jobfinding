@@ -221,6 +221,14 @@ export function canRemove(j: Pick<AdminJob, 'moderation_status'>): boolean {
 	return j.moderation_status !== 'rejected';
 }
 
+/**
+ * Flag applies to a pending or approved job: a flagged job is not flagged again, so the
+ * employer is not told twice (ADR-0029 §5). Remove stays available for it.
+ */
+export function canFlag(j: Pick<AdminJob, 'moderation_status'>): boolean {
+	return j.moderation_status === 'pending' || j.moderation_status === 'approved';
+}
+
 // ---- Logs (FR-721) ----
 
 export function emptyLogFilter(): LogFilter {

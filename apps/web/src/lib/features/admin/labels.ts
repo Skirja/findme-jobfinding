@@ -1,4 +1,6 @@
 import { formatDateTime } from '#lib/features/billing/format.js';
+import { statusLabel as verificationLabel } from '#lib/features/organization/labels.js';
+import type { VerificationStatus } from '#lib/features/organization/types.js';
 import { m } from '#lib/paraglide/messages.js';
 import type {
 	AdminModerationStatus,
@@ -139,6 +141,32 @@ const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\
 export function logValueText(v: string | null, locale: string): string {
 	if (v === null) return '—';
 	return TIMESTAMP.test(v) && !Number.isNaN(Date.parse(v)) ? formatDateTime(v, locale) : v;
+}
+
+/** Whether v is a key of map (an own key, so `toString` and the like are not). */
+function isKeyOf<K extends string>(map: Record<K, unknown>, v: string): v is K {
+	return Object.hasOwn(map, v);
+}
+
+const VERIFICATION: Record<VerificationStatus, true> = {
+	unverified: true,
+	pending: true,
+	verified: true,
+	rejected: true
+};
+
+/**
+ * A value of a log entry's old or new value under its field: a known account, job
+ * moderation or organization verification status in the reader's language, anything else
+ * as {@link logValueText} shows it (an unknown status stays as stored).
+ */
+export function logValueLabel(key: string, v: string | null, locale: string): string {
+	if (v !== null) {
+		if (key === 'status' && isKeyOf(USER_STATUS, v)) return userStatusLabel(v);
+		if (key === 'moderation_status' && isKeyOf(MODERATION, v)) return moderationLabel(v);
+		if (key === 'verification_status' && isKeyOf(VERIFICATION, v)) return verificationLabel(v);
+	}
+	return logValueText(v, locale);
 }
 
 /** A total of the dashboard, or "—" when the figure is not available yet (null). */

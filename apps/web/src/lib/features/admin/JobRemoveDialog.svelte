@@ -11,6 +11,7 @@
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { submitError } from './errors';
+	import { canFlag } from './params';
 	import { createJobDecision } from './queries';
 	import {
 		charCount,
@@ -24,6 +25,7 @@
 	/**
 	 * Flags or removes a job with a reason (FR-713). `flag` keeps it listed and marks it for
 	 * follow-up; `remove` hides it from every public listing. The employer is told by default.
+	 * A job already flagged offers only remove (ADR-0029 §5).
 	 */
 	let { job = $bindable() }: { job: AdminJob | null } = $props();
 
@@ -32,10 +34,13 @@
 	let last = $state<AdminJob | null>(null);
 	const shown = $derived(job ?? last);
 
-	const options = [
+	const allOptions = [
 		{ v: 'remove', label: m.admin_job_action_remove, hint: m.admin_job_action_remove_hint },
 		{ v: 'flag', label: m.admin_job_action_flag, hint: m.admin_job_action_flag_hint }
 	] as const;
+	const options = $derived(
+		shown && !canFlag(shown) ? allOptions.filter((o) => o.v !== 'flag') : allOptions
+	);
 
 	const initial = (): RemoveJobForm => ({ action: 'remove', reason: '', notify_employer: true });
 
@@ -123,6 +128,7 @@
 						<Form.Label>{m.admin_field_reason()}</Form.Label>
 						<Textarea
 							{...props}
+							aria-label={m.admin_field_reason()}
 							rows={4}
 							placeholder={m.admin_job_reason_placeholder()}
 							bind:value={$formData.reason}

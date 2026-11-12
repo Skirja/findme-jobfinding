@@ -4,9 +4,14 @@ import { applyValidationErrors } from '#lib/forms/validation.js';
 import { m } from '#lib/paraglide/messages.js';
 import { DURATION_MAX, DURATION_MIN, REASON_MAX } from './schemas';
 
-/** Whether an admin call was refused because the caller is not an admin. */
+/**
+ * Whether an admin call was refused because the caller is not an admin (`403
+ * ROLE_NOT_ALLOWED`). Any other `403` (for example `FORBIDDEN` from the service that owns
+ * the data) is an error of that call, shown where the call failed, not the whole-page
+ * forbidden state.
+ */
 export function isRoleRefused(err: unknown): boolean {
-	return isApiError(err) && err.status === 403;
+	return isApiError(err) && err.status === 403 && err.code === 'ROLE_NOT_ALLOWED';
 }
 
 /** Whether the account, organization or job does not exist (or no longer). */

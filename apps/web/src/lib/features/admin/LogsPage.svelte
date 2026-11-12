@@ -14,7 +14,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import AdminPager from './AdminPager.svelte';
 	import { isRoleRefused } from './errors';
-	import { actionLabel, entityLabel, logFieldLabel, logValueText } from './labels';
+	import { actionLabel, entityLabel, logFieldLabel, logValueLabel } from './labels';
 	import {
 		emptyLogFilter,
 		ENTITY_TYPES,
@@ -235,10 +235,10 @@
 									{#each changes as c (c.key)}
 										<li class="break-words">
 											<span class="text-muted-foreground">{logFieldLabel(c.key)}:</span>
-											<span class="font-mono">{logValueText(c.from, locale)}</span>
+											<span class="font-medium">{logValueLabel(c.key, c.from, locale)}</span>
 											<span aria-hidden="true">→</span>
 											<span class="sr-only">{m.admin_logs_to()}</span>
-											<span class="font-mono">{logValueText(c.to, locale)}</span>
+											<span class="font-medium">{logValueLabel(c.key, c.to, locale)}</span>
 										</li>
 									{/each}
 								</ul>

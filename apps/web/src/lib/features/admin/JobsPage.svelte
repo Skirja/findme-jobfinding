@@ -20,6 +20,7 @@
 	import { moderationLabel, moderationVariant } from './labels';
 	import {
 		canApprove,
+		canFlag,
 		canRemove,
 		emptyJobFilter,
 		jobFilterToSearch,
@@ -221,7 +222,7 @@
 											onclick={() => (removing = j)}
 											data-testid="job-remove"
 										>
-											{m.admin_job_remove()}
+											{canFlag(j) ? m.admin_job_remove() : m.admin_job_action_remove()}
 										</Button>
 									{/if}
 									{#if canApprove(j)}

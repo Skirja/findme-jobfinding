@@ -3,10 +3,18 @@ import { ApiError } from '#lib/api/errors.js';
 import { formatDateTime } from '#lib/features/billing/format.js';
 import { m } from '#lib/paraglide/messages.js';
 import { adminErrorMessage, adminFieldMessage, isRoleRefused } from './errors';
-import { displayStatus, formatCount, formatGrowth, logFieldLabel, logValueText } from './labels';
+import {
+	displayStatus,
+	formatCount,
+	formatGrowth,
+	logFieldLabel,
+	logValueLabel,
+	logValueText
+} from './labels';
 import {
 	ADMIN_PER_PAGE,
 	canApprove,
+	canFlag,
 	canRemove,
 	cleanQ,
 	emptyJobFilter,
@@ -146,6 +154,13 @@ describe('TC-ADMIN-713 remove job body', () => {
 		expect(canRemove({ moderation_status: 'flagged' })).toBe(true);
 		expect(canRemove({ moderation_status: 'rejected' })).toBe(false);
 	});
+
+	it('offers flag only for a pending or approved job (ADR-0029 §5)', () => {
+		expect(canFlag({ moderation_status: 'pending' })).toBe(true);
+		expect(canFlag({ moderation_status: 'approved' })).toBe(true);
+		expect(canFlag({ moderation_status: 'flagged' })).toBe(false);
+		expect(canFlag({ moderation_status: 'rejected' })).toBe(false);
+	});
 });
 
 // TC-ADMIN-702: the user filters live in the URL and map to the contract's query.
@@ -276,6 +291,35 @@ describe('TC-ADMIN-721 log values', () => {
 		expect(logValueText('2026-13-45T99:99:99Z', 'en')).toBe('2026-13-45T99:99:99Z');
 		expect(logValueText(null, 'en')).toBe('—');
 	});
+
+	it('shows known status values of the status fields as labels', () => {
+		expect(logValueLabel('status', 'active', 'id')).toBe(m.admin_user_status_active());
+		expect(logValueLabel('status', 'suspended', 'id')).toBe(m.admin_user_status_suspended());
+		expect(logValueLabel('status', 'banned', 'en')).toBe(m.admin_user_status_banned());
+		expect(logValueLabel('moderation_status', 'pending', 'id')).toBe(m.admin_moderation_pending());
+		expect(logValueLabel('moderation_status', 'approved', 'id')).toBe(
+			m.admin_moderation_approved()
+		);
+		expect(logValueLabel('moderation_status', 'flagged', 'id')).toBe(m.admin_moderation_flagged());
+		expect(logValueLabel('moderation_status', 'rejected', 'id')).toBe(
+			m.admin_moderation_rejected()
+		);
+		expect(logValueLabel('verification_status', 'pending', 'id')).toBe(m.org_status_pending());
+		expect(logValueLabel('verification_status', 'verified', 'id')).toBe(m.org_status_verified());
+		expect(logValueLabel('verification_status', 'rejected', 'id')).toBe(m.org_status_rejected());
+		expect(logValueLabel('status', 'active', 'id')).not.toBe('active');
+	});
+
+	it('falls back to the raw value, a localized timestamp or a dash', () => {
+		expect(logValueLabel('status', 'archived', 'id')).toBe('archived');
+		expect(logValueLabel('status', 'toString', 'id')).toBe('toString');
+		expect(logValueLabel('moderation_status', 'active', 'id')).toBe('active');
+		expect(logValueLabel('verification_status', 'flagged', 'id')).toBe('flagged');
+		expect(logValueLabel('other', 'suspended', 'id')).toBe('suspended');
+		const at = '2026-12-13T10:15:30Z';
+		expect(logValueLabel('suspended_until', at, 'en')).toBe(formatDateTime(at, 'en'));
+		expect(logValueLabel('status', null, 'en')).toBe('—');
+	});
 });
 
 // TC-ADMIN-701: totals not available yet (null) show as a dash.
@@ -297,6 +341,10 @@ describe('admin errors', () => {
 			isRoleRefused(new ApiError({ status: 403, code: 'ROLE_NOT_ALLOWED', message: '' }))
 		).toBe(true);
 		expect(isRoleRefused(conflict)).toBe(false);
+		// A provider's 403 FORBIDDEN is an error of the call, not a non-admin caller.
+		expect(isRoleRefused(new ApiError({ status: 403, code: 'FORBIDDEN', message: '' }))).toBe(
+			false
+		);
 		expect(adminFieldMessage('reason', 'unknown_code', 'server text')).toBe('server text');
 		expect(adminFieldMessage('reason', 'required', 'x')).not.toBe('x');
 	});
