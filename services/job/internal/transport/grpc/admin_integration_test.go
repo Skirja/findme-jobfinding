@@ -100,11 +100,11 @@ func (s *adminStack) pendingOrg(t *testing.T, typ domain.OrgType, name string) o
 		role = domain.RoleCampus
 	}
 	owner := organization.Actor{UserID: uuid.Must(uuid.NewV7()), Role: role}
-	v, err := s.org.Create(t.Context(), owner, organization.CreateInput{Type: typ, Name: name})
-	if err != nil {
+	if _, err := s.org.Create(t.Context(), owner, organization.CreateInput{Type: typ, Name: name}); err != nil {
 		t.Fatal(err)
 	}
-	if v, err = s.org.RequestVerification(t.Context(), owner); err != nil {
+	v, err := s.org.RequestVerification(t.Context(), owner)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return v
