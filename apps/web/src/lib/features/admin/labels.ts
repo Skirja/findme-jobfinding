@@ -1,3 +1,4 @@
+import { formatDateTime } from '#lib/features/billing/format.js';
 import { m } from '#lib/paraglide/messages.js';
 import type {
 	AdminModerationStatus,
@@ -113,6 +114,31 @@ const ENTITY: Record<ModerationEntityType, () => string> = {
 
 export function entityLabel(e: ModerationEntityType): string {
 	return ENTITY[e]();
+}
+
+const LOG_FIELD: Record<string, () => string> = {
+	status: m.admin_logs_field_status,
+	moderation_status: m.admin_logs_field_moderation_status,
+	verification_status: m.admin_logs_field_verification_status,
+	suspended_until: m.admin_logs_field_suspended_until,
+	deleted_at: m.admin_logs_field_deleted_at
+};
+
+/** The label of a field of a log entry's old or new value; an unknown field shows its key. */
+export function logFieldLabel(key: string): string {
+	return Object.hasOwn(LOG_FIELD, key) ? LOG_FIELD[key]() : key;
+}
+
+// An RFC 3339 timestamp with a time zone, as the services write them.
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * A value of a log entry's old or new value: a timestamp in the reader's time zone and
+ * language, any other value as stored, and "—" for none.
+ */
+export function logValueText(v: string | null, locale: string): string {
+	if (v === null) return '—';
+	return TIMESTAMP.test(v) && !Number.isNaN(Date.parse(v)) ? formatDateTime(v, locale) : v;
 }
 
 /** A total of the dashboard, or "—" when the figure is not available yet (null). */

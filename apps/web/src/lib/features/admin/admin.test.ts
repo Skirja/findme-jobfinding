@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '#lib/api/errors.js';
+import { formatDateTime } from '#lib/features/billing/format.js';
+import { m } from '#lib/paraglide/messages.js';
 import { adminErrorMessage, adminFieldMessage, isRoleRefused } from './errors';
-import { displayStatus, formatCount, formatGrowth } from './labels';
+import { displayStatus, formatCount, formatGrowth, logFieldLabel, logValueText } from './labels';
 import {
 	ADMIN_PER_PAGE,
 	canApprove,
@@ -246,6 +248,33 @@ describe('TC-ADMIN-721 queue and log filters', () => {
 		expect(logChanges(null, null)).toEqual([]);
 		expect(entityHref('user', ID)).toBe(`/admin/users/${ID}`);
 		expect(entityHref('job', ID)).toBeNull();
+	});
+});
+
+// TC-ADMIN-721: known fields of a log entry get a label, timestamps are localized.
+describe('TC-ADMIN-721 log values', () => {
+	it('labels known fields and falls back to the key', () => {
+		expect(logFieldLabel('status')).toBe(m.admin_logs_field_status());
+		expect(logFieldLabel('moderation_status')).toBe(m.admin_logs_field_moderation_status());
+		expect(logFieldLabel('verification_status')).toBe(m.admin_logs_field_verification_status());
+		expect(logFieldLabel('suspended_until')).toBe(m.admin_logs_field_suspended_until());
+		expect(logFieldLabel('deleted_at')).toBe(m.admin_logs_field_deleted_at());
+		expect(logFieldLabel('something_else')).toBe('something_else');
+		expect(logFieldLabel('toString')).toBe('toString');
+	});
+
+	it('formats timestamps and keeps other values', () => {
+		const at = '2026-12-13T10:15:30.123456Z';
+		expect(logValueText(at, 'en')).toBe(formatDateTime(at, 'en'));
+		expect(logValueText(at, 'id')).toBe(formatDateTime(at, 'id'));
+		expect(logValueText(at, 'en')).not.toContain('T10:15');
+		expect(logValueText('2026-12-13T17:15:30+07:00', 'en')).toBe(
+			formatDateTime('2026-12-13T17:15:30+07:00', 'en')
+		);
+		expect(logValueText('suspended', 'en')).toBe('suspended');
+		expect(logValueText('2026-12-13', 'en')).toBe('2026-12-13');
+		expect(logValueText('2026-13-45T99:99:99Z', 'en')).toBe('2026-13-45T99:99:99Z');
+		expect(logValueText(null, 'en')).toBe('—');
 	});
 });
 

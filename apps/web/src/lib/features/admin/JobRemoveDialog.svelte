@@ -83,7 +83,12 @@
 		<form method="POST" use:enhance class="flex flex-col gap-4" novalidate>
 			<Form.Fieldset {form} name="action">
 				<Form.Legend>{m.admin_job_action()}</Form.Legend>
-				<RadioGroup.Root bind:value={$formData.action} name="action" class="gap-2">
+				<!-- No name: the SPA form submits $formData, so no hidden input is rendered. -->
+				<RadioGroup.Root
+					bind:value={$formData.action}
+					aria-label={m.admin_job_action()}
+					class="gap-2"
+				>
 					{#each options as o (o.v)}
 						<div class="flex items-start gap-3 rounded-lg border px-3 py-2">
 							<Form.Control>
@@ -91,12 +96,18 @@
 									<RadioGroup.Item
 										value={o.v}
 										{...props}
+										aria-label={o.label()}
+										aria-describedby={[`remove-action-${o.v}-hint`, props['aria-describedby']]
+											.filter(Boolean)
+											.join(' ')}
 										class="mt-0.5"
 										data-testid="remove-action-{o.v}"
 									/>
 									<Form.Label class="flex flex-col items-start gap-0.5 font-normal">
 										<span class="font-medium">{o.label()}</span>
-										<span class="text-sm text-muted-foreground">{o.hint()}</span>
+										<span id="remove-action-{o.v}-hint" class="text-sm text-muted-foreground"
+											>{o.hint()}</span
+										>
 									</Form.Label>
 								{/snippet}
 							</Form.Control>

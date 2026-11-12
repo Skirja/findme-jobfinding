@@ -197,9 +197,8 @@
 										: ''}
 								</p>
 								<p class="text-xs text-muted-foreground">
-									{j.posted_at
-										? m.admin_job_posted({ date: formatDateTime(j.posted_at, locale) })
-										: m.admin_job_created({ date: formatDateTime(j.created_at, locale) })}
+									<!-- The list is newest first by creation (ADR-0029 §5), so the created date shows. -->
+									{m.admin_job_created({ date: formatDateTime(j.created_at, locale) })}
 									{#if j.moderated_at}
 										· {m.admin_job_moderated({ date: formatDateTime(j.moderated_at, locale) })}
 									{/if}
