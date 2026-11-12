@@ -65,3 +65,16 @@ Dijalankan dari sesi utama setelah PR dibuka, karena tes browser sebelumnya tida
   - API langsung: seeker 403 `ROLE_NOT_ALLOWED`, anonim 401.
 - Tidak ada exception JS.
 - Efek samping: satu draf lowongan "Data Analyst Intern" untuk employer@findme.local.
+
+## Siklus review tambahan (demo Opus low → 2 putaran review → tes akhir)
+Siklus ini dijalankan ulang karena demo pertama tidak dilakukan oleh subagent Opus low. Demo Opus low sebelum siklus ini (bagian di atas) **lulus 9/9**, lalu dua putaran `/code-review xhigh main...HEAD` dijalankan pada kode saat itu.
+- Putaran 1 (14 temuan), commit `0002fbd`: diperbaiki 2.
+  - Nama skill yang mengandung koma tidak lagi dipakai sebagai kata kunci awal (sebelumnya terpecah jadi potongan seperti `Microsoft Office (Word`); tes web baru, ADR-0027 §7 ditambah "or containing a comma".
+  - Tes integrasi request dibatalkan: komentar tidak lagi menyebut "bukan server error" padahal 503, dan kini juga memeriksa kode `SERVICE_UNAVAILABLE`.
+  - Dilewati: pemetaan pembatalan di `mapErr` untuk semua endpoint AI atau status non-5xx (handler lain milik slice S12, 499 tidak ada di kontrak); kontrol VT/FF/NEL diubah jadi baris baru (ADR-0027 §3 menyatakan karakter kontrol dibuang, tes sesuai ADR); batas token output 2000 vs panjang 3000+2000 karakter (panjang ditetapkan ADR-0027 §3, konfigurasi token milik S12; dicatat sebagai risiko LLM asli); judul di-collapse sebelum dicek panjangnya (ADR-0027 §2); otorisasi hanya role (ADR-0027 §1); mapper 403 role-neutral, duplikasi helper `hasControl`/`collapse`/normalisasi domain, kode `\n` yang tidak terpakai, efisiensi `units()`/parse ganda, struktur file `ai-generate.ts`, tes komponen dialog (refactor/di luar *Owns* atau kecil).
+- Putaran 2 (11 temuan), commit `ff2c947`: diperbaiki 1.
+  - Lebih dari 20 kata kunci (setelah duplikat dibuang) kini kode field `maxItems` sesuai ADR-0027 §2 (sebelumnya `too_long`, sehingga web menampilkan "Terlalu panjang" alih-alih pesan batas kata kunci). Ekspektasi tes unit diubah mengikuti ADR (merah dulu), tes integrasi ditambah cek `keywords:maxItems`.
+  - Dokumen tertinggal dari putaran 1: ditangani oleh bagian ini.
+  - Dilewati: pembatalan → 503 dan batas token (sama seperti putaran 1); `errEmployerOnly`, duplikasi helper/`languageName`, efisiensi (refactor lintas slice atau kecil); membuang skill berkoma (keputusan yang tercatat di ADR); format commit `d27c14e` (riwayat, tidak di-force-push).
+- Verifikasi akhir di worktree setelah perbaikan putaran 2: `pnpm gen` tanpa drift; `pnpm lint`, `pnpm typecheck`, `pnpm test` (web 313 lulus) hijau; services/ai `go test -race ./...` → 128 lulus; `TESTCONTAINERS_RYUK_DISABLED=true go test -race -tags=integration -p 1 ./...` → 160 lulus.
+- Perbaikan putaran 2 (commit `ff2c947`) **tidak direview ulang**; dijaga oleh tes unit dan integrasi. E2E dan tes browser akhir dijalankan oleh sesi utama, bukan di siklus ini.
