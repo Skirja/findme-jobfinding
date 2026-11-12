@@ -1,6 +1,7 @@
 // Package grpctransport is the gRPC transport of Job. OrganizationService
 // serves the organization reads Chat and Payment make (API.md §13.3, TDD
-// §4.2); the admin RPCs are implemented in S17.
+// §4.2); its admin RPCs and JobModerationService serve Admin (S17,
+// admin.go).
 package grpctransport
 
 import (
@@ -16,9 +17,8 @@ import (
 )
 
 // Allowlist maps each implemented RPC to its allowed callers (TDD §4.2).
-// ListOrganizationsForAdmin and ReviewOrganization (Admin) are added in S17.
 // AI reads organization and job summaries for recommendations (S13,
-// ADR-0025 §9).
+// ADR-0025 §9). Only Admin calls the admin RPCs (S17, ADR-0029 §1).
 var Allowlist = grpcx.Allowlist{
 	jobv1.OrganizationService_GetOrganizationSummaries_FullMethodName:   {"chat", "user", "ai"},
 	jobv1.OrganizationService_GetOrganizationBillingInfo_FullMethodName: {"payment"},
@@ -26,6 +26,11 @@ var Allowlist = grpcx.Allowlist{
 	jobv1.JobService_ListActiveJobs_FullMethodName:                      {"ai"},
 	jobv1.JobService_GetApplications_FullMethodName:                     {"ai"},
 	jobv1.JobService_GetJobSummaries_FullMethodName:                     {"chat", "ai"},
+	jobv1.OrganizationService_ListOrganizationsForAdmin_FullMethodName:  {"admin"},
+	jobv1.OrganizationService_ReviewOrganization_FullMethodName:         {"admin"},
+	jobv1.JobModerationService_GetAllJobs_FullMethodName:                {"admin"},
+	jobv1.JobModerationService_ModerateJob_FullMethodName:               {"admin"},
+	jobv1.JobModerationService_GetDailyStats_FullMethodName:             {"admin"},
 }
 
 // OrganizationServer implements jobv1.OrganizationServiceServer.
