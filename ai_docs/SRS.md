@@ -443,6 +443,8 @@ See [Section 9](#9-assumptions-and-dependencies).
 | FR-362 | The system must provide invite candidate (employer sends an invitation to apply to a specific candidate) | Should | TC-JOB-362 |
 | FR-363 | The system must restrict talent pool access to employers whose plan supports it (has_talent_pool) | Should | TC-JOB-363 |
 
+Only seekers who opted in (profile preference `talent_pool`, off by default) appear in the talent pool; invited seekers see and answer their invitations on their dashboard (S16, ADR-0028, Proposed).
+
 ### 3.4 Module 4: Real-time Chat (Chat Service)
 
 | ID | Requirement | Priority | Test ID |
