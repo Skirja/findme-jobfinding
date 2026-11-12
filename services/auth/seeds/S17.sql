@@ -2,8 +2,9 @@
 -- DemoPass123! (the S1 bcrypt hash). suspended@findme.local is suspended for
 -- 30 days from the seed run and banned@findme.local is banned, so the admin
 -- user table shows every status (ADR-0029 §2); log in as admin@findme.local
--- (S1) to restore them. They have no profile in User. Idempotent: existing
--- emails are left as they are.
+-- (S1) to restore them. Their User profiles and Notification delivery
+-- contacts come from the User and Notification seeds S17.sql. Idempotent:
+-- existing emails are left as they are.
 INSERT INTO users (id, email, password_hash, role, status, email_verified, email_verified_at,
                    age_confirmed_at, terms_version, terms_accepted_at, consent_ip, created_at, updated_at,
                    suspended_until, status_reason)
