@@ -18,6 +18,10 @@ import (
 // or their verification change (API.md §14).
 const SubjectSkillProfileUpdated = "findme.user.skill_profile_updated.v1"
 
+// SubjectTalentProfileUpdated is published by every profile update of a
+// seeker who is or was in the talent pool (API.md §14, ADR-0028).
+const SubjectTalentProfileUpdated = "findme.user.talent_profile_updated.v1"
+
 // Config holds the limits of the use cases.
 type Config struct {
 	// MaxItems caps each list on a profile (educations, experiences,
@@ -237,6 +241,38 @@ func (s *Service) skillProfileUpdated(ctx context.Context, tx Tx, p *domain.Prof
 			"skill_ids":          nonNil(all),
 			"verified_skill_ids": nonNil(verified),
 		},
+	})
+}
+
+// talentProfileUpdated bumps the profile version and publishes the
+// seeker's talent pool data (findme.user.talent_profile_updated.v1). A
+// seeker who left the pool is published with discoverable false and empty
+// display fields, so Job forgets them.
+func (s *Service) talentProfileUpdated(ctx context.Context, tx Tx, p *domain.Profile) error {
+	version, err := tx.BumpProfileVersion(ctx, p.ID, p.UpdatedAt)
+	if err != nil {
+		return err
+	}
+	p.ProfileVersion = version
+	data := map[string]any{
+		"user_id":           p.UserID,
+		"profile_version":   version,
+		"discoverable":      p.Preferences.TalentPool,
+		"full_name":         "",
+		"headline":          nil,
+		"location_city":     nil,
+		"employment_types":  []string{},
+		"experience_levels": []string{},
+	}
+	if p.Preferences.TalentPool {
+		data["full_name"] = p.FullName
+		data["headline"] = p.Headline
+		data["location_city"] = p.LocationCity
+		data["employment_types"] = nonNil(slices.Clone(p.Preferences.EmploymentType))
+		data["experience_levels"] = nonNil(slices.Clone(p.Preferences.ExperienceLevel))
+	}
+	return tx.AddEvent(ctx, outbox.Event{
+		Subject: SubjectTalentProfileUpdated, AggregateType: "user", AggregateID: p.UserID, Data: data,
 	})
 }
 

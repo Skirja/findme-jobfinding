@@ -85,6 +85,7 @@ func (s *Service) UpdateMine(ctx context.Context, a Actor, edit func(*domain.Pro
 			return err
 		}
 		f := p.Fields()
+		wasListed := p.Role == domain.RoleSeeker && f.Preferences.TalentPool
 		edit(&f)
 		f.FullName = strings.TrimSpace(f.FullName)
 		if err := f.Validate(); err != nil {
@@ -93,7 +94,13 @@ func (s *Service) UpdateMine(ctx context.Context, a Actor, edit func(*domain.Pro
 		p.SetFields(f)
 		p.UpdatedAt = s.now()
 		out = p
-		return tx.UpdateProfileFields(ctx, *p)
+		if err := tx.UpdateProfileFields(ctx, *p); err != nil {
+			return err
+		}
+		if wasListed || (p.Role == domain.RoleSeeker && p.Preferences.TalentPool) {
+			return s.talentProfileUpdated(ctx, tx, p)
+		}
+		return nil
 	})
 	if err != nil {
 		return View{}, err

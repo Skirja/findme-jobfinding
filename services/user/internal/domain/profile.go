@@ -110,6 +110,9 @@ type Preferences struct {
 	SalaryMax       *int64   `json:"salary_max,omitempty"`
 	Remote          *bool    `json:"remote,omitempty"`
 	Industries      []string `json:"industries,omitempty"`
+	// TalentPool is the seeker's opt-in to the employer talent pool
+	// (FR-361, ADR-0028); only opted-in seekers can be found and invited.
+	TalentPool bool `json:"talent_pool,omitempty"`
 }
 
 // Job enums referenced by preferences (ERD §6 jobs).
