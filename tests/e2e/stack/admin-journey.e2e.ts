@@ -11,7 +11,12 @@ function stamp(): string {
   return `${Date.now()}${Math.floor(Math.random() * 1000)}`;
 }
 
-async function login(page: Page, email: string, password: string, home: RegExp) {
+async function login(
+  page: Page,
+  email: string,
+  password: string,
+  home: RegExp,
+) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Kata sandi").fill(password);
@@ -19,7 +24,13 @@ async function login(page: Page, email: string, password: string, home: RegExp) 
   await expect(page).toHaveURL(home);
 }
 
-async function register(page: Page, role: RegExp, name: string, email: string, area: string) {
+async function register(
+  page: Page,
+  role: RegExp,
+  name: string,
+  email: string,
+  area: string,
+) {
   await page.goto("/register");
   await page.getByLabel(role).check();
   await page.getByLabel("Nama lengkap").fill(name);
@@ -40,14 +51,21 @@ async function adminPage(browser: Browser): Promise<Page> {
 
 // TC-ADMIN-701, TC-ADMIN-702: a non-admin gets the forbidden state; the admin lands on the
 // dashboard, whose S18 figures show a dash.
-test("TC-ADMIN-701 admin area is for admins only", async ({ page, browser }) => {
+test("TC-ADMIN-701 admin area is for admins only", async ({
+  page,
+  browser,
+}) => {
   await login(page, "seeker@findme.local", SEED_PASSWORD, /\/seeker/);
   await page.goto("/admin/users");
-  await expect(page.getByRole("heading", { name: "Akses ditolak" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Akses ditolak" }),
+  ).toBeVisible();
   await expect(page.getByTestId("admin-users")).toHaveCount(0);
 
   const admin = await adminPage(browser);
-  await expect(admin.getByTestId("kpi-total_users")).toBeVisible({ timeout: 15_000 });
+  await expect(admin.getByTestId("kpi-total_users")).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(admin.getByTestId("kpi-revenue_this_month")).toContainText("—");
   await admin.context().close();
 });
@@ -85,7 +103,9 @@ test("TC-ADMIN-704 suspend and restore an account", async ({ browser }) => {
   await dialog.getByTestId("action-submit").click();
   await expect(admin.getByText("Akun ditangguhkan.")).toBeVisible();
   await expect(admin.getByTestId("user-status")).toHaveText("Ditangguhkan");
-  await expect(admin.getByTestId("user-reason")).toHaveText("Spam berulang di pesan");
+  await expect(admin.getByTestId("user-reason")).toHaveText(
+    "Spam berulang di pesan",
+  );
 
   // The suspended seeker cannot sign in.
   const blockedCtx = await browser.newContext();
@@ -94,7 +114,9 @@ test("TC-ADMIN-704 suspend and restore an account", async ({ browser }) => {
   await blocked.getByLabel("Email").fill(email);
   await blocked.getByLabel("Kata sandi").fill(PASSWORD);
   await blocked.getByRole("button", { name: "Masuk" }).last().click();
-  await expect(blocked.getByText("Akun ini ditangguhkan atau tidak tersedia lagi.")).toBeVisible();
+  await expect(
+    blocked.getByText("Akun ini ditangguhkan atau tidak tersedia lagi."),
+  ).toBeVisible();
   await blockedCtx.close();
 
   // FR-706: restore, and the seeker signs in again.
@@ -112,7 +134,9 @@ test("TC-ADMIN-704 suspend and restore an account", async ({ browser }) => {
   const entries = admin.getByTestId("log-entry");
   await expect(entries).toHaveCount(2, { timeout: 15_000 });
   await expect(entries.nth(0).getByTestId("log-action")).toHaveText("Pulihkan");
-  await expect(entries.nth(1).getByTestId("log-action")).toHaveText("Tangguhkan");
+  await expect(entries.nth(1).getByTestId("log-action")).toHaveText(
+    "Tangguhkan",
+  );
   await expect(entries.nth(1)).toContainText("active");
   await expect(entries.nth(1)).toContainText("suspended");
   await admin.context().close();
@@ -121,7 +145,9 @@ test("TC-ADMIN-704 suspend and restore an account", async ({ browser }) => {
 // TC-ADMIN-708, 709, 711, 713, 721: an employer requests verification and publishes a job;
 // the admin verifies the organization from the queue and removes the job; both decisions are
 // in the log.
-test("TC-ADMIN-709 verify an organization and remove a job", async ({ browser }) => {
+test("TC-ADMIN-709 verify an organization and remove a job", async ({
+  browser,
+}) => {
   test.setTimeout(180_000);
   const tag = stamp();
   const company = `E2E Moderasi ${tag}`;
@@ -142,7 +168,9 @@ test("TC-ADMIN-709 verify an organization and remove a job", async ({ browser })
   await expect(employer.getByText("Langkah 2 dari 2")).toBeVisible();
   await employer.getByRole("button", { name: "Selesai" }).click();
   await employer.getByRole("button", { name: "Ajukan verifikasi" }).click();
-  await expect(employer.locator("#verification").getByText("Sedang ditinjau")).toBeVisible();
+  await expect(
+    employer.locator("#verification").getByText("Sedang ditinjau"),
+  ).toBeVisible();
 
   // A published job (free trial).
   await employer.goto("/employer/billing");
@@ -157,12 +185,19 @@ test("TC-ADMIN-709 verify an organization and remove a job", async ({ browser })
   await employer.getByLabel("Judul lowongan").fill(title);
   await employer
     .getByLabel("Deskripsi pekerjaan")
-    .fill("Membantu tim produk menguji fitur baru dan menulis laporan mingguan.");
+    .fill(
+      "Membantu tim produk menguji fitur baru dan menulis laporan mingguan.",
+    );
   await employer.getByLabel("Kota").fill("Jakarta");
   await employer.getByRole("button", { name: "Simpan draf" }).click();
   await expect(employer).toHaveURL(/\/employer\/jobs\/[0-9a-f-]{36}$/);
-  await employer.getByRole("button", { name: "Terbitkan", exact: true }).click();
-  await employer.getByRole("dialog").getByRole("button", { name: "Terbitkan sekarang" }).click();
+  await employer
+    .getByRole("button", { name: "Terbitkan", exact: true })
+    .click();
+  await employer
+    .getByRole("dialog")
+    .getByRole("button", { name: "Terbitkan sekarang" })
+    .click();
   await expect(employer.getByText("sudah terbit")).toBeVisible();
 
   // FR-708, FR-709: the queue shows the submitted profile; verify with a note.
@@ -187,19 +222,27 @@ test("TC-ADMIN-709 verify an organization and remove a job", async ({ browser })
   await expect(jobDialog.getByTestId("remove-notify")).toBeChecked();
   await jobDialog.getByTestId("remove-submit").click();
   await expect(jobDialog.getByText("Isi alasan.")).toBeVisible();
-  await jobDialog.getByTestId("remove-reason").fill("Konten tidak sesuai kebijakan");
+  await jobDialog
+    .getByTestId("remove-reason")
+    .fill("Konten tidak sesuai kebijakan");
   await jobDialog.getByTestId("remove-submit").click();
-  await expect(admin.getByText("Lowongan dihapus dari daftar publik.")).toBeVisible();
+  await expect(
+    admin.getByText("Lowongan dihapus dari daftar publik."),
+  ).toBeVisible();
   await expect(job.getByTestId("job-moderation")).toHaveText("Dihapus");
   await expect(job.getByTestId("job-remove")).toHaveCount(0);
 
   // FR-721: the job removal is the newest job entry of the log.
   await admin.goto("/admin/logs?entity_type=job");
   const entry = admin.getByTestId("log-entry").first();
-  await expect(entry.getByTestId("log-action")).toHaveText("Tolak", { timeout: 15_000 });
+  await expect(entry.getByTestId("log-action")).toHaveText("Tolak", {
+    timeout: 15_000,
+  });
   await expect(entry).toContainText("Konten tidak sesuai kebijakan");
   await admin.goto("/admin/logs?entity_type=organization&action=verify");
-  await expect(admin.getByTestId("log-entry").first()).toContainText("Profil lengkap");
+  await expect(admin.getByTestId("log-entry").first()).toContainText(
+    "Profil lengkap",
+  );
 
   await admin.context().close();
   await employerCtx.close();

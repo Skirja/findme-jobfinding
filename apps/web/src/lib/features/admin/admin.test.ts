@@ -126,7 +126,9 @@ describe('TC-ADMIN-713 remove job body', () => {
 	});
 
 	it('sends every field, the reason trimmed', () => {
-		expect(removeJobBody({ action: 'flag', reason: ' Judul menyesatkan ', notify_employer: false })).toEqual({
+		expect(
+			removeJobBody({ action: 'flag', reason: ' Judul menyesatkan ', notify_employer: false })
+		).toEqual({
 			action: 'flag',
 			reason: 'Judul menyesatkan',
 			notify_employer: false
@@ -167,9 +169,9 @@ describe('TC-ADMIN-702 user filters', () => {
 		const sp = userFilterToSearch(f);
 		expect(parseUserFilter(sp)).toEqual({ ...f, q: 'budi@' });
 		expect(userQuery(f)).toMatchObject({ role: 'employer', status: 'deleted', q: 'budi@' });
-		expect(
-			parseUserFilter(new URLSearchParams('role=root&status=x&sort=name&page=-2'))
-		).toEqual(emptyUserFilter());
+		expect(parseUserFilter(new URLSearchParams('role=root&status=x&sort=name&page=-2'))).toEqual(
+			emptyUserFilter()
+		);
 		expect(cleanQ('x'.repeat(150))).toHaveLength(100);
 	});
 });
@@ -262,9 +264,9 @@ describe('admin errors', () => {
 	it('words the server errors', () => {
 		const conflict = new ApiError({ status: 409, code: 'INVALID_STATE', message: 'x' });
 		expect(adminErrorMessage(conflict)).not.toBe('x');
-		expect(isRoleRefused(new ApiError({ status: 403, code: 'ROLE_NOT_ALLOWED', message: '' }))).toBe(
-			true
-		);
+		expect(
+			isRoleRefused(new ApiError({ status: 403, code: 'ROLE_NOT_ALLOWED', message: '' }))
+		).toBe(true);
 		expect(isRoleRefused(conflict)).toBe(false);
 		expect(adminFieldMessage('reason', 'unknown_code', 'server text')).toBe('server text');
 		expect(adminFieldMessage('reason', 'required', 'x')).not.toBe('x');

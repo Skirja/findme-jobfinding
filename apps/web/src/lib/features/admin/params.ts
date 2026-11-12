@@ -1,0 +1,292 @@
+import type {
+	AdminJob,
+	AdminModerationStatus,
+	AdminOrganizationType,
+	AdminUser,
+	AdminUserRole,
+	JobFilter,
+	LogFilter,
+	ModerationAction,
+	ModerationEntityType,
+	OrganizationFilter,
+	UserAction,
+	UserFilter,
+	UserSort,
+	UserStatusFilter
+} from './types';
+
+/** Page size of every admin table (the contract allows at most 100). */
+export const ADMIN_PER_PAGE = 20;
+/** Bounds of the email search (`GET /admin/users` `q`: 1..100). */
+export const Q_MAX = 100;
+/** The contract's `page` is an int32. */
+const MAX_PAGE = 2_147_483_647;
+
+export const ROLES: AdminUserRole[] = ['seeker', 'employer', 'campus', 'admin'];
+export const USER_STATUSES: UserStatusFilter[] = ['active', 'suspended', 'banned', 'deleted'];
+export const USER_SORTS: UserSort[] = [
+	'created_at:desc',
+	'created_at:asc',
+	'last_login_at:desc',
+	'email:asc'
+];
+export const ORGANIZATION_TYPES: AdminOrganizationType[] = ['company', 'campus'];
+export const MODERATION_STATUSES: AdminModerationStatus[] = [
+	'pending',
+	'approved',
+	'flagged',
+	'rejected'
+];
+export const LOG_ACTIONS: ModerationAction[] = [
+	'suspend',
+	'ban',
+	'restore',
+	'delete',
+	'verify',
+	'reject',
+	'approve',
+	'flag'
+];
+export const ENTITY_TYPES: ModerationEntityType[] = ['user', 'organization', 'job', 'report'];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether a value is a uuid (the id filters are `format: uuid`). */
+export function isUuid(v: string): boolean {
+	return UUID.test(v);
+}
+
+type Params = Pick<URLSearchParams, 'get'>;
+
+function oneOf<T extends string>(v: string | null, values: readonly T[]): T | null {
+	return values.find((x) => x === v) ?? null;
+}
+
+function pageOf(sp: Params): number {
+	const v = sp.get('page');
+	if (v === null || !/^\d{1,10}$/.test(v)) return 1;
+	const n = Number(v);
+	return n >= 1 && n <= MAX_PAGE ? n : 1;
+}
+
+function uuidOf(sp: Params, key: string): string {
+	const v = (sp.get(key) ?? '').trim();
+	return isUuid(v) ? v.toLowerCase() : '';
+}
+
+/** The search string as sent: trimmed and cut to the contract's 100 characters. */
+export function cleanQ(q: string): string {
+	return [...q.trim()].slice(0, Q_MAX).join('').trim();
+}
+
+/** "?a=b" of a query, or "" when it is empty. */
+export function queryString(sp: URLSearchParams): string {
+	const s = sp.toString();
+	return s ? `?${s}` : '';
+}
+
+// ---- Users (FR-702) ----
+
+export function emptyUserFilter(): UserFilter {
+	return { role: null, status: null, q: '', sort: 'created_at:desc', page: 1 };
+}
+
+/** Reads the user filters from the URL; a value the contract would refuse is dropped. */
+export function parseUserFilter(sp: Params): UserFilter {
+	return {
+		role: oneOf(sp.get('role'), ROLES),
+		status: oneOf(sp.get('status'), USER_STATUSES),
+		q: cleanQ(sp.get('q') ?? ''),
+		sort: oneOf(sp.get('sort'), USER_SORTS) ?? 'created_at:desc',
+		page: pageOf(sp)
+	};
+}
+
+/** The URL query of the user filters; defaults are left out. */
+export function userFilterToSearch(f: UserFilter): URLSearchParams {
+	const sp = new URLSearchParams();
+	if (f.role) sp.set('role', f.role);
+	if (f.status) sp.set('status', f.status);
+	const q = cleanQ(f.q);
+	if (q) sp.set('q', q);
+	if (f.sort !== 'created_at:desc') sp.set('sort', f.sort);
+	if (f.page > 1) sp.set('page', String(f.page));
+	return sp;
+}
+
+/** `GET /admin/users` query of the filters. */
+export function userQuery(f: UserFilter) {
+	const q = cleanQ(f.q);
+	return {
+		...(f.role ? { role: f.role } : {}),
+		...(f.status ? { status: f.status } : {}),
+		...(q ? { q } : {}),
+		sort: f.sort,
+		page: f.page,
+		per_page: ADMIN_PER_PAGE
+	};
+}
+
+/** Whether a user filter narrows the list (the empty state then offers to clear it). */
+export function isUserFiltered(f: UserFilter): boolean {
+	return f.role !== null || f.status !== null || cleanQ(f.q) !== '';
+}
+
+/**
+ * The actions an admin may take on an account (ADR-0029 §2): none on an admin account, the
+ * caller itself or a deleted account; suspend and ban from active or suspended; restore from
+ * suspended or banned; delete while not deleted. The server checks every rule again.
+ */
+export function userActions(u: AdminUser, selfId: string | null): UserAction[] {
+	if (u.role === 'admin' || u.id === selfId || u.deleted_at !== null) return [];
+	const out: UserAction[] = [];
+	if (u.status === 'active' || u.status === 'suspended') out.push('suspend', 'ban');
+	if (u.status === 'suspended' || u.status === 'banned') out.push('restore');
+	out.push('delete');
+	return out;
+}
+
+// ---- Organizations (FR-708) ----
+
+export function emptyOrganizationFilter(): OrganizationFilter {
+	return { type: null, page: 1 };
+}
+
+export function parseOrganizationFilter(sp: Params): OrganizationFilter {
+	return { type: oneOf(sp.get('type'), ORGANIZATION_TYPES), page: pageOf(sp) };
+}
+
+export function organizationFilterToSearch(f: OrganizationFilter): URLSearchParams {
+	const sp = new URLSearchParams();
+	if (f.type) sp.set('type', f.type);
+	if (f.page > 1) sp.set('page', String(f.page));
+	return sp;
+}
+
+/** `GET /admin/organizations/pending` query of the filters. */
+export function organizationQuery(f: OrganizationFilter) {
+	return { ...(f.type ? { type: f.type } : {}), page: f.page, per_page: ADMIN_PER_PAGE };
+}
+
+/** Only an absolute http(s) website is linked; anything else is shown as text. */
+export function safeWebsite(raw: string | null): string | null {
+	if (!raw) return null;
+	try {
+		const u = new URL(raw);
+		return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+	} catch {
+		return null;
+	}
+}
+
+// ---- Jobs (FR-711..FR-713) ----
+
+export function emptyJobFilter(): JobFilter {
+	return { status: null, organizationId: '', page: 1 };
+}
+
+export function parseJobFilter(sp: Params): JobFilter {
+	return {
+		status: oneOf(sp.get('status'), MODERATION_STATUSES),
+		organizationId: uuidOf(sp, 'organization_id'),
+		page: pageOf(sp)
+	};
+}
+
+export function jobFilterToSearch(f: JobFilter): URLSearchParams {
+	const sp = new URLSearchParams();
+	if (f.status) sp.set('status', f.status);
+	if (f.organizationId) sp.set('organization_id', f.organizationId);
+	if (f.page > 1) sp.set('page', String(f.page));
+	return sp;
+}
+
+/** `GET /admin/jobs` query of the filters. */
+export function jobQuery(f: JobFilter) {
+	return {
+		...(f.status ? { status: f.status } : {}),
+		...(f.organizationId ? { organization_id: f.organizationId } : {}),
+		page: f.page,
+		per_page: ADMIN_PER_PAGE
+	};
+}
+
+/** Approve applies to a pending or flagged job (FR-712). */
+export function canApprove(j: Pick<AdminJob, 'moderation_status'>): boolean {
+	return j.moderation_status === 'pending' || j.moderation_status === 'flagged';
+}
+
+/** Flag or remove applies to any job not already removed (FR-713). */
+export function canRemove(j: Pick<AdminJob, 'moderation_status'>): boolean {
+	return j.moderation_status !== 'rejected';
+}
+
+// ---- Logs (FR-721) ----
+
+export function emptyLogFilter(): LogFilter {
+	return { action: null, entityType: null, adminId: '', entityId: '', page: 1 };
+}
+
+export function parseLogFilter(sp: Params): LogFilter {
+	return {
+		action: oneOf(sp.get('action'), LOG_ACTIONS),
+		entityType: oneOf(sp.get('entity_type'), ENTITY_TYPES),
+		adminId: uuidOf(sp, 'admin_id'),
+		entityId: uuidOf(sp, 'entity_id'),
+		page: pageOf(sp)
+	};
+}
+
+export function logFilterToSearch(f: LogFilter): URLSearchParams {
+	const sp = new URLSearchParams();
+	if (f.action) sp.set('action', f.action);
+	if (f.entityType) sp.set('entity_type', f.entityType);
+	if (f.adminId) sp.set('admin_id', f.adminId);
+	if (f.entityId) sp.set('entity_id', f.entityId);
+	if (f.page > 1) sp.set('page', String(f.page));
+	return sp;
+}
+
+/** `GET /admin/moderation-logs` query of the filters. */
+export function logQuery(f: LogFilter) {
+	return {
+		...(f.action ? { action: f.action } : {}),
+		...(f.entityType ? { entity_type: f.entityType } : {}),
+		...(f.adminId ? { admin_id: f.adminId } : {}),
+		...(f.entityId ? { entity_id: f.entityId } : {}),
+		page: f.page,
+		per_page: ADMIN_PER_PAGE
+	};
+}
+
+/** One changed field of a log entry: `key: old → new`. */
+export interface LogChange {
+	key: string;
+	from: string | null;
+	to: string | null;
+}
+
+function show(v: unknown): string | null {
+	if (v === undefined || v === null) return null;
+	if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return String(v);
+	return JSON.stringify(v);
+}
+
+/**
+ * The fields of a log entry's old and new values (statuses only, ADR-0029 §7), in the order
+ * they first appear; a field missing on one side shows as null.
+ */
+export function logChanges(
+	oldValue: Record<string, unknown> | null,
+	newValue: Record<string, unknown> | null
+): LogChange[] {
+	const o = oldValue ?? {};
+	const n = newValue ?? {};
+	const keys = [...new Set([...Object.keys(o), ...Object.keys(n)])];
+	return keys.map((key) => ({ key, from: show(o[key]), to: show(n[key]) }));
+}
+
+/** The admin page of a log entry's entity: only accounts have a detail page. */
+export function entityHref(type: ModerationEntityType, id: string): string | null {
+	return type === 'user' && isUuid(id) ? `/admin/users/${id}` : null;
+}

@@ -1,0 +1,218 @@
+import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+import { api } from '#lib/api/index.js';
+import { isUuid, jobQuery, logQuery, organizationQuery, userQuery } from './params';
+import type {
+	AdminDashboard,
+	AdminJob,
+	AdminOrganization,
+	AdminPage,
+	AdminUser,
+	JobFilter,
+	LogFilter,
+	ModerationLog,
+	OrganizationFilter,
+	UserFilter
+} from './types';
+
+export const adminKeys = {
+	all: ['admin'] as const,
+	dashboard: ['admin', 'dashboard'] as const,
+	users: ['admin', 'users'] as const,
+	userList: (f: UserFilter) =>
+		['admin', 'users', 'list', f.role, f.status, f.q, f.sort, f.page] as const,
+	user: (id: string) => ['admin', 'users', 'detail', id] as const,
+	organizations: (f: OrganizationFilter) => ['admin', 'organizations', f.type, f.page] as const,
+	jobs: (f: JobFilter) => ['admin', 'jobs', f.status, f.organizationId, f.page] as const,
+	logs: (f: LogFilter) =>
+		['admin', 'logs', f.action, f.entityType, f.adminId, f.entityId, f.page] as const
+};
+
+function data<T>(res: { data?: { data: T } }): T {
+	if (!res.data) throw new Error('empty admin response');
+	return res.data.data;
+}
+
+function paged<T>(res: { data?: { data: T[]; meta: AdminPage<T>['meta'] } }): AdminPage<T> {
+	if (!res.data) throw new Error('empty admin response');
+	return { items: res.data.data, meta: res.data.meta };
+}
+
+/** Whether two query keys differ only by their last entry (the page). */
+function samePagedList(a: readonly unknown[], b: readonly unknown[]): boolean {
+	return a.length === b.length && a.slice(0, -1).every((v, i) => v === b[i]);
+}
+
+/** Keeps the previous page on screen while the next page of the same list loads. */
+function keepPage<T>(key: readonly unknown[]) {
+	return (prev: T | undefined, prevQuery?: { queryKey: readonly unknown[] }) =>
+		prevQuery && samePagedList(prevQuery.queryKey, key) ? prev : undefined;
+}
+
+/** `GET /admin/dashboard` (FR-701). */
+export function createDashboardQuery() {
+	return createQuery(() => ({
+		queryKey: adminKeys.dashboard,
+		queryFn: async (): Promise<AdminDashboard> => data(await api.GET('/admin/dashboard'))
+	}));
+}
+
+/** `GET /admin/users` (FR-702). */
+export function createUsersQuery(filter: () => UserFilter) {
+	return createQuery(() => {
+		const f = filter();
+		const key = adminKeys.userList(f);
+		return {
+			queryKey: key,
+			queryFn: async (): Promise<AdminPage<AdminUser>> =>
+				paged(await api.GET('/admin/users', { params: { query: userQuery(f) } })),
+			placeholderData: keepPage<AdminPage<AdminUser>>(key)
+		};
+	});
+}
+
+/** `GET /admin/users/{user_id}` (FR-703). */
+export function createUserQuery(id: () => string) {
+	return createQuery(() => ({
+		queryKey: adminKeys.user(id()),
+		queryFn: async (): Promise<AdminUser> =>
+			data(await api.GET('/admin/users/{user_id}', { params: { path: { user_id: id() } } })),
+		// A malformed id in the URL is shown as not found without asking the server.
+		enabled: isUuid(id())
+	}));
+}
+
+/** The account mutations of FR-704..FR-707, each answering the account after the change. */
+export type UserMutation =
+	| { kind: 'suspend'; id: string; body: { reason: string; duration_days: number } }
+	| { kind: 'ban'; id: string; body: { reason: string } }
+	| { kind: 'restore'; id: string }
+	| { kind: 'delete'; id: string };
+
+async function mutateUser(v: UserMutation): Promise<AdminUser> {
+	const path = { user_id: v.id };
+	switch (v.kind) {
+		case 'suspend':
+			return data(
+				await api.POST('/admin/users/{user_id}/suspend', { params: { path }, body: v.body })
+			);
+		case 'ban':
+			return data(await api.POST('/admin/users/{user_id}/ban', { params: { path }, body: v.body }));
+		case 'restore':
+			return data(await api.POST('/admin/users/{user_id}/restore', { params: { path } }));
+		default:
+			return data(await api.DELETE('/admin/users/{user_id}', { params: { path } }));
+	}
+}
+
+/**
+ * Suspend, ban, restore or delete an account. The detail takes the answer at once; the lists,
+ * the dashboard and the log are read again.
+ */
+export function createUserAction() {
+	const client = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: mutateUser,
+		onSuccess: (user: AdminUser) => {
+			client.setQueryData(adminKeys.user(user.id), user);
+		},
+		onSettled: () => client.invalidateQueries({ queryKey: adminKeys.all })
+	}));
+}
+
+/** `GET /admin/organizations/pending` (FR-708). */
+export function createPendingOrganizationsQuery(filter: () => OrganizationFilter) {
+	return createQuery(() => {
+		const f = filter();
+		const key = adminKeys.organizations(f);
+		return {
+			queryKey: key,
+			queryFn: async (): Promise<AdminPage<AdminOrganization>> =>
+				paged(
+					await api.GET('/admin/organizations/pending', {
+						params: { query: organizationQuery(f) }
+					})
+				),
+			placeholderData: keepPage<AdminPage<AdminOrganization>>(key)
+		};
+	});
+}
+
+/** The verification decisions of FR-709 and FR-710. */
+export type OrganizationDecision =
+	| { kind: 'verify'; id: string; body: { note: string | null } }
+	| { kind: 'reject'; id: string; body: { reason: string } };
+
+/** Verify or reject an organization; the queue, the dashboard and the log are read again. */
+export function createOrganizationDecision() {
+	const client = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: async (v: OrganizationDecision): Promise<AdminOrganization> => {
+			const path = { organization_id: v.id };
+			return v.kind === 'verify'
+				? data(
+						await api.POST('/admin/organizations/{organization_id}/verify', {
+							params: { path },
+							body: v.body
+						})
+					)
+				: data(
+						await api.POST('/admin/organizations/{organization_id}/reject', {
+							params: { path },
+							body: v.body
+						})
+					);
+		},
+		onSettled: () => client.invalidateQueries({ queryKey: adminKeys.all })
+	}));
+}
+
+/** `GET /admin/jobs` (FR-711). */
+export function createAdminJobsQuery(filter: () => JobFilter) {
+	return createQuery(() => {
+		const f = filter();
+		const key = adminKeys.jobs(f);
+		return {
+			queryKey: key,
+			queryFn: async (): Promise<AdminPage<AdminJob>> =>
+				paged(await api.GET('/admin/jobs', { params: { query: jobQuery(f) } })),
+			placeholderData: keepPage<AdminPage<AdminJob>>(key)
+		};
+	});
+}
+
+/** The job decisions of FR-712 and FR-713. */
+export type JobDecision =
+	| { kind: 'approve'; id: string }
+	| {
+			kind: 'remove';
+			id: string;
+			body: { action: 'flag' | 'remove'; reason: string; notify_employer: boolean };
+	  };
+
+/** Approve, flag or remove a job; the queue, the dashboard and the log are read again. */
+export function createJobDecision() {
+	const client = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: async (v: JobDecision): Promise<AdminJob> => {
+			const path = { job_id: v.id };
+			return v.kind === 'approve'
+				? data(await api.POST('/admin/jobs/{job_id}/approve', { params: { path } }))
+				: data(await api.POST('/admin/jobs/{job_id}/remove', { params: { path }, body: v.body }));
+		},
+		onSettled: () => client.invalidateQueries({ queryKey: adminKeys.all })
+	}));
+}
+
+/** `GET /admin/moderation-logs` (FR-721). */
+export function createLogsQuery(filter: () => LogFilter) {
+	return createQuery(() => {
+		const f = filter();
+		const key = adminKeys.logs(f);
+		return {
+			queryKey: key,
+			queryFn: async (): Promise<AdminPage<ModerationLog>> =>
+				paged(await api.GET('/admin/moderation-logs', { params: { query: logQuery(f) } })),
+			placeholderData: keepPage<AdminPage<ModerationLog>>(key)
+		};
+	});
+}

@@ -37,6 +37,30 @@ function alertJobs(v: unknown): { title: string; slug: string | null }[] {
 	});
 }
 
+/**
+ * The job moderation notice of S17 (ADR-0029 §6, `data.kind` `job_moderated`): the job, the
+ * moderation status (`flagged` or `rejected`) and the admin's reason. Kept in one place so the
+ * kind can be renamed with the event.
+ */
+function jobModeratedText(n: Notification): NotificationText {
+	const job = str(n.data.job_title) ?? '-';
+	const reason = str(n.data.reason) ?? '-';
+	switch (n.data.moderation_status) {
+		case 'flagged':
+			return {
+				title: m.notif_job_flagged_title(),
+				body: m.notif_job_flagged_body({ job, reason })
+			};
+		case 'rejected':
+			return {
+				title: m.notif_job_removed_title(),
+				body: m.notif_job_removed_body({ job, reason })
+			};
+		default:
+			return { title: n.title, body: n.body };
+	}
+}
+
 function applicationStatus(v: unknown): ApplicationStatus | null {
 	return STATUSES.find((s) => s === v) ?? null;
 }
@@ -128,6 +152,8 @@ export function notificationText(n: Notification): NotificationText {
 				body: sender ? m.notif_message_unread_body({ sender }) : m.notif_message_unread_body_anon()
 			};
 		}
+		case 'job_moderated':
+			return jobModeratedText(n);
 		default:
 			return { title: n.title, body: n.body };
 	}
@@ -180,6 +206,10 @@ export function notificationTarget(n: Notification, role: Role): string | null {
 		case 'message_unread': {
 			const id = uuid(n.data.conversation_id);
 			return (role === 'seeker' || role === 'employer') && id ? `/messages/${id}` : null;
+		}
+		case 'job_moderated': {
+			const id = uuid(n.data.job_id);
+			return (role === 'employer' || role === 'campus') && id ? `/${role}/jobs/${id}` : null;
 		}
 		default:
 			return null;

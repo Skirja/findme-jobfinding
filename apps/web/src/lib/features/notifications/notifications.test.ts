@@ -209,9 +209,7 @@ describe('job moderation notification', () => {
 		expect(notificationTarget(note({ data }), 'employer')).toBe(`/employer/jobs/${jobId}`);
 		expect(notificationTarget(note({ data }), 'campus')).toBe(`/campus/jobs/${jobId}`);
 		expect(notificationTarget(note({ data }), 'seeker')).toBeNull();
-		expect(
-			notificationTarget(note({ data: { ...data, job_id: '../x' } }), 'employer')
-		).toBeNull();
+		expect(notificationTarget(note({ data: { ...data, job_id: '../x' } }), 'employer')).toBeNull();
 	});
 });
 
