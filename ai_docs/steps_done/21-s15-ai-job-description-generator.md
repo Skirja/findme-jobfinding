@@ -78,3 +78,12 @@ Siklus ini dijalankan ulang karena demo pertama tidak dilakukan oleh subagent Op
   - Dilewati: pembatalan → 503 dan batas token (sama seperti putaran 1); `errEmployerOnly`, duplikasi helper/`languageName`, efisiensi (refactor lintas slice atau kecil); membuang skill berkoma (keputusan yang tercatat di ADR); format commit `d27c14e` (riwayat, tidak di-force-push).
 - Verifikasi akhir di worktree setelah perbaikan putaran 2: `pnpm gen` tanpa drift; `pnpm lint`, `pnpm typecheck`, `pnpm test` (web 313 lulus) hijau; services/ai `go test -race ./...` → 128 lulus; `TESTCONTAINERS_RYUK_DISABLED=true go test -race -tags=integration -p 1 ./...` → 160 lulus.
 - Perbaikan putaran 2 (commit `ff2c947`) **tidak direview ulang**; dijaga oleh tes unit dan integrasi. E2E dan tes browser akhir dijalankan oleh sesi utama, bukan di siklus ini.
+
+### Tes akhir siklus tambahan (subagent Opus low)
+- E2E awal gagal flaky: `TC-AI-641` gagal 2 dari 3 run.
+  - Akar masalah: superforms SPA memakai ulang data dari saat submit setelah `setTimeout(0)`, sehingga judul yang diketik tepat setelah submit ditolak kembali menjadi "Dev".
+  - Diperbaiki di `c159358`: `onUpdate` yang tidak valid sekarang memakai input terkini.
+  - Setelah perbaikan: `-g "TC-AI-641|TC-JOB-304" --repeat-each=5` → 10/10 lulus.
+- Tes browser akhir (subagent Opus low, container `ai`/`web` dari `c159358`): 9/9 PASS. Cakupan: akses anonim/seeker/campus, input tidak lagi kembali ke nilai lama setelah validasi, draf, "Pakai draf ini", peringatan replace, simpan draf, batas 20 kata kunci, 429 "Coba lagi dalam 4 detik", en + mobile 375, API seeker 403 / anonim 401.
+- Verifikasi penuh di `c159358`: `pnpm gen` (drift 0), `lint`, `typecheck`, `test` (21/21) hijau.
+- Perbaikan `c159358` muncul dari tes akhir, bukan dari review, jadi tidak direview ulang. Ia dijaga oleh e2e 10/10 dan tes browser akhir.
