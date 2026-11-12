@@ -207,6 +207,7 @@ Chat, AI and Admin **provide** no gRPC API; they are clients only. Admin builds 
 | `findme.application.submitted.v1` | Job | Notification |
 | `findme.application.status_changed.v1` | Job | Notification |
 | `findme.organization.verification_updated.v1` | Job | Notification |
+| `findme.job.moderated.v1` | Job | Notification (S17, ADR-0029) |
 | `findme.resume.analysis_completed.v1` | AI | Job (applicant projection) |
 | `findme.skill.badge_issued.v1` | AI | Job (applicant projection) |
 | `findme.payment.completed.v1` | Payment | Notification |

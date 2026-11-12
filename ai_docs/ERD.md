@@ -324,6 +324,8 @@ erDiagram
 | `password_hash` | VARCHAR(255) | NULL | bcrypt hash; NULL for OAuth-only accounts |
 | `role` | VARCHAR(20) | NOT NULL, CHECK IN ('seeker','employer','campus','admin') | Platform role |
 | `status` | VARCHAR(20) | NOT NULL DEFAULT 'active', CHECK IN ('active','suspended','banned') | Account status |
+| `suspended_until` | TIMESTAMPTZ | NULL | End of the current suspension (FR-704); a suspended account past it is set back to `active` at login or refresh (lazy expiry, ADR-0029 §3) |
+| `status_reason` | TEXT | NULL | Reason of the current suspension or ban; NULL when active (ADR-0029) |
 | `email_verified` | BOOLEAN | NOT NULL DEFAULT false | Email verified |
 | `email_verified_at` | TIMESTAMPTZ | NULL | Verification time |
 | `age_confirmed_at` | TIMESTAMPTZ | NOT NULL | Time the user confirmed being at least 17 years old (age confirmation at registration, including first OAuth sign-up) |
@@ -1051,6 +1053,9 @@ Emailed member invitations (FR-226, added in S3, owner decision 2026-11-09). The
 | `is_sponsored` | BOOLEAN | NOT NULL DEFAULT false | Sponsored listing |
 | `status` | VARCHAR(20) | NOT NULL DEFAULT 'draft', CHECK IN ('draft','active','closed','expired') | Lifecycle status |
 | `moderation_status` | VARCHAR(20) | NOT NULL DEFAULT 'pending', CHECK IN ('pending','approved','flagged','rejected') | Moderation state, separate from lifecycle |
+| `moderation_reason` | TEXT | NULL | Reason of the last flag or removal (FR-713, ADR-0029 §5) |
+| `moderated_by` | UUID | NULL, logical ref → `auth.users.id` | Admin of the last moderation decision |
+| `moderated_at` | TIMESTAMPTZ | NULL | Time of the last moderation decision |
 | `visibility` | VARCHAR(20) | NOT NULL DEFAULT 'public', CHECK IN ('public','campus_only') | Audience |
 | `audience_organization_id` | UUID | NULL, FK → `job.organizations.id` | Target campus when `visibility = 'campus_only'` |
 | `view_count` | INT | NOT NULL DEFAULT 0 | Views |
@@ -1978,7 +1983,7 @@ Append-only audit log of moderation actions.
 |--------|------|-------------|-------------|
 | `id` | UUID | PK, DEFAULT uuidv7() | ID |
 | `admin_id` | UUID | NOT NULL, logical ref → `auth.users.id` | Acting admin |
-| `action` | VARCHAR(20) | NOT NULL, CHECK IN ('approve','reject','suspend','ban','verify','delete') | Action |
+| `action` | VARCHAR(20) | NOT NULL, CHECK IN ('approve','reject','suspend','ban','verify','delete','restore','flag') | Action (`restore` and `flag` added in S17, ADR-0029 §7) |
 | `entity_type` | VARCHAR(20) | NOT NULL | Entity type: `user`, `organization`, `job`, `report` (validated by Admin Service) |
 | `entity_id` | UUID | NOT NULL | Entity ID (polymorphic logical ref by `entity_type`) |
 | `old_value` | JSONB | NULL | State before, with personal data minimized |
@@ -2257,6 +2262,7 @@ The complete event catalog (the CloudEvents `type` equals the subject; one JetSt
 | `findme.application.submitted.v1` | Job | Notification |
 | `findme.application.status_changed.v1` | Job | Notification |
 | `findme.organization.verification_updated.v1` | Job | Notification |
+| `findme.job.moderated.v1` | Job | Notification (S17, ADR-0029) |
 | `findme.resume.analysis_completed.v1` | AI | Job (applicant projection) |
 | `findme.skill.badge_issued.v1` | AI | Job (applicant projection) |
 | `findme.payment.completed.v1` | Payment | Notification |
