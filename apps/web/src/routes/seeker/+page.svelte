@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import RecommendationsWidget from '#lib/features/recommendations/RecommendationsWidget.svelte';
+	import InvitationsWidget from '#lib/features/talent/InvitationsWidget.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 </script>
@@ -53,5 +54,6 @@
 			{m.apps_find_jobs()}
 		</a>
 	</div>
+	<InvitationsWidget />
 	<RecommendationsWidget />
 </div>

@@ -24,6 +24,9 @@
 		>
 			{m.analytics_nav()}
 		</a>
+		<a href={resolve(localized('/employer/talent'))} class={buttonVariants({ variant: 'outline' })}>
+			{m.talent_nav()}
+		</a>
 	</div>
 	<Empty description={m.area_empty_body()} />
 </div>

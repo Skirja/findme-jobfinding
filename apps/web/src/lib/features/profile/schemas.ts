@@ -65,7 +65,8 @@ export const preferencesSchema = z
 		industries: text(1100).refine(
 			(v) => splitList(v).length <= 10 && splitList(v).every((i) => i.length <= 100),
 			{ error: () => m.profile_v_industries() }
-		)
+		),
+		talent_pool: z.boolean().default(false)
 	})
 	.refine(
 		(v) =>

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/google/uuid"
-
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/talent"
@@ -37,7 +35,7 @@ func mapTalentErr(err error) error {
 }
 
 func talentPage(page *gen.Page, perPage *gen.TalentPerPage) (int32, int32) {
-	return int32(orDefault(page, 1)), int32(orDefault(perPage, 20))
+	return orDefault(page, 1), orDefault(perPage, 20)
 }
 
 // SearchTalentPool implements gen.StrictServerInterface.
@@ -154,7 +152,7 @@ func (s *Server) RespondToCandidateInvitation(ctx context.Context, req gen.Respo
 	if req.Body == nil {
 		return nil, httpx.NewError(http.StatusBadRequest, httpx.CodeInvalidRequest, "missing body")
 	}
-	v, err := s.talent.Respond(ctx, a, uuid.UUID(req.InvitationId), string(req.Body.Status))
+	v, err := s.talent.Respond(ctx, a, req.InvitationId, string(req.Body.Status))
 	if err != nil {
 		return nil, mapErr(err)
 	}
