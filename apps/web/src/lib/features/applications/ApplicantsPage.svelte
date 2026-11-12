@@ -50,10 +50,18 @@
 	let skillId = $state('');
 	let minScoreInput = $state<number | null>(null);
 	let minAtsScore = $state<number | null>(null);
+	let badgeSkillId = $state('');
 	let page = $state(1);
 	const applicants = createApplicantsQuery(
 		() => jobId,
-		() => ({ status, sort, skillId: skillId || null, minAtsScore, page })
+		() => ({
+			status,
+			sort,
+			skillId: skillId || null,
+			minAtsScore,
+			badgeSkillId: badgeSkillId || null,
+			page
+		})
 	);
 	const update = createUpdateStatus();
 	const bulk = createBulkStatus();
@@ -82,6 +90,22 @@
 			seen[s.id] = true;
 			return true;
 		});
+	});
+	/**
+	 * The badge filter's skills (FR-340): the job's skills, then any other skill a listed
+	 * applicant holds a badge for. The chosen one stays an option while it filters the list.
+	 */
+	const badgeSkills = $derived.by(() => {
+		const out: { id: string; name: string }[] = [];
+		const seen: Record<string, true> = {};
+		const add = (id: string, name: string) => {
+			if (seen[id]) return;
+			seen[id] = true;
+			out.push({ id, name });
+		};
+		for (const s of skills) add(s.id, s.name ?? m.jobs_skill_unknown());
+		for (const a of items) for (const b of a.skill_badges) add(b.skill.id, b.skill.name);
+		return out;
 	});
 	const scoreInvalid = $derived(minScoreInput !== null && !validScore(minScoreInput));
 	// The bulk bar counts and acts on the selected rows still on screen: a row that left the
@@ -235,7 +259,7 @@
 
 		<div class="flex flex-col gap-3">
 			<StatusTabs value={status} onChoose={chooseStatus} />
-			<div class="grid gap-3 sm:grid-cols-3">
+			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 				<label class="flex flex-col gap-1 text-sm">
 					<span class="text-muted-foreground">{m.apps_sort()}</span>
 					<select
@@ -259,6 +283,20 @@
 						<option value="">{m.apps_filter_skill_any()}</option>
 						{#each skills as s (s.id)}
 							<option value={s.id}>{s.name ?? m.jobs_skill_unknown()}</option>
+						{/each}
+					</select>
+				</label>
+				<label class="flex flex-col gap-1 text-sm">
+					<span class="text-muted-foreground">{m.apps_filter_badge()}</span>
+					<select
+						class={selectClass}
+						bind:value={badgeSkillId}
+						onchange={refilter}
+						data-testid="applicants-badge-skill"
+					>
+						<option value="">{m.apps_filter_badge_any()}</option>
+						{#each badgeSkills as s (s.id)}
+							<option value={s.id}>{s.name}</option>
 						{/each}
 					</select>
 				</label>

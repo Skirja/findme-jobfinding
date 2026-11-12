@@ -32,6 +32,12 @@
 			{m.rec_nav()}
 		</a>
 		<a
+			href={resolve(localized('/seeker/assessments'))}
+			class={buttonVariants({ variant: 'outline' })}
+		>
+			{m.assess_nav()}
+		</a>
+		<a
 			href={resolve(localized('/seeker/ai/resume'))}
 			class={buttonVariants({ variant: 'outline' })}
 		>

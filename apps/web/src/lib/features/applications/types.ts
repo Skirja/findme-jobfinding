@@ -37,12 +37,14 @@ export interface MyApplicationsFilter {
 	page: number;
 }
 
-/** The filters of a job's applicant list (FR-336). */
+/** The filters of a job's applicant list (FR-336, FR-340). */
 export interface ApplicantsFilter {
 	status: ApplicationStatus | null;
 	sort: ApplicantsSort;
 	skillId: string | null;
 	minAtsScore: number | null;
+	/** Applicants holding an AI skill badge for this skill. */
+	badgeSkillId: string | null;
 	page: number;
 }
 

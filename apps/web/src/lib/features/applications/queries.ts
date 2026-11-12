@@ -32,6 +32,7 @@ export const appKeys = {
 			f.sort,
 			f.skillId,
 			f.minAtsScore,
+			f.badgeSkillId,
 			f.page
 		] as const,
 	analytics: ['analytics'] as const

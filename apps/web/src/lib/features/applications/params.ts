@@ -16,8 +16,9 @@ export function myApplicationsQuery(f: MyApplicationsFilter) {
 }
 
 /**
- * `GET /jobs/{job_id}/applicants` query of the pipeline filters (FR-336). An empty skill or
- * score sends nothing; a score outside 0..100 or not whole is left out (the input shows why).
+ * `GET /jobs/{job_id}/applicants` query of the pipeline filters (FR-336, FR-340). An empty
+ * skill, badge skill or score sends nothing; a score outside 0..100 or not whole is left out
+ * (the input shows why).
  */
 export function applicantsQuery(f: ApplicantsFilter) {
 	return {
@@ -25,6 +26,7 @@ export function applicantsQuery(f: ApplicantsFilter) {
 		sort: f.sort,
 		...(f.skillId ? { skill_id: f.skillId } : {}),
 		...(validScore(f.minAtsScore) ? { min_ats_score: f.minAtsScore } : {}),
+		...(f.badgeSkillId ? { badge_skill_id: f.badgeSkillId } : {}),
 		page: f.page,
 		per_page: APPLICANTS_PER_PAGE
 	};
