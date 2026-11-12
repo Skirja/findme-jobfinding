@@ -1803,7 +1803,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a candidate to apply to a job
-         * @description FR-362, FR-363. The candidate must be in the talent pool (opted in), otherwise `404 NOT_FOUND`. The job must belong to the caller's company and accept applications now (active, not rejected, deadline not passed): another organization's or an unknown job is `422` field `job_id` code `not_found`, a job that does not accept applications `422` `job_id` `not_open`. A campus-only job needs a candidate verified by its campus (User `CheckCampusAudienceAccess`), otherwise `422` `job_id` `not_eligible`. Idempotent per organization, candidate and job: an invitation that already exists is returned unchanged with `200`; a new one is `201`. An invitation expires 30 days after it was sent.
+         * @description FR-362, FR-363. The candidate must be in the talent pool (opted in), otherwise `404 NOT_FOUND`. The job must belong to the caller's company and accept applications now (active, not rejected, deadline not passed): another organization's or an unknown job is `422` field `job_id` code `not_found`, a job that does not accept applications `422` `job_id` `not_open`. A campus-only job needs a candidate verified by its campus (User `CheckCampusAudienceAccess`), otherwise `422` `job_id` `not_eligible`. Idempotent per organization, candidate and job: an invitation that already exists (sent, accepted or declined) is returned unchanged with `200`, before any other check; a new one is `201`. An invitation expires 30 days after it was sent; an expired one is renewed (same id, new message and expiry, `201`) after the same checks as a new one.
          */
         post: operations["inviteCandidate"];
         delete?: never;

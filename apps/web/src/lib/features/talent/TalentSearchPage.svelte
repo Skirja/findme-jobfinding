@@ -65,12 +65,7 @@
 	// A page past the end (candidates left meanwhile) has no rows and no total: go back to
 	// the first page.
 	$effect(() => {
-		if (
-			filter.page > 1 &&
-			talent.data &&
-			!talent.isPlaceholderData &&
-			talent.data.items.length === 0
-		)
+		if (filter.page > 1 && talent.data && !talent.isPlaceholderData && talent.data.meta.total === 0)
 			filter.page = 1;
 	});
 

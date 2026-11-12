@@ -410,11 +410,23 @@ func TestTC_JOB_362_InviteCandidate(t *testing.T) {
 		t.Fatalf("expired = %v", list(r)[0])
 	}
 	want(t, respond(sitiTok, sitiInv, "declined"), 409, "INVALID_STATE")
-	// The employer's repeat reports the stored invitation as expired.
+	// Inviting again renews an expired invitation: the same invitation,
+	// sent again with the new message and a new expiry (ADR-0028).
+	r = e.do(t, http.MethodPost, path(siti), tok, map[string]any{"job_id": campusJob, "message": "Kesempatan kedua"})
+	want(t, r, 201, "")
+	if r.data()["id"] != sitiInv || r.data()["status"] != "sent" || r.data()["message"] != "Kesempatan kedua" {
+		t.Fatalf("renewal of expired = %v", r.data())
+	}
+	r = e.do(t, http.MethodGet, "/api/v1/talent-pool/invitations", sitiTok, nil)
+	if list(r)[0]["status"] != "sent" {
+		t.Fatalf("renewed = %v", list(r)[0])
+	}
+	// A declined invitation is not renewed: the repeat answers with it.
+	want(t, respond(sitiTok, sitiInv, "declined"), 200, "")
 	r = e.do(t, http.MethodPost, path(siti), tok, map[string]any{"job_id": campusJob})
 	want(t, r, 200, "")
-	if r.data()["status"] != "expired" {
-		t.Fatalf("repeat of expired = %v", r.data())
+	if r.data()["status"] != "declined" {
+		t.Fatalf("repeat of declined = %v", r.data())
 	}
 	// A repeat answers with the stored invitation even after the candidate
 	// left the pool.

@@ -74,6 +74,10 @@ func TestTC_JOB_361_TalentProjectionHandlers(t *testing.T) {
 	if len(rec.forgotten) != 1 || rec.forgotten[0] != user {
 		t.Fatalf("forgotten = %v", rec.forgotten)
 	}
+	employer := `{"user_id":"` + uuid.Must(uuid.NewV7()).String() + `","role":"employer","deleted_by":"admin","deleted_at":"2026-11-12T08:00:00Z"}`
+	if err := del(t.Context(), nil, natsx.Event{ID: uuid.Must(uuid.NewV7()), Type: SubjectUserDeleted, Data: []byte(employer)}); err != nil || len(rec.forgotten) != 1 {
+		t.Fatalf("employer deletion = %v, forgotten %v", err, rec.forgotten)
+	}
 	if err := del(t.Context(), nil, natsx.Event{ID: uuid.Must(uuid.NewV7()), Data: []byte(`{}`)}); !errors.Is(err, natsx.ErrPermanent) {
 		t.Fatalf("malformed delete = %v", err)
 	}

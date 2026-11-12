@@ -45,6 +45,13 @@ VALUES ($1, $2, $3, $4, $5, 'sent', $6, $7)
 ON CONFLICT (organization_id, user_id, job_id) DO NOTHING
 RETURNING id, organization_id, user_id, job_id, message, status, created_at, expires_at;
 
+-- name: RenewCandidateInvitation :execrows
+-- ADR-0028: an invitation that expired unanswered is sent again with a new
+-- message and expiry; anything else changes nothing.
+UPDATE candidate_invitations
+SET status = 'sent', message = $2, created_at = $3, expires_at = $4, responded_at = NULL
+WHERE id = $1 AND status = 'sent' AND expires_at <= $3;
+
 -- name: CandidateInvitationOf :one
 SELECT id, organization_id, user_id, job_id, message, status, created_at, expires_at
 FROM candidate_invitations

@@ -32,7 +32,7 @@
 	// A page past the end (invitations of deleted jobs left meanwhile) has no rows and no
 	// total: go back to the first page.
 	$effect(() => {
-		if (page > 1 && list.data && !list.isPlaceholderData && list.data.items.length === 0) page = 1;
+		if (page > 1 && list.data && !list.isPlaceholderData && list.data.meta.total === 0) page = 1;
 	});
 
 	const STATUS: Record<InvitationStatus, () => string> = {
@@ -42,10 +42,16 @@
 		expired: m.talent_status_expired
 	};
 
+	/** Whether accepting opens the job page to apply (an open job not applied to yet). */
+	function opensJob(i: CandidateInvitation): boolean {
+		return i.job.status === 'active' && !i.applied;
+	}
+
 	async function accept(i: CandidateInvitation) {
 		try {
 			await respond.mutateAsync({ id: i.id, status: 'accepted' });
-			await goto(resolve(localized(`/jobs/${i.job.slug}`)));
+			if (opensJob(i)) await goto(resolve(localized(`/jobs/${i.job.slug}`)));
+			else toast.success(m.talent_accepted({ title: i.job.title }));
 		} catch (err) {
 			toast.error(talentErrorMessage(err));
 		}
@@ -134,7 +140,7 @@
 								{m.talent_decline()}
 							</Button>
 						{/if}
-						{#if canApply(i)}
+						{#if canRespond(i) || canApply(i)}
 							<Button
 								size="sm"
 								class="min-h-11 sm:min-h-8"
@@ -143,7 +149,11 @@
 									canRespond(i) ? accept(i) : goto(resolve(localized(`/jobs/${i.job.slug}`)))}
 								data-testid="invitation-apply"
 							>
-								{canRespond(i) ? m.talent_accept_apply() : m.talent_apply_now()}
+								{canRespond(i)
+									? opensJob(i)
+										? m.talent_accept_apply()
+										: m.talent_accept()
+									: m.talent_apply_now()}
 							</Button>
 						{/if}
 					</div>

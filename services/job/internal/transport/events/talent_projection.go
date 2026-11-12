@@ -78,15 +78,21 @@ func TalentProfileHandler(svc TalentProjection, store TalentBinder) natsx.Handle
 
 type userDeletedData struct {
 	UserID uuid.UUID `json:"user_id"`
+	Role   string    `json:"role"`
 }
 
-// TalentUserDeletedHandler erases a deleted user's talent data in the
-// consumer's transaction. Malformed data is permanent (DLQ).
+// TalentUserDeletedHandler erases a deleted seeker's talent data in the
+// consumer's transaction; other roles are ignored. Malformed data is
+// permanent (DLQ).
 func TalentUserDeletedHandler(svc TalentProjection, store TalentBinder) natsx.Handler {
 	return func(ctx context.Context, tx pgx.Tx, ev natsx.Event) error {
 		var d userDeletedData
-		if err := json.Unmarshal(ev.Data, &d); err != nil || d.UserID == uuid.Nil {
+		if err := json.Unmarshal(ev.Data, &d); err != nil || d.UserID == uuid.Nil || d.Role == "" {
 			return fmt.Errorf("%w: malformed %s", natsx.ErrPermanent, SubjectUserDeleted)
+		}
+		if d.Role != "seeker" {
+			// Only seekers are candidates; other accounts have no row.
+			return nil
 		}
 		return svc.ForgetUserIn(ctx, store.Bind(tx), d.UserID)
 	}

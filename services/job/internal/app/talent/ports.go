@@ -120,6 +120,10 @@ type Tx interface {
 	// and stores nothing when the organization already invited the user to
 	// the job.
 	InsertCandidateInvitation(ctx context.Context, inv Invitation) (bool, error)
+	// RenewCandidateInvitation sends an expired invitation again (new
+	// message, sent time and expiry); it reports false and changes nothing
+	// unless the stored one is still sent and expired.
+	RenewCandidateInvitation(ctx context.Context, inv Invitation) (bool, error)
 	CandidateInvitationOf(ctx context.Context, orgID, userID, jobID uuid.UUID) (Invitation, error)
 
 	SeekerInvitations(ctx context.Context, userID uuid.UUID, limit, offset int) ([]SeekerInvitation, int64, error)

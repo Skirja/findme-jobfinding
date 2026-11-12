@@ -42,6 +42,16 @@ func nonNilStrings(s []string) []string {
 	return s
 }
 
+// likeText makes LIKE wildcards in a search term literal (the escaping of
+// the campus search).
+func likeText(q *string) *string {
+	if q == nil {
+		return nil
+	}
+	p := campusLike.Replace(*q)
+	return &p
+}
+
 func uuidText(id *uuid.UUID) *string {
 	if id == nil {
 		return nil
@@ -53,7 +63,7 @@ func uuidText(id *uuid.UUID) *string {
 // SearchTalent implements talent.Tx.
 func (r *txRepo) SearchTalent(ctx context.Context, f talent.Filter) ([]talent.Match, int64, error) {
 	rows, err := r.q.SearchTalent(ctx, sqlc.SearchTalentParams{
-		Q: f.Q, SkillID: uuidText(f.SkillID), BadgeSkillID: uuidText(f.BadgeSkillID), MinAtsScore: f.MinAtsScore,
+		Q: likeText(f.Q), SkillID: uuidText(f.SkillID), BadgeSkillID: uuidText(f.BadgeSkillID), MinAtsScore: f.MinAtsScore,
 		LocationCity: f.LocationCity, EmploymentType: f.EmploymentType, ExperienceLevel: f.ExperienceLevel,
 		PageLimit: toInt32(f.Limit), PageOffset: toInt32(f.Offset),
 	})
@@ -108,6 +118,14 @@ func (r *txRepo) InsertCandidateInvitation(ctx context.Context, inv talent.Invit
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// RenewCandidateInvitation implements talent.Tx.
+func (r *txRepo) RenewCandidateInvitation(ctx context.Context, inv talent.Invitation) (bool, error) {
+	n, err := r.q.RenewCandidateInvitation(ctx, sqlc.RenewCandidateInvitationParams{
+		ID: inv.ID, Message: inv.Message, CreatedAt: inv.CreatedAt, ExpiresAt: inv.ExpiresAt,
+	})
+	return n > 0, err
 }
 
 // CandidateInvitationOf implements talent.Tx.

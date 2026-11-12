@@ -236,6 +236,34 @@ func (q *Queries) LockSeekerInvitation(ctx context.Context, arg LockSeekerInvita
 	return i, err
 }
 
+const renewCandidateInvitation = `-- name: RenewCandidateInvitation :execrows
+UPDATE candidate_invitations
+SET status = 'sent', message = $2, created_at = $3, expires_at = $4, responded_at = NULL
+WHERE id = $1 AND status = 'sent' AND expires_at <= $3
+`
+
+type RenewCandidateInvitationParams struct {
+	ID        uuid.UUID
+	Message   *string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+// ADR-0028: an invitation that expired unanswered is sent again with a new
+// message and expiry; anything else changes nothing.
+func (q *Queries) RenewCandidateInvitation(ctx context.Context, arg RenewCandidateInvitationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renewCandidateInvitation,
+		arg.ID,
+		arg.Message,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const searchTalent = `-- name: SearchTalent :many
 
 SELECT p.user_id, p.ats_score, count(*) OVER () AS total

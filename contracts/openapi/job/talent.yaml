@@ -125,9 +125,11 @@ paths:
         `422` `job_id` `not_open`. A campus-only job needs a candidate
         verified by its campus (User `CheckCampusAudienceAccess`), otherwise
         `422` `job_id` `not_eligible`. Idempotent per organization, candidate
-        and job: an invitation that already exists is returned unchanged with
-        `200`; a new one is `201`. An invitation expires 30 days after it was
-        sent.
+        and job: an invitation that already exists (sent, accepted or
+        declined) is returned unchanged with `200`, before any other check; a
+        new one is `201`. An invitation expires 30 days after it was sent; an
+        expired one is renewed (same id, new message and expiry, `201`) after
+        the same checks as a new one.
       requestBody:
         required: true
         content:

@@ -1147,6 +1147,8 @@
 	"talent_status_expired": "Kedaluwarsa",
 	"talent_accept_apply": "Terima & lamar",
 	"talent_apply_now": "Lamar sekarang",
+	"talent_accept": "Terima",
+	"talent_accepted": "Undangan {title} diterima.",
 	"talent_decline": "Tolak",
 	"talent_declined": "Undangan {title} ditolak.",
 	"talent_pref_label": "Tampilkan profil saya di talent pool",

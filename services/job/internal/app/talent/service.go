@@ -163,9 +163,3 @@ func (s *Service) cleanMessage(m *string) (*string, error) {
 	}
 	return &t, nil
 }
-
-// likePattern escapes the LIKE wildcards of a search term, so a user's %
-// or _ matches itself.
-func likePattern(q string) string { return likeEscaper.Replace(q) }
-
-var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)

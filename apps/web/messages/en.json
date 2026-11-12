@@ -1183,6 +1183,8 @@
 	"talent_status_expired": "Expired",
 	"talent_accept_apply": "Accept & apply",
 	"talent_apply_now": "Apply now",
+	"talent_accept": "Accept",
+	"talent_accepted": "Invitation to {title} accepted.",
 	"talent_decline": "Decline",
 	"talent_declined": "Invitation to {title} declined.",
 	"talent_pref_label": "Show my profile in the talent pool",
