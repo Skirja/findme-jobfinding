@@ -523,10 +523,12 @@ Tasks
 - **Data:** `job.candidate_invitations`, `job.applicant_search_projection` (search)
 
 Tasks
-- [ ] Contract: candidate search (skill, location, education, badges), invite a candidate to a job, and the seeker's view of invitations.
-- [ ] The plan gate uses `has_talent_pool` (via a Payment entitlement/plan read).
-- [ ] Tests: a non-entitled employer gets `403`; only seekers who opted in to discoverability appear (per SRS); invitations are idempotent per candidate+job.
-- [ ] Web: the talent search with filters, candidate cards (profile via the authorized read), an invite dialog, and invitations shown on the seeker dashboard with an apply CTA.
+- [x] Contract: candidate search (skill, location, education, badges), invite a candidate to a job, and the seeker's view of invitations.
+- [x] The plan gate uses `has_talent_pool` (via a Payment entitlement/plan read).
+- [x] Tests: a non-entitled employer gets `403`; only seekers who opted in to discoverability appear (per SRS); invitations are idempotent per candidate+job.
+- [x] Web: the talent search with filters, candidate cards (profile via the authorized read), an invite dialog, and invitations shown on the seeker dashboard with an apply CTA.
+
+Delivered note (2026-11-12): owner delegated the open decisions to the agent; recorded in ADR-0028 and SRS §3.3.5, API §5.2, §6.13, §14, ERD §5.1, §6.6–6.7, §12.3, TDD §4.3. Discoverability is an opt-in `preferences.talent_pool` on the User profile (off by default); User publishes the new `findme.user.talent_profile_updated.v1` when what the pool shows changes, and Job keeps name, headline, city and job preferences in `applicant_search_projection` (durable `job-talent-profile`) plus a deletion tombstone from `findme.user.deleted.v1` (durable `job-user-deleted`). Search filters: `q`, `skill_id`, `badge_skill_id`, `min_ats_score`, `location_city`, `employment_type`, `experience_level` (no education filter: FR-361 lists none). Gate: employer role, company member, plan feature `talent_pool` (granted cached 60 s). Invitations: open job of the company (campus-only needs a verified student), message ≤ 1000, idempotent per organization/candidate/job (repeat 200 before any check; an expired one is renewed), 30-day expiry; the seeker lists them (`GET /talent-pool/invitations`) and accepts or declines (`PATCH /talent-pool/invitations/{id}`) from the dashboard widget. Additions outside *Owns*, kept minimal: Job wiring (`cmd`, `server.go`, migration, seeds, `adapter/{payment,user}/talent.go`, `app/talent`), the root `$ref` lines, the User opt-in field and event (`domain`, `app/profile`, `transport/http/convert.go`, stream subject), `infra/nats/nats.conf` publish permission, seeds for Auth/User/Payment, the seeker dashboard widget, the preferences checkbox, the employer dashboard and account menu links, messages, e2e `talent-journey`.
 
 ---
 
