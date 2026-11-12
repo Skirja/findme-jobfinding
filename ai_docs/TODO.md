@@ -510,8 +510,10 @@ Delivered note (2026-11-12): owner delegated the open decisions to the agent; re
 - **Depends on:** S6, S12 (LLM client)
 - **Owns:** `services/ai/internal/**/jobdesc*`, `contracts/openapi/ai/jobdesc.yaml`, the "Generate with AI" control in `apps/web/src/lib/features/jobs-manage/ai-generate.svelte`
 
+Delivered note (2026-11-12): owner delegated the open decisions to the agent; recorded in ADR-0027 and API §9.6, TDD §6.4. `POST /ai/generate-job-description` is employer only (no organization check, nothing stored), rate limited 10/min per user, reuses the S12 Generator (JSON Schema, one retry, 24 h cache by input hash) and answers `description`, `requirements` and `language`. Title 5–255, ≤20 keywords of 1–50 characters, optional type/level/company, limits checked after normalizing (the schema carries only raw size bounds). Drafts are plain text without control characters, description ≥50 characters and ≤20000 UTF-16 units, requirements ≤10000, so they always save. The deterministic stub writes a template from the input. Web: "Buat dengan AI" dialog in the job editor (employers only) seeded from the editor title and skills, with replace/title warnings; "Pakai draf ini" fills title, description and requirements for editing; closing or leaving cancels the call. Additions outside *Owns*, kept minimal: AI wiring (`cmd/ai/main.go`, `transport/http/server.go`, the stub dispatch in `adapter/llm/stub.go`, the shared integration test env, the `ErrRoleNotAllowed` comment), `contracts/openapi/ai.yaml` `$ref`, `ai-generate.ts`/`ai-generate.test.ts` beside the component, the `JobEditor`/`JobEditPage` wiring, messages, the e2e `jobdesc-journey`.
+
 Tasks
-- [ ] Contract, tests (employer only, rate limited, stub-provider determinism), and an editor button that fills the description and requirements as an editable draft.
+- [x] Contract, tests (employer only, rate limited, stub-provider determinism), and an editor button that fills the description and requirements as an editable draft.
 
 ---
 

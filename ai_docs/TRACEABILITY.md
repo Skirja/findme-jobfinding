@@ -188,8 +188,8 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-636 | Must | limit max_attempts per assessment (default 3) | S14 | `TC-AI-636` | ✅ |
 | FR-637 | Must | list skill badges (seeker views earned badges) | S14 | `TC-AI-637` | ✅ |
 | FR-638 | Must | display skill badges on the public profile and in the applicant list (employer) | S14 | `TC-AI-638` | ✅ |
-| FR-641 | Could | an AI job description generator (employer inputs title + keywords; generates descri… | S15 | `TC-AI-641` | ⬜ |
-| FR-642 | Could | use an OpenAI-compatible endpoint to generate descriptions | S15 | `TC-AI-642` | ⬜ |
+| FR-641 | Could | an AI job description generator (employer inputs title + keywords; generates descri… | S15 | `TC-AI-641` | ✅ |
+| FR-642 | Could | use an OpenAI-compatible endpoint to generate descriptions | S15 | `TC-AI-642` | ✅ |
 | FR-701 | Must | an admin dashboard overview (total users, jobs, applications, organizations, revenu… | S17 | `TC-ADMIN-701` | ⬜ |
 | FR-702 | Must | list all users (admin; filter by role, status, search, sort) | S17 | `TC-ADMIN-702` | ⬜ |
 | FR-703 | Must | get user detail (admin) | S17 | `TC-ADMIN-703` | ⬜ |

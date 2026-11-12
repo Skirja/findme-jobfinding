@@ -1,0 +1,123 @@
+# AI job description generator (API.md §9.6; FR-641, FR-642; ADR-0027).
+# Employer only: any other role is `403 ROLE_NOT_ALLOWED`. Nothing is
+# stored: the answer is a draft the employer edits before saving the job.
+paths:
+  generate:
+    post:
+      operationId: generateJobDescription
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 60
+      tags: [ai]
+      summary: Generate a job description draft
+      description: >-
+        FR-641, FR-642. Generates a description and requirements for a job
+        from its title and keywords (plus the optional employment type,
+        experience level and company name) through the OpenAI-compatible
+        provider, in the `Accept-Language` language. Both texts are plain text
+        (paragraphs separated by a blank line, list lines starting with
+        `- `), the description at least 50 characters, so the draft passes
+        the job validation (FR-310). The same input answers the same draft
+        for 24 hours (ADR-0027 §4).
+      parameters:
+        - $ref: './schemas.yaml#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobDescriptionRequest'
+      responses:
+        '200':
+          description: The generated draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDescriptionEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '502':
+          $ref: './schemas.yaml#/components/responses/AiBadGateway'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AiServiceUnavailable'
+
+components:
+  schemas:
+    JobDescriptionRequest:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title:
+          type: string
+          description: >-
+            5–255 characters after trimming and collapsing spaces, without
+            control characters (the job title rule of FR-310; `422` with
+            field codes). The schema bound is a raw size limit only.
+          minLength: 1
+          maxLength: 1000
+        keywords:
+          type: array
+          description: >-
+            Up to 20 keywords (skills, tools, duties) once duplicates
+            (ignoring case) are dropped, each 1–50 characters after trimming
+            and collapsing spaces, without control characters (`422` with
+            field codes). The schema bounds are raw size limits only.
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 200
+        employment_type:
+          type: string
+          description: The job's employment type (same values as the job).
+          enum: [internship, full_time, part_time, contract, freelance]
+        experience_level:
+          type: string
+          description: The job's experience level (same values as the job).
+          enum: [internship, entry_level]
+        company_name:
+          type: string
+          description: >-
+            The hiring company named in the text; at most 255 characters
+            after trimming and collapsing spaces, without control
+            characters. Empty means none. The schema bound is a raw size
+            limit only.
+          maxLength: 1000
+
+    JobDescriptionDraft:
+      type: object
+      additionalProperties: false
+      required: [description, requirements, language]
+      properties:
+        description:
+          type: string
+          description: Plain text, 50–20000 characters.
+          minLength: 50
+          maxLength: 20000
+        requirements:
+          type: string
+          description: Plain text list (`- ` lines), 1–10000 characters.
+          minLength: 1
+          maxLength: 10000
+        language:
+          $ref: './schemas.yaml#/components/schemas/Language'
+
+    JobDescriptionEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/JobDescriptionDraft'
