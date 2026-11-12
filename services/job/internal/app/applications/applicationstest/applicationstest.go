@@ -39,7 +39,9 @@ type User struct {
 	profiles map[uuid.UUID]applications.Profile
 	skills   map[uuid.UUID]applications.Skill
 	down     bool
-	calls    int
+	// skillsDown fails GetSkills alone.
+	skillsDown bool
+	calls      int
 }
 
 // NewUser creates a fake with no users.
@@ -113,6 +115,14 @@ func (u *User) SetDown(down bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.down = down
+}
+
+// SetSkillsDown makes GetSkills alone unavailable while the other reads
+// still answer.
+func (u *User) SetSkillsDown(down bool) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.skillsDown = down
 }
 
 // Calls counts the resume reads.
@@ -191,7 +201,7 @@ func (u *User) Profiles(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]appli
 func (u *User) Catalog(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]applications.Skill, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if u.down {
+	if u.down || u.skillsDown {
 		return nil, domain.ErrUnavailable
 	}
 	out := map[uuid.UUID]applications.Skill{}

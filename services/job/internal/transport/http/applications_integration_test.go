@@ -737,7 +737,35 @@ func TestTC_JOB_340_ApplicantAISignals(t *testing.T) {
 		t.Fatalf("by score floor = %v", items)
 	}
 
-	// Another organization sees nothing; User down fails the read.
+	// GetSkills down: the list still answers with the profiles, scores and
+	// filters, and only the badges (which have no names) are left out.
+	e.um.SetSkillsDown(true)
+	res = e.do(t, http.MethodGet, path+"?sort=ats_score:desc", owner, nil)
+	want(t, res, 200, "")
+	items = list(res)
+	if len(items) != 3 || items[0]["id"] != aBudi || items[1]["id"] != aSari || items[2]["id"] != aDewi {
+		t.Fatalf("by score with skills down = %v", items)
+	}
+	if items[0]["ats_score"] != float64(82) || items[1]["ats_score"] != float64(60) || items[2]["ats_score"] != nil {
+		t.Fatalf("scores with skills down = %v %v %v", items[0]["ats_score"], items[1]["ats_score"], items[2]["ats_score"])
+	}
+	for i, name := range []string{"Budi", "Sari", "Dewi"} {
+		if u, _ := items[i]["user"].(map[string]any); u["full_name"] != name {
+			t.Fatalf("user with skills down = %v", items[i]["user"])
+		}
+		if b, ok := items[i]["skill_badges"].([]any); !ok || len(b) != 0 {
+			t.Fatalf("%s badges with skills down = %v", name, items[i]["skill_badges"])
+		}
+	}
+	byBadge := e.do(t, http.MethodGet, path+"?badge_skill_id="+e.ts.String(), owner, nil)
+	want(t, byBadge, 200, "")
+	if items := list(byBadge); len(items) != 1 || items[0]["id"] != aBudi {
+		t.Fatalf("by ts badge with skills down = %v", items)
+	}
+	e.um.SetSkillsDown(false)
+
+	// Another organization sees nothing; User down (profiles unreadable)
+	// fails the read.
 	_, otherOwner := e.company(t, "Other Co")
 	want(t, e.do(t, http.MethodGet, path+"?badge_skill_id="+e.ts.String(), otherOwner, nil), 404, "NOT_FOUND")
 	want(t, e.do(t, http.MethodGet, path, budi, nil), 403, "ROLE_NOT_ALLOWED")

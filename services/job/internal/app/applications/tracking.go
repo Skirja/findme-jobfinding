@@ -146,10 +146,7 @@ func (s *Service) Applicants(ctx context.Context, a Actor, jobID uuid.UUID, f Ap
 			return ApplicantPage{}, err
 		}
 	}
-	badges, err := s.nameBadges(ctx, rows)
-	if err != nil {
-		return ApplicantPage{}, err
-	}
+	badges := s.nameBadges(ctx, rows)
 	page.Items = make([]ApplicantView, len(rows))
 	for i, r := range rows {
 		v := ApplicantView{ApplicantRow: r, SkillBadges: badges[i]}

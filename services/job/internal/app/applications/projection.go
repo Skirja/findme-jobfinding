@@ -56,7 +56,10 @@ func (s *Service) ApplySkillBadgeIn(ctx context.Context, tx Tx, eventID uuid.UUI
 // nameBadges names the skills of the rows' badges through one User
 // GetSkills read and orders each applicant's badges newest first. A badge
 // whose skill left the master list is not shown, since it has no name.
-func (s *Service) nameBadges(ctx context.Context, rows []ApplicantRow) ([][]NamedBadge, error) {
+// When GetSkills fails, every applicant is listed without badges rather
+// than failing the list: only the names are missing, and the
+// badge_skill_id filter has already run on the projection.
+func (s *Service) nameBadges(ctx context.Context, rows []ApplicantRow) [][]NamedBadge {
 	var ids []uuid.UUID
 	for _, r := range rows {
 		for _, b := range r.Badges {
@@ -69,12 +72,12 @@ func (s *Service) nameBadges(ctx context.Context, rows []ApplicantRow) ([][]Name
 		slices.SortFunc(ids, func(a, b uuid.UUID) int { return cmp.Compare(a.String(), b.String()) })
 		ids = slices.Compact(ids)
 		sctx, cancel := context.WithTimeout(ctx, s.cfg.ProfileTimeout)
-		var err error
-		skills, err = s.d.Skills.Catalog(sctx, ids)
+		named, err := s.d.Skills.Catalog(sctx, ids)
 		cancel()
 		if err != nil {
-			s.d.Logger.WarnContext(ctx, "badge skills unavailable", "error", err.Error())
-			return nil, err
+			s.d.Logger.WarnContext(ctx, "badge skills unavailable, listing applicants without badges", "error", err.Error())
+		} else {
+			skills = named
 		}
 	}
 	for i, r := range rows {
@@ -87,5 +90,5 @@ func (s *Service) nameBadges(ctx context.Context, rows []ApplicantRow) ([][]Name
 		slices.SortStableFunc(named, func(a, b NamedBadge) int { return b.IssuedAt.Compare(a.IssuedAt) })
 		out[i] = named
 	}
-	return out, nil
+	return out
 }
