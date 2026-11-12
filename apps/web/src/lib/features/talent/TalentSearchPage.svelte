@@ -132,8 +132,11 @@
 			</a>
 		</div>
 	{:else}
-		<div class="grid gap-6 lg:grid-cols-[18rem_1fr]">
-			<aside class="flex flex-col gap-4 rounded-xl border p-4" aria-label={m.talent_filters()}>
+		<div class="grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+			<aside
+				class="flex min-w-0 flex-col gap-4 rounded-xl border p-4"
+				aria-label={m.talent_filters()}
+			>
 				<form class="flex flex-col gap-4" onsubmit={submit} novalidate>
 					<div class="flex flex-col gap-2">
 						<Label for="talent-q">{m.talent_filter_q()}</Label>
@@ -233,7 +236,7 @@
 				</Button>
 			</aside>
 
-			<section class="flex flex-col gap-4" aria-live="polite" aria-busy={talent.isFetching}>
+			<section class="flex min-w-0 flex-col gap-4" aria-live="polite" aria-busy={talent.isFetching}>
 				{#if talent.isPending}
 					<Loading rows={6} />
 				{:else if talent.isError}

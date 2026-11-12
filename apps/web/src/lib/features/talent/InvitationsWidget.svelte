@@ -138,7 +138,7 @@
 								onclick={() => (canRespond(i) ? accept(i) : goto(jobHref(i)))}
 								data-testid="invitation-apply"
 							>
-								{m.talent_accept_apply()}
+								{canRespond(i) ? m.talent_accept_apply() : m.talent_apply_now()}
 							</Button>
 						{/if}
 					</div>

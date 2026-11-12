@@ -1173,6 +1173,7 @@
 	"talent_status_declined": "Declined",
 	"talent_status_expired": "Expired",
 	"talent_accept_apply": "Accept & apply",
+	"talent_apply_now": "Apply now",
 	"talent_decline": "Decline",
 	"talent_declined": "Invitation to {title} declined.",
 	"talent_pref_label": "Show my profile in the talent pool",

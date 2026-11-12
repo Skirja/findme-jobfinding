@@ -17,6 +17,12 @@
 		$props();
 
 	const jobs = createOpenJobsQuery(() => candidate !== null);
+	// The title keeps the last name while the dialog fades out after closing.
+	let lastName = '';
+	const title = $derived.by(() => {
+		if (candidate) lastName = candidate.full_name;
+		return m.talent_invite_title({ name: lastName });
+	});
 
 	function close() {
 		candidate = null;
@@ -38,7 +44,7 @@
 >
 	<Dialog.Content data-testid="invite-dialog">
 		<Dialog.Header>
-			<Dialog.Title>{m.talent_invite_title({ name: candidate?.full_name ?? '' })}</Dialog.Title>
+			<Dialog.Title>{title}</Dialog.Title>
 			<Dialog.Description>{m.talent_invite_body()}</Dialog.Description>
 		</Dialog.Header>
 		{#if candidate}
