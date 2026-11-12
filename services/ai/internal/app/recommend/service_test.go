@@ -158,6 +158,30 @@ func (m *memStore) Dismiss(_ context.Context, u, id uuid.UUID) error {
 	return nil
 }
 
+func (m *memStore) OldDismissed(_ context.Context, before time.Time, after uuid.UUID, limit int) ([]domain.Recommendation, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []domain.Recommendation
+	for _, r := range m.recs {
+		if r.Dismissed && r.GeneratedAt.Before(before) && r.ID.String() > after.String() {
+			out = append(out, r)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID.String() < out[j].ID.String() })
+	return out[:min(len(out), limit)], nil
+}
+
+func (m *memStore) DeleteDismissed(_ context.Context, ids []uuid.UUID) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, id := range ids {
+		if r, ok := m.recs[id]; ok && r.Dismissed {
+			delete(m.recs, id)
+		}
+	}
+	return nil
+}
+
 func (m *memStore) invalidate(u uuid.UUID) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -198,6 +222,8 @@ func (f *fixture) service(maxJobs int, semantic time.Duration) *recommend.Servic
 	return recommend.New(recommend.Deps{
 		Profiles: f.profiles, Jobs: f.jobs, Skills: skills, Logos: recommendtest.Logos{}, LLM: f.llm, Store: f.store,
 		Clock: func() time.Time { return *f.clock }, MaxJobs: maxJobs, SemanticTimeout: semantic,
+		// Background regenerations run at once, so the tests are deterministic.
+		Async: func(fn func()) { fn() },
 	})
 }
 
@@ -356,6 +382,11 @@ func TestTC_AI_606_CacheAndRefresh(t *testing.T) {
 	}
 	f.jobs.AddJob(jobC())
 	f.store.invalidate(f.seeker.UserID)
+	// Stale-while-revalidate (ADR-0025 §5): the stored list answers and the
+	// regeneration runs in the background; the next read has the new job.
+	if got := jobIDs(f.list(t, all)); f.jobs.Scans() != 4 || slices.Contains(got, jobC().ID) {
+		t.Fatalf("a stale list must be served while regenerating: scans %d jobs %v", f.jobs.Scans(), got)
+	}
 	if got := jobIDs(f.list(t, all)); f.jobs.Scans() != 4 || !slices.Contains(got, jobC().ID) {
 		t.Fatalf("not regenerated after a new job: scans %d jobs %v", f.jobs.Scans(), got)
 	}
@@ -507,5 +538,56 @@ func TestTC_AI_605_IDsSurviveRegeneration(t *testing.T) {
 	}
 	if err := f.svc.Dismiss(t.Context(), f.seeker, before.ID); err != nil {
 		t.Fatalf("dismiss with the pre-regeneration id: %v", err)
+	}
+}
+
+// TC-AI-606: a list that is only stale is regenerated once in the
+// background, not on every read while the regeneration runs.
+func TestTC_AI_606_BackgroundRefreshRunsOnce(t *testing.T) {
+	f := newFixture(t, jobA(), jobB())
+	f.list(t, all)
+	var queued []func()
+	svc := recommend.New(recommend.Deps{
+		Profiles: f.profiles, Jobs: f.jobs, Skills: recommendtest.Skills{}, Logos: recommendtest.Logos{},
+		LLM: f.llm, Store: f.store, Clock: func() time.Time { return *f.clock },
+		Async: func(fn func()) { queued = append(queued, fn) },
+	})
+	f.store.invalidate(f.seeker.UserID)
+	for range 3 {
+		if p, err := svc.List(t.Context(), f.seeker, all); err != nil || len(p.Items) != 2 {
+			t.Fatalf("stale list not served: %v %+v", err, p)
+		}
+	}
+	if len(queued) != 1 {
+		t.Fatalf("background regenerations queued: %d, want 1", len(queued))
+	}
+	queued[0]()
+	if f.jobs.Scans() != 2 {
+		t.Fatalf("scans %d", f.jobs.Scans())
+	}
+	if run, _, _ := f.store.Run(t.Context(), f.seeker.UserID); run.Invalidated {
+		t.Fatal("the background regeneration must clear the invalidation")
+	}
+}
+
+// ERD §15.3, ADR-0025 §10: old dismissals are purged only when their job is
+// gone; a dismissal of a job that is still active stays (FR-605).
+func TestTC_AI_605_PurgeDismissedOnlyForGoneJobs(t *testing.T) {
+	f := newFixture(t, jobA(), jobB())
+	for _, it := range f.list(t, all).Items {
+		if err := f.svc.Dismiss(t.Context(), f.seeker, it.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.jobs.Close(jobA().ID)
+	n, err := f.svc.PurgeDismissed(t.Context(), now.Add(time.Hour))
+	if err != nil || n != 1 {
+		t.Fatalf("purged %d %v", n, err)
+	}
+	if d, _ := f.store.DismissedJobIDs(t.Context(), f.seeker.UserID); !slices.Equal(d, []uuid.UUID{jobB().ID}) {
+		t.Fatalf("dismissed left %v", d)
+	}
+	if n, _ := f.svc.PurgeDismissed(t.Context(), now.Add(-time.Hour)); n != 0 {
+		t.Fatalf("recent dismissals purged: %d", n)
 	}
 }

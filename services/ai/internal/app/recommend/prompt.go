@@ -45,7 +45,7 @@ var jobMatchSchema = []byte(`{
 
 const jobMatchSystem = `You rate how well internship and entry-level jobs fit a job seeker in Indonesia.
 For every job in the input return its job_id and a relevance from 0 (unrelated) to 100 (ideal fit),
-judging the meaning of the seeker's headline, positions, fields of study and skills against the job's
+judging the meaning of the seeker's headline, positions, fields of study, skills and preferred industries against the job's
 title, description and skills, not exact word overlap. Return every job exactly once and nothing else.`
 
 type jobMatchProfile struct {
@@ -54,6 +54,7 @@ type jobMatchProfile struct {
 	FieldsOfStudy  []string `json:"fields_of_study"`
 	Skills         []string `json:"skills"`
 	PreferredTypes []string `json:"preferred_employment_types"`
+	Industries     []string `json:"preferred_industries"`
 }
 
 type jobMatchJob struct {
@@ -98,7 +99,7 @@ func JobMatchPrompt(p Profile, jobs []Job, names map[uuid.UUID]string) (domain.P
 	in := jobMatchInput{Jobs: make([]jobMatchJob, len(jobs))}
 	in.Profile = jobMatchProfile{
 		Headline: clip(p.Headline, 200), Positions: []string{}, FieldsOfStudy: []string{}, Skills: []string{},
-		PreferredTypes: nonNil(p.Preferences.EmploymentTypes),
+		PreferredTypes: nonNil(p.Preferences.EmploymentTypes), Industries: nonNil(p.Preferences.Industries),
 	}
 	for _, e := range p.Experiences {
 		in.Profile.Positions = append(in.Profile.Positions, clip(e.Position, 100))

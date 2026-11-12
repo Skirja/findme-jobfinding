@@ -212,6 +212,7 @@ func TestTC_AI_606_ProfileHash(t *testing.T) {
 		func(p *recommend.Profile) { p.Educations[0].FieldOfStudy = "Hukum" },
 		func(p *recommend.Profile) { p.Experiences = nil },
 		func(p *recommend.Profile) { p.Headline = "Data analyst" },
+		func(p *recommend.Profile) { p.Preferences.Industries = []string{"finance"} },
 	}
 	for i, ch := range changes {
 		p := fixtureProfile()

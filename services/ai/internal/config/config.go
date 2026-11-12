@@ -50,6 +50,9 @@ type Config struct {
 	BaseURL string `env:"FINDME_AI_BASE_URL" default:"http://localhost:11434/v1"`
 	APIKey  string `env:"FINDME_AI_API_KEY"`
 	Model   string `env:"FINDME_AI_MODEL"`
+	// RecommendMaxJobs caps the active jobs scored per recommendation
+	// regeneration (ADR-0025 §1).
+	RecommendMaxJobs int `env:"FINDME_AI_RECOMMEND_MAX_JOBS" default:"2000"`
 	// Timeout bounds one provider attempt; MaxOutputTokens caps the answer.
 	Timeout         time.Duration `env:"FINDME_AI_TIMEOUT" default:"30s"`
 	MaxOutputTokens int           `env:"FINDME_AI_MAX_OUTPUT_TOKENS" default:"2000"`
@@ -78,6 +81,9 @@ func Load() (Config, error) {
 	}
 	if c.Timeout <= 0 || c.MaxOutputTokens <= 0 {
 		return c, fmt.Errorf("config: FINDME_AI_TIMEOUT and FINDME_AI_MAX_OUTPUT_TOKENS must be positive")
+	}
+	if c.RecommendMaxJobs < 1 || c.RecommendMaxJobs > 20000 {
+		return c, fmt.Errorf("config: FINDME_AI_RECOMMEND_MAX_JOBS must be between 1 and 20000")
 	}
 	return c, nil
 }

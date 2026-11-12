@@ -12,6 +12,15 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteDismissedByIDs = `-- name: DeleteDismissedByIDs :exec
+DELETE FROM job_recommendations WHERE is_dismissed AND id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteDismissedByIDs(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDismissedByIDs, ids)
+	return err
+}
+
 const deleteRecommendations = `-- name: DeleteRecommendations :exec
 DELETE FROM job_recommendations WHERE user_id = $1 AND id = ANY($2::uuid[])
 `
@@ -129,6 +138,44 @@ func (q *Queries) ListDismissedJobIDs(ctx context.Context, userID uuid.UUID) ([]
 			return nil, err
 		}
 		items = append(items, job_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOldDismissed = `-- name: ListOldDismissed :many
+SELECT id, job_id FROM job_recommendations
+WHERE is_dismissed AND generated_at < $1 AND id > $2
+ORDER BY id
+LIMIT $3
+`
+
+type ListOldDismissedParams struct {
+	Before  time.Time
+	AfterID uuid.UUID
+	Lim     int32
+}
+
+type ListOldDismissedRow struct {
+	ID    uuid.UUID
+	JobID uuid.UUID
+}
+
+func (q *Queries) ListOldDismissed(ctx context.Context, arg ListOldDismissedParams) ([]ListOldDismissedRow, error) {
+	rows, err := q.db.Query(ctx, listOldDismissed, arg.Before, arg.AfterID, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOldDismissedRow
+	for rows.Next() {
+		var i ListOldDismissedRow
+		if err := rows.Scan(&i.ID, &i.JobID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

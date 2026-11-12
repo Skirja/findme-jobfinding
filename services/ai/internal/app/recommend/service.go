@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,10 +25,18 @@ import (
 const (
 	defaultMaxJobs         = 2000
 	defaultSemanticTimeout = 10 * time.Second
+	backgroundTimeout      = time.Minute
+	// purgeBatch is how many old dismissed rows one purge step checks.
+	purgeBatch = 500
 )
 
 // Service serves job recommendations.
-type Service struct{ d Deps }
+type Service struct {
+	d Deps
+	// inflight holds the seekers whose list is being regenerated in the
+	// background.
+	inflight sync.Map
+}
 
 // New builds a Service.
 func New(d Deps) *Service {
@@ -42,6 +51,9 @@ func New(d Deps) *Service {
 	}
 	if d.SemanticTimeout <= 0 {
 		d.SemanticTimeout = defaultSemanticTimeout
+	}
+	if d.Async == nil {
+		d.Async = func(f func()) { go f() }
 	}
 	return &Service{d: d}
 }
@@ -138,11 +150,23 @@ func (s *Service) List(ctx context.Context, a domain.Actor, q Query) (Page, erro
 	}
 	q.Limit = min(max(q.Limit, 1), domain.RecommendationMaxLimit)
 
+	// The stored run and the profile are independent reads: fetch the
+	// profile (a gRPC call) while the run is read.
+	type profileResult struct {
+		p   Profile
+		err error
+	}
+	pc := make(chan profileResult, 1)
+	go func() {
+		p, err := s.d.Profiles.Profile(ctx, a.UserID)
+		pc <- profileResult{p, err}
+	}()
 	run, found, err := s.d.Store.Run(ctx, a.UserID)
+	pr := <-pc
 	if err != nil {
 		return Page{}, err
 	}
-	profile, perr := s.d.Profiles.Profile(ctx, a.UserID)
+	profile, perr := pr.p, pr.err
 	switch {
 	case perr != nil && !found:
 		return Page{}, perr
@@ -155,11 +179,21 @@ func (s *Service) List(ctx context.Context, a domain.Actor, q Query) (Page, erro
 	// A continuation page (cursor) never regenerates: new rows would get new
 	// ids and scores and the cursor would skip or repeat jobs. It is served
 	// from the stored list, checked for liveness.
-	fresh := false
+	//
+	// A new or changed profile regenerates before answering. A list that is
+	// only old or invalidated by a new job is served as stored (checked for
+	// liveness) and regenerated in the background, so the read stays fast
+	// (stale-while-revalidate, ADR-0025 §5).
+	fresh, background := false, false
+	var hash string
 	if perr == nil && after == nil {
-		hash := ProfileHash(profile)
+		hash = ProfileHash(profile)
 		now := s.d.Clock()
-		if !found || run.Invalidated || run.ProfileHash != hash || now.Sub(run.GeneratedAt) >= domain.RecommendationMaxAge {
+		stale := run.Invalidated || now.Sub(run.GeneratedAt) >= domain.RecommendationMaxAge
+		switch {
+		case found && run.ProfileHash == hash && stale:
+			background = true
+		case !found || run.ProfileHash != hash:
 			err := s.regenerate(ctx, a.UserID, profile, hash)
 			switch {
 			case err == nil:
@@ -181,7 +215,29 @@ func (s *Service) List(ctx context.Context, a domain.Actor, q Query) (Page, erro
 			return Page{}, err
 		}
 	}
-	return s.page(ctx, recs, q, after), nil
+	out := s.page(ctx, recs, q, after)
+	if background {
+		s.refresh(ctx, a.UserID, profile, hash)
+	}
+	return out, nil
+}
+
+// refresh regenerates a seeker's list in the background, at most once at a
+// time per seeker. The work outlives the request, so it gets its own
+// deadline instead of the request's cancellation.
+func (s *Service) refresh(ctx context.Context, user uuid.UUID, p Profile, hash string) {
+	if _, busy := s.inflight.LoadOrStore(user, struct{}{}); busy {
+		return
+	}
+	bg := context.WithoutCancel(ctx)
+	s.d.Async(func() {
+		defer s.inflight.Delete(user)
+		rctx, cancel := context.WithTimeout(bg, backgroundTimeout)
+		defer cancel()
+		if err := s.regenerate(rctx, user, p, hash); err != nil {
+			s.d.Logger.WarnContext(rctx, "recommendations: background regeneration failed", "error", err.Error())
+		}
+	})
 }
 
 // live drops the cached jobs that are no longer active or were applied to
@@ -437,4 +493,43 @@ func (s *Service) Dismiss(ctx context.Context, a domain.Actor, id uuid.UUID) err
 		return err
 	}
 	return s.d.Store.Dismiss(ctx, a.UserID, id)
+}
+
+// PurgeDismissed deletes the dismissed rows older than before whose job is
+// no longer active (ERD §15.3, ADR-0025 §10). A dismissal of a job that is
+// still active is kept, so the job never comes back (FR-605). It returns
+// how many rows were deleted.
+func (s *Service) PurgeDismissed(ctx context.Context, before time.Time) (int, error) {
+	deleted := 0
+	after := uuid.Nil
+	for {
+		rows, err := s.d.Store.OldDismissed(ctx, before, after, purgeBatch)
+		if err != nil || len(rows) == 0 {
+			return deleted, err
+		}
+		after = rows[len(rows)-1].ID
+		ids := make([]uuid.UUID, 0, len(rows))
+		for _, r := range rows {
+			if !slices.Contains(ids, r.JobID) {
+				ids = append(ids, r.JobID)
+			}
+		}
+		states, err := s.d.Jobs.LiveJobs(ctx, ids)
+		if err != nil {
+			return deleted, err
+		}
+		var gone []uuid.UUID
+		for _, r := range rows {
+			if st, ok := states[r.JobID]; !ok || st.Status != JobStatusActive {
+				gone = append(gone, r.ID)
+			}
+		}
+		if err := s.d.Store.DeleteDismissed(ctx, gone); err != nil {
+			return deleted, err
+		}
+		deleted += len(gone)
+		if len(rows) < purgeBatch {
+			return deleted, nil
+		}
+	}
 }

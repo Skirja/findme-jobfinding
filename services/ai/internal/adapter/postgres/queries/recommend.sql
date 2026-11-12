@@ -68,3 +68,12 @@ DELETE FROM job_recommendations WHERE NOT is_dismissed AND generated_at < @befor
 
 -- name: PurgeRecommendationRuns :execrows
 DELETE FROM recommendation_runs WHERE generated_at < @before;
+
+-- name: ListOldDismissed :many
+SELECT id, job_id FROM job_recommendations
+WHERE is_dismissed AND generated_at < @before AND id > @after_id
+ORDER BY id
+LIMIT @lim;
+
+-- name: DeleteDismissedByIDs :exec
+DELETE FROM job_recommendations WHERE is_dismissed AND id = ANY(@ids::uuid[]);

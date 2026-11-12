@@ -223,3 +223,36 @@ func TestTC_AI_605_ReplaceKeepsIDs(t *testing.T) {
 		t.Fatalf("dismissed row changed: %v", d)
 	}
 }
+
+// ADR-0025 §10: the store pages through old dismissed rows by id and
+// deletes only dismissed rows.
+func TestOldDismissedPagingAndDelete(t *testing.T) {
+	_, store := setup(t)
+	u := uuid.New()
+	old := time.Now().UTC().Add(-100 * 24 * time.Hour).Truncate(time.Microsecond)
+	a, b, c := rec(u, 70, old), rec(u, 60, old), rec(u, 50, old)
+	saveRun(t, store, u, old, a, b, c)
+	for _, r := range []domain.Recommendation{a, b} {
+		if err := store.Dismiss(t.Context(), u, r.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := time.Now().Add(-90 * 24 * time.Hour)
+	first, err := store.OldDismissed(t.Context(), before, uuid.Nil, 1)
+	if err != nil || len(first) != 1 {
+		t.Fatalf("page 1 %v %v", first, err)
+	}
+	second, _ := store.OldDismissed(t.Context(), before, first[0].ID, 10)
+	if len(second) != 1 || second[0].ID == first[0].ID {
+		t.Fatalf("page 2 %v", second)
+	}
+	if err := store.DeleteDismissed(t.Context(), []uuid.UUID{first[0].ID, c.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := store.DismissedJobIDs(t.Context(), u); len(d) != 1 {
+		t.Fatalf("dismissed left %v", d)
+	}
+	if l, _ := store.List(t.Context(), u); len(l) != 1 || l[0].ID != c.ID {
+		t.Fatalf("a non-dismissed row was deleted: %v", l)
+	}
+}

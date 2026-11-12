@@ -88,7 +88,7 @@ func provider(cfg config.Config) (llm.Provider, string) {
 
 // runRetention clears raw LLM answers and deletes recommendations older
 // than 90 days, at start and hourly (ERD §15.3).
-func runRetention(ctx context.Context, store *postgres.Store, logger *slog.Logger) error {
+func runRetention(ctx context.Context, store *postgres.Store, recs *recommend.Service, logger *slog.Logger) error {
 	t := time.NewTicker(retentionInterval)
 	defer t.Stop()
 	for {
@@ -102,6 +102,11 @@ func runRetention(ctx context.Context, store *postgres.Store, logger *slog.Logge
 			logger.WarnContext(ctx, "ai recommendation purge failed", "error", err.Error())
 		} else if n > 0 {
 			logger.InfoContext(ctx, "ai recommendations purged", "rows", n)
+		}
+		if n, err := recs.PurgeDismissed(ctx, before); err != nil && ctx.Err() == nil {
+			logger.WarnContext(ctx, "ai dismissed recommendation purge failed", "error", err.Error())
+		} else if n > 0 {
+			logger.InfoContext(ctx, "ai dismissed recommendations of closed jobs purged", "rows", n)
 		}
 		select {
 		case <-ctx.Done():
@@ -158,6 +163,7 @@ func serve(ctx context.Context) error {
 			profiles := useradapter.RecommendProfiles{Client: users}
 			recs = recommend.New(recommend.Deps{
 				Profiles: profiles, Jobs: jobs, Skills: profiles, Logos: logos, LLM: gen, Store: store, Logger: d.Logger,
+				MaxJobs: cfg.RecommendMaxJobs,
 			})
 		})
 	}
@@ -199,7 +205,7 @@ func serve(ctx context.Context) error {
 				return err
 			}
 			d.Group.Go(func(ctx context.Context) error { return posted.StartWithRetry(ctx, d.Logger) })
-			d.Group.Go(func(ctx context.Context) error { return runRetention(ctx, store, d.Logger) })
+			d.Group.Go(func(ctx context.Context) error { return runRetention(ctx, store, recs, d.Logger) })
 			return nil
 		},
 	})

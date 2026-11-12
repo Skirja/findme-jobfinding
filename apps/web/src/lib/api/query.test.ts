@@ -17,4 +17,14 @@ describe('query retry policy', () => {
 		expect(shouldRetry(2, err(503))).toBe(false);
 		expect(shouldRetry(0, new Error('boom'))).toBe(true);
 	});
+
+	it('does not retry when the server says when to come back (Retry-After)', () => {
+		const busy = new ApiError({
+			status: 503,
+			code: 'SERVICE_UNAVAILABLE',
+			message: 'x',
+			retryAfter: 30
+		});
+		expect(shouldRetry(0, busy)).toBe(false);
+	});
 });

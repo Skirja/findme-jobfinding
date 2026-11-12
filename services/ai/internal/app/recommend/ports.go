@@ -44,6 +44,9 @@ type Preferences struct {
 	SalaryMin        int64
 	SalaryMax        int64
 	Remote           *bool
+	// Industries are free-text preferred industries; jobs carry no
+	// industry, so only the semantic assist weighs them (ADR-0025 §3).
+	Industries []string
 }
 
 // Profile is the matching input read from User. Exists is false when the
@@ -143,6 +146,11 @@ type Store interface {
 	// Dismiss marks one of the seeker's recommendations dismissed; another
 	// seeker's or an unknown id is domain.ErrNotFound.
 	Dismiss(ctx context.Context, userID, id uuid.UUID) error
+	// OldDismissed pages, by id, through the dismissed rows of any seeker
+	// generated before before.
+	OldDismissed(ctx context.Context, before time.Time, after uuid.UUID, limit int) ([]domain.Recommendation, error)
+	// DeleteDismissed deletes dismissed rows by id.
+	DeleteDismissed(ctx context.Context, ids []uuid.UUID) error
 }
 
 // Deps are the ports of the use case.
@@ -159,4 +167,6 @@ type Deps struct {
 	MaxJobs int
 	// SemanticTimeout bounds the optional LLM assist (default 10 s).
 	SemanticTimeout time.Duration
+	// Async runs a background regeneration (default: a new goroutine).
+	Async func(func())
 }

@@ -68,7 +68,7 @@ func (r RecommendProfiles) Profile(ctx context.Context, userID uuid.UUID) (recom
 	if pr := res.GetPreferences(); pr != nil {
 		p.Preferences = recommend.Preferences{
 			EmploymentTypes: pr.GetEmploymentType(), ExperienceLevels: pr.GetExperienceLevel(),
-			SalaryMin: pr.GetSalaryMin(), SalaryMax: pr.GetSalaryMax(),
+			SalaryMin: pr.GetSalaryMin(), SalaryMax: pr.GetSalaryMax(), Industries: pr.GetIndustries(),
 		}
 		if pr.HasRemote() {
 			remote := pr.GetRemote()

@@ -150,3 +150,24 @@ func deleteUserRecommendations(ctx context.Context, q *sqlc.Queries, user uuid.U
 	}
 	return q.DeleteUserRecommendationRun(ctx, user)
 }
+
+// OldDismissed implements recommend.Store.
+func (s *Store) OldDismissed(ctx context.Context, before time.Time, after uuid.UUID, limit int) ([]domain.Recommendation, error) {
+	rows, err := s.q.ListOldDismissed(ctx, sqlc.ListOldDismissedParams{Before: before, AfterID: after, Lim: toInt32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Recommendation, len(rows))
+	for i, r := range rows {
+		out[i] = domain.Recommendation{ID: r.ID, JobID: r.JobID, Dismissed: true}
+	}
+	return out, nil
+}
+
+// DeleteDismissed implements recommend.Store.
+func (s *Store) DeleteDismissed(ctx context.Context, ids []uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return s.q.DeleteDismissedByIDs(ctx, ids)
+}
