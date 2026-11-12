@@ -450,13 +450,19 @@
 										>
 									</Avatar.Root>
 									<div class="flex min-w-0 flex-col">
-										<span
-											class={[
-												'font-medium break-words',
-												!a.user.full_name && 'text-muted-foreground italic'
-											]}
-											data-testid="applicant-name">{name}</span
-										>
+										{#if a.user.full_name}
+											<a
+												href={resolve(localized(`/${area}/applicants/${jobId}/${a.user.id}`))}
+												class="font-medium break-words hover:underline"
+												aria-label={m.apps_view_profile_of({ name })}
+												data-testid="applicant-name">{name}</a
+											>
+										{:else}
+											<span
+												class="font-medium break-words text-muted-foreground italic"
+												data-testid="applicant-name">{name}</span
+											>
+										{/if}
 										{#if a.user.headline}
 											<span class="text-xs break-words text-muted-foreground"
 												>{a.user.headline}</span

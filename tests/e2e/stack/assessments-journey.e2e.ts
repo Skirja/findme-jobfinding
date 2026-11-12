@@ -65,17 +65,25 @@ test("TC-AI-631 skill assessment: list, fail, retry, pass and earn a badge", asy
     page.locator("#skills").getByText("JavaScript", { exact: true }),
   ).toBeVisible();
   // FR-637: the profile shows the badges section, empty for now.
-  await expect(page.locator("#badges").getByText("Belum ada lencana")).toBeVisible();
+  await expect(
+    page.locator("#badges").getByText("Belum ada lencana"),
+  ).toBeVisible();
 
   await page.goto("/seeker/assessments");
-  const card = page.getByTestId("assess-card").filter({ hasText: "JavaScript" });
+  const card = page
+    .getByTestId("assess-card")
+    .filter({ hasText: "JavaScript" });
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await expect(card.getByTestId("assess-title")).toHaveText("Asesmen JavaScript");
+  await expect(card.getByTestId("assess-title")).toHaveText(
+    "Asesmen JavaScript",
+  );
   await expect(card.getByTestId("assess-attempts")).toHaveText("Percobaan 0/3");
   await expect(card.getByTestId("assess-best")).toHaveText("Belum dinilai");
 
   // The skill filter narrows the list through ?skill_id=.
-  await page.getByTestId("assess-skill-filter").selectOption({ label: "JavaScript" });
+  await page
+    .getByTestId("assess-skill-filter")
+    .selectOption({ label: "JavaScript" });
   await expect(page).toHaveURL(/skill_id=[0-9a-f-]{36}/);
   await expect(page.getByTestId("assess-card")).toHaveCount(1);
 
@@ -89,13 +97,19 @@ test("TC-AI-631 skill assessment: list, fail, retry, pass and earn a badge", asy
 
   // FR-633, FR-636: a failed attempt has a score and leaves two attempts.
   await answerAll(page, false);
-  await expect(page.getByTestId("assess-progress")).toHaveText("10 dari 10 terjawab");
+  await expect(page.getByTestId("assess-progress")).toHaveText(
+    "10 dari 10 terjawab",
+  );
   await page.getByTestId("assess-submit").click();
   const result = page.getByTestId("assess-result");
   await expect(result).toHaveAttribute("data-passed", "false");
   await expect(page.getByTestId("assess-result-score")).toHaveText("Skor 0");
-  await expect(page.getByTestId("assess-result-correct")).toHaveText("0 dari 10 benar");
-  await expect(page.getByTestId("assess-result-attempts")).toHaveText("Sisa percobaan: 2");
+  await expect(page.getByTestId("assess-result-correct")).toHaveText(
+    "0 dari 10 benar",
+  );
+  await expect(page.getByTestId("assess-result-attempts")).toHaveText(
+    "Sisa percobaan: 2",
+  );
 
   // FR-633, FR-634, FR-635: the next attempt passes with one question unanswered (90).
   await page.getByTestId("assess-try-again").click();
@@ -107,7 +121,9 @@ test("TC-AI-631 skill assessment: list, fail, retry, pass and earn a badge", asy
   await page.getByTestId("assess-confirm-submit").click();
   await expect(result).toHaveAttribute("data-passed", "true");
   await expect(page.getByTestId("assess-result-score")).toHaveText("Skor 90");
-  await expect(page.getByTestId("assess-result-badge")).toContainText("JavaScript");
+  await expect(page.getByTestId("assess-result-badge")).toContainText(
+    "JavaScript",
+  );
   await expect(page.getByTestId("assess-result-verified")).toBeVisible();
 
   // FR-637: the badge is on the profile.
@@ -120,16 +136,24 @@ test("TC-AI-631 skill assessment: list, fail, retry, pass and earn a badge", asy
 
   // FR-636: a passed assessment cannot start again.
   await page.goto("/seeker/assessments");
-  const passed = page.getByTestId("assess-card").filter({ hasText: "JavaScript" });
+  const passed = page
+    .getByTestId("assess-card")
+    .filter({ hasText: "JavaScript" });
   await expect(passed.getByTestId("assess-passed")).toBeVisible();
-  await expect(passed.getByTestId("assess-attempts")).toHaveText("Percobaan 2/3");
+  await expect(passed.getByTestId("assess-attempts")).toHaveText(
+    "Percobaan 2/3",
+  );
   await expect(passed.getByTestId("assess-best")).toHaveText("Skor terbaik 90");
   await expect(passed.getByTestId("assess-open")).toBeDisabled();
-  await expect(page.getByTestId("badges").getByTestId("skill-badge")).toHaveCount(1);
+  await expect(
+    page.getByTestId("badges").getByTestId("skill-badge"),
+  ).toHaveCount(1);
 });
 
 // Assessments are for seekers only: the employer area guard refuses the page.
-test("TC-AI-631 the assessments page is refused to an employer", async ({ page }) => {
+test("TC-AI-631 the assessments page is refused to an employer", async ({
+  page,
+}) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("employer@findme.local");
   await page.getByLabel("Kata sandi").fill("DemoPass123!");
@@ -137,4 +161,43 @@ test("TC-AI-631 the assessments page is refused to an employer", async ({ page }
   await expect(page).toHaveURL(/\/employer/);
   await page.goto("/seeker/assessments");
   await expect(page.getByText("Akses ditolak")).toBeVisible();
+});
+
+// TC-AI-638, TC-JOB-340: the employer sees the seeded applicant's ATS score and Go badge in the
+// pipeline, opens the applicant's public profile from it and sees the same badge there (seeds
+// S8 + S14: Budi Santoso applied to Data Analyst Intern and holds a verified Go badge, 85).
+test("TC-AI-638 the employer sees an applicant's badges in the pipeline and the public profile", async ({
+  page,
+}) => {
+  const jobId = "01990000-0000-7000-8000-000000000711";
+  const seekerId = "01990000-0000-7000-8000-000000000001";
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("employer@findme.local");
+  await page.getByLabel("Kata sandi").fill("DemoPass123!");
+  await page.getByRole("button", { name: "Masuk" }).last().click();
+  await expect(page).toHaveURL(/\/employer/);
+
+  await page.goto(`/employer/applicants/${jobId}`);
+  const row = page
+    .getByTestId("applicants-table")
+    .getByRole("row")
+    .filter({ hasText: "Budi Santoso" });
+  await expect(row).toContainText("78", { timeout: 20_000 });
+  await expect(row).toContainText("Go");
+
+  await row.getByTestId("applicant-name").click();
+  await expect(page).toHaveURL(
+    new RegExp(`/employer/applicants/${jobId}/${seekerId}$`),
+  );
+  await expect(
+    page.getByRole("heading", { name: "Budi Santoso" }),
+  ).toBeVisible();
+  const badge = page
+    .getByTestId("public-skill-badges")
+    .getByTestId("skill-badge")
+    .filter({ hasText: "Go" });
+  await expect(badge.getByTestId("skill-badge-score")).toHaveText("Skor 85");
+
+  await page.getByTestId("applicant-profile-back").click();
+  await expect(page).toHaveURL(new RegExp(`/employer/applicants/${jobId}$`));
 });

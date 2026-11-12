@@ -1587,5 +1587,10 @@
 	"assess_err_generic": "Terjadi kesalahan. Silakan coba lagi.",
 	"assess_public_badges_empty": "Belum ada lencana keahlian.",
 	"apps_filter_badge": "Lencana keahlian",
-	"apps_filter_badge_any": "Dengan atau tanpa lencana"
+	"apps_filter_badge_any": "Dengan atau tanpa lencana",
+	"apps_profile_title": "Profil pelamar",
+	"apps_back_to_applicants": "Kembali ke daftar pelamar",
+	"apps_profile_not_found": "Profil tidak ditemukan",
+	"apps_profile_not_found_body": "Akun pelamar ini mungkin sudah dihapus.",
+	"apps_view_profile_of": "Lihat profil {name}"
 }

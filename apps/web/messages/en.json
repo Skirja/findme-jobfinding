@@ -1614,5 +1614,10 @@
 	"assess_err_generic": "Something went wrong. Please try again.",
 	"assess_public_badges_empty": "No skill badges yet.",
 	"apps_filter_badge": "Skill badge",
-	"apps_filter_badge_any": "Any or no badge"
+	"apps_filter_badge_any": "Any or no badge",
+	"apps_profile_title": "Applicant profile",
+	"apps_back_to_applicants": "Back to applicants",
+	"apps_profile_not_found": "Profile not found",
+	"apps_profile_not_found_body": "This applicant's account may have been deleted.",
+	"apps_view_profile_of": "View the profile of {name}"
 }
