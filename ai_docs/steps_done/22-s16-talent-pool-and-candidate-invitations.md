@@ -105,3 +105,19 @@ Siklus ini dijalankan karena demo browser pertama tidak dilakukan oleh subagent 
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`;
   - `go test -race ./...` dan `TESTCONTAINERS_RYUK_DISABLED=true go test -race -tags=integration -p 1 ./...` untuk `services/job` dan `services/user`.
 - Fix putaran 2 **tidak direview ulang** (tidak ada putaran ketiga). Tes baru ditulis bersamaan dengan fix, jadi status merahnya sebelum fix tidak dibuktikan terpisah.
+
+### Tes akhir siklus tambahan (subagent Opus low)
+- E2E sebelum tes akhir: `talent-journey`, `profile-journey`, `applications-journey` → 5/5 lulus.
+- Tes browser akhir putaran 1: 10/10 skenario PASS dengan 2 bug UI.
+  - (1) Filter ATS tetap terkunci setelah nilai tidak valid lalu field dikosongkan.
+  - (2) Pesan undangan terbawa ke kandidat berikutnya.
+- Diperbaiki di `651a18c`:
+  - `scoreFieldInvalid` menganggap field kosong (null/undefined) sebagai tanpa minimum, dengan tes unit baru;
+  - form undangan dikosongkan setelah terkirim.
+- Uji ulang (Opus low): A–D PASS.
+  - Kosongkan field lewat keyboard lalu filter Bandung → 1 kandidat.
+  - Dialog Siti kosong 0/1000, undangan tanpa pesan → `message: null`.
+  - Tolak dan terima tetap jalan; en + mobile 375.
+- E2E `talent-journey` 2/2 setelah perbaikan.
+- Verifikasi penuh di `651a18c`: `pnpm gen` (drift 0), `lint`, `typecheck`, `test` (21/21) hijau.
+- Perbaikan `651a18c` tidak direview ulang; ia dijaga oleh tes unit, e2e, dan uji ulang browser.
