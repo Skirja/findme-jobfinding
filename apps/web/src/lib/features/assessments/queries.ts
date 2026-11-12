@@ -1,5 +1,6 @@
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { api } from '#lib/api/index.js';
+import { profileKeys } from '#lib/features/profile/queries.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import type { Answers, Assessment, AssessmentResult, AssessmentSession, Badge } from './types';
 
@@ -58,7 +59,10 @@ export function createStartAssessment() {
 	}));
 }
 
-/** `POST /ai/assessments/{id}/submit` (FR-633–FR-635): grades the open session. */
+/**
+ * `POST /ai/assessments/{id}/submit` (FR-633–FR-635): grades the open session. A pass verifies
+ * the profile skill, so the profile's skills (and its preview) are read again too.
+ */
 export function createSubmitAssessment() {
 	const client = useQueryClient();
 	return createMutation(() => ({
@@ -73,6 +77,10 @@ export function createSubmitAssessment() {
 					body: { session_id: v.sessionId, answers: v.answers }
 				})
 			),
-		onSettled: () => client.invalidateQueries({ queryKey: assessKeys.all })
+		onSettled: () =>
+			Promise.all([
+				client.invalidateQueries({ queryKey: assessKeys.all }),
+				client.invalidateQueries({ queryKey: profileKeys.skills })
+			])
 	}));
 }

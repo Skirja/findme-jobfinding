@@ -1539,7 +1539,7 @@
 	"assess_badge_score": "Skor {score}",
 	"assess_badge_issued": "Diterbitkan {date}",
 	"assess_badge_verified": "Keahlian terverifikasi",
-	"assess_badge_pending": "Verifikasi tertunda",
+	"assess_badge_pending": "Belum terverifikasi di profil",
 	"assess_back": "Kembali ke asesmen",
 	"assess_not_found": "Asesmen tidak ditemukan",
 	"assess_not_found_body": "Mungkin asesmen ini milik keahlian yang sudah kamu hapus dari profil.",

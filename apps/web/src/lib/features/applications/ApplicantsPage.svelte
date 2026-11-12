@@ -96,16 +96,21 @@
 	 * applicant holds a badge for. The chosen one stays an option while it filters the list.
 	 */
 	const badgeSkills = $derived.by(() => {
-		const out: { id: string; name: string }[] = [];
-		const seen: Record<string, true> = {};
-		const add = (id: string, name: string) => {
-			if (seen[id]) return;
-			seen[id] = true;
-			out.push({ id, name });
+		const out: { id: string; name: string | null }[] = [];
+		const byId: Record<string, { id: string; name: string | null }> = {};
+		const add = (id: string, name: string | null) => {
+			const known = byId[id];
+			if (known) {
+				// A name carried by a badge replaces a job skill whose name is unknown.
+				known.name ??= name;
+				return;
+			}
+			byId[id] = { id, name };
+			out.push(byId[id]);
 		};
-		for (const s of skills) add(s.id, s.name ?? m.jobs_skill_unknown());
+		for (const s of skills) add(s.id, s.name ?? null);
 		for (const a of items) for (const b of a.skill_badges) add(b.skill.id, b.skill.name);
-		return out;
+		return out.map((s) => ({ id: s.id, name: s.name ?? m.jobs_skill_unknown() }));
 	});
 	const scoreInvalid = $derived(minScoreInput !== null && !validScore(minScoreInput));
 	// The bulk bar counts and acts on the selected rows still on screen: a row that left the

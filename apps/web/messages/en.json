@@ -1566,7 +1566,7 @@
 	"assess_badge_score": "Score {score}",
 	"assess_badge_issued": "Issued {date}",
 	"assess_badge_verified": "Verified skill",
-	"assess_badge_pending": "Verification pending",
+	"assess_badge_pending": "Not verified on your profile",
 	"assess_back": "Back to assessments",
 	"assess_not_found": "Assessment not found",
 	"assess_not_found_body": "It may belong to a skill you removed from your profile.",

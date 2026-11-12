@@ -57,7 +57,7 @@
 	const unanswered = $derived(unansweredCount(answers, questions));
 	const answered = $derived(questions.length - unanswered);
 	const remaining = $derived(deadline === null ? 0 : secondsLeft(deadline, clock.now));
-	const phase = $derived(assessment ? startState(assessment, clock.now) : null);
+	const phase = $derived(assessment ? startState(assessment, clock.now, list.dataUpdatedAt) : null);
 
 	onDestroy(() => clearTimeout(timer));
 

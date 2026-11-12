@@ -91,7 +91,7 @@
 			data-testid="assess-list"
 		>
 			{#each list.data as a (a.id)}
-				{@const phase = startState(a, clock.now)}
+				{@const phase = startState(a, clock.now, list.dataUpdatedAt)}
 				<li
 					class="flex flex-col gap-3 rounded-xl border p-4"
 					data-testid="assess-card"

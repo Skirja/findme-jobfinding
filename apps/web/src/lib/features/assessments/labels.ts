@@ -16,11 +16,13 @@ export function attemptsLeft(a: Pick<Assessment, 'max_attempts' | 'attempts_used
 
 /**
  * A passed assessment never starts again; an open session (not yet expired) is resumed
- * without using an attempt; otherwise it starts while attempts are left.
+ * without using an attempt; otherwise it starts while attempts are left. Whether the session
+ * is still open is decided from the server's `active_session_remaining_seconds` counted from
+ * `receivedAt` (when the list arrived), never from the device clock against `expires_at`.
  */
-export function startState(a: Assessment, now: number): StartState {
+export function startState(a: Assessment, now: number, receivedAt: number): StartState {
 	if (a.passed) return 'passed';
-	const open = a.active_session_expires_at;
-	if (open !== null && Date.parse(open) > now) return 'resume';
+	const left = a.active_session_remaining_seconds;
+	if (left !== null && receivedAt + left * 1000 > now) return 'resume';
 	return attemptsLeft(a) > 0 ? 'start' : 'exhausted';
 }

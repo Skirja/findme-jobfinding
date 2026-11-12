@@ -34,6 +34,7 @@ function assessment(over: Partial<Assessment> = {}): Assessment {
 		passed: false,
 		best_score: null,
 		active_session_expires_at: null,
+		active_session_remaining_seconds: null,
 		...over
 	};
 }
@@ -70,23 +71,33 @@ describe('startState', () => {
 		expect(attemptsLeft(assessment({ attempts_used: 5 }))).toBe(0);
 	});
 	it('starts, resumes or refuses', () => {
-		const now = Date.parse('2026-11-12T10:00:00Z');
-		expect(startState(assessment(), now)).toBe('start');
-		expect(startState(assessment({ passed: true, attempts_used: 1 }), now)).toBe('passed');
-		expect(startState(assessment({ attempts_used: 3 }), now)).toBe('exhausted');
-		expect(
-			startState(
-				assessment({ attempts_used: 3, active_session_expires_at: '2026-11-12T10:05:00Z' }),
-				now
-			)
-		).toBe('resume');
-		// An expired session is not resumable.
-		expect(
-			startState(
-				assessment({ attempts_used: 1, active_session_expires_at: '2026-11-12T09:55:00Z' }),
-				now
-			)
-		).toBe('start');
+		const at = Date.parse('2026-11-12T10:00:00Z');
+		expect(startState(assessment(), at, at)).toBe('start');
+		expect(startState(assessment({ passed: true, attempts_used: 1 }), at, at)).toBe('passed');
+		expect(startState(assessment({ attempts_used: 3 }), at, at)).toBe('exhausted');
+		const open = assessment({
+			attempts_used: 3,
+			active_session_expires_at: '2026-11-12T10:05:00Z',
+			active_session_remaining_seconds: 300
+		});
+		expect(startState(open, at, at)).toBe('resume');
+		// Still open 4 minutes after the list arrived, closed once its 5 minutes have run out.
+		expect(startState(open, at + 240_000, at)).toBe('resume');
+		expect(startState(open, at + 300_000, at)).toBe('exhausted');
+		expect(startState({ ...open, attempts_used: 1 }, at + 300_000, at)).toBe('start');
+	});
+	it('ignores the device clock against expires_at', () => {
+		const at = Date.parse('2026-11-12T10:00:00Z');
+		// The device clock is an hour ahead of the server: expires_at looks past, the server says open.
+		const open = assessment({
+			attempts_used: 1,
+			active_session_expires_at: '2026-11-12T09:05:00Z',
+			active_session_remaining_seconds: 300
+		});
+		expect(startState(open, at + 1000, at)).toBe('resume');
+		// The device clock is behind: expires_at looks future, the server says no session is open.
+		const closed = assessment({ attempts_used: 1, active_session_expires_at: null });
+		expect(startState(closed, at, at)).toBe('start');
 	});
 });
 
