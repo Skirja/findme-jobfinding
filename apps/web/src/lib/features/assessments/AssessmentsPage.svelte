@@ -10,6 +10,7 @@
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import BadgesSection from './BadgesSection.svelte';
+	import { createClock } from './clock';
 	import { assessmentErrorMessage } from './errors';
 	import { assessmentTitle, startState } from './labels';
 	import { createAssessmentsQuery } from './queries';
@@ -18,13 +19,14 @@
 	/**
 	 * The seeker's skill assessments (FR-631, FR-636): one per profile skill, with the attempts,
 	 * the best score and whether it is passed, filtered by one skill kept in `?skill_id=`; the
-	 * badges earned so far below (FR-637).
+	 * badges earned so far below (FR-637). The clock keeps each card's button current, so an
+	 * open session that expires while the page is open turns from resume to start.
 	 */
 	let skillId = $state(parseSkillFilter(page.url.searchParams.get('skill_id')));
 	/** Every assessment: the filter's options. */
 	const all = createAssessmentsQuery(() => null);
 	const list = createAssessmentsQuery(() => skillId);
-	const now = Date.now();
+	const clock = createClock();
 
 	const skills = $derived((all.data ?? []).map((a) => a.skill));
 
@@ -89,7 +91,7 @@
 			data-testid="assess-list"
 		>
 			{#each list.data as a (a.id)}
-				{@const phase = startState(a, now)}
+				{@const phase = startState(a, clock.now)}
 				<li
 					class="flex flex-col gap-3 rounded-xl border p-4"
 					data-testid="assess-card"

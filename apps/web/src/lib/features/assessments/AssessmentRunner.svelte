@@ -17,13 +17,15 @@
 	import { assessmentTitle, startState } from './labels';
 	import { createAssessmentsQuery, createStartAssessment, createSubmitAssessment } from './queries';
 	import { submitBody, unansweredCount } from './schemas';
-	import { formatCountdown, remainingSeconds } from './timer';
+	import { forgetAnswers, loadAnswers, saveAnswers } from './storage';
+	import { formatCountdown, localDeadline, secondsLeft } from './timer';
 	import type { Answers, AssessmentResult, AssessmentSession } from './types';
 
 	/**
 	 * One timed assessment (FR-632–FR-636): start (or resume) the session, answer the
-	 * multiple-choice questions against the server's deadline, submit (automatically when the
-	 * time runs out) and see the graded result.
+	 * multiple-choice questions against the server's time left, submit (automatically when the
+	 * time runs out) and see the graded result. The answers of the open session are kept in the
+	 * tab's sessionStorage, so a reload that resumes it restores them.
 	 */
 	let { assessmentId }: { assessmentId: string } = $props();
 
@@ -42,28 +44,46 @@
 	let retry = $state<'start' | 'submit' | null>(null);
 	let confirmOpen = $state(false);
 	let timeUp = $state(false);
+	/**
+	 * When the open session's time runs out on this device's clock: the time its response
+	 * arrived plus the server's `remaining_seconds`, so the device clock's offset from the server
+	 * does not count. Both the countdown and the automatic submission run from it.
+	 */
+	let deadline = $state<number | null>(null);
 	/** Submits the answers when the session's time runs out. */
-	let deadline: ReturnType<typeof setTimeout> | undefined;
+	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	const questions = $derived(session?.questions ?? []);
 	const unanswered = $derived(unansweredCount(answers, questions));
 	const answered = $derived(questions.length - unanswered);
-	const remaining = $derived(
-		session ? remainingSeconds(session.expires_at, clock.now, session.time_limit_minutes) : 0
-	);
+	const remaining = $derived(deadline === null ? 0 : secondsLeft(deadline, clock.now));
 	const phase = $derived(assessment ? startState(assessment, clock.now) : null);
 
-	onDestroy(() => clearTimeout(deadline));
+	onDestroy(() => clearTimeout(timer));
 
 	/** Arms the deadline of a session: at zero the answers so far are submitted. */
-	function arm(s: AssessmentSession) {
-		clearTimeout(deadline);
-		const left = remainingSeconds(s.expires_at, Date.now(), s.time_limit_minutes);
-		deadline = setTimeout(() => {
-			if (session?.session_id !== s.session_id || submit.isPending) return;
-			timeUp = true;
-			void send();
-		}, left * 1000);
+	function arm(s: AssessmentSession, at: number) {
+		clearTimeout(timer);
+		timer = setTimeout(
+			() => {
+				if (session?.session_id !== s.session_id || submit.isPending) return;
+				if (Date.now() < at) {
+					arm(s, at);
+					return;
+				}
+				timeUp = true;
+				void send();
+			},
+			Math.max(at - Date.now(), 0)
+		);
+	}
+
+	/** Closes the session on this page: no countdown, no automatic submission, no saved answers. */
+	function close(s: AssessmentSession) {
+		session = null;
+		deadline = null;
+		clearTimeout(timer);
+		forgetAnswers(s.session_id);
 	}
 
 	async function begin() {
@@ -72,10 +92,12 @@
 		result = null;
 		try {
 			const s = await start.mutateAsync(assessmentId);
-			answers = {};
+			const at = localDeadline(s.remaining_seconds, s.time_limit_minutes, Date.now());
+			answers = loadAnswers(s.session_id, s.questions);
 			timeUp = false;
 			session = s;
-			arm(s);
+			deadline = at;
+			arm(s, at);
 		} catch (err) {
 			error = assessmentErrorMessage(err);
 			retry = isStartRefused(err) ? null : 'start';
@@ -95,13 +117,11 @@
 				sessionId: body.session_id,
 				answers: body.answers
 			});
-			session = null;
-			clearTimeout(deadline);
+			close(s);
 		} catch (err) {
 			error = assessmentErrorMessage(err);
 			if (isSessionGone(err)) {
-				session = null;
-				clearTimeout(deadline);
+				close(s);
 				timeUp = false;
 			} else {
 				retry = 'submit';
@@ -121,6 +141,7 @@
 
 	function choose(questionId: string, value: string) {
 		answers[questionId] = Number(value);
+		if (session) saveAnswers(session.session_id, answers);
 	}
 </script>
 

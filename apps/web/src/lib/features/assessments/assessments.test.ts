@@ -4,7 +4,15 @@ import { m } from '#lib/paraglide/messages.js';
 import { assessmentErrorMessage, isSessionGone } from './errors';
 import { assessmentTitle, attemptsLeft, startState } from './labels';
 import { parseSkillFilter, submitBody, submitSchema, unansweredCount } from './schemas';
-import { formatCountdown, remainingSeconds } from './timer';
+import {
+	answersKey,
+	forgetAnswers,
+	loadAnswers,
+	saveAnswers,
+	tabStorage,
+	type AnswersStore
+} from './storage';
+import { formatCountdown, localDeadline, secondsLeft } from './timer';
 import type { Assessment, AssessmentQuestion } from './types';
 
 const err = (
@@ -82,24 +90,142 @@ describe('startState', () => {
 	});
 });
 
-// TC-AI-632 (web): the countdown follows the server's `expires_at` and never shows more than
-// the time limit, so a client clock behind the server cannot add time.
+// TC-AI-632 (web): the countdown and the automatic submission run from the server's
+// `remaining_seconds` counted from when the session arrived, so a device clock ahead of or
+// behind the server neither shortens nor stretches the session; it never shows more than the
+// time limit.
 describe('timer', () => {
-	it('counts down to expires_at and stops at zero', () => {
-		const expires = '2026-11-12T10:15:00Z';
-		expect(remainingSeconds(expires, Date.parse('2026-11-12T10:00:00Z'), 15)).toBe(900);
-		expect(remainingSeconds(expires, Date.parse('2026-11-12T10:14:59.400Z'), 15)).toBe(1);
-		expect(remainingSeconds(expires, Date.parse('2026-11-12T10:16:00Z'), 15)).toBe(0);
+	it('counts down from remaining_seconds and stops at zero', () => {
+		const received = 1_000_000;
+		const deadline = localDeadline(900, 15, received);
+		expect(deadline).toBe(received + 900_000);
+		expect(secondsLeft(deadline, received)).toBe(900);
+		expect(secondsLeft(deadline, received + 899_400)).toBe(1);
+		expect(secondsLeft(deadline, received + 900_000)).toBe(0);
+		expect(secondsLeft(deadline, received + 960_000)).toBe(0);
+	});
+	it('ignores the offset of the device clock from the server', () => {
+		// The server says 600 s are left; one device runs an hour behind, another an hour ahead.
+		const behind = Date.parse('2026-11-12T09:00:00Z');
+		const ahead = Date.parse('2026-11-12T11:00:00Z');
+		const a = localDeadline(600, 15, behind);
+		const b = localDeadline(600, 15, ahead);
+		expect(secondsLeft(a, behind + 30_000)).toBe(570);
+		expect(secondsLeft(b, ahead + 30_000)).toBe(570);
+		expect(secondsLeft(a, behind + 600_000)).toBe(0);
+		expect(secondsLeft(b, ahead + 600_000)).toBe(0);
 	});
 	it('caps the remaining time at the limit', () => {
-		expect(remainingSeconds('2026-11-12T10:15:00Z', Date.parse('2026-11-12T09:00:00Z'), 15)).toBe(
-			900
-		);
+		expect(secondsLeft(localDeadline(3600, 15, 0), 0)).toBe(900);
+		expect(secondsLeft(localDeadline(3600, 0, 0), 0)).toBe(0);
+	});
+	it('counts a negative or missing remaining time as none', () => {
+		expect(secondsLeft(localDeadline(-5, 15, 0), 0)).toBe(0);
+		expect(secondsLeft(localDeadline(Number.NaN, 15, 0), 0)).toBe(0);
 	});
 	it('formats minutes and seconds', () => {
 		expect(formatCountdown(900)).toBe('15:00');
 		expect(formatCountdown(65)).toBe('01:05');
 		expect(formatCountdown(0)).toBe('00:00');
+	});
+});
+
+// TC-AI-632 (web): the answers of an open session survive a reload in the tab's
+// sessionStorage (answers only), are restored only for the same session after validation,
+// are dropped once the session is submitted or closed, and a failing storage is harmless.
+describe('answers storage', () => {
+	const questions = [question('q1'), question('q2'), question('q3', 2)];
+	const OTHER = '0192a3b4-0000-7000-8000-000000000004';
+
+	function memoryStore(): AnswersStore & { data: Map<string, string> } {
+		const data = new Map<string, string>();
+		return {
+			data,
+			getItem: (k) => data.get(k) ?? null,
+			setItem: (k, v) => void data.set(k, v),
+			removeItem: (k) => void data.delete(k)
+		};
+	}
+
+	const broken: AnswersStore = {
+		getItem: () => {
+			throw new Error('SecurityError');
+		},
+		setItem: () => {
+			throw new Error('QuotaExceededError');
+		},
+		removeItem: () => {
+			throw new Error('SecurityError');
+		}
+	};
+
+	it('keys the answers by session and stores nothing else', () => {
+		const store = memoryStore();
+		expect(saveAnswers(SESSION, { q1: 2, q2: 0 }, store)).toBe(true);
+		expect(answersKey(SESSION)).toBe(`findme:assessment:${SESSION}`);
+		expect([...store.data.keys()]).toEqual([`findme:assessment:${SESSION}`]);
+		expect(JSON.parse(store.data.get(answersKey(SESSION)) ?? '')).toEqual({ q1: 2, q2: 0 });
+	});
+	it('restores the answers of the same session only', () => {
+		const store = memoryStore();
+		saveAnswers(SESSION, { q1: 2, q3: 1 }, store);
+		expect(loadAnswers(SESSION, questions, store)).toEqual({ q1: 2, q3: 1 });
+		expect(loadAnswers(OTHER, questions, store)).toEqual({});
+	});
+	it('drops answers of unknown questions or with an option out of range', () => {
+		const store = memoryStore();
+		store.setItem(answersKey(SESSION), JSON.stringify({ q1: 1, q3: 2, q9: 0 }));
+		expect(loadAnswers(SESSION, questions, store)).toEqual({ q1: 1 });
+	});
+	it('ignores a saved value that is not an answers record', () => {
+		const store = memoryStore();
+		for (const raw of [
+			'not json',
+			'null',
+			'[1,2]',
+			'"q1"',
+			'{"q1":-1}',
+			'{"q1":0.5}',
+			'{"q1":"2"}',
+			'{"q1":null}'
+		]) {
+			store.setItem(answersKey(SESSION), raw);
+			expect(loadAnswers(SESSION, questions, store), raw).toEqual({});
+		}
+	});
+	it('forgets the answers once the session is over', () => {
+		const store = memoryStore();
+		saveAnswers(SESSION, { q1: 2 }, store);
+		saveAnswers(OTHER, { q1: 1 }, store);
+		expect(forgetAnswers(SESSION, store)).toBe(true);
+		expect(loadAnswers(SESSION, questions, store)).toEqual({});
+		expect(loadAnswers(OTHER, questions, store)).toEqual({ q1: 1 });
+	});
+	it('survives a storage that is missing or throws', () => {
+		expect(loadAnswers(SESSION, questions, null)).toEqual({});
+		expect(saveAnswers(SESSION, { q1: 0 }, null)).toBe(false);
+		expect(forgetAnswers(SESSION, null)).toBe(false);
+		expect(loadAnswers(SESSION, questions, broken)).toEqual({});
+		expect(saveAnswers(SESSION, { q1: 0 }, broken)).toBe(false);
+		expect(forgetAnswers(SESSION, broken)).toBe(false);
+	});
+	it('finds no tab storage when the browser refuses access', () => {
+		const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+		Object.defineProperty(globalThis, 'sessionStorage', {
+			configurable: true,
+			get: () => {
+				throw new Error('SecurityError');
+			}
+		});
+		try {
+			expect(tabStorage()).toBeNull();
+			expect(loadAnswers(SESSION, questions)).toEqual({});
+			expect(saveAnswers(SESSION, { q1: 0 })).toBe(false);
+			expect(forgetAnswers(SESSION)).toBe(false);
+		} finally {
+			if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
+			else Reflect.deleteProperty(globalThis, 'sessionStorage');
+		}
 	});
 });
 
