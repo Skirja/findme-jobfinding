@@ -1828,7 +1828,7 @@ When an assessment passes, AI Service calls `UserService.MarkUserSkillVerified` 
 | `user_id` | UUID | NOT NULL, logical ref → `auth.users.id` | User |
 | `skill_id` | UUID | NOT NULL, logical ref → `user_profile.skills.id` | Skill |
 | `badge_url` | VARCHAR(500) | NULL | Badge image object key; unused (no badge image is generated, ADR-0026 §5) |
-| `verification_status` | VARCHAR(20) | NOT NULL DEFAULT 'pending', CHECK IN ('pending','verified','skill_missing') | Result of User `MarkUserSkillVerified`; `pending` is retried every minute (ADR-0026 §6) |
+| `verification_status` | VARCHAR(20) | NOT NULL DEFAULT 'pending', CHECK IN ('pending','verified','skill_missing','failed') | Result of User `MarkUserSkillVerified`; `pending` is retried every minute; `skill_missing` and `failed` are final, but a `verified` or `skill_missing` badge is verified again when the assessment list finds its profile skill unverified (ADR-0026 §6) |
 | `score` | INT | NOT NULL | Score |
 | `issued_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Issue time |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |

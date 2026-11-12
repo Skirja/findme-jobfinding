@@ -2524,6 +2524,7 @@ Machine contract: `contracts/openapi/ai/assessments.yaml`. Decisions: ADR-0026. 
     "time_limit_minutes": 15,
     "started_at": "2026-07-24T10:00:00Z",
     "expires_at": "2026-07-24T10:15:00Z",
+    "remaining_seconds": 900,
     "attempts_used": 1,
     "max_attempts": 3
   }
