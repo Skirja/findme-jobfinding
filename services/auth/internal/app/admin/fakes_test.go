@@ -27,12 +27,19 @@ type memAdminStore struct {
 	listTotal int64
 	counts    admin.UserCounts
 	countsAt  [3]time.Time
+	// afterCommit, when set, runs after a transaction committed, for
+	// example to cancel the caller's context.
+	afterCommit func()
 }
 
 func (m *memAdminStore) InAdminTx(ctx context.Context, fn func(ctx context.Context, tx admin.Tx) error) error {
-	return m.InTxState(ctx, func(ctx context.Context, tx auth.Tx, s *authtest.State) error {
+	err := m.InTxState(ctx, func(ctx context.Context, tx auth.Tx, s *authtest.State) error {
 		return fn(ctx, &memAdminTx{Tx: tx, s: s, m: m})
 	})
+	if err == nil && m.afterCommit != nil {
+		m.afterCommit()
+	}
+	return err
 }
 
 type memAdminTx struct {

@@ -377,14 +377,18 @@ func TokenFromLink(t *testing.T, link string) string {
 	return tok
 }
 
-// FakeRevoker records the revoked sids.
+// FakeRevoker records the revoked sids. Like the Valkey adapter, it sets
+// nothing for a cancelled context.
 type FakeRevoker struct {
 	mu   sync.Mutex
 	sids []string
 }
 
 // Revoke implements auth.Revoker.
-func (r *FakeRevoker) Revoke(_ context.Context, sids ...string) error {
+func (r *FakeRevoker) Revoke(ctx context.Context, sids ...string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sids = append(r.sids, sids...)

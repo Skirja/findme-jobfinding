@@ -157,6 +157,9 @@ func (s *Service) finishOAuth(ctx context.Context, in OAuthCallbackInput, st OAu
 		if err != nil {
 			return err
 		}
+		if u, err = endLapsedSuspension(ctx, tx, u, now); err != nil {
+			return err
+		}
 		if !u.Available() {
 			return oauthErr(OAuthAccountUnavail, nil)
 		}

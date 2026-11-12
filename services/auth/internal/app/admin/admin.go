@@ -391,8 +391,15 @@ func (s *Service) moderate(ctx context.Context, actorID, userID uuid.UUID,
 	if err != nil {
 		return domain.User{}, err
 	}
-	s.d.Sessions.MarkRevoked(ctx, families)
+	s.markRevoked(ctx, families)
 	return out, nil
+}
+
+// markRevoked sets the revoked-sid markers after the commit. The revocation
+// has committed, so a caller that goes away now must not skip the markers:
+// they run on a context that is not cancelled with the request.
+func (s *Service) markRevoked(ctx context.Context, families []uuid.UUID) {
+	s.d.Sessions.MarkRevoked(context.WithoutCancel(ctx), families)
 }
 
 // target checks the actor and locks the target account: it must exist, be
@@ -448,7 +455,7 @@ func (s *Service) DeleteUser(ctx context.Context, actorID, userID uuid.UUID) (do
 	if err != nil {
 		return domain.User{}, err
 	}
-	s.d.Sessions.MarkRevoked(ctx, families)
+	s.markRevoked(ctx, families)
 	return out, nil
 }
 

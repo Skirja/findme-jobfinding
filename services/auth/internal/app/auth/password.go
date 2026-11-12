@@ -52,7 +52,8 @@ func (s *Service) ResendVerification(ctx context.Context, a Actor, locale string
 }
 
 // ForgotPassword mails a reset link when an available account has the
-// email (FR-111). It returns nil in every other case, so the answer never
+// email (FR-111); a suspension that has ended is lifted first (lazy expiry,
+// ADR-0029 §3). It returns nil in every other case, so the answer never
 // reveals whether the email exists.
 func (s *Service) ForgotPassword(ctx context.Context, email, locale string) error {
 	now := s.now()
@@ -66,7 +67,10 @@ func (s *Service) ForgotPassword(ctx context.Context, email, locale string) erro
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil
 		}
-		if err != nil || !u.Available() {
+		if err != nil {
+			return err
+		}
+		if u, err = endLapsedSuspension(ctx, tx, u, now); err != nil || !u.Available() {
 			return err
 		}
 		tok, err = s.newOneTimeToken(ctx, tx, TokenReset, u.ID, now)

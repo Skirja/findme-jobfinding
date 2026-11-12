@@ -101,6 +101,30 @@ func TestTC_AUTH_111_ForgotPasswordUnavailableAccount(t *testing.T) {
 	}
 }
 
+// TC-ADMIN-704: a suspended account gets no reset link until its
+// suspension ends; then it does and the account is set back to active
+// (lazy expiry, ADR-0029 §3).
+func TestTC_ADMIN_704_ResetAfterSuspensionEnds(t *testing.T) {
+	h := newHarness(t)
+	h.register(t, "budi@example.com", domain.RoleSeeker)
+	h.suspend(t, "budi@example.com", clockNow.Add(time.Hour))
+	before := h.mailer.Count()
+	if err := h.svc.ForgotPassword(t.Context(), "budi@example.com", "id"); err != nil || h.mailer.Count() != before {
+		t.Fatalf("a suspended account got a reset link: err=%v", err)
+	}
+
+	h.advance(time.Hour)
+	if err := h.svc.ForgotPassword(t.Context(), "budi@example.com", "id"); err != nil {
+		t.Fatal(err)
+	}
+	if h.mailer.Count() != before+1 || h.mailer.Last(t).Template != auth.TemplateResetPassword {
+		t.Fatal("no reset link after the suspension ended")
+	}
+	if row := h.userByEmail(t, "budi@example.com"); row.Status != domain.StatusActive || row.SuspendedUntil != nil || row.StatusReason != nil {
+		t.Fatalf("row after expiry = %+v", row)
+	}
+}
+
 // TC-AUTH-112: the reset token sets a new password once, invalidates the
 // other reset links and signs out every session.
 func TestTC_AUTH_112_ResetPassword(t *testing.T) {

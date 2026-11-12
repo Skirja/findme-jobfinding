@@ -127,7 +127,9 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
 }
 
 // endLapsedSuspension sets a suspended account whose suspension has ended
-// back to active, at login and refresh (lazy expiry, ADR-0029 §3).
+// back to active wherever the account itself signs in or asks for access:
+// password and OAuth sign-in, refresh and forgot-password (lazy expiry,
+// ADR-0029 §3).
 func endLapsedSuspension(ctx context.Context, tx Tx, u domain.User, now time.Time) (domain.User, error) {
 	if !u.SuspensionLapsed(now) {
 		return u, nil

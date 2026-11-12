@@ -1,6 +1,7 @@
 package admin_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/app/admin"
+	"github.com/Skirja/findme-jobfinding/services/auth/internal/app/auth"
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/domain"
 )
 
@@ -390,6 +392,46 @@ func TestTC_ADMIN_707_Delete(t *testing.T) {
 	}
 	if _, err := h.svc.DeleteUser(ctx, h.admin.ID, h.admin.ID); !errors.Is(err, admin.ErrInvalidState) {
 		t.Fatalf("delete self: err = %v", err)
+	}
+}
+
+// TC-ADMIN-704, TC-ADMIN-705, TC-ADMIN-707: the revoked-sid markers are set
+// even when the caller's context is cancelled right after the commit, so
+// the revoked access tokens stop working at once (ADR-0029 §2).
+func TestTC_ADMIN_704_MarkersSurviveCancelledCaller(t *testing.T) {
+	h := newHarness(t)
+	seeker, s1 := h.register(t, "seeker@findme.test", domain.RoleSeeker)
+	employer, s2 := h.register(t, "employer@findme.test", domain.RoleEmployer)
+	campus, s3 := h.register(t, "campus@findme.test", domain.RoleCampus)
+
+	for name, c := range map[string]struct {
+		sess auth.Session
+		act  func(ctx context.Context) error
+	}{
+		"suspend": {s1, func(ctx context.Context) error {
+			_, err := h.svc.SuspendUser(ctx, h.admin.ID, seeker.ID, "Spam", 7)
+			return err
+		}},
+		"ban": {s2, func(ctx context.Context) error {
+			_, err := h.svc.BanUser(ctx, h.admin.ID, employer.ID, "Penipuan")
+			return err
+		}},
+		"delete": {s3, func(ctx context.Context) error {
+			_, err := h.svc.DeleteUser(ctx, h.admin.ID, campus.ID)
+			return err
+		}},
+	} {
+		ctx, cancel := context.WithCancel(t.Context())
+		h.store.afterCommit = cancel
+		err := c.act(ctx)
+		h.store.afterCommit = nil
+		cancel()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !h.revoker.Has(sidOf(t, c.sess)) {
+			t.Fatalf("%s: the session's revoked-sid marker was skipped for a cancelled caller", name)
+		}
 	}
 }
 

@@ -256,3 +256,33 @@ func TestTC_AUTH_109_OAuthAccountUnavailable(t *testing.T) {
 		t.Fatal("suspended account signed in")
 	}
 }
+
+// TC-ADMIN-704: a suspension blocks an OAuth sign-in until it ends; after
+// the end the sign-in works and the account is set back to active (lazy
+// expiry, ADR-0029 §3), like a password login.
+func TestTC_ADMIN_704_OAuthAfterSuspensionEnds(t *testing.T) {
+	h := newHarness(t)
+	h.google.Identities["c"] = auth.Identity{Subject: "g-7", Email: "s@gmail.com", EmailVerified: true}
+	state, binding := startOAuth(t, h, "", "", "true")
+	if _, err := callback(h, t, state, binding, "c"); err != nil {
+		t.Fatal(err)
+	}
+	h.suspend(t, "s@gmail.com", clockNow.Add(24*time.Hour))
+	state, binding = startOAuth(t, h, "", "", "")
+	if _, err := callback(h, t, state, binding, "c"); oauthErrCode(t, err) != "account_unavailable" {
+		t.Fatal("an account signed in during its suspension")
+	}
+
+	h.advance(24 * time.Hour)
+	state, binding = startOAuth(t, h, "", "", "")
+	res, err := callback(h, t, state, binding, "c")
+	if err != nil {
+		t.Fatalf("sign-in after the suspension ended: %v", err)
+	}
+	if u := res.Session.User; u.Status != domain.StatusActive || u.SuspendedUntil != nil || u.StatusReason != nil {
+		t.Fatalf("session user = %+v", u)
+	}
+	if row := h.userByEmail(t, "s@gmail.com"); row.Status != domain.StatusActive || row.SuspendedUntil != nil || row.StatusReason != nil {
+		t.Fatalf("row after expiry = %+v", row)
+	}
+}

@@ -226,6 +226,35 @@ func (h *harness) setStatus(t *testing.T, email string, st domain.Status) {
 	t.Fatalf("no user %s", email)
 }
 
+// suspend suspends the account of email until until, as an admin
+// suspension stores it (ADR-0029 §3).
+func (h *harness) suspend(t *testing.T, email string, until time.Time) {
+	t.Helper()
+	h.store.Mu.Lock()
+	defer h.store.Mu.Unlock()
+	reason := "Spam"
+	for i := range h.store.State.Users {
+		if h.store.State.Users[i].Email == email {
+			u := &h.store.State.Users[i]
+			u.Status, u.SuspendedUntil, u.StatusReason = domain.StatusSuspended, &until, &reason
+			return
+		}
+	}
+	t.Fatalf("no user %s", email)
+}
+
+// userByEmail returns the stored account of email.
+func (h *harness) userByEmail(t *testing.T, email string) domain.User {
+	t.Helper()
+	for _, u := range h.store.Snapshot().Users {
+		if u.Email == email {
+			return u
+		}
+	}
+	t.Fatalf("no user %s", email)
+	return domain.User{}
+}
+
 // TC-AUTH-103: a failed send is retried, so a transient Notification or SMTP
 // error does not lose the verification email; after the last try it is
 // logged and the account stays (resend is available).
