@@ -262,7 +262,7 @@
 					<p class="text-sm text-muted-foreground" data-testid="talent-total">
 						{m.talent_total({ count: talent.data.meta.total })}
 					</p>
-					<ul class="grid gap-4 xl:grid-cols-2">
+					<ul class="grid grid-cols-1 gap-4 xl:grid-cols-2">
 						{#each items as c (c.user_id)}
 							<CandidateCard candidate={c} oninvite={invite} />
 						{/each}

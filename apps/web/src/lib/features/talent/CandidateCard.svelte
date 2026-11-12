@@ -22,9 +22,9 @@
 	const more = $derived(candidate.skills.length - shown.length);
 </script>
 
-<li class="flex flex-col gap-4 rounded-xl border p-4" data-testid="talent-candidate">
+<li class="flex min-w-0 flex-col gap-4 rounded-xl border p-4" data-testid="talent-candidate">
 	<div class="flex items-start gap-3">
-		<Avatar.Root class="size-12">
+		<Avatar.Root class="size-12 shrink-0">
 			{#if candidate.avatar_url}
 				<Avatar.Image src={candidate.avatar_url} alt="" />
 			{/if}
@@ -47,7 +47,7 @@
 				<span>{m.talent_completeness({ value: candidate.profile_completeness })}</span>
 			</div>
 		</div>
-		<div class="flex flex-col items-end gap-1 text-right">
+		<div class="flex shrink-0 flex-col items-end gap-1 text-right">
 			<span class="text-xs text-muted-foreground">{m.talent_ats_label()}</span>
 			<span class="text-xl font-bold" data-testid="talent-candidate-ats">
 				{candidate.ats_score ?? '—'}
