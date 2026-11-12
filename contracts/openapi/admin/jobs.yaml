@@ -95,11 +95,13 @@ paths:
       tags: [admin]
       summary: Flag or remove a job
       description: >-
-        FR-713. `action=flag` sets `moderation_status=flagged` (the job stays
-        listed and is marked for follow-up); `action=remove` (default) sets
-        `rejected`, which hides the job from every public listing. A
-        `rejected` job is `409 INVALID_STATE`; unknown, draft or deleted job
-        is `404 NOT_FOUND`. With `notify_employer` (default true) Job
+        FR-713. `action=flag` sets `moderation_status=flagged` from `pending`
+        or `approved` (the job stays listed and is marked for follow-up);
+        `action=remove` (default) sets `rejected` from `pending`, `approved`
+        or `flagged`, which hides the job from every public listing. Any
+        other move is `409 INVALID_STATE`: a `flagged` job cannot be flagged
+        again and a `rejected` job cannot be flagged or removed. Unknown,
+        draft or deleted job is `404 NOT_FOUND`. With `notify_employer` (default true) Job
         publishes `findme.job.moderated.v1` and the organization owner gets
         an in-app notification and an email.
       requestBody:

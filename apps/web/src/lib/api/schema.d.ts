@@ -2645,7 +2645,7 @@ export interface paths {
         };
         /**
          * Get the admin dashboard totals
-         * @description FR-701. Live platform totals read from Auth and Job `GetDailyStats` for today (UTC): accounts per role (live, not deleted), organizations, jobs, active jobs, applications and organizations waiting for verification. `pending_reports`, `revenue_this_month` and `growth` are null until S18 adds the reports, Payment `GetDailyStats` and `admin.platform_stats`. `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer.
+         * @description FR-701. Live platform totals read from Auth and Job `GetDailyStats` for today (UTC): platform users per role (live, not deleted; admin accounts are not counted), organizations, jobs, active jobs, applications and organizations waiting for verification. `pending_reports`, `revenue_this_month` and `growth` are null until S18 adds the reports, Payment `GetDailyStats` and `admin.platform_stats`. `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer.
          */
         get: operations["adminGetDashboard"];
         put?: never;
@@ -2887,7 +2887,7 @@ export interface paths {
         put?: never;
         /**
          * Flag or remove a job
-         * @description FR-713. `action=flag` sets `moderation_status=flagged` (the job stays listed and is marked for follow-up); `action=remove` (default) sets `rejected`, which hides the job from every public listing. A `rejected` job is `409 INVALID_STATE`; unknown, draft or deleted job is `404 NOT_FOUND`. With `notify_employer` (default true) Job publishes `findme.job.moderated.v1` and the organization owner gets an in-app notification and an email.
+         * @description FR-713. `action=flag` sets `moderation_status=flagged` from `pending` or `approved` (the job stays listed and is marked for follow-up); `action=remove` (default) sets `rejected` from `pending`, `approved` or `flagged`, which hides the job from every public listing. Any other move is `409 INVALID_STATE`: a `flagged` job cannot be flagged again and a `rejected` job cannot be flagged or removed. Unknown, draft or deleted job is `404 NOT_FOUND`. With `notify_employer` (default true) Job publishes `findme.job.moderated.v1` and the organization owner gets an in-app notification and an email.
          */
         post: operations["adminRemoveJob"];
         delete?: never;
@@ -5554,7 +5554,7 @@ export interface components {
         AdminDashboard: {
             /**
              * Format: int64
-             * @description Live (not deleted) accounts of every role.
+             * @description Live (not deleted) platform users: seekers, employers and campus users, so it equals `total_seekers + total_employers + total_campus_users`. Admin accounts are not counted.
              */
             total_users: number;
             /** Format: int64 */

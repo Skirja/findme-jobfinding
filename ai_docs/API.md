@@ -2626,7 +2626,7 @@ All `/admin/*` endpoints require Bearer with role `admin`. Reads and mutations o
 
 `GET /admin/dashboard`
 
-Live totals come from the Auth and Job `GetDailyStats` RPCs for today (UTC): live accounts per role, organizations, jobs (not drafts, not deleted), active jobs (not rejected by moderation), applications and pending verifications (S17, ADR-0029 §8). `pending_reports` (Admin's own reports, FR-714), `revenue_this_month` (Payment `GetDailyStats`) and `growth` (`admin.platform_stats`, FR-722) are `null` until S18; the web shows "—" for them. `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer. Response `200` (after S18):
+Live totals come from the Auth and Job `GetDailyStats` RPCs for today (UTC): live accounts per role, organizations, jobs (not drafts, not deleted), active jobs (not rejected by moderation), applications and pending verifications (S17, ADR-0029 §8). `pending_reports` (Admin's own reports, FR-714), `revenue_this_month` (Payment `GetDailyStats`) and `growth` (`admin.platform_stats`, FR-722) are `null` until S18; the web shows "—" for them. `total_users` counts the platform users only (seekers, employers and campus users, not admin accounts), so `total_seekers + total_employers + total_campus_users = total_users`. `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer. Response `200` (after S18):
 
 ```json
 {
@@ -2665,7 +2665,7 @@ Live totals come from the Auth and Job `GetDailyStats` RPCs for today (UTC): liv
 
 Suspend and ban revoke the user's sessions; Auth publishes `findme.auth.session_revoked.v1` so Chat closes their WebSocket connections. Delete publishes `findme.user.deleted.v1`, which the other services consume to anonymize or erase data per retention policy.
 
-S17 rules (ADR-0029 §1–§3): `q` searches the email only (names belong to User). Deleted accounts are listed only with `status=deleted`. A user row is `{id, email, role, status (active|suspended|banned), email_verified, last_login_at, created_at, deleted_at, suspended_until, status_reason}`. `reason` is 1–500 characters and `duration_days` 1–365. Suspend sets `suspended_until = now + duration_days`; a suspension past `suspended_until` is lifted at the next login or refresh (lazy expiry). Restore applies only to a suspended or banned account. An admin account or the caller itself is `409 INVALID_STATE`; an unknown or deleted account is `404 NOT_FOUND` for suspend, ban, restore and delete. Mutations return the account after the change and are limited to 60/min per admin.
+S17 rules (ADR-0029 §1–§3): `q` searches the email only (names belong to User). Deleted accounts are listed only with `status=deleted`. A user row is `{id, email, role, status (active|suspended|banned), email_verified, last_login_at, created_at, deleted_at, suspended_until, status_reason}`. `reason` is 1–500 characters and `duration_days` 1–365. Suspend sets `suspended_until = now + duration_days`; a suspension past `suspended_until` is lifted at the next login (password or OAuth), refresh or forgot-password request (lazy expiry). Restore applies only to a suspended or banned account. An admin account or the caller itself is `409 INVALID_STATE`; an unknown or deleted account is `404 NOT_FOUND` for suspend, ban, restore and delete. Mutations return the account after the change and are limited to 60/min per admin.
 
 ### 10.3 Organization verification (via Job gRPC)
 
@@ -2677,7 +2677,7 @@ S17 rules (ADR-0029 §1–§3): `q` searches the email only (names belong to Use
 
 Verification decisions emit `findme.organization.verification_updated.v1` (`status` `verified` or `rejected`, `reason`) from the Job Service.
 
-S17 rules (ADR-0029 §4): the queue lists `pending` organizations, oldest first. Each row carries the profile material for review: `description`, `industry`, `website`, `location_city`, `location_province`, `employee_count`, `academic_metadata`, `logo_url`, `photo_urls`, plus `verification_status`, `verification_note`, `created_at`, `updated_at`, `verified_at`. `note` is optional (≤ 500), `reason` required (1–500). Only a `pending` organization can be verified or rejected (`409 INVALID_STATE`); unknown or deleted is `404`.
+S17 rules (ADR-0029 §4): the queue lists `pending` organizations, oldest first by `updated_at` (an edit of a pending profile moves it back). Each row carries the profile material for review: `description`, `industry`, `website`, `location_city`, `location_province`, `employee_count`, `academic_metadata`, `logo_url`, `photo_urls`, plus `verification_status`, `verification_note`, `created_at`, `updated_at`, `verified_at`. `note` is optional (≤ 500), `reason` required (1–500). Only a `pending` organization can be verified or rejected (`409 INVALID_STATE`); unknown or deleted is `404`.
 
 ### 10.4 Job moderation (via Job gRPC)
 
@@ -2697,7 +2697,7 @@ Remove request:
 }
 ```
 
-S17 rules (ADR-0029 §5–§6): the list is newest first and leaves out drafts and deleted jobs. A row is `{id, organization_id, organization_name, title, slug, status, moderation_status, moderation_reason, employment_type, location_city, posted_at, created_at, moderated_at}`. Approve sets `approved` from `pending` or `flagged` (`409` otherwise). Remove takes `action` `flag` or `remove` (default `remove`), `reason` (1–500) and `notify_employer` (default `true`): `flag` sets `flagged` (the job stays listed), `remove` sets `rejected` (hidden from every public listing); a `rejected` job is `409 INVALID_STATE`. With `notify_employer`, Job publishes `findme.job.moderated.v1`. Approvals send nothing.
+S17 rules (ADR-0029 §5–§6): the list is newest first and leaves out drafts and deleted jobs. A row is `{id, organization_id, organization_name, title, slug, status, moderation_status, moderation_reason, employment_type, location_city, posted_at, created_at, moderated_at}`. Approve sets `approved` from `pending` or `flagged` (`409` otherwise). Remove takes `action` `flag` or `remove` (default `remove`), `reason` (1–500) and `notify_employer` (default `true`): `flag` sets `flagged` from `pending` or `approved` (the job stays listed), `remove` sets `rejected` from `pending`, `approved` or `flagged` (hidden from every public listing); a `flagged` job flagged again or a `rejected` job is `409 INVALID_STATE`. With `notify_employer`, Job publishes `findme.job.moderated.v1`. Approvals send nothing.
 
 ### 10.5 Reports
 

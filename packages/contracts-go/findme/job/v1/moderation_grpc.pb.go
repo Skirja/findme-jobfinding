@@ -46,10 +46,10 @@ type JobModerationServiceClient interface {
 	// Drafts and deleted jobs are not listed (FR-711).
 	GetAllJobs(ctx context.Context, in *GetAllJobsRequest, opts ...grpc.CallOption) (*GetAllJobsResponse, error)
 	// ModerateJob approves, flags or removes (rejects) a job. Approve applies
-	// to a pending or flagged job; flag and remove to any job that is not
-	// rejected (FailedPrecondition otherwise). With notify_employer, flag and
-	// remove publish findme.job.moderated.v1 through the outbox (FR-712,
-	// FR-713).
+	// to a pending or flagged job, flag to a pending or approved job and
+	// remove to any job that is not rejected (FailedPrecondition otherwise).
+	// With notify_employer, flag and remove publish findme.job.moderated.v1
+	// through the outbox (FR-712, FR-713).
 	ModerateJob(ctx context.Context, in *ModerateJobRequest, opts ...grpc.CallOption) (*ModerateJobResponse, error)
 	// GetDailyStats returns the live job, application and organization totals
 	// and the counters of one UTC day (FR-701, FR-722).
@@ -106,10 +106,10 @@ type JobModerationServiceServer interface {
 	// Drafts and deleted jobs are not listed (FR-711).
 	GetAllJobs(context.Context, *GetAllJobsRequest) (*GetAllJobsResponse, error)
 	// ModerateJob approves, flags or removes (rejects) a job. Approve applies
-	// to a pending or flagged job; flag and remove to any job that is not
-	// rejected (FailedPrecondition otherwise). With notify_employer, flag and
-	// remove publish findme.job.moderated.v1 through the outbox (FR-712,
-	// FR-713).
+	// to a pending or flagged job, flag to a pending or approved job and
+	// remove to any job that is not rejected (FailedPrecondition otherwise).
+	// With notify_employer, flag and remove publish findme.job.moderated.v1
+	// through the outbox (FR-712, FR-713).
 	ModerateJob(context.Context, *ModerateJobRequest) (*ModerateJobResponse, error)
 	// GetDailyStats returns the live job, application and organization totals
 	// and the counters of one UTC day (FR-701, FR-722).

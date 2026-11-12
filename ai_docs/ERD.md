@@ -324,7 +324,7 @@ erDiagram
 | `password_hash` | VARCHAR(255) | NULL | bcrypt hash; NULL for OAuth-only accounts |
 | `role` | VARCHAR(20) | NOT NULL, CHECK IN ('seeker','employer','campus','admin') | Platform role |
 | `status` | VARCHAR(20) | NOT NULL DEFAULT 'active', CHECK IN ('active','suspended','banned') | Account status |
-| `suspended_until` | TIMESTAMPTZ | NULL | End of the current suspension (FR-704); a suspended account past it is set back to `active` at login or refresh (lazy expiry, ADR-0029 §3) |
+| `suspended_until` | TIMESTAMPTZ | NULL | End of the current suspension (FR-704); a suspended account past it is set back to `active` at login (password or OAuth), refresh or forgot-password (lazy expiry, ADR-0029 §3) |
 | `status_reason` | TEXT | NULL | Reason of the current suspension or ban; NULL when active (ADR-0029) |
 | `email_verified` | BOOLEAN | NOT NULL DEFAULT false | Email verified |
 | `email_verified_at` | TIMESTAMPTZ | NULL | Verification time |

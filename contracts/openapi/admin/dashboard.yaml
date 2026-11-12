@@ -8,9 +8,9 @@ paths:
       summary: Get the admin dashboard totals
       description: >-
         FR-701. Live platform totals read from Auth and Job `GetDailyStats`
-        for today (UTC): accounts per role (live, not deleted), organizations,
-        jobs, active jobs, applications and organizations waiting for
-        verification. `pending_reports`, `revenue_this_month` and `growth` are
+        for today (UTC): platform users per role (live, not deleted; admin
+        accounts are not counted), organizations, jobs, active jobs,
+        applications and organizations waiting for verification. `pending_reports`, `revenue_this_month` and `growth` are
         null until S18 adds the reports, Payment `GetDailyStats` and
         `admin.platform_stats`. `503 SERVICE_UNAVAILABLE` when Auth or Job
         cannot answer.
@@ -71,7 +71,10 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Live (not deleted) accounts of every role.
+          description: >-
+            Live (not deleted) platform users: seekers, employers and campus
+            users, so it equals `total_seekers + total_employers +
+            total_campus_users`. Admin accounts are not counted.
         total_seekers:
           type: integer
           format: int64
