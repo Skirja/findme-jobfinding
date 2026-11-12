@@ -4,9 +4,135 @@
 // until it is implemented here.
 package httptransport
 
-import "github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http/gen"
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/domain"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http/gen"
+)
+
+// codeInvalidState is the 409 code of API.md §15.
+const codeInvalidState = "INVALID_STATE"
+
+// Options wires the transport.
+type Options struct {
+	Moderation *moderation.Service
+	Verifier   *authjwt.Verifier
+	Limiter    ratelimit.Limiter
+	Logger     *slog.Logger
+}
 
 // Server implements gen.StrictServerInterface.
-type Server struct{}
+type Server struct {
+	svc *moderation.Service
+}
 
 var _ gen.StrictServerInterface = (*Server)(nil)
+
+// Mount registers the API under /api/v1. Every operation needs an access
+// token; the use cases allow only admins (ADR-0029 §1).
+func Mount(api chi.Router, o Options) error {
+	spec, err := gen.GetSpec()
+	if err != nil {
+		return err
+	}
+	authenticate, err := authjwt.SpecMiddleware(spec, o.Verifier)
+	if err != nil {
+		return err
+	}
+	limit, err := ratelimit.SpecMiddleware(spec, o.Limiter, o.Logger)
+	if err != nil {
+		return err
+	}
+	strict := gen.NewStrictHandlerWithOptions(&Server{svc: o.Moderation}, nil, gen.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
+		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
+	})
+	gen.HandlerWithOptions(strict, gen.ChiServerOptions{
+		BaseURL:          "/api/v1",
+		BaseRouter:       api.With(authenticate, limit),
+		ErrorHandlerFunc: httpx.RequestErrorHandler,
+	})
+	return nil
+}
+
+var errUnauthenticated = httpx.NewError(http.StatusUnauthorized, httpx.CodeUnauthorized, "authentication required")
+
+// actor reads the caller from the verified claims.
+func actor(ctx context.Context) (domain.Actor, error) {
+	c, ok := authjwt.FromContext(ctx)
+	if !ok {
+		return domain.Actor{}, errUnauthenticated
+	}
+	id, err := uuid.Parse(c.Subject)
+	if err != nil {
+		return domain.Actor{}, errUnauthenticated
+	}
+	return domain.Actor{UserID: id, Role: c.Role}, nil
+}
+
+// mapErr turns a domain error into its HTTP form; anything else stays an
+// internal error (500, logged without details by httpx).
+func mapErr(err error) error {
+	var fe *domain.FieldError
+	switch {
+	case errors.As(err, &fe):
+		return httpx.NewError(http.StatusUnprocessableEntity, httpx.CodeValidationFailed, "validation failed",
+			httpx.FieldError{Field: fe.Field, Code: fe.Code, Message: fieldMessage(fe.Code)})
+	case errors.Is(err, domain.ErrRoleNotAllowed):
+		return httpx.NewError(http.StatusForbidden, httpx.CodeRoleNotAllowed, "only admins can use the admin API")
+	case errors.Is(err, domain.ErrForbidden):
+		return httpx.NewError(http.StatusForbidden, httpx.CodeForbidden, "the action is not allowed")
+	case errors.Is(err, domain.ErrNotFound):
+		return httpx.NewError(http.StatusNotFound, httpx.CodeNotFound, "resource not found")
+	case errors.Is(err, domain.ErrInvalidState):
+		return httpx.NewError(http.StatusConflict, codeInvalidState, "the action is not allowed in the current state")
+	case errors.Is(err, domain.ErrInvalidArgument):
+		return httpx.NewError(http.StatusUnprocessableEntity, httpx.CodeValidationFailed, "validation failed")
+	case errors.Is(err, domain.ErrUnavailable):
+		return httpx.NewError(http.StatusServiceUnavailable, httpx.CodeUnavailable, "service temporarily unavailable")
+	}
+	return err
+}
+
+func fieldMessage(code string) string {
+	switch code {
+	case domain.CodeRequired:
+		return "Required"
+	case domain.CodeTooLong:
+		return "Too long"
+	}
+	return "Invalid value"
+}
+
+func page(p, pp *int32) domain.PageRequest {
+	var r domain.PageRequest
+	if p != nil {
+		r.Page = *p
+	}
+	if pp != nil {
+		r.PerPage = *pp
+	}
+	return r.Normalize()
+}
+
+func meta(m domain.PageMeta) gen.PageMeta {
+	return gen.PageMeta{Page: m.Page, PerPage: m.PerPage, Total: m.Total, TotalPages: m.TotalPages}
+}
+
+func str[T ~string](p *T) string {
+	if p == nil {
+		return ""
+	}
+	return string(*p)
+}
