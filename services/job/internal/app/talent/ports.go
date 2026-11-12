@@ -77,6 +77,7 @@ func (i Invitation) Effective(now time.Time) string {
 type JobRef struct {
 	Slug, Title string
 	Status      domain.JobStatus
+	Deadline    *time.Time
 }
 
 // OrgRef is the inviting organization as the seeker sees it.

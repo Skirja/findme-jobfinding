@@ -79,6 +79,8 @@ export function createOpenJobsQuery(enabled: () => boolean) {
 			if (!res.data) throw new Error('empty job response');
 			return res.data.data;
 		},
+		// Read again on every opening, so a job published or closed meanwhile is current.
+		staleTime: 0,
 		enabled: enabled()
 	}));
 }

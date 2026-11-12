@@ -62,7 +62,7 @@ WHERE organization_id = $1 AND user_id = $2 AND job_id = $3;
 -- moderation) of live organizations, newest first, with whether the seeker
 -- applied to the job.
 SELECT i.id, i.organization_id, i.user_id, i.job_id, i.message, i.status, i.created_at, i.expires_at,
-       j.slug AS job_slug, j.title AS job_title, j.status AS job_status,
+       j.slug AS job_slug, j.title AS job_title, j.status AS job_status, j.application_deadline AS job_deadline,
        o.name AS org_name, o.slug AS org_slug, o.logo_url AS org_logo_key,
        EXISTS (SELECT 1 FROM applications a WHERE a.job_id = i.job_id AND a.user_id = i.user_id)::boolean AS applied,
        count(*) OVER () AS total
@@ -75,7 +75,7 @@ LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: SeekerInvitation :one
 SELECT i.id, i.organization_id, i.user_id, i.job_id, i.message, i.status, i.created_at, i.expires_at,
-       j.slug AS job_slug, j.title AS job_title, j.status AS job_status,
+       j.slug AS job_slug, j.title AS job_title, j.status AS job_status, j.application_deadline AS job_deadline,
        o.name AS org_name, o.slug AS org_slug, o.logo_url AS org_logo_key,
        EXISTS (SELECT 1 FROM applications a WHERE a.job_id = i.job_id AND a.user_id = i.user_id)::boolean AS applied
 FROM candidate_invitations i

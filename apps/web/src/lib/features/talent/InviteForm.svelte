@@ -19,7 +19,11 @@
 		userId,
 		jobs,
 		onInvited
-	}: { userId: string; jobs: MyJob[]; onInvited: (r: InviteResult) => void } = $props();
+	}: {
+		userId: string;
+		jobs: MyJob[];
+		onInvited: (r: InviteResult, userId: string) => void;
+	} = $props();
 
 	const invite = createInvite();
 	let formError = $state<string | null>(null);
@@ -31,9 +35,16 @@
 		async onUpdate({ form: f }) {
 			formError = null;
 			if (!f.valid) return;
+			// The candidate this request is for, kept for a response that arrives after the dialog moved on.
+			const to = userId;
 			try {
 				onInvited(
-					await invite.mutateAsync({ userId, jobId: f.data.job_id, message: inviteMessage(f.data) })
+					await invite.mutateAsync({
+						userId: to,
+						jobId: f.data.job_id,
+						message: inviteMessage(f.data)
+					}),
+					to
 				);
 			} catch (err) {
 				formError = submitError(f, err);

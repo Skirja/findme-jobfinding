@@ -19,20 +19,25 @@
 
 	const jobs = createOpenJobsQuery(() => candidate !== null);
 	const invitable = $derived(invitableJobs(jobs.data ?? []));
-	// The title keeps the closed candidate's name while the dialog fades out.
-	let closedName = $state('');
-	const title = $derived(m.talent_invite_title({ name: candidate?.full_name ?? closedName }));
+	// The last closed candidate: the title keeps the name while the dialog fades out, and a
+	// response that arrives after closing still names the right candidate.
+	let closed = $state<{ user_id: string; full_name: string } | null>(null);
+	const title = $derived(
+		m.talent_invite_title({ name: candidate?.full_name ?? closed?.full_name ?? '' })
+	);
 
 	function close() {
-		closedName = candidate?.full_name ?? closedName;
+		closed = candidate ?? closed;
 		candidate = null;
 	}
 
-	function invited(r: InviteResult) {
-		const name = candidate?.full_name ?? '';
+	function invited(r: InviteResult, userId: string) {
+		const open = candidate?.user_id === userId;
+		const name = (open ? candidate : closed?.user_id === userId ? closed : null)?.full_name ?? '';
 		if (r.created) toast.success(m.talent_invited({ name }));
 		else toast.info(m.talent_already_invited({ name }));
-		close();
+		// Only the dialog of the invited candidate closes.
+		if (open) close();
 	}
 </script>
 

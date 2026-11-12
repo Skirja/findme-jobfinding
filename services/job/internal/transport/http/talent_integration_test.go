@@ -465,6 +465,15 @@ func TestTC_JOB_362_InviteCandidate(t *testing.T) {
 	if len(list(r)) != 1 {
 		t.Fatalf("after approval = %v", list(r))
 	}
+	// An active job past its deadline takes no applications: its status
+	// reads expired before the expiry sweep runs.
+	if _, err := e.pool.Exec(t.Context(), `UPDATE jobs SET application_deadline = current_date - 2 WHERE id = $1`, otherJob); err != nil {
+		t.Fatal(err)
+	}
+	r = e.do(t, http.MethodGet, "/api/v1/talent-pool/invitations", budiTok, nil)
+	if got := list(r)[0]["job"].(map[string]any)["status"]; got != "expired" {
+		t.Fatalf("past-deadline job status = %v", got)
+	}
 
 	// A deleted account leaves the pool and its invitations are erased.
 	if err := e.store.InTx(t.Context(), func(ctx context.Context, tx talent.Tx) error {

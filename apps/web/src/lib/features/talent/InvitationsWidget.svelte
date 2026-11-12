@@ -42,15 +42,10 @@
 		expired: m.talent_status_expired
 	};
 
-	/** Whether accepting opens the job page to apply (an open job not applied to yet). */
-	function opensJob(i: CandidateInvitation): boolean {
-		return i.job.status === 'active' && !i.applied;
-	}
-
 	async function accept(i: CandidateInvitation) {
 		try {
 			await respond.mutateAsync({ id: i.id, status: 'accepted' });
-			if (opensJob(i)) await goto(resolve(localized(`/jobs/${i.job.slug}`)));
+			if (canApply(i)) await goto(resolve(localized(`/jobs/${i.job.slug}`)));
 			else toast.success(m.talent_accepted({ title: i.job.title }));
 		} catch (err) {
 			toast.error(talentErrorMessage(err));
@@ -150,7 +145,7 @@
 								data-testid="invitation-apply"
 							>
 								{canRespond(i)
-									? opensJob(i)
+									? canApply(i)
 										? m.talent_accept_apply()
 										: m.talent_accept()
 									: m.talent_apply_now()}

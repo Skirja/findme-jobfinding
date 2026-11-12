@@ -339,7 +339,7 @@ func (q *Queries) SearchTalent(ctx context.Context, arg SearchTalentParams) ([]S
 
 const seekerInvitation = `-- name: SeekerInvitation :one
 SELECT i.id, i.organization_id, i.user_id, i.job_id, i.message, i.status, i.created_at, i.expires_at,
-       j.slug AS job_slug, j.title AS job_title, j.status AS job_status,
+       j.slug AS job_slug, j.title AS job_title, j.status AS job_status, j.application_deadline AS job_deadline,
        o.name AS org_name, o.slug AS org_slug, o.logo_url AS org_logo_key,
        EXISTS (SELECT 1 FROM applications a WHERE a.job_id = i.job_id AND a.user_id = i.user_id)::boolean AS applied
 FROM candidate_invitations i
@@ -365,6 +365,7 @@ type SeekerInvitationRow struct {
 	JobSlug        string
 	JobTitle       string
 	JobStatus      string
+	JobDeadline    *time.Time
 	OrgName        string
 	OrgSlug        string
 	OrgLogoKey     *string
@@ -386,6 +387,7 @@ func (q *Queries) SeekerInvitation(ctx context.Context, arg SeekerInvitationPara
 		&i.JobSlug,
 		&i.JobTitle,
 		&i.JobStatus,
+		&i.JobDeadline,
 		&i.OrgName,
 		&i.OrgSlug,
 		&i.OrgLogoKey,
@@ -396,7 +398,7 @@ func (q *Queries) SeekerInvitation(ctx context.Context, arg SeekerInvitationPara
 
 const seekerInvitations = `-- name: SeekerInvitations :many
 SELECT i.id, i.organization_id, i.user_id, i.job_id, i.message, i.status, i.created_at, i.expires_at,
-       j.slug AS job_slug, j.title AS job_title, j.status AS job_status,
+       j.slug AS job_slug, j.title AS job_title, j.status AS job_status, j.application_deadline AS job_deadline,
        o.name AS org_name, o.slug AS org_slug, o.logo_url AS org_logo_key,
        EXISTS (SELECT 1 FROM applications a WHERE a.job_id = i.job_id AND a.user_id = i.user_id)::boolean AS applied,
        count(*) OVER () AS total
@@ -426,6 +428,7 @@ type SeekerInvitationsRow struct {
 	JobSlug        string
 	JobTitle       string
 	JobStatus      string
+	JobDeadline    *time.Time
 	OrgName        string
 	OrgSlug        string
 	OrgLogoKey     *string
@@ -457,6 +460,7 @@ func (q *Queries) SeekerInvitations(ctx context.Context, arg SeekerInvitationsPa
 			&i.JobSlug,
 			&i.JobTitle,
 			&i.JobStatus,
+			&i.JobDeadline,
 			&i.OrgName,
 			&i.OrgSlug,
 			&i.OrgLogoKey,

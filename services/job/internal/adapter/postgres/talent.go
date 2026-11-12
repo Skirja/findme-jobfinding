@@ -141,7 +141,7 @@ func (r *txRepo) SeekerInvitations(ctx context.Context, userID uuid.UUID, limit,
 	for k, i := range rows {
 		out[k] = talent.SeekerInvitation{
 			Invitation: invitation(i.ID, i.OrganizationID, i.UserID, i.JobID, i.Message, i.Status, i.CreatedAt, i.ExpiresAt),
-			Job:        talent.JobRef{Slug: i.JobSlug, Title: i.JobTitle, Status: domain.JobStatus(i.JobStatus)},
+			Job:        talent.JobRef{Slug: i.JobSlug, Title: i.JobTitle, Status: domain.JobStatus(i.JobStatus), Deadline: i.JobDeadline},
 			Org:        talent.OrgRef{Name: i.OrgName, Slug: i.OrgSlug, LogoKey: i.OrgLogoKey},
 			Applied:    i.Applied,
 		}
@@ -158,7 +158,7 @@ func (r *txRepo) SeekerInvitation(ctx context.Context, userID, id uuid.UUID) (ta
 	}
 	return talent.SeekerInvitation{
 		Invitation: invitation(i.ID, i.OrganizationID, i.UserID, i.JobID, i.Message, i.Status, i.CreatedAt, i.ExpiresAt),
-		Job:        talent.JobRef{Slug: i.JobSlug, Title: i.JobTitle, Status: domain.JobStatus(i.JobStatus)},
+		Job:        talent.JobRef{Slug: i.JobSlug, Title: i.JobTitle, Status: domain.JobStatus(i.JobStatus), Deadline: i.JobDeadline},
 		Org:        talent.OrgRef{Name: i.OrgName, Slug: i.OrgSlug, LogoKey: i.OrgLogoKey},
 		Applied:    i.Applied,
 	}, nil

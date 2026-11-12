@@ -247,6 +247,11 @@ func seeker(a Actor) error {
 }
 
 func (s *Service) view(ctx context.Context, i SeekerInvitation) InvitationView {
+	// An active job past its deadline takes no applications: it is reported
+	// expired before the expiry sweep runs (ADR-0028).
+	if i.Job.Status == domain.JobActive && i.Job.Deadline != nil && i.Job.Deadline.Before(domain.JobToday(s.now())) {
+		i.Job.Status = domain.JobExpired
+	}
 	v := InvitationView{SeekerInvitation: i}
 	if i.Org.LogoKey != nil {
 		u, err := s.d.Media.LogoURL(ctx, *i.Org.LogoKey)
