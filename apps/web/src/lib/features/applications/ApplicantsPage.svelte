@@ -373,10 +373,10 @@
 			<ErrorState error={applicants.error} retry={() => applicants.refetch()} />
 		{:else if items.length === 0}
 			<Empty
-				title={status === null && !skillId && minAtsScore === null
+				title={status === null && !skillId && !badgeSkillId && minAtsScore === null
 					? m.apps_applicants_empty_title()
 					: m.apps_empty_filtered()}
-				description={status === null && !skillId && minAtsScore === null
+				description={status === null && !skillId && !badgeSkillId && minAtsScore === null
 					? m.apps_applicants_empty_body()
 					: undefined}
 			/>

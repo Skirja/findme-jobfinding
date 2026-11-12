@@ -100,7 +100,6 @@
 							<h2 class="font-semibold break-words" data-testid="assess-title">
 								{assessmentTitle(a.title)}
 							</h2>
-							<span class="text-xs text-muted-foreground">{a.skill.category}</span>
 						</div>
 						{#if a.passed}
 							<Badge variant="secondary" data-testid="assess-passed">

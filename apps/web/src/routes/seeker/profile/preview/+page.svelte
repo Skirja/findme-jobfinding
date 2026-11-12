@@ -3,6 +3,7 @@
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { ErrorState, Loading } from '#lib/components/state/index.js';
 	import PublicProfileView from '#lib/features/profile/PublicProfileView.svelte';
+	import { createBadgesQuery } from '#lib/features/assessments/queries.js';
 	import { toPublicProfile } from '#lib/features/profile/preview.js';
 	import {
 		createEducationsQuery,
@@ -19,7 +20,8 @@
 	const educations = createEducationsQuery();
 	const experiences = createExperiencesQuery();
 	const portfolios = createPortfoliosQuery();
-	const queries = [profile, skills, educations, experiences, portfolios];
+	const badges = createBadgesQuery();
+	const queries = [profile, skills, educations, experiences, portfolios, badges];
 	const pending = $derived(queries.some((q) => q.isPending));
 	const failed = $derived(queries.find((q) => q.isError));
 </script>
@@ -49,7 +51,8 @@
 				skills.data ?? [],
 				educations.data ?? [],
 				experiences.data ?? [],
-				portfolios.data ?? []
+				portfolios.data ?? [],
+				badges.data ?? []
 			)}
 		/>
 	{/if}

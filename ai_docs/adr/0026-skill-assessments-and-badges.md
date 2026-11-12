@@ -39,3 +39,4 @@ S14 (FR-631–FR-638, FR-340) adds timed skill assessments and badges to AI, the
 - Question generation depends on the LLM; the stub provider gives deterministic questions for tests and dev.
 - The time limit is enforced server-side; the client timer is a convenience.
 - Public profile badges and Job's badge snapshot have different ids (assessment id vs badge id); both point to the same assessment through the AI badge row.
+- The web has no employer/campus page that opens a seeker's public profile yet (an applicant row is not a link). The API (`GET /users/{id}`) and the shared `PublicProfileView` show the badges, and the seeker's own preview shows them too; the employer page belongs to S16 (talent pool candidate cards, "profile via the authorized read"). Employers see the badges in the applicant list (FR-340).
