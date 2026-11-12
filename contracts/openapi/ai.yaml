@@ -32,6 +32,14 @@ paths:
     $ref: ./ai/recommendations.yaml#/paths/recommendations
   /ai/recommendations/{recommendation_id}/dismiss:
     $ref: ./ai/recommendations.yaml#/paths/dismiss
+  /ai/assessments:
+    $ref: ./ai/assessments.yaml#/paths/assessments
+  /ai/assessments/{assessment_id}/start:
+    $ref: ./ai/assessments.yaml#/paths/start
+  /ai/assessments/{assessment_id}/submit:
+    $ref: ./ai/assessments.yaml#/paths/submit
+  /ai/badges:
+    $ref: ./ai/assessments.yaml#/paths/badges
 components:
   securitySchemes:
     bearerAuth:

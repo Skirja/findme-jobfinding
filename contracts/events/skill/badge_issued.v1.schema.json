@@ -1,0 +1,16 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:skill:badge_issued.v1",
+	"title": "findme.skill.badge_issued.v1",
+	"description": "A seeker passed a skill assessment and a badge was issued (API.md §14, FR-634, FR-638, ADR-0026). Producer: AI, in the transaction that stores the badge. Consumer: Job (applicant search projection, merged by skill_id, FR-340).",
+	"type": "object",
+	"required": ["user_id", "skill_id", "badge_id", "score", "issued_at"],
+	"properties": {
+		"user_id": { "type": "string", "format": "uuid" },
+		"skill_id": { "type": "string", "format": "uuid" },
+		"badge_id": { "type": "string", "format": "uuid" },
+		"score": { "type": "integer", "minimum": 0, "maximum": 100 },
+		"issued_at": { "type": "string", "format": "date-time" }
+	},
+	"additionalProperties": false
+}
