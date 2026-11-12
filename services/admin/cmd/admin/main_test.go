@@ -12,16 +12,30 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/testkit"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
+	httptransport "github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http/gen"
 )
 
 func handler(t *testing.T, checks ...httpx.Check) http.Handler {
 	t.Helper()
-	h, err := service.NewHTTPHandler(slog.New(slog.NewJSONHandler(io.Discard, nil)), gen.GetSpec, checks, func(api chi.Router) { _ = mountAPI(api, nil) })
-	if err != nil {
-		t.Fatal(err)
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	var mountErr error
+	h, err := service.NewHTTPHandler(logger, gen.GetSpec, checks, func(api chi.Router) {
+		mountErr = httptransport.Mount(api, httptransport.Options{
+			Moderation: moderation.New(moderation.Deps{}),
+			Verifier:   authjwt.NewVerifier(authjwt.NewJWKS(testkit.JWKSServer(t, testkit.RSAKey(t)))),
+			Limiter:    ratelimit.NewRedis(nil, "admin"),
+			Logger:     logger,
+		})
+	})
+	if err != nil || mountErr != nil {
+		t.Fatal(err, mountErr)
 	}
 	return h
 }

@@ -573,6 +573,9 @@ services:
       FINDME_REDIS_URL: redis://valkey:6379/0
       FINDME_LOG_LEVEL: ${FINDME_LOG_LEVEL:-info}
       FINDME_ADMIN_SERVICE_TOKEN: ${FINDME_ADMIN_SERVICE_TOKEN:-dev-admin-service-token}
+      FINDME_AUTH_GRPC_ADDR: auth:9001
+      FINDME_JOB_GRPC_ADDR: job:9003
+      FINDME_JWKS_URL: http://auth:8001/.well-known/jwks.json
     ports: ["8007:8007"]
     depends_on:
       postgres:

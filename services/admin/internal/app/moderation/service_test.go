@@ -43,9 +43,9 @@ func newFixture(t *testing.T) *fixture {
 	created := now.Add(-48 * time.Hour)
 	reason := "fraud"
 	f.users = &moderationtest.Users{Accounts: map[uuid.UUID]domain.User{
-		f.seeker:     {ID: f.seeker, Email: "s@example.com", Role: "seeker", Status: "active", CreatedAt: created},
-		f.banned:     {ID: f.banned, Email: "b@example.com", Role: "employer", Status: "banned", StatusReason: &reason, CreatedAt: created},
-		f.otherAdmin: {ID: f.otherAdmin, Email: "a@example.com", Role: "admin", Status: "active", CreatedAt: created},
+		f.seeker:       {ID: f.seeker, Email: "s@example.com", Role: "seeker", Status: "active", CreatedAt: created},
+		f.banned:       {ID: f.banned, Email: "b@example.com", Role: "employer", Status: "banned", StatusReason: &reason, CreatedAt: created},
+		f.otherAdmin:   {ID: f.otherAdmin, Email: "a@example.com", Role: "admin", Status: "active", CreatedAt: created},
 		f.admin.UserID: {ID: f.admin.UserID, Email: "me@example.com", Role: "admin", Status: "active", CreatedAt: created},
 	}, Total: 4, Err: map[string]error{}}
 	f.orgs = &moderationtest.Organizations{Orgs: map[uuid.UUID]domain.Organization{

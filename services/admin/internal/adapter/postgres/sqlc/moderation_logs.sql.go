@@ -77,7 +77,7 @@ WHERE ($1::uuid IS NULL OR admin_id = $1::uuid)
   AND ($3::text IS NULL OR entity_type = $3::text)
   AND ($4::uuid IS NULL OR entity_id = $4::uuid)
 ORDER BY created_at DESC, id DESC
-LIMIT $6 OFFSET $5
+LIMIT $6::bigint OFFSET $5::bigint
 `
 
 type ListModerationLogsParams struct {
@@ -85,8 +85,8 @@ type ListModerationLogsParams struct {
 	Action     *string
 	EntityType *string
 	EntityID   pgtype.UUID
-	RowOffset  int32
-	RowLimit   int32
+	RowOffset  int64
+	RowLimit   int64
 }
 
 func (q *Queries) ListModerationLogs(ctx context.Context, arg ListModerationLogsParams) ([]ModerationLog, error) {

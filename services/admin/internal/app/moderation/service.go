@@ -2,16 +2,25 @@ package moderation
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"log/slog"
+	"strings"
+	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/domain"
 )
 
-var errNotImplemented = errors.New("not implemented")
+// Input limits (API.md §10.2–§10.4, ADR-0029 §2, §4, §5).
+const (
+	maxReasonLen    = 500
+	minSuspendDays  = 1
+	maxSuspendDays  = 365
+	pendingOrgState = "pending"
+)
 
 // Deps wires the Service.
 type Deps struct {
@@ -27,74 +36,332 @@ type Deps struct {
 type Service struct{ d Deps }
 
 // New builds a Service.
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Service{d: d}
+}
 
-// Dashboard implements FR-701.
-func (s *Service) Dashboard(context.Context, domain.Actor) (domain.Dashboard, error) {
-	return domain.Dashboard{}, errNotImplemented
+// authorize lets only admins through (ADR-0029 §1).
+func authorize(a domain.Actor) error {
+	if a.Role != domain.RoleAdmin {
+		return domain.ErrRoleNotAllowed
+	}
+	return nil
+}
+
+// Dashboard implements FR-701: live totals from Auth and Job for today
+// (UTC), read concurrently. Pending reports, revenue and growth stay nil
+// until S18 (ADR-0029 §8).
+func (s *Service) Dashboard(ctx context.Context, a domain.Actor) (domain.Dashboard, error) {
+	if err := authorize(a); err != nil {
+		return domain.Dashboard{}, err
+	}
+	date := s.d.Now().UTC().Format(time.DateOnly)
+	var (
+		wg               sync.WaitGroup
+		users            domain.UserStats
+		jobs             domain.JobStats
+		usersErr, jobErr error
+	)
+	wg.Go(func() { users, usersErr = s.d.Users.Stats(ctx, a.UserID, date) })
+	wg.Go(func() { jobs, jobErr = s.d.Jobs.Stats(ctx, a.UserID, date) })
+	wg.Wait()
+	if usersErr != nil {
+		return domain.Dashboard{}, usersErr
+	}
+	if jobErr != nil {
+		return domain.Dashboard{}, jobErr
+	}
+	return domain.Dashboard{
+		TotalUsers:           users.TotalUsers,
+		TotalSeekers:         users.ByRole["seeker"],
+		TotalEmployers:       users.ByRole["employer"],
+		TotalCampusUsers:     users.ByRole["campus"],
+		TotalOrganizations:   jobs.TotalOrganizations,
+		TotalJobs:            jobs.TotalJobs,
+		TotalActiveJobs:      jobs.ActiveJobs,
+		TotalApplications:    jobs.TotalApplications,
+		PendingVerifications: jobs.PendingVerifications,
+	}, nil
 }
 
 // ListUsers implements FR-702.
-func (s *Service) ListUsers(context.Context, domain.Actor, domain.UserFilter, domain.PageRequest) (domain.Page[domain.User], error) {
-	return domain.Page[domain.User]{}, errNotImplemented
+func (s *Service) ListUsers(ctx context.Context, a domain.Actor, f domain.UserFilter, p domain.PageRequest) (domain.Page[domain.User], error) {
+	if err := authorize(a); err != nil {
+		return domain.Page[domain.User]{}, err
+	}
+	p = p.Normalize()
+	items, total, err := s.d.Users.List(ctx, a.UserID, f, p.Offset(), p.PerPage)
+	if err != nil {
+		return domain.Page[domain.User]{}, err
+	}
+	return domain.Page[domain.User]{Items: items, Meta: domain.NewPageMeta(p, total)}, nil
 }
 
-// GetUser implements FR-703.
-func (s *Service) GetUser(context.Context, domain.Actor, uuid.UUID) (domain.User, error) {
-	return domain.User{}, errNotImplemented
+// GetUser implements FR-703; a soft-deleted account is returned too.
+func (s *Service) GetUser(ctx context.Context, a domain.Actor, id uuid.UUID) (domain.User, error) {
+	if err := authorize(a); err != nil {
+		return domain.User{}, err
+	}
+	return s.d.Users.Get(ctx, a.UserID, id)
 }
 
 // SuspendUser implements FR-704.
-func (s *Service) SuspendUser(context.Context, domain.Actor, uuid.UUID, string, int32) (domain.User, error) {
-	return domain.User{}, errNotImplemented
+func (s *Service) SuspendUser(ctx context.Context, a domain.Actor, id uuid.UUID, reason string, days int32) (domain.User, error) {
+	if err := authorize(a); err != nil {
+		return domain.User{}, err
+	}
+	r, err := requiredReason("reason", reason)
+	if err != nil {
+		return domain.User{}, err
+	}
+	if days < minSuspendDays || days > maxSuspendDays {
+		return domain.User{}, &domain.FieldError{Field: "duration_days", Code: domain.CodeInvalid}
+	}
+	return s.changeUser(ctx, a, id, domain.ActionSuspend, &r, func() (domain.User, error) {
+		return s.d.Users.Suspend(ctx, a.UserID, id, r, days)
+	})
 }
 
 // BanUser implements FR-705.
-func (s *Service) BanUser(context.Context, domain.Actor, uuid.UUID, string) (domain.User, error) {
-	return domain.User{}, errNotImplemented
+func (s *Service) BanUser(ctx context.Context, a domain.Actor, id uuid.UUID, reason string) (domain.User, error) {
+	if err := authorize(a); err != nil {
+		return domain.User{}, err
+	}
+	r, err := requiredReason("reason", reason)
+	if err != nil {
+		return domain.User{}, err
+	}
+	return s.changeUser(ctx, a, id, domain.ActionBan, &r, func() (domain.User, error) {
+		return s.d.Users.Ban(ctx, a.UserID, id, r)
+	})
 }
 
 // RestoreUser implements FR-706.
-func (s *Service) RestoreUser(context.Context, domain.Actor, uuid.UUID) (domain.User, error) {
-	return domain.User{}, errNotImplemented
+func (s *Service) RestoreUser(ctx context.Context, a domain.Actor, id uuid.UUID) (domain.User, error) {
+	if err := authorize(a); err != nil {
+		return domain.User{}, err
+	}
+	return s.changeUser(ctx, a, id, domain.ActionRestore, nil, func() (domain.User, error) {
+		return s.d.Users.Restore(ctx, a.UserID, id)
+	})
 }
 
 // DeleteUser implements FR-707.
-func (s *Service) DeleteUser(context.Context, domain.Actor, uuid.UUID) (domain.User, error) {
-	return domain.User{}, errNotImplemented
+func (s *Service) DeleteUser(ctx context.Context, a domain.Actor, id uuid.UUID) (domain.User, error) {
+	if err := authorize(a); err != nil {
+		return domain.User{}, err
+	}
+	return s.changeUser(ctx, a, id, domain.ActionDelete, nil, func() (domain.User, error) {
+		return s.d.Users.Delete(ctx, a.UserID, id)
+	})
+}
+
+// changeUser reads the account for its previous status, refuses the
+// caller itself, admin accounts (409) and deleted accounts (404), runs the
+// Auth RPC and logs the change (ADR-0029 §1, §2, §7). Auth applies the
+// same rules again with its own state.
+func (s *Service) changeUser(ctx context.Context, a domain.Actor, id uuid.UUID, action string, note *string, rpc func() (domain.User, error)) (domain.User, error) {
+	if id == a.UserID {
+		return domain.User{}, domain.ErrInvalidState
+	}
+	before, err := s.d.Users.Get(ctx, a.UserID, id)
+	if err != nil {
+		return domain.User{}, err
+	}
+	if before.DeletedAt != nil {
+		return domain.User{}, domain.ErrNotFound
+	}
+	if before.Role == domain.RoleAdmin {
+		return domain.User{}, domain.ErrInvalidState
+	}
+	after, err := rpc()
+	if err != nil {
+		return domain.User{}, err
+	}
+	err = s.log(ctx, domain.NewLog{
+		AdminID: a.UserID, Action: action, EntityType: domain.EntityUser, EntityID: id,
+		OldValue: userState(before), NewValue: userState(after), Note: note,
+	})
+	return after, err
+}
+
+// userState is the status-only snapshot of an account for the log.
+func userState(u domain.User) map[string]any {
+	v := map[string]any{"status": u.Status}
+	if u.SuspendedUntil != nil {
+		v["suspended_until"] = u.SuspendedUntil.UTC().Format(time.RFC3339)
+	}
+	if u.DeletedAt != nil {
+		v["deleted_at"] = u.DeletedAt.UTC().Format(time.RFC3339)
+	}
+	return v
 }
 
 // ListPendingOrganizations implements FR-708.
-func (s *Service) ListPendingOrganizations(context.Context, domain.Actor, string, domain.PageRequest) (domain.Page[domain.Organization], error) {
-	return domain.Page[domain.Organization]{}, errNotImplemented
+func (s *Service) ListPendingOrganizations(ctx context.Context, a domain.Actor, orgType string, p domain.PageRequest) (domain.Page[domain.Organization], error) {
+	if err := authorize(a); err != nil {
+		return domain.Page[domain.Organization]{}, err
+	}
+	p = p.Normalize()
+	items, total, err := s.d.Organizations.ListPending(ctx, a.UserID, orgType, p.Offset(), p.PerPage)
+	if err != nil {
+		return domain.Page[domain.Organization]{}, err
+	}
+	return domain.Page[domain.Organization]{Items: items, Meta: domain.NewPageMeta(p, total)}, nil
 }
 
-// VerifyOrganization implements FR-709.
-func (s *Service) VerifyOrganization(context.Context, domain.Actor, uuid.UUID, *string) (domain.Organization, error) {
-	return domain.Organization{}, errNotImplemented
+// VerifyOrganization implements FR-709; a blank note is stored as null.
+func (s *Service) VerifyOrganization(ctx context.Context, a domain.Actor, id uuid.UUID, note *string) (domain.Organization, error) {
+	if err := authorize(a); err != nil {
+		return domain.Organization{}, err
+	}
+	var n string
+	if note != nil {
+		if utf8.RuneCountInString(*note) > maxReasonLen {
+			return domain.Organization{}, &domain.FieldError{Field: "note", Code: domain.CodeTooLong}
+		}
+		n = strings.TrimSpace(*note)
+	}
+	return s.review(ctx, a, id, domain.ReviewVerify, domain.ActionVerify, n)
 }
 
 // RejectOrganization implements FR-710.
-func (s *Service) RejectOrganization(context.Context, domain.Actor, uuid.UUID, string) (domain.Organization, error) {
-	return domain.Organization{}, errNotImplemented
+func (s *Service) RejectOrganization(ctx context.Context, a domain.Actor, id uuid.UUID, reason string) (domain.Organization, error) {
+	if err := authorize(a); err != nil {
+		return domain.Organization{}, err
+	}
+	r, err := requiredReason("reason", reason)
+	if err != nil {
+		return domain.Organization{}, err
+	}
+	return s.review(ctx, a, id, domain.ReviewReject, domain.ActionReject, r)
+}
+
+// review runs Job ReviewOrganization and logs the decision. Only a pending
+// organization can be reviewed (Job answers FailedPrecondition otherwise),
+// so the previous status is pending.
+func (s *Service) review(ctx context.Context, a domain.Actor, id uuid.UUID, d domain.ReviewDecision, action, note string) (domain.Organization, error) {
+	o, err := s.d.Organizations.Review(ctx, a.UserID, id, d, note)
+	if err != nil {
+		return domain.Organization{}, err
+	}
+	err = s.log(ctx, domain.NewLog{
+		AdminID: a.UserID, Action: action, EntityType: domain.EntityOrganization, EntityID: id,
+		OldValue: map[string]any{"verification_status": pendingOrgState},
+		NewValue: map[string]any{"verification_status": o.VerificationStatus},
+		Note:     optional(note),
+	})
+	return o, err
 }
 
 // ListJobs implements FR-711.
-func (s *Service) ListJobs(context.Context, domain.Actor, string, *uuid.UUID, domain.PageRequest) (domain.Page[domain.Job], error) {
-	return domain.Page[domain.Job]{}, errNotImplemented
+func (s *Service) ListJobs(ctx context.Context, a domain.Actor, status string, orgID *uuid.UUID, p domain.PageRequest) (domain.Page[domain.Job], error) {
+	if err := authorize(a); err != nil {
+		return domain.Page[domain.Job]{}, err
+	}
+	p = p.Normalize()
+	items, total, err := s.d.Jobs.List(ctx, a.UserID, status, orgID, p.Offset(), p.PerPage)
+	if err != nil {
+		return domain.Page[domain.Job]{}, err
+	}
+	return domain.Page[domain.Job]{Items: items, Meta: domain.NewPageMeta(p, total)}, nil
 }
 
 // ApproveJob implements FR-712.
-func (s *Service) ApproveJob(context.Context, domain.Actor, uuid.UUID) (domain.Job, error) {
-	return domain.Job{}, errNotImplemented
+func (s *Service) ApproveJob(ctx context.Context, a domain.Actor, id uuid.UUID) (domain.Job, error) {
+	if err := authorize(a); err != nil {
+		return domain.Job{}, err
+	}
+	return s.moderate(ctx, a, id, domain.JobApprove, "", false)
 }
 
-// RemoveJob implements FR-713.
-func (s *Service) RemoveJob(context.Context, domain.Actor, uuid.UUID, domain.JobAction, string, bool) (domain.Job, error) {
-	return domain.Job{}, errNotImplemented
+// RemoveJob implements FR-713: flag or remove (reject) a job.
+func (s *Service) RemoveJob(ctx context.Context, a domain.Actor, id uuid.UUID, action domain.JobAction, reason string, notify bool) (domain.Job, error) {
+	if err := authorize(a); err != nil {
+		return domain.Job{}, err
+	}
+	if action != domain.JobFlag && action != domain.JobRemove {
+		return domain.Job{}, &domain.FieldError{Field: "action", Code: domain.CodeInvalid}
+	}
+	r, err := requiredReason("reason", reason)
+	if err != nil {
+		return domain.Job{}, err
+	}
+	return s.moderate(ctx, a, id, action, r, notify)
+}
+
+// jobLogAction maps a job decision to its log action (ADR-0029 §7).
+var jobLogAction = map[domain.JobAction]string{
+	domain.JobApprove: domain.ActionApprove,
+	domain.JobFlag:    domain.ActionFlag,
+	domain.JobRemove:  domain.ActionReject,
+}
+
+// moderate runs Job ModerateJob and logs the decision. The moderation RPC
+// returns only the job after the change and Admin has no single-job read,
+// so old_value stays null.
+func (s *Service) moderate(ctx context.Context, a domain.Actor, id uuid.UUID, action domain.JobAction, reason string, notify bool) (domain.Job, error) {
+	j, err := s.d.Jobs.Moderate(ctx, a.UserID, id, action, reason, notify)
+	if err != nil {
+		return domain.Job{}, err
+	}
+	err = s.log(ctx, domain.NewLog{
+		AdminID: a.UserID, Action: jobLogAction[action], EntityType: domain.EntityJob, EntityID: id,
+		NewValue: map[string]any{"moderation_status": j.ModerationStatus},
+		Note:     optional(reason),
+	})
+	return j, err
 }
 
 // ListLogs implements FR-721.
-func (s *Service) ListLogs(context.Context, domain.Actor, domain.LogFilter, domain.PageRequest) (domain.Page[domain.LogEntry], error) {
-	return domain.Page[domain.LogEntry]{}, errNotImplemented
+func (s *Service) ListLogs(ctx context.Context, a domain.Actor, f domain.LogFilter, p domain.PageRequest) (domain.Page[domain.LogEntry], error) {
+	if err := authorize(a); err != nil {
+		return domain.Page[domain.LogEntry]{}, err
+	}
+	p = p.Normalize()
+	items, total, err := s.d.Logs.List(ctx, f, p.Offset(), p.PerPage)
+	if err != nil {
+		return domain.Page[domain.LogEntry]{}, err
+	}
+	return domain.Page[domain.LogEntry]{Items: items, Meta: domain.NewPageMeta(p, total)}, nil
+}
+
+// log writes a moderation log entry after the owning service accepted the
+// action (ADR-0029 §7). The write survives a client that disconnects after
+// the RPC. A failure is logged and answered 500; the action is not rolled
+// back (no distributed transaction).
+func (s *Service) log(ctx context.Context, l domain.NewLog) error {
+	if err := s.d.Logs.Insert(context.WithoutCancel(ctx), l); err != nil {
+		s.d.Logger.ErrorContext(ctx, "moderation log insert failed after the action succeeded",
+			"action", l.Action, "entity_type", l.EntityType, "entity_id", l.EntityID.String(),
+			"admin_id", l.AdminID.String(), "error", err.Error())
+		return fmt.Errorf("moderation log: %w", err)
+	}
+	return nil
+}
+
+// requiredReason checks a reason: at most 500 characters as sent, then
+// trimmed; a blank reason is required.
+func requiredReason(field, s string) (string, error) {
+	if utf8.RuneCountInString(s) > maxReasonLen {
+		return "", &domain.FieldError{Field: field, Code: domain.CodeTooLong}
+	}
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "", &domain.FieldError{Field: field, Code: domain.CodeRequired}
+	}
+	return s, nil
+}
+
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

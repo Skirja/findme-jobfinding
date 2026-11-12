@@ -8,14 +8,22 @@ package main
 import (
 	"context"
 	"os"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
+	authv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/auth/v1"
+	jobv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/job/v1"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/grpcx"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
 
+	authadapter "github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/auth"
+	jobadapter "github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/job"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/postgres"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/config"
 	httptransport "github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http/gen"
@@ -44,6 +52,22 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	authConn, err := grpcx.Dial(cfg.AuthGRPCAddr, cfg.ServiceToken)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = authConn.Close() }()
+	// Connect now rather than on the first RPC, so the first admin request
+	// after a start does not spend its 2 s deadline on the dial.
+	authConn.Connect()
+	jobConn, err := grpcx.Dial(cfg.JobGRPCAddr, cfg.ServiceToken)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = jobConn.Close() }()
+	jobConn.Connect()
+	users := authadapter.Client{Users: authv1.NewAdminUserServiceClient(authConn)}
+	jobs := jobadapter.Client{Orgs: jobv1.NewOrganizationServiceClient(jobConn), Jobs: jobv1.NewJobModerationServiceClient(jobConn)}
 	return service.Run(ctx, service.Spec{
 		Name:        config.Name,
 		LogLevel:    cfg.LogLevel,
@@ -51,21 +75,19 @@ func serve(ctx context.Context) error {
 		DatabaseURL: cfg.DatabaseURL,
 		RedisURL:    cfg.RedisURL,
 		OpenAPI:     gen.GetSpec,
-		MountAPI:    mountAPI,
-		Events:      func(p *pgxpool.Pool) service.EventStore { return postgres.NewEventStore(p) },
+		MountAPI: func(api chi.Router, d *service.Deps) error {
+			svc := moderation.New(moderation.Deps{
+				Users: users, Organizations: jobs, Jobs: jobs, Logs: postgres.NewModerationLogs(d.Pool),
+				Now: time.Now, Logger: d.Logger,
+			})
+			marks := authjwt.RedisRevocations{Client: d.Redis}
+			return httptransport.Mount(api, httptransport.Options{
+				Moderation: svc,
+				Verifier:   authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
+				Limiter:    ratelimit.NewRedis(d.Redis, config.Name),
+				Logger:     d.Logger,
+			})
+		},
+		Events: func(p *pgxpool.Pool) service.EventStore { return postgres.NewEventStore(p) },
 	})
-}
-
-// mountAPI registers the generated strict server under /api/v1.
-func mountAPI(api chi.Router, _ *service.Deps) error {
-	strict := gen.NewStrictHandlerWithOptions(&httptransport.Server{}, nil, gen.StrictHTTPServerOptions{
-		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
-		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
-	})
-	gen.HandlerWithOptions(strict, gen.ChiServerOptions{
-		BaseURL:          "/api/v1",
-		BaseRouter:       api,
-		ErrorHandlerFunc: httpx.RequestErrorHandler,
-	})
-	return nil
 }

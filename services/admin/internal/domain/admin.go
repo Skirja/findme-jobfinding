@@ -6,6 +6,7 @@ package domain
 
 import (
 	"errors"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -93,9 +94,13 @@ type PageMeta struct {
 
 // NewPageMeta builds the meta of page p of total rows.
 func NewPageMeta(p PageRequest, total int64) PageMeta {
-	pages := int32(0)
+	var n int64
 	if p.PerPage > 0 {
-		pages = int32((total + int64(p.PerPage) - 1) / int64(p.PerPage))
+		n = (total + int64(p.PerPage) - 1) / int64(p.PerPage)
+	}
+	pages := int32(math.MaxInt32)
+	if n < math.MaxInt32 {
+		pages = int32(n)
 	}
 	return PageMeta{Page: p.Page, PerPage: p.PerPage, Total: total, TotalPages: pages}
 }
