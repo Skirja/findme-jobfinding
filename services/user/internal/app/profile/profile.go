@@ -16,6 +16,9 @@ type View struct {
 	AvatarURL *string
 	// VerifiedCampuses are the "Verified Student" badges (FR-804).
 	VerifiedCampuses []VerifiedCampus
+	// SkillBadges are the skills verified by an AI assessment, newest
+	// first (FR-638).
+	SkillBadges []SkillBadge
 }
 
 // Registration is the payload of findme.user.registered.v1 the profile
@@ -130,6 +133,9 @@ type PublicView struct {
 	Portfolios   []domain.Portfolio
 	// VerifiedCampuses are the "Verified Student" badges (FR-804).
 	VerifiedCampuses []VerifiedCampus
+	// SkillBadges are the skills verified by an AI assessment, newest
+	// first (FR-638).
+	SkillBadges []SkillBadge
 }
 
 // PublicProfile returns a seeker's profile to an employer, campus or admin
@@ -158,7 +164,7 @@ func (s *Service) PublicProfile(ctx context.Context, a Actor, userID uuid.UUID) 
 		v = PublicView{
 			UserID: sp.UserID, FullName: sp.FullName, Headline: sp.Headline, Bio: sp.Bio, LocationCity: sp.LocationCity,
 			AvatarURL: pv.AvatarURL, Skills: sp.Skills, Educations: sp.Educations, Experiences: sp.Experiences,
-			Portfolios: sp.Portfolios,
+			Portfolios: sp.Portfolios, SkillBadges: skillBadges(sp.Skills),
 		}
 		return nil
 	})

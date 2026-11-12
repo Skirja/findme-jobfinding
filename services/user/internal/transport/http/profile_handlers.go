@@ -103,7 +103,7 @@ func (s *Server) GetSeekerProfile(ctx context.Context, req gen.GetSeekerProfileR
 	out.Data = gen.PublicProfile{
 		UserId: v.UserID, FullName: v.FullName, Headline: nstr(v.Headline), Bio: nstr(v.Bio), LocationCity: nstr(v.LocationCity),
 		AvatarUrl: nstr(v.AvatarURL), Educations: mapSlice(v.Educations, toEducation), Experiences: mapSlice(v.Experiences, toExperience),
-		Portfolios: mapSlice(v.Portfolios, toPortfolio), SkillBadges: []map[string]any{},
+		Portfolios: mapSlice(v.Portfolios, toPortfolio), SkillBadges: mapSlice(v.SkillBadges, toSkillBadge),
 		VerifiedCampuses: toVerifiedCampuses(v.VerifiedCampuses),
 	}
 	out.Data.Skills = make([]struct {
@@ -115,4 +115,10 @@ func (s *Server) GetSeekerProfile(ctx context.Context, req gen.GetSeekerProfileR
 		out.Data.Skills[i].Level, out.Data.Skills[i].Name, out.Data.Skills[i].Verified = gen.SkillLevel(sk.Level), sk.Name, sk.Verified
 	}
 	return out, nil
+}
+
+func toSkillBadge(b profile.SkillBadge) gen.PublicSkillBadge {
+	out := gen.PublicSkillBadge{AssessmentId: b.AssessmentID, IssuedAt: b.IssuedAt, Score: domain.Int32(b.Score)}
+	out.Skill.Id, out.Skill.Name, out.Skill.Category = b.SkillID, b.Name, b.Category
+	return out
 }

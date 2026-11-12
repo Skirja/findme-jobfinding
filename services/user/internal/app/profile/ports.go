@@ -102,6 +102,9 @@ type Tx interface {
 	// AffiliationTx holds the student affiliation queries (S10).
 	AffiliationTx
 
+	// VerificationTx holds the skill verification queries (S14).
+	VerificationTx
+
 	// AddEvent writes an event to the transactional outbox.
 	AddEvent(ctx context.Context, e outbox.Event) error
 }

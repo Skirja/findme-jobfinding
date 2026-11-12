@@ -119,6 +119,17 @@ type Skill struct {
 	CreatedAt time.Time
 }
 
+type SkillVerificationRequest struct {
+	ID             uuid.UUID
+	UserSkillID    uuid.UUID
+	AssessmentID   uuid.UUID
+	IdempotencyKey string
+	RequestHash    string
+	Score          int16
+	Verified       bool
+	CreatedAt      time.Time
+}
+
 type StudentAffiliation struct {
 	ID                   uuid.UUID
 	ProfileID            uuid.UUID
