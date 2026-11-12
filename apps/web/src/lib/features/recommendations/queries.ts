@@ -1,18 +1,20 @@
 import {
 	createInfiniteQuery,
 	createMutation,
+	createQuery,
 	useQueryClient,
 	type InfiniteData
 } from '@tanstack/svelte-query';
 import { api } from '#lib/api/index.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import type { RecommendationQuery } from './schemas';
-import type { Recommendation, RecommendationPage } from './types';
+import type { Recommendation, RecommendationPage, SkillGap } from './types';
 
 export type RecommendationPages = InfiniteData<RecommendationPage, string | null>;
 
 export const recKeys = {
 	all: ['recommendations'] as const,
+	gap: (jobId: string, locale: string) => ['recommendation-gap', jobId, locale] as const,
 	list: (q: RecommendationQuery, locale: string) =>
 		['recommendations', 'list', q.min_score, q.limit, locale] as const
 };
@@ -88,4 +90,28 @@ export function createDismissRecommendation() {
 		},
 		onSettled: () => client.invalidateQueries({ queryKey: recKeys.all })
 	}));
+}
+
+/**
+ * `POST /ai/skill-gap` with `target_job_id` (FR-621, ADR-0025 §13): the gap between the
+ * seeker's skills and one job's. Nothing is stored, so it is read like a query, only while
+ * `enabled` (the dialog is open).
+ */
+export function createJobSkillGapQuery(jobId: () => string, enabled: () => boolean) {
+	return createQuery(() => {
+		const id = jobId();
+		const locale = getLocale();
+		return {
+			queryKey: recKeys.gap(id, locale),
+			enabled: enabled(),
+			queryFn: async (): Promise<SkillGap> => {
+				const res = await api.POST('/ai/skill-gap', {
+					body: { target_job_id: id },
+					params: { header: { 'Accept-Language': locale } }
+				});
+				if (!res.data) throw new Error('empty skill gap response');
+				return res.data.data;
+			}
+		};
+	});
 }

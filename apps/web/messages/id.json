@@ -1503,5 +1503,11 @@
 	"rec_err_network": "Tidak bisa terhubung ke server. Periksa koneksimu.",
 	"rec_err_generic": "Terjadi kesalahan. Coba lagi.",
 	"rec_empty_filtered_title": "Tidak ada yang lolos skor ini",
-	"rec_campus_only": "Khusus kampus"
+	"rec_campus_only": "Khusus kampus",
+	"rec_gap_open": "Skill gap",
+	"rec_gap_title": "Skill gap untuk lowongan ini",
+	"rec_gap_matched": "Kamu sudah punya {percent}% skill yang diminta lowongan ini.",
+	"rec_gap_no_skills": "Lowongan ini tidak mencantumkan skill.",
+	"rec_gap_none": "Kamu sudah punya semua skill yang diminta lowongan ini.",
+	"rec_gap_career": "Susun rencana belajar di panduan karier"
 }

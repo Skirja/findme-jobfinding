@@ -44,6 +44,12 @@ test("TC-AI-601 recommendations: list, explain, filter and dismiss", async ({
   await expect(page.getByTestId("rec-reasons").locator("li").first()).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // TC-AI-621: the skill gap against the job opens in a dialog.
+  await cards.first().getByTestId("rec-gap-open").click();
+  await expect(page.getByTestId("rec-gap-percent")).toContainText("%");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("rec-gap-dialog")).toHaveCount(0);
+
   const title = await cards.first().getByTestId("rec-title").innerText();
   await cards.first().getByTestId("rec-dismiss").click();
   await expect(page.getByText("Rekomendasi disembunyikan")).toBeVisible();

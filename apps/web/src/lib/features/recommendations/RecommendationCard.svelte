@@ -12,6 +12,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import MatchBadge from './MatchBadge.svelte';
 	import ReasonsPopover from './ReasonsPopover.svelte';
+	import SkillGapDialog from './SkillGapDialog.svelte';
 	import type { Recommendation } from './types';
 
 	/**
@@ -89,6 +90,9 @@
 
 	<div class="flex flex-wrap items-center gap-2">
 		<ReasonsPopover reasons={rec.match_reasons} />
+		{#if !compact}
+			<SkillGapDialog jobId={job.id} title={job.title} />
+		{/if}
 		<Button
 			variant="ghost"
 			size="sm"
