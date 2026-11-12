@@ -1,0 +1,36 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "urn:findme:events:user:talent_profile_updated.v1",
+	"title": "findme.user.talent_profile_updated.v1",
+	"description": "A seeker's talent pool data changed (API.md §14, ADR-0028): published by every profile update of a seeker who is or was opted in to the talent pool (preferences.talent_pool). Producer: User. Consumer: Job (applicant_search_projection talent columns, applied only when profile_version is greater than the stored talent version, ERD §6.6). When discoverable is false the display fields are empty and the candidate leaves the talent pool.",
+	"type": "object",
+	"required": [
+		"user_id",
+		"profile_version",
+		"discoverable",
+		"full_name",
+		"headline",
+		"location_city",
+		"employment_types",
+		"experience_levels"
+	],
+	"properties": {
+		"user_id": { "type": "string", "format": "uuid" },
+		"profile_version": { "type": "integer", "minimum": 1 },
+		"discoverable": { "type": "boolean" },
+		"full_name": { "type": "string" },
+		"headline": { "type": ["string", "null"] },
+		"location_city": { "type": ["string", "null"] },
+		"employment_types": {
+			"type": "array",
+			"items": { "type": "string", "enum": ["full_time", "part_time", "contract", "freelance", "internship"] },
+			"uniqueItems": true
+		},
+		"experience_levels": {
+			"type": "array",
+			"items": { "type": "string", "enum": ["internship", "entry_level"] },
+			"uniqueItems": true
+		}
+	},
+	"additionalProperties": false
+}

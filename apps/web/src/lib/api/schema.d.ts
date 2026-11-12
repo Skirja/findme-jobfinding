@@ -1728,6 +1728,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/talent-pool": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the talent pool
+         * @description FR-361, FR-363. Seekers who opted in to the talent pool, filtered on Job's applicant search projection before pagination (`per_page` at most 50): every filter given must match. Sorted by ATS score (nulls last), then the most recently updated profile. The display data (name, headline, city, avatar, skills, completeness) is read fresh from User `GetUserProfile`; a candidate whose profile is gone is left out of the page. `503 SERVICE_UNAVAILABLE` when User or Payment cannot answer.
+         */
+        get: operations["searchTalentPool"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/talent-pool/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my invitations to apply
+         * @description FR-362. The caller's (seeker only) invitations, newest first, page-based. A `sent` invitation past `expires_at` is reported as `expired`. Invitations to a deleted job or of a deleted organization are left out. `applied` tells whether the seeker has applied to the job.
+         */
+        get: operations["listMyCandidateInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/talent-pool/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Accept or decline an invitation
+         * @description FR-362. The invited seeker answers a `sent` invitation that has not expired with `accepted` or `declined`; any other state is `409 INVALID_STATE`. Another user's invitation is `404 NOT_FOUND`. Accepting does not apply: the web opens the job page to apply.
+         */
+        patch: operations["respondToCandidateInvitation"];
+        trace?: never;
+    };
+    "/talent-pool/{user_id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite a candidate to apply to a job
+         * @description FR-362, FR-363. The candidate must be in the talent pool (opted in), otherwise `404 NOT_FOUND`. The job must belong to the caller's company and accept applications now (active, not rejected, deadline not passed): another organization's or an unknown job is `422` field `job_id` code `not_found`, a job that does not accept applications `422` `job_id` `not_open`. A campus-only job needs a candidate verified by its campus (User `CheckCampusAudienceAccess`), otherwise `422` `job_id` `not_eligible`. Idempotent per organization, candidate and job: an invitation that already exists is returned unchanged with `200`; a new one is `201`. An invitation expires 30 days after it was sent.
+         */
+        post: operations["inviteCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories": {
         parameters: {
             query?: never;
@@ -2785,6 +2869,8 @@ export interface components {
             salary_max?: number | null;
             remote?: boolean | null;
             industries?: string[];
+            /** @description Seeker opt-in to the employer talent pool (FR-361, ADR-0028): only opted-in seekers can be found and invited by employers. Absent means false. */
+            talent_pool?: boolean;
         };
         /** @description FR-804. A campus that verified the student ("Verified Student" badge). */
         VerifiedCampus: {
@@ -4075,6 +4161,105 @@ export interface components {
             success: true;
             data: components["schemas"]["OrganizationAnalytics"];
         };
+        TalentSkill: {
+            /** Format: uuid */
+            skill_id: string;
+            name: string;
+            /** @enum {string} */
+            level: "beginner" | "intermediate" | "advanced" | "expert";
+            verified: boolean;
+        };
+        TalentCandidate: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            /** @description Presigned for 5 minutes; null without an avatar. */
+            avatar_url: string | null;
+            headline: string | null;
+            location_city: string | null;
+            skills: components["schemas"]["TalentSkill"][];
+            /** Format: int32 */
+            ats_score: number | null;
+            /** Format: int32 */
+            profile_completeness: number;
+        };
+        TalentCandidateListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["TalentCandidate"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        InvitationJob: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            status: components["schemas"]["JobStatus"];
+        };
+        InvitationOrganization: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            /** @description Presigned for 5 minutes; null without a logo. */
+            logo_url: string | null;
+        };
+        /** @enum {string} */
+        CandidateInvitationStatus: "sent" | "accepted" | "declined" | "expired";
+        CandidateInvitation: {
+            /** Format: uuid */
+            id: string;
+            job: components["schemas"]["InvitationJob"];
+            organization: components["schemas"]["InvitationOrganization"];
+            message: string | null;
+            status: components["schemas"]["CandidateInvitationStatus"];
+            /** @description Whether the seeker has applied to the job. */
+            applied: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        CandidateInvitationListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["CandidateInvitation"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        CandidateInvitationResponse: {
+            /** @enum {string} */
+            status: "accepted" | "declined";
+        };
+        CandidateInvitationEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["CandidateInvitation"];
+        };
+        CandidateInvitationCreate: {
+            /** Format: uuid */
+            job_id: string;
+            /** @description Trimmed; an empty message is stored as null. */
+            message?: string | null;
+        };
+        SentInvitation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** Format: uuid */
+            job_id: string;
+            message: string | null;
+            status: components["schemas"]["CandidateInvitationStatus"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        SentInvitationEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["SentInvitation"];
+        };
         /** @description A top-level category and its subcategories (FR-317). */
         JobCategory: {
             /** Format: uuid */
@@ -5235,6 +5420,15 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description `SERVICE_UNAVAILABLE`: the User or Payment service could not be reached; nothing changed. */
+        TalentDependencyUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
         /** @description An XML sitemap (sitemaps.org 0.9). No envelope. */
         Xml: {
             headers: {
@@ -5342,6 +5536,7 @@ export interface components {
         StartDate: string;
         /** @description Last day (inclusive, UTC); not before `start_date`. */
         EndDate: string;
+        TalentPerPage: number;
         /** @description Opaque cursor from the previous `meta.next_cursor`. */
         Cursor: string;
         ConversationId: string;
@@ -8429,6 +8624,152 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["OrganizationNotFound"];
             503: components["responses"]["PaymentUnavailable"];
+        };
+    };
+    searchTalentPool: {
+        parameters: {
+            query?: {
+                /** @description Words in the name or headline (case-insensitive substring). */
+                q?: string;
+                /** @description Candidates who list this skill. */
+                skill_id?: string;
+                /** @description Candidates who hold an AI skill badge for this skill (FR-340, ADR-0026). */
+                badge_skill_id?: string;
+                /** @description Candidates whose latest ATS score is at least this; candidates without a score are left out. */
+                min_ats_score?: number;
+                /** @description City of the profile (case-insensitive, whole value). */
+                location_city?: string;
+                /** @description Candidates whose job preferences include this employment type. */
+                employment_type?: components["schemas"]["JobEmploymentType"];
+                /** @description Candidates whose job preferences include this experience level. */
+                experience_level?: components["schemas"]["JobExperienceLevel"];
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["TalentPerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of candidates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TalentCandidateListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["TalentDependencyUnavailable"];
+        };
+    };
+    listMyCandidateInvitations: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["TalentPerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of invitations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateInvitationListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    respondToCandidateInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateInvitationResponse"];
+            };
+        };
+        responses: {
+            /** @description Answered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateInvitationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    inviteCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateInvitationCreate"];
+            };
+        };
+        responses: {
+            /** @description Already invited; the existing invitation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentInvitationEnvelope"];
+                };
+            };
+            /** @description Invited. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentInvitationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["TalentDependencyUnavailable"];
         };
     };
     listCategories: {
