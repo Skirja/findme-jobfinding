@@ -23,8 +23,16 @@ export function emptyFilter(): TalentFilter {
 }
 
 /** Whether a minimum ATS score is a whole number in 0..100. */
-export function validScore(v: number | null): v is number {
-	return v !== null && Number.isInteger(v) && v >= 0 && v <= 100;
+export function validScore(v: number | null | undefined): v is number {
+	return v != null && Number.isInteger(v) && v >= 0 && v <= 100;
+}
+
+/**
+ * Whether the minimum ATS score field blocks the search: only a typed, out-of-range value does.
+ * A cleared number input (null, or undefined from the binding) means "no minimum".
+ */
+export function scoreFieldInvalid(v: number | null | undefined): boolean {
+	return v != null && !validScore(v);
 }
 
 /**

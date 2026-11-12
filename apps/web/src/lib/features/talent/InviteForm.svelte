@@ -38,14 +38,14 @@
 			// The candidate this request is for, kept for a response that arrives after the dialog moved on.
 			const to = userId;
 			try {
-				onInvited(
-					await invite.mutateAsync({
-						userId: to,
-						jobId: f.data.job_id,
-						message: inviteMessage(f.data)
-					}),
-					to
-				);
+				const result = await invite.mutateAsync({
+					userId: to,
+					jobId: f.data.job_id,
+					message: inviteMessage(f.data)
+				});
+				// A sent invitation clears the form, so the next candidate never gets this message.
+				f.data = { job_id: '', message: '' };
+				onInvited(result, to);
 			} catch (err) {
 				formError = submitError(f, err);
 			}

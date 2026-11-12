@@ -10,6 +10,7 @@ import {
 	isFiltered,
 	talentQuery,
 	TALENT_PER_PAGE,
+	scoreFieldInvalid,
 	validScore
 } from './params';
 import { inviteMessage, inviteSchema, MESSAGE_MAX } from './schemas';
@@ -71,6 +72,14 @@ describe('TC-JOB-361 talent search query', () => {
 		expect(validScore(-1)).toBe(false);
 		expect(validScore(50.5)).toBe(false);
 		expect(validScore(null)).toBe(false);
+	});
+
+	it('lets a cleared score field search again after an invalid value', () => {
+		expect(scoreFieldInvalid(150)).toBe(true);
+		expect(scoreFieldInvalid(-5)).toBe(true);
+		expect(scoreFieldInvalid(null)).toBe(false);
+		expect(scoreFieldInvalid(undefined)).toBe(false);
+		expect(scoreFieldInvalid(80)).toBe(false);
 	});
 });
 

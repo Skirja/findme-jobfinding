@@ -18,7 +18,7 @@
 	import CandidateCard from './CandidateCard.svelte';
 	import { isNoTalentPlan, isRoleRefused } from './errors';
 	import InviteDialog from './InviteDialog.svelte';
-	import { CITY_MAX, emptyFilter, isFiltered, Q_MAX, validScore } from './params';
+	import { CITY_MAX, emptyFilter, isFiltered, Q_MAX, scoreFieldInvalid } from './params';
 	import { createTalentSearchQuery } from './queries';
 	import SkillFilter from './SkillFilter.svelte';
 	import type {
@@ -48,13 +48,13 @@
 	// The text inputs apply on submit; the choices apply at once.
 	let q = $state('');
 	let city = $state('');
-	let scoreInput = $state<number | null>(null);
+	let scoreInput = $state<number | null | undefined>(null);
 	let inviting = $state<{ user_id: string; full_name: string } | null>(null);
 
 	const talent = createTalentSearchQuery(() => filter);
 	const items = $derived(talent.data?.items ?? []);
 	const totalPages = $derived(talent.data?.meta.total_pages ?? 0);
-	const scoreInvalid = $derived(scoreInput !== null && !validScore(scoreInput));
+	const scoreInvalid = $derived(scoreFieldInvalid(scoreInput));
 	const upsell = $derived(isNoTalentPlan(talent.error));
 	const roleRefused = $derived(isRoleRefused(talent.error));
 	const noOrganization = $derived(
@@ -76,7 +76,7 @@
 	function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (scoreInvalid) return;
-		const next = { ...filter, q, city, minAtsScore: scoreInput, page: 1 };
+		const next = { ...filter, q, city, minAtsScore: scoreInput ?? null, page: 1 };
 		// The same filters again refresh the results instead of doing nothing.
 		if (JSON.stringify(next) === JSON.stringify(filter)) void talent.refetch();
 		else filter = next;
