@@ -53,7 +53,8 @@ export function parseKeywords(text: string): string[] {
 }
 
 const titleLength = (s: string) => [...collapse(s)].length;
-const keywordFits = (k: string) => [...k].length <= AI_KEYWORD_MAX && !hasControl(k);
+const keywordFits = (k: string) =>
+	[...k].length <= AI_KEYWORD_MAX && !hasControl(k) && !k.includes(',');
 
 /** The generator form, mirroring `JobDescriptionRequest` (title 5–255, ≤20 keywords ≤50). */
 export const aiGenerateSchema = z.object({
@@ -87,7 +88,8 @@ export interface AiGenerateContext {
 
 /**
  * The form's starting values: the editor title and the names of the chosen skills as keywords
- * (at most 20; a name longer than a keyword may be is left out).
+ * (at most 20). A name longer than a keyword may be, or with a comma that the comma-separated
+ * keywords would split, is left out.
  */
 export function aiGenerateInitial(title: string, skills: readonly PickedSkill[]): AiGenerateForm {
 	const names = skills.map((s) => collapse(s.name)).filter((n) => n !== '' && keywordFits(n));

@@ -14,8 +14,8 @@ import (
 var errEmployerOnly = httpx.NewError(http.StatusForbidden, httpx.CodeRoleNotAllowed, "only employers can generate job descriptions")
 
 // errCancelled answers a generation the client cancelled (the web cancels
-// it when the dialog closes): nobody reads it, but it is not a server
-// error either.
+// it when the dialog closes). Nobody reads it; it uses the documented 503
+// SERVICE_UNAVAILABLE instead of an unmapped 500 "unhandled error".
 var errCancelled = httpx.NewError(http.StatusServiceUnavailable, httpx.CodeUnavailable, "the request was cancelled")
 
 func deref[T ~string](p *T) string {

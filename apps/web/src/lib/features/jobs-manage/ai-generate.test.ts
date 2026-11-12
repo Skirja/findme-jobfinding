@@ -94,6 +94,12 @@ describe('aiGenerateInitial', () => {
 		expect(init.keywords).toBe('Go');
 		expect(fieldsOf(init)).toEqual([]);
 	});
+
+	it('leaves out skill names with a comma, which the comma-separated keywords would split', () => {
+		const office = { id: 'o', name: 'Microsoft Office (Word, Excel)' };
+		const init = aiGenerateInitial('Data Analyst', [office, { id: 'g', name: 'Go' }]);
+		expect(init.keywords).toBe('Go');
+	});
 });
 
 // TC-AI-641 (web): failures read as the AI errors of ADR-0027.

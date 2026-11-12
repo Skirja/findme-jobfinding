@@ -17,7 +17,8 @@ import (
 
 const generateJobDesc = "/api/v1/ai/generate-job-description"
 
-// TC-AI-641: a generation the client cancelled is not a server error.
+// TC-AI-641: a generation the client cancelled answers the documented
+// 503 SERVICE_UNAVAILABLE envelope, not an unmapped 500.
 func TestTC_AI_641_GenerateJobDescriptionCancelled(t *testing.T) {
 	e := newEnv(t)
 	body, _ := json.Marshal(jobDescBody())
@@ -28,7 +29,7 @@ func TestTC_AI_641_GenerateJobDescriptionCancelled(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+e.token(t, uuid.New(), "employer"))
 	rec := httptest.NewRecorder()
 	e.h.ServeHTTP(rec, req)
-	if rec.Code != 503 {
+	if rec.Code != 503 || !strings.Contains(rec.Body.String(), `"code":"SERVICE_UNAVAILABLE"`) {
 		t.Fatalf("cancelled generation %d %s", rec.Code, rec.Body.String())
 	}
 }
