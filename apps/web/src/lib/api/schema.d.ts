@@ -4930,6 +4930,11 @@ export interface components {
              * @description End of the open session; null when no session is open.
              */
             active_session_expires_at: string | null;
+            /**
+             * Format: int32
+             * @description Seconds left in the open session, measured by the server when it answered; null when no session is open. Clients decide between resume and start from this value, not from their own clock.
+             */
+            active_session_remaining_seconds: number | null;
         };
         AssessmentListEnvelope: {
             /** @constant */

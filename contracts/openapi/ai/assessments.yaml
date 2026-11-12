@@ -188,7 +188,7 @@ components:
     Assessment:
       type: object
       additionalProperties: false
-      required: [id, skill, title, max_attempts, attempts_used, passed, best_score, active_session_expires_at]
+      required: [id, skill, title, max_attempts, attempts_used, passed, best_score, active_session_expires_at, active_session_remaining_seconds]
       properties:
         id:
           type: string
@@ -215,6 +215,14 @@ components:
           type: [string, 'null']
           format: date-time
           description: End of the open session; null when no session is open.
+        active_session_remaining_seconds:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+          description: >-
+            Seconds left in the open session, measured by the server when it
+            answered; null when no session is open. Clients decide between
+            resume and start from this value, not from their own clock.
 
     AssessmentListEnvelope:
       type: object
