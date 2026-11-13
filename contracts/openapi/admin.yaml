@@ -13,7 +13,33 @@ servers:
   - url: /api/v1
 security:
   - bearerAuth: []
-paths: {}
+paths:
+  /admin/dashboard:
+    $ref: ./admin/dashboard.yaml#/paths/dashboard
+  /admin/users:
+    $ref: ./admin/users.yaml#/paths/users
+  /admin/users/{user_id}:
+    $ref: ./admin/users.yaml#/paths/user
+  /admin/users/{user_id}/suspend:
+    $ref: ./admin/users.yaml#/paths/suspendUser
+  /admin/users/{user_id}/ban:
+    $ref: ./admin/users.yaml#/paths/banUser
+  /admin/users/{user_id}/restore:
+    $ref: ./admin/users.yaml#/paths/restoreUser
+  /admin/organizations/pending:
+    $ref: ./admin/organizations.yaml#/paths/pendingOrganizations
+  /admin/organizations/{organization_id}/verify:
+    $ref: ./admin/organizations.yaml#/paths/verifyOrganization
+  /admin/organizations/{organization_id}/reject:
+    $ref: ./admin/organizations.yaml#/paths/rejectOrganization
+  /admin/jobs:
+    $ref: ./admin/jobs.yaml#/paths/jobs
+  /admin/jobs/{job_id}/approve:
+    $ref: ./admin/jobs.yaml#/paths/approveJob
+  /admin/jobs/{job_id}/remove:
+    $ref: ./admin/jobs.yaml#/paths/removeJob
+  /admin/moderation-logs:
+    $ref: ./admin/logs.yaml#/paths/moderationLogs
 components:
   securitySchemes:
     bearerAuth:

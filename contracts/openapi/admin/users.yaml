@@ -1,0 +1,376 @@
+# Admin user management through Auth `AdminUserService` (API.md §10.2,
+# FR-702..FR-707, ADR-0029 §1-§3). For the `admin` role only (any other
+# role is `403 ROLE_NOT_ALLOWED`). Admin accounts cannot be suspended,
+# banned, restored or deleted here, and an admin cannot act on itself
+# (`409 INVALID_STATE`). Every mutation writes `admin.moderation_logs`
+# (FR-721).
+paths:
+  users:
+    get:
+      operationId: adminListUsers
+      tags: [admin]
+      summary: List accounts
+      description: >-
+        FR-702. Page-based list of accounts. Deleted accounts are listed only
+        with `status=deleted`; without `status` every live account is listed.
+        `q` matches a case-insensitive substring of the email (names belong
+        to User and are not searched, ADR-0029 §2). `503
+        SERVICE_UNAVAILABLE` when Auth cannot answer.
+      parameters:
+        - name: role
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AdminUserRole'
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, suspended, banned, deleted]
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive substring of the email.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['created_at:desc', 'created_at:asc', 'last_login_at:desc', 'email:asc']
+            default: 'created_at:desc'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  user:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: adminGetUser
+      tags: [admin]
+      summary: Get one account
+      description: >-
+        FR-703. One account, including a soft-deleted one (`deleted_at` set).
+        Unknown id is `404 NOT_FOUND`.
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+    delete:
+      operationId: adminDeleteUser
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Soft-delete an account
+      description: >-
+        FR-707. Sets `deleted_at`, revokes every session and publishes
+        `findme.user.deleted.v1` (`deleted_by: admin`). Unknown or already
+        deleted account is `404 NOT_FOUND`; an admin account or the caller
+        itself is `409 INVALID_STATE`.
+      responses:
+        '200':
+          description: Deleted; the account after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  suspendUser:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: adminSuspendUser
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Suspend an account
+      description: >-
+        FR-704. Sets `status=suspended` and `suspended_until` to now plus
+        `duration_days`, and revokes every session in the same transaction.
+        A suspended account is active again once `suspended_until` has passed
+        (lazy expiry at login and refresh). Unknown or deleted account is
+        `404 NOT_FOUND`; an admin account or the caller itself is
+        `409 INVALID_STATE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuspendUserRequest'
+      responses:
+        '200':
+          description: Suspended; the account after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  banUser:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: adminBanUser
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Ban an account
+      description: >-
+        FR-705. Sets `status=banned` (clearing `suspended_until`) and revokes
+        every session in the same transaction. Unknown or deleted account is
+        `404 NOT_FOUND`; an admin account or the caller itself is
+        `409 INVALID_STATE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BanUserRequest'
+      responses:
+        '200':
+          description: Banned; the account after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  restoreUser:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      operationId: adminRestoreUser
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Lift a suspension or ban
+      description: >-
+        FR-706. Sets a suspended or banned account back to `active` and
+        clears `suspended_until` and `status_reason`. An active account, an
+        admin account or the caller itself is `409 INVALID_STATE`; unknown or
+        deleted is `404 NOT_FOUND`. No body.
+      responses:
+        '200':
+          description: Restored; the account after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+components:
+  parameters:
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    AdminUserRole:
+      type: string
+      enum: [seeker, employer, campus, admin]
+
+    AdminUserStatus:
+      type: string
+      description: >-
+        Account status. A suspension whose `suspended_until` has passed is
+        reported as `active`. A deleted account keeps its last status and
+        has `deleted_at` set.
+      enum: [active, suspended, banned]
+
+    AdminUser:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - role
+        - status
+        - email_verified
+        - last_login_at
+        - created_at
+        - deleted_at
+        - suspended_until
+        - status_reason
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/AdminUserRole'
+        status:
+          $ref: '#/components/schemas/AdminUserStatus'
+        email_verified:
+          type: boolean
+        last_login_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        deleted_at:
+          type: [string, 'null']
+          format: date-time
+        suspended_until:
+          type: [string, 'null']
+          format: date-time
+          description: End of the current suspension; null unless suspended.
+        status_reason:
+          type: [string, 'null']
+          description: Reason of the current suspension or ban; null when active.
+
+    AdminUserEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/AdminUser'
+
+    AdminUserListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUser'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    SuspendUserRequest:
+      type: object
+      additionalProperties: false
+      required: [reason, duration_days]
+      properties:
+        reason:
+          $ref: './schemas.yaml#/components/schemas/ModerationReason'
+        duration_days:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 365
+
+    BanUserRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          $ref: './schemas.yaml#/components/schemas/ModerationReason'

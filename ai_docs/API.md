@@ -2626,7 +2626,7 @@ All `/admin/*` endpoints require Bearer with role `admin`. Reads and mutations o
 
 `GET /admin/dashboard`
 
-Platform totals come from `admin.platform_stats`, built by the Admin daily aggregator from the `GetDailyStats` RPCs of Auth, Job, and Payment (FR-722). `pending_reports` comes from Admin's own reports. Response `200`:
+Live totals come from the Auth and Job `GetDailyStats` RPCs for today (UTC): live accounts per role, organizations, jobs (not drafts, not deleted), active jobs (not rejected by moderation), applications and pending verifications (S17, ADR-0029 §8). `pending_reports` (Admin's own reports, FR-714), `revenue_this_month` (Payment `GetDailyStats`) and `growth` (`admin.platform_stats`, FR-722) are `null` until S18; the web shows "—" for them. `total_users` counts the platform users only (seekers, employers and campus users, not admin accounts), so `total_seekers + total_employers + total_campus_users = total_users`. `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer. Response `200` (after S18):
 
 ```json
 {
@@ -2634,7 +2634,8 @@ Platform totals come from `admin.platform_stats`, built by the Admin daily aggre
   "data": {
     "total_users": 5000,
     "total_seekers": 4200,
-    "total_employers": 800,
+    "total_employers": 790,
+    "total_campus_users": 10,
     "total_organizations": 500,
     "total_jobs": 1200,
     "total_active_jobs": 800,
@@ -2655,7 +2656,7 @@ Platform totals come from `admin.platform_stats`, built by the Admin daily aggre
 
 | Method | Path | Body | Auth RPC |
 |---|---|---|---|
-| GET | `/admin/users` | query: `role`, `status`, `q` (email, name), `sort` (`created_at:desc`) | `GetAllUsers` |
+| GET | `/admin/users` | query: `role`, `status` (`active`, `suspended`, `banned`, `deleted`), `q` (email substring, 1–100), `sort` (`created_at:desc` default, `created_at:asc`, `last_login_at:desc`, `email:asc`), `page`, `per_page` (≤ 100) | `GetAllUsers` |
 | GET | `/admin/users/{user_id}` | none | `GetUser` |
 | POST | `/admin/users/{user_id}/suspend` | `{"reason": "Spam behavior", "duration_days": 7}` | `SuspendUser` |
 | POST | `/admin/users/{user_id}/ban` | `{"reason": "Fraudulent activity"}` | `BanUser` |
@@ -2664,21 +2665,25 @@ Platform totals come from `admin.platform_stats`, built by the Admin daily aggre
 
 Suspend and ban revoke the user's sessions; Auth publishes `findme.auth.session_revoked.v1` so Chat closes their WebSocket connections. Delete publishes `findme.user.deleted.v1`, which the other services consume to anonymize or erase data per retention policy.
 
+S17 rules (ADR-0029 §1–§3): `q` searches the email only (names belong to User). Deleted accounts are listed only with `status=deleted`. A user row is `{id, email, role, status (active|suspended|banned), email_verified, last_login_at, created_at, deleted_at, suspended_until, status_reason}`. `reason` is 1–500 characters and `duration_days` 1–365. Suspend sets `suspended_until = now + duration_days`; a suspension past `suspended_until` is lifted at the next login (password or OAuth), refresh or forgot-password request (lazy expiry). Restore applies only to a suspended or banned account. An admin account or the caller itself is `409 INVALID_STATE`; an unknown or deleted account is `404 NOT_FOUND` for suspend, ban, restore and delete. Mutations return the account after the change and are limited to 60/min per admin.
+
 ### 10.3 Organization verification (via Job gRPC)
 
 | Method | Path | Body | Job RPC |
 |---|---|---|---|
-| GET | `/admin/organizations/pending` | query: organization `type` (company, campus) | `ListOrganizationsForAdmin` |
+| GET | `/admin/organizations/pending` | query: organization `type` (company, campus), `page`, `per_page` | `ListOrganizationsForAdmin` |
 | POST | `/admin/organizations/{organization_id}/verify` | `{"note": "Documents verified"}` | `ReviewOrganization` |
 | POST | `/admin/organizations/{organization_id}/reject` | `{"reason": "Invalid business registration"}` | `ReviewOrganization` |
 
 Verification decisions emit `findme.organization.verification_updated.v1` (`status` `verified` or `rejected`, `reason`) from the Job Service.
 
+S17 rules (ADR-0029 §4): the queue lists `pending` organizations, oldest first by `updated_at` (an edit of a pending profile moves it back). Each row carries the profile material for review: `description`, `industry`, `website`, `location_city`, `location_province`, `employee_count`, `academic_metadata`, `logo_url`, `photo_urls`, plus `verification_status`, `verification_note`, `created_at`, `updated_at`, `verified_at`. `note` is optional (≤ 500), `reason` required (1–500). Only a `pending` organization can be verified or rejected (`409 INVALID_STATE`); unknown or deleted is `404`.
+
 ### 10.4 Job moderation (via Job gRPC)
 
 | Method | Path | Body | Job RPC |
 |---|---|---|---|
-| GET | `/admin/jobs` | query: `status` (`pending`, `approved`, `flagged`, `rejected`), `organization_id` | `GetAllJobs` |
+| GET | `/admin/jobs` | query: `status` (`pending`, `approved`, `flagged`, `rejected`), `organization_id`, `page`, `per_page` | `GetAllJobs` |
 | POST | `/admin/jobs/{job_id}/approve` | none | `ModerateJob` |
 | POST | `/admin/jobs/{job_id}/remove` | see below | `ModerateJob` |
 
@@ -2686,10 +2691,13 @@ Remove request:
 
 ```json
 {
+  "action": "remove",
   "reason": "Spam content",
   "notify_employer": true
 }
 ```
+
+S17 rules (ADR-0029 §5–§6): the list is newest first and leaves out drafts and deleted jobs. A row is `{id, organization_id, organization_name, title, slug, status, moderation_status, moderation_reason, employment_type, location_city, posted_at, created_at, moderated_at}`. Approve sets `approved` from `pending` or `flagged` (`409` otherwise). Remove takes `action` `flag` or `remove` (default `remove`), `reason` (1–500) and `notify_employer` (default `true`): `flag` sets `flagged` from `pending` or `approved` (the job stays listed), `remove` sets `rejected` from `pending`, `approved` or `flagged` (hidden from every public listing); a `flagged` job flagged again or a `rejected` job is `409 INVALID_STATE`. With `notify_employer`, Job publishes `findme.job.moderated.v1`. Approvals send nothing.
 
 ### 10.5 Reports
 
@@ -2818,8 +2826,12 @@ Create request:
 | Param | Type | Description |
 |---|---|---|
 | `admin_id` | uuid | Admin |
-| `action` | string | Action type |
-| `entity_type` | string | Entity |
+| `action` | string | `approve`, `reject`, `suspend`, `ban`, `verify`, `delete`, `restore`, `flag` |
+| `entity_type` | string | `user`, `organization`, `job`, `report` |
+| `entity_id` | uuid | Entity |
+| `page`, `per_page` | int | Page-based, newest first |
+
+Each entry is `{id, admin_id, action, entity_type, entity_id, old_value, new_value, note, created_at}`; `old_value`/`new_value` hold statuses only (ADR-0029 §7).
 
 ---
 
@@ -3016,13 +3028,13 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 
 | Provider (package) | RPC | Allowed callers | Request / response | FR IDs |
 |---|---|---|---|---|
-| Auth (`findme.auth.v1`) | `GetAllUsers` | Admin | `admin_user_id`, filters; admin user listing | FR-702 |
+| Auth (`findme.auth.v1`) | `GetAllUsers` | Admin | `admin_user_id`, filters, `sort`, page (token = decimal offset); admin user listing with `total` (ADR-0029 §9) | FR-702 |
 | Auth | `GetUser` | Admin | `admin_user_id`, `user_id`; user detail | FR-703 |
 | Auth | `SuspendUser` | Admin | `admin_user_id`, `user_id`, `reason`, `duration_days`; revokes sessions | FR-704 |
 | Auth | `BanUser` | Admin | `admin_user_id`, `user_id`, `reason`; revokes sessions | FR-705 |
 | Auth | `RestoreUser` | Admin | `admin_user_id`, `user_id` | FR-706 |
 | Auth | `DeleteUser` | Admin | `admin_user_id`, `user_id`; soft delete, publishes `findme.user.deleted.v1` | FR-707 |
-| Auth | `GetDailyStats` | Admin | Request: `admin_user_id`, `date`. Response: total users, new users by role, suspended/banned counts for that day | FR-722 |
+| Auth | `GetDailyStats` | Admin | Request: `admin_user_id`, `date`. Response: total users, live users by role (`users_by_role`, S17 dashboard), new users by role, suspended/banned counts for that day | FR-701, FR-722 |
 | User (`findme.user.v1`) | `GetUserProfile` | Job, AI | `user_id`; profile, skills, education, experience, preferences for apply and recommendations | |
 | User | `GetApplicationResume` | Job | `user_id`, `resume_id` or `use_primary`; owner-checked immutable resume snapshot metadata (name, type, size, SHA-256, download URL signed for the services' storage endpoint) for apply/quick apply. Another user's or an unknown resume is `PermissionDenied`; `use_primary` for a user with no resume is `FailedPrecondition` | FR-209, FR-331, FR-332, FR-341 |
 | User | `GetSkills` | Job, AI | Request: `skill_ids` (at most 100). Response: per known skill `skill_id`, `name`, `category`; unknown ids are omitted (S6; AI names the gap skills of recommendations, S13, ADR-0025 §9) | FR-301, FR-604 |
@@ -3037,13 +3049,13 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | Job | `GetOrganizationSummaries` | Chat, User, AI | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |
 | Job | `GetOrganizationBillingInfo` | Payment | `organization_id`; returns `organization_name`, `billing_contact_user_id` (the owner), `type`, `verification_status` | FR-517 |
 | Job | `GetMemberOrganization` | Payment, User, Chat | Request: `user_id`. Response: the user's live organization `organization_id`, `organization_name`, `type`, `member_role`, `can_manage` (billing permission: owner or hr, owner or campus_admin), `verification_status`; no organization is `NotFound` (owner decision 2026-11-10, S5) | FR-502, FR-508 |
-| Job | `GetAllJobs` | Admin | `admin_user_id`, filters; moderation queue | FR-711 |
-| Job | `ListOrganizationsForAdmin` | Admin | `admin_user_id`, filters; verification queue | FR-708 |
-| Job | `ModerateJob` | Admin | `admin_user_id`, `job_id`, action, `reason`, `notify_employer` | FR-712, FR-713 |
+| Job | `GetAllJobs` | Admin | `actor` (admin), `moderation_status`, `organization_id`, page (token = decimal offset); moderation queue with `total` (`JobModerationService`, S17) | FR-711 |
+| Job | `ListOrganizationsForAdmin` | Admin | `actor` (admin), filters, page (token = decimal offset); verification queue with review material and `total` | FR-708 |
+| Job | `ModerateJob` | Admin | Request: `actor` (admin), `job_id`, action (`approve`, `flag`, `remove`), `reason`, `notify_employer`. Response: the job after the decision and `previous_moderation_status` (read in the same transaction, logged as `old_value`); publishes `findme.job.moderated.v1` when notifying (`JobModerationService`, S17) | FR-712, FR-713 |
 | Job | `ReviewOrganization` | Admin | `admin_user_id`, `organization_id`, decision, note/reason; publishes `findme.organization.verification_updated.v1` | FR-709, FR-710 |
 | Job | `ListCompanyReviewsForModeration` | Admin | Request: `admin_user_id`, `status`, `organization_id`, page. Response: page of reviews (organization, ratings, text, author, `status`, `created_at`) | FR-1104 |
 | Job | `ModerateCompanyReview` | Admin | Request: `admin_user_id`, `review_id`, decision (`approve` or `reject`), `reason`. Response: review `id`, new `status`, `moderated_at` | FR-1104 |
-| Job | `GetDailyStats` | Admin | Request: `admin_user_id`, `date`. Response: jobs posted, active jobs, applications, organizations, pending verifications for that day | FR-722 |
+| Job | `GetDailyStats` | Admin | Request: `actor` (admin), `date`. Response: live totals `total_jobs`, `active_jobs`, `total_applications`, `total_organizations`, `pending_verifications`, and the day's `jobs_posted`, `applications_submitted`, `organizations_created` (`JobModerationService`, S17) | FR-701, FR-722 |
 | Payment (`findme.payment.v1`) | `ReserveJobPublishEntitlement` | Job | `organization_id`, `job_id`, request key; holds subscription quota, else purchased credit; returns `generation` | FR-522 |
 | Payment | `CommitJobPublishEntitlement` | Job | `organization_id`, `job_id`, `generation`; commit after Job persists the publish | FR-522 |
 | Payment | `ReleaseJobPublishEntitlement` | Job | `organization_id`, `job_id`, `generation`; release on publish failure | FR-522 |
@@ -3110,6 +3122,7 @@ Payload columns summarize the `data` fields; the JSON Schema is authoritative.
 | `findme.application.submitted.v1` | Job | Notification (in-app to the seeker and the organization owner) | Seeker applied | `application_id`, `job_id`, `organization_id`, `user_id`, `applied_at`, `job_title`, `organization_name`, `organization_owner_user_id` (ADR-0020) | FR-331, FR-332 |
 | `findme.application.status_changed.v1` | Job | Notification (in-app and email to the seeker) | Organization updated application status | `application_id`, `job_id`, `user_id`, `status`, `status_updated_at`, `job_title`, `organization_name` (ADR-0020) | FR-337, FR-338 |
 | `findme.organization.verification_updated.v1` | Job | Notification | Admin verification decision on an organization | `organization_id`, `type` (`company` or `campus`), `owner_user_id`, `status` (`verified` or `rejected`), `reason`, `reviewed_at` | FR-709, FR-710 |
+| `findme.job.moderated.v1` | Job | Notification (in-app and email to the organization owner) | Admin flagged or removed a job with `notify_employer` (ADR-0029 §6) | `job_id`, `organization_id`, `owner_user_id`, `job_title`, `moderation_status` (`flagged` or `rejected`), `reason`, `moderated_at` | FR-713 |
 | `findme.resume.analysis_completed.v1` | AI | Job (applicant projection) | ATS analysis finished | `user_id`, `resume_id`, `analysis_id`, `ats_score`, `analyzed_at` | |
 | `findme.skill.badge_issued.v1` | AI | Job (applicant projection) | Assessment passed, badge issued | `user_id`, `skill_id`, `badge_id`, `score`, `issued_at` | FR-340, FR-638 |
 | `findme.payment.completed.v1` | Payment | Notification | Validated `payment.capture` | `invoice_id`, `invoice_number`, `organization_id`, `billing_contact_user_id`, `amount_idr`, `purpose` (subscription or post purchase), `plan_name`, `quantity`, `paid_at` | FR-516 |
@@ -3117,7 +3130,7 @@ Payload columns summarize the `data` fields; the JSON Schema is authoritative.
 | `findme.subscription.expired.v1` | Payment | Notification, Job (unfeature listings) | Subscription expired, was cancelled, or was replaced by a newly paid plan | `subscription_id`, `organization_id`, `billing_contact_user_id`, `plan_name`, `trial`, `reason` (`expired`, `cancelled`, `replaced`; Notification sends nothing for `replaced`), `expired_at` | FR-514 |
 | `findme.message.unread.v1` | Chat | Notification | Messages unread for one hour (sent within 24 h), one event per conversation and recipient per burst (ADR-0023 §14) | `conversation_id`, `message_id` (newest of the burst), `sender_id`, `recipient_id`, `sender_name` (nullable), `sent_at` | FR-413 |
 
-These 15 subjects are the complete catalog; no other events are published.
+These 16 subjects are the complete catalog; no other events are published.
 
 ---
 

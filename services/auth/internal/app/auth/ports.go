@@ -32,6 +32,9 @@ type Tx interface {
 	SetPassword(ctx context.Context, id uuid.UUID, hash string, at time.Time) error
 	MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) error
 	SetLastLogin(ctx context.Context, id uuid.UUID, at time.Time) error
+	// ReactivateUser sets a suspended account whose suspension ended by now
+	// back to active (lazy expiry, ADR-0029 §3); a no-op otherwise.
+	ReactivateUser(ctx context.Context, id uuid.UUID, now time.Time) error
 
 	InsertSessionToken(ctx context.Context, st domain.SessionToken) error
 	// SessionTokenByHash returns the token row and locks it (FOR UPDATE).

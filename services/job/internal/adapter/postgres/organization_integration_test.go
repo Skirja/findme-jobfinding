@@ -644,7 +644,14 @@ func TestTC_ORG_221_MigrationDownUp(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	var n int
-	// S16: the candidate invitations and the talent columns go first.
+	// S17: the job moderation columns go first.
+	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'job' AND table_name = 'jobs' AND column_name IN ('moderation_reason', 'moderated_by', 'moderated_at')`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("moderation columns after down = %d %v", n, err)
+	}
+	// S16: the candidate invitations and the talent columns go next.
 	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -715,12 +722,14 @@ func TestS3SeedIdempotent(t *testing.T) {
 	// S6: one job per lifecycle status; S7 adds six active jobs; S10 adds two
 	// active campus_only jobs; S16 adds one active job of another company.
 	// Every active public job of the demo company is on its public profile;
-	// campus_only jobs never are.
+	// campus_only jobs never are. S17 adds three active jobs to moderate:
+	// two of the demo company (pending and flagged, both still public) and
+	// one of a pending company.
 	var jobs, active int
 	if err := e.pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE status = 'active') FROM job.jobs`).Scan(&jobs, &active); err != nil {
 		t.Fatal(err)
 	}
-	if jobs != 12 || active != 10 || len(p.ActiveJobs) != 7 {
+	if jobs != 15 || active != 13 || len(p.ActiveJobs) != 9 {
 		t.Fatalf("seeded jobs = %d active = %d public = %v", jobs, active, p.ActiveJobs)
 	}
 	// S13: the demo jobs list skills with the User seed's stable ids.

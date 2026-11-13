@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go/jetstream"
 
+	authv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/auth/v1"
 	notificationv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/notification/v1"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	kitconfig "github.com/Skirja/findme-jobfinding/packages/go-kit/config"
@@ -35,8 +36,10 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/adapter/password"
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/adapter/postgres"
 	authredis "github.com/Skirja/findme-jobfinding/services/auth/internal/adapter/redis"
+	"github.com/Skirja/findme-jobfinding/services/auth/internal/app/admin"
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/app/auth"
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/config"
+	grpctransport "github.com/Skirja/findme-jobfinding/services/auth/internal/transport/grpc"
 	httptransport "github.com/Skirja/findme-jobfinding/services/auth/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/auth/internal/transport/http/gen"
 	"github.com/Skirja/findme-jobfinding/services/auth/migrations"
@@ -68,8 +71,8 @@ func streamConfig() *jetstream.StreamConfig {
 }
 
 // grpcAllowlist maps each provided RPC to the services allowed to call it
-// (TDD §4.2). The AdminUserService RPCs are added when S17 implements them.
-var grpcAllowlist = grpcx.Allowlist{}
+// (TDD §4.2): only Admin may call AdminUserService.
+var grpcAllowlist = grpctransport.Allowlist
 
 func serve(ctx context.Context) error {
 	cfg, err := config.Load()
@@ -101,8 +104,9 @@ func serve(ctx context.Context) error {
 		MountAPI: func(api chi.Router, d *service.Deps) error {
 			appCfg := auth.DefaultConfig(cfg.WebOrigin, cfg.TermsVersion)
 			marks := authjwt.RedisRevocations{Client: d.Redis}
+			store := postgres.NewStore(d.Pool)
 			svc := auth.New(appCfg, auth.Deps{
-				Store:     postgres.NewStore(d.Pool),
+				Store:     store,
 				Hasher:    password.Bcrypt{},
 				Signer:    keySet,
 				Mailer:    mailer,
@@ -111,6 +115,10 @@ func serve(ctx context.Context) error {
 				Providers: providers(cfg),
 				Logger:    d.Logger,
 			})
+			// AdminUserService shares the Auth service, so a suspension
+			// revokes sessions through the same path (ADR-0029 §2).
+			authv1.RegisterAdminUserServiceServer(d.GRPC, grpctransport.NewAdminUserServer(
+				admin.New(admin.Deps{Store: store, Sessions: svc})))
 			return httptransport.Mount(api, httptransport.Options{
 				Service:  svc,
 				Verifier: authjwt.NewVerifier(keySet, authjwt.WithRevocation(marks)),

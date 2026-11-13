@@ -8,23 +8,1001 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AdminDashboardEnvelopeSuccess.
+const (
+	AdminDashboardEnvelopeSuccessTrue AdminDashboardEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AdminDashboardEnvelopeSuccess enum.
+func (e AdminDashboardEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AdminDashboardEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminJobEmploymentType.
+const (
+	Contract   AdminJobEmploymentType = "contract"
+	Freelance  AdminJobEmploymentType = "freelance"
+	FullTime   AdminJobEmploymentType = "full_time"
+	Internship AdminJobEmploymentType = "internship"
+	PartTime   AdminJobEmploymentType = "part_time"
+)
+
+// Valid indicates whether the value is a known member of the AdminJobEmploymentType enum.
+func (e AdminJobEmploymentType) Valid() bool {
+	switch e {
+	case Contract:
+		return true
+	case Freelance:
+		return true
+	case FullTime:
+		return true
+	case Internship:
+		return true
+	case PartTime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminJobEnvelopeSuccess.
+const (
+	AdminJobEnvelopeSuccessTrue AdminJobEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AdminJobEnvelopeSuccess enum.
+func (e AdminJobEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AdminJobEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminJobListEnvelopeSuccess.
+const (
+	AdminJobListEnvelopeSuccessTrue AdminJobListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AdminJobListEnvelopeSuccess enum.
+func (e AdminJobListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AdminJobListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminJobStatus.
+const (
+	AdminJobStatusActive  AdminJobStatus = "active"
+	AdminJobStatusClosed  AdminJobStatus = "closed"
+	AdminJobStatusExpired AdminJobStatus = "expired"
+)
+
+// Valid indicates whether the value is a known member of the AdminJobStatus enum.
+func (e AdminJobStatus) Valid() bool {
+	switch e {
+	case AdminJobStatusActive:
+		return true
+	case AdminJobStatusClosed:
+		return true
+	case AdminJobStatusExpired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminModerationStatus.
+const (
+	AdminModerationStatusApproved AdminModerationStatus = "approved"
+	AdminModerationStatusFlagged  AdminModerationStatus = "flagged"
+	AdminModerationStatusPending  AdminModerationStatus = "pending"
+	AdminModerationStatusRejected AdminModerationStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the AdminModerationStatus enum.
+func (e AdminModerationStatus) Valid() bool {
+	switch e {
+	case AdminModerationStatusApproved:
+		return true
+	case AdminModerationStatusFlagged:
+		return true
+	case AdminModerationStatusPending:
+		return true
+	case AdminModerationStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminOrganizationEnvelopeSuccess.
+const (
+	AdminOrganizationEnvelopeSuccessTrue AdminOrganizationEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AdminOrganizationEnvelopeSuccess enum.
+func (e AdminOrganizationEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AdminOrganizationEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminOrganizationListEnvelopeSuccess.
+const (
+	AdminOrganizationListEnvelopeSuccessTrue AdminOrganizationListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AdminOrganizationListEnvelopeSuccess enum.
+func (e AdminOrganizationListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AdminOrganizationListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminOrganizationType.
+const (
+	AdminOrganizationTypeCampus  AdminOrganizationType = "campus"
+	AdminOrganizationTypeCompany AdminOrganizationType = "company"
+)
+
+// Valid indicates whether the value is a known member of the AdminOrganizationType enum.
+func (e AdminOrganizationType) Valid() bool {
+	switch e {
+	case AdminOrganizationTypeCampus:
+		return true
+	case AdminOrganizationTypeCompany:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserEnvelopeSuccess.
+const (
+	AdminUserEnvelopeSuccessTrue AdminUserEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AdminUserEnvelopeSuccess enum.
+func (e AdminUserEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AdminUserEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserListEnvelopeSuccess.
+const (
+	AdminUserListEnvelopeSuccessTrue AdminUserListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the AdminUserListEnvelopeSuccess enum.
+func (e AdminUserListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case AdminUserListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserRole.
+const (
+	AdminUserRoleAdmin    AdminUserRole = "admin"
+	AdminUserRoleCampus   AdminUserRole = "campus"
+	AdminUserRoleEmployer AdminUserRole = "employer"
+	AdminUserRoleSeeker   AdminUserRole = "seeker"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserRole enum.
+func (e AdminUserRole) Valid() bool {
+	switch e {
+	case AdminUserRoleAdmin:
+		return true
+	case AdminUserRoleCampus:
+		return true
+	case AdminUserRoleEmployer:
+		return true
+	case AdminUserRoleSeeker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserStatus.
+const (
+	AdminUserStatusActive    AdminUserStatus = "active"
+	AdminUserStatusBanned    AdminUserStatus = "banned"
+	AdminUserStatusSuspended AdminUserStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserStatus enum.
+func (e AdminUserStatus) Valid() bool {
+	switch e {
+	case AdminUserStatusActive:
+		return true
+	case AdminUserStatusBanned:
+		return true
+	case AdminUserStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminVerificationStatus.
+const (
+	AdminVerificationStatusPending    AdminVerificationStatus = "pending"
+	AdminVerificationStatusRejected   AdminVerificationStatus = "rejected"
+	AdminVerificationStatusUnverified AdminVerificationStatus = "unverified"
+	AdminVerificationStatusVerified   AdminVerificationStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the AdminVerificationStatus enum.
+func (e AdminVerificationStatus) Valid() bool {
+	switch e {
+	case AdminVerificationStatusPending:
+		return true
+	case AdminVerificationStatusRejected:
+		return true
+	case AdminVerificationStatusUnverified:
+		return true
+	case AdminVerificationStatusVerified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ErrorEnvelopeSuccess.
+const (
+	False ErrorEnvelopeSuccess = false
+)
+
+// Valid indicates whether the value is a known member of the ErrorEnvelopeSuccess enum.
+func (e ErrorEnvelopeSuccess) Valid() bool {
+	switch e {
+	case False:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModerationAction.
+const (
+	ModerationActionApprove ModerationAction = "approve"
+	ModerationActionBan     ModerationAction = "ban"
+	ModerationActionDelete  ModerationAction = "delete"
+	ModerationActionFlag    ModerationAction = "flag"
+	ModerationActionReject  ModerationAction = "reject"
+	ModerationActionRestore ModerationAction = "restore"
+	ModerationActionSuspend ModerationAction = "suspend"
+	ModerationActionVerify  ModerationAction = "verify"
+)
+
+// Valid indicates whether the value is a known member of the ModerationAction enum.
+func (e ModerationAction) Valid() bool {
+	switch e {
+	case ModerationActionApprove:
+		return true
+	case ModerationActionBan:
+		return true
+	case ModerationActionDelete:
+		return true
+	case ModerationActionFlag:
+		return true
+	case ModerationActionReject:
+		return true
+	case ModerationActionRestore:
+		return true
+	case ModerationActionSuspend:
+		return true
+	case ModerationActionVerify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModerationEntityType.
+const (
+	Job          ModerationEntityType = "job"
+	Organization ModerationEntityType = "organization"
+	Report       ModerationEntityType = "report"
+	User         ModerationEntityType = "user"
+)
+
+// Valid indicates whether the value is a known member of the ModerationEntityType enum.
+func (e ModerationEntityType) Valid() bool {
+	switch e {
+	case Job:
+		return true
+	case Organization:
+		return true
+	case Report:
+		return true
+	case User:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModerationLogListEnvelopeSuccess.
+const (
+	ModerationLogListEnvelopeSuccessTrue ModerationLogListEnvelopeSuccess = true
+)
+
+// Valid indicates whether the value is a known member of the ModerationLogListEnvelopeSuccess enum.
+func (e ModerationLogListEnvelopeSuccess) Valid() bool {
+	switch e {
+	case ModerationLogListEnvelopeSuccessTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoveJobRequestAction.
+const (
+	RemoveJobRequestActionFlag   RemoveJobRequestAction = "flag"
+	RemoveJobRequestActionRemove RemoveJobRequestAction = "remove"
+)
+
+// Valid indicates whether the value is a known member of the RemoveJobRequestAction enum.
+func (e RemoveJobRequestAction) Valid() bool {
+	switch e {
+	case RemoveJobRequestActionFlag:
+		return true
+	case RemoveJobRequestActionRemove:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminListUsersParamsStatus.
+const (
+	AdminListUsersParamsStatusActive    AdminListUsersParamsStatus = "active"
+	AdminListUsersParamsStatusBanned    AdminListUsersParamsStatus = "banned"
+	AdminListUsersParamsStatusDeleted   AdminListUsersParamsStatus = "deleted"
+	AdminListUsersParamsStatusSuspended AdminListUsersParamsStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the AdminListUsersParamsStatus enum.
+func (e AdminListUsersParamsStatus) Valid() bool {
+	switch e {
+	case AdminListUsersParamsStatusActive:
+		return true
+	case AdminListUsersParamsStatusBanned:
+		return true
+	case AdminListUsersParamsStatusDeleted:
+		return true
+	case AdminListUsersParamsStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminListUsersParamsSort.
+const (
+	CreatedAtAsc    AdminListUsersParamsSort = "created_at:asc"
+	CreatedAtDesc   AdminListUsersParamsSort = "created_at:desc"
+	EmailAsc        AdminListUsersParamsSort = "email:asc"
+	LastLoginAtDesc AdminListUsersParamsSort = "last_login_at:desc"
+)
+
+// Valid indicates whether the value is a known member of the AdminListUsersParamsSort enum.
+func (e AdminListUsersParamsSort) Valid() bool {
+	switch e {
+	case CreatedAtAsc:
+		return true
+	case CreatedAtDesc:
+		return true
+	case EmailAsc:
+		return true
+	case LastLoginAtDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// AdminAcademicMetadata Campus academic metadata; null for company organizations or when unset.
+type AdminAcademicMetadata struct {
+	Accreditation *string  `json:"accreditation"`
+	Faculties     []string `json:"faculties"`
+	StudentCount  *int32   `json:"student_count"`
+	StudyPrograms []string `json:"study_programs"`
+}
+
+// AdminDashboard defines model for AdminDashboard.
+type AdminDashboard struct {
+	// Growth Growth in percent against the previous month; null until S18 adds `admin.platform_stats`.
+	Growth *AdminGrowth `json:"growth"`
+
+	// PendingReports Open user reports; null until S18 (FR-714).
+	PendingReports *int64 `json:"pending_reports"`
+
+	// PendingVerifications Organizations whose verification is pending.
+	PendingVerifications int64 `json:"pending_verifications"`
+
+	// RevenueThisMonth Revenue of the current month in IDR; null until S18 (Payment `GetDailyStats`).
+	RevenueThisMonth *int64 `json:"revenue_this_month"`
+
+	// TotalActiveJobs Active jobs not rejected by moderation.
+	TotalActiveJobs   int64 `json:"total_active_jobs"`
+	TotalApplications int64 `json:"total_applications"`
+	TotalCampusUsers  int64 `json:"total_campus_users"`
+	TotalEmployers    int64 `json:"total_employers"`
+
+	// TotalJobs Jobs that are not drafts and not deleted.
+	TotalJobs int64 `json:"total_jobs"`
+
+	// TotalOrganizations Live (not deleted) organizations.
+	TotalOrganizations int64 `json:"total_organizations"`
+	TotalSeekers       int64 `json:"total_seekers"`
+
+	// TotalUsers Live (not deleted) platform users: seekers, employers and campus users, so it equals `total_seekers + total_employers + total_campus_users`. Admin accounts are not counted.
+	TotalUsers int64 `json:"total_users"`
+}
+
+// AdminDashboardEnvelope defines model for AdminDashboardEnvelope.
+type AdminDashboardEnvelope struct {
+	Data    AdminDashboard                `json:"data"`
+	Success AdminDashboardEnvelopeSuccess `json:"success"`
+}
+
+// AdminDashboardEnvelopeSuccess defines model for AdminDashboardEnvelope.Success.
+type AdminDashboardEnvelopeSuccess bool
+
+// AdminGrowth Growth in percent against the previous month; null until S18 adds `admin.platform_stats`.
+type AdminGrowth struct {
+	ApplicationsGrowth float64 `json:"applications_growth"`
+	JobsGrowth         float64 `json:"jobs_growth"`
+	UsersGrowth        float64 `json:"users_growth"`
+}
+
+// AdminJob defines model for AdminJob.
+type AdminJob struct {
+	CreatedAt      time.Time              `json:"created_at"`
+	EmploymentType AdminJobEmploymentType `json:"employment_type"`
+	Id             openapi_types.UUID     `json:"id"`
+	LocationCity   *string                `json:"location_city"`
+
+	// ModeratedAt Time of the last admin decision; null before the first one.
+	ModeratedAt *time.Time `json:"moderated_at"`
+
+	// ModerationReason Reason of the last flag or removal; null otherwise.
+	ModerationReason *string               `json:"moderation_reason"`
+	ModerationStatus AdminModerationStatus `json:"moderation_status"`
+	OrganizationId   openapi_types.UUID    `json:"organization_id"`
+	OrganizationName string                `json:"organization_name"`
+	PostedAt         *time.Time            `json:"posted_at"`
+	Slug             string                `json:"slug"`
+
+	// Status Lifecycle status; drafts are not listed.
+	Status AdminJobStatus `json:"status"`
+	Title  string         `json:"title"`
+}
+
+// AdminJobEmploymentType defines model for AdminJobEmploymentType.
+type AdminJobEmploymentType string
+
+// AdminJobEnvelope defines model for AdminJobEnvelope.
+type AdminJobEnvelope struct {
+	Data    AdminJob                `json:"data"`
+	Success AdminJobEnvelopeSuccess `json:"success"`
+}
+
+// AdminJobEnvelopeSuccess defines model for AdminJobEnvelope.Success.
+type AdminJobEnvelopeSuccess bool
+
+// AdminJobListEnvelope defines model for AdminJobListEnvelope.
+type AdminJobListEnvelope struct {
+	Data []AdminJob `json:"data"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta                    `json:"meta"`
+	Success AdminJobListEnvelopeSuccess `json:"success"`
+}
+
+// AdminJobListEnvelopeSuccess defines model for AdminJobListEnvelope.Success.
+type AdminJobListEnvelopeSuccess bool
+
+// AdminJobStatus Lifecycle status; drafts are not listed.
+type AdminJobStatus string
+
+// AdminModerationStatus defines model for AdminModerationStatus.
+type AdminModerationStatus string
+
+// AdminOrganization defines model for AdminOrganization.
+type AdminOrganization struct {
+	// AcademicMetadata Campus academic metadata; null for company organizations or when unset.
+	AcademicMetadata *AdminAcademicMetadata `json:"academic_metadata"`
+	CreatedAt        time.Time              `json:"created_at"`
+	Description      *string                `json:"description"`
+
+	// EmployeeCount Company only; null when unknown.
+	EmployeeCount    *int32             `json:"employee_count"`
+	Id               openapi_types.UUID `json:"id"`
+	Industry         *string            `json:"industry"`
+	LocationCity     *string            `json:"location_city"`
+	LocationProvince *string            `json:"location_province"`
+
+	// LogoUrl Logo URL built like the public organization profile; null without a logo.
+	LogoUrl     *string            `json:"logo_url"`
+	Name        string             `json:"name"`
+	OwnerUserId openapi_types.UUID `json:"owner_user_id"`
+
+	// PhotoUrls Photo URLs built like the public organization profile, in display order.
+	PhotoUrls []string              `json:"photo_urls"`
+	Slug      string                `json:"slug"`
+	Type      AdminOrganizationType `json:"type"`
+
+	// UpdatedAt Last change of the organization.
+	UpdatedAt          time.Time               `json:"updated_at"`
+	VerificationNote   *string                 `json:"verification_note"`
+	VerificationStatus AdminVerificationStatus `json:"verification_status"`
+	VerifiedAt         *time.Time              `json:"verified_at"`
+	Website            *string                 `json:"website"`
+}
+
+// AdminOrganizationEnvelope defines model for AdminOrganizationEnvelope.
+type AdminOrganizationEnvelope struct {
+	Data    AdminOrganization                `json:"data"`
+	Success AdminOrganizationEnvelopeSuccess `json:"success"`
+}
+
+// AdminOrganizationEnvelopeSuccess defines model for AdminOrganizationEnvelope.Success.
+type AdminOrganizationEnvelopeSuccess bool
+
+// AdminOrganizationListEnvelope defines model for AdminOrganizationListEnvelope.
+type AdminOrganizationListEnvelope struct {
+	Data []AdminOrganization `json:"data"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta                             `json:"meta"`
+	Success AdminOrganizationListEnvelopeSuccess `json:"success"`
+}
+
+// AdminOrganizationListEnvelopeSuccess defines model for AdminOrganizationListEnvelope.Success.
+type AdminOrganizationListEnvelopeSuccess bool
+
+// AdminOrganizationType defines model for AdminOrganizationType.
+type AdminOrganizationType string
+
+// AdminUser defines model for AdminUser.
+type AdminUser struct {
+	CreatedAt     time.Time           `json:"created_at"`
+	DeletedAt     *time.Time          `json:"deleted_at"`
+	Email         openapi_types.Email `json:"email"`
+	EmailVerified bool                `json:"email_verified"`
+	Id            openapi_types.UUID  `json:"id"`
+	LastLoginAt   *time.Time          `json:"last_login_at"`
+	Role          AdminUserRole       `json:"role"`
+
+	// Status Account status. A suspension whose `suspended_until` has passed is reported as `active`. A deleted account keeps its last status and has `deleted_at` set.
+	Status AdminUserStatus `json:"status"`
+
+	// StatusReason Reason of the current suspension or ban; null when active.
+	StatusReason *string `json:"status_reason"`
+
+	// SuspendedUntil End of the current suspension; null unless suspended.
+	SuspendedUntil *time.Time `json:"suspended_until"`
+}
+
+// AdminUserEnvelope defines model for AdminUserEnvelope.
+type AdminUserEnvelope struct {
+	Data    AdminUser                `json:"data"`
+	Success AdminUserEnvelopeSuccess `json:"success"`
+}
+
+// AdminUserEnvelopeSuccess defines model for AdminUserEnvelope.Success.
+type AdminUserEnvelopeSuccess bool
+
+// AdminUserListEnvelope defines model for AdminUserListEnvelope.
+type AdminUserListEnvelope struct {
+	Data []AdminUser `json:"data"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta                     `json:"meta"`
+	Success AdminUserListEnvelopeSuccess `json:"success"`
+}
+
+// AdminUserListEnvelopeSuccess defines model for AdminUserListEnvelope.Success.
+type AdminUserListEnvelopeSuccess bool
+
+// AdminUserRole defines model for AdminUserRole.
+type AdminUserRole string
+
+// AdminUserStatus Account status. A suspension whose `suspended_until` has passed is reported as `active`. A deleted account keeps its last status and has `deleted_at` set.
+type AdminUserStatus string
+
+// AdminVerificationStatus defines model for AdminVerificationStatus.
+type AdminVerificationStatus string
+
+// BanUserRequest defines model for BanUserRequest.
+type BanUserRequest struct {
+	// Reason At most 500 characters as sent, then trimmed; a blank reason is `422` code `required`.
+	Reason ModerationReason `json:"reason"`
+}
+
+// ErrorDetail defines model for ErrorDetail.
+type ErrorDetail struct {
+	// Code Error code from API.md §15, for example `VALIDATION_FAILED`.
+	Code string `json:"code"`
+}
+
+// ErrorEnvelope Body of every non-2xx response.
+type ErrorEnvelope struct {
+	Error   ErrorDetail          `json:"error"`
+	Errors  *[]ValidationError   `json:"errors,omitempty"`
+	Message string               `json:"message"`
+	Success ErrorEnvelopeSuccess `json:"success"`
+}
+
+// ErrorEnvelopeSuccess defines model for ErrorEnvelope.Success.
+type ErrorEnvelopeSuccess bool
+
+// ModerationAction `suspend`, `ban`, `restore`, `delete` (user); `verify`, `reject` (organization); `approve`, `flag`, `reject` (job).
+type ModerationAction string
+
+// ModerationEntityType defines model for ModerationEntityType.
+type ModerationEntityType string
+
+// ModerationLog defines model for ModerationLog.
+type ModerationLog struct {
+	// Action `suspend`, `ban`, `restore`, `delete` (user); `verify`, `reject` (organization); `approve`, `flag`, `reject` (job).
+	Action     ModerationAction     `json:"action"`
+	AdminId    openapi_types.UUID   `json:"admin_id"`
+	CreatedAt  time.Time            `json:"created_at"`
+	EntityId   openapi_types.UUID   `json:"entity_id"`
+	EntityType ModerationEntityType `json:"entity_type"`
+	Id         openapi_types.UUID   `json:"id"`
+
+	// NewValue State after the action (statuses only).
+	NewValue *map[string]interface{} `json:"new_value"`
+
+	// Note Reason or note given with the action.
+	Note *string `json:"note"`
+
+	// OldValue State before the action (statuses only).
+	OldValue *map[string]interface{} `json:"old_value"`
+}
+
+// ModerationLogListEnvelope defines model for ModerationLogListEnvelope.
+type ModerationLogListEnvelope struct {
+	Data []ModerationLog `json:"data"`
+
+	// Meta Meta of a page-based list (API.md §1.6).
+	Meta    PageMeta                         `json:"meta"`
+	Success ModerationLogListEnvelopeSuccess `json:"success"`
+}
+
+// ModerationLogListEnvelopeSuccess defines model for ModerationLogListEnvelope.Success.
+type ModerationLogListEnvelopeSuccess bool
+
+// ModerationReason At most 500 characters as sent, then trimmed; a blank reason is `422` code `required`.
+type ModerationReason = string
+
+// PageMeta Meta of a page-based list (API.md §1.6).
+type PageMeta struct {
+	Page       int32 `json:"page"`
+	PerPage    int32 `json:"per_page"`
+	Total      int64 `json:"total"`
+	TotalPages int32 `json:"total_pages"`
+}
+
+// RejectOrganizationRequest defines model for RejectOrganizationRequest.
+type RejectOrganizationRequest struct {
+	// Reason At most 500 characters as sent, then trimmed; a blank reason is `422` code `required`.
+	Reason ModerationReason `json:"reason"`
+}
+
+// RemoveJobRequest defines model for RemoveJobRequest.
+type RemoveJobRequest struct {
+	Action         *RemoveJobRequestAction `json:"action,omitempty"`
+	NotifyEmployer *bool                   `json:"notify_employer,omitempty"`
+
+	// Reason At most 500 characters as sent, then trimmed; a blank reason is `422` code `required`.
+	Reason ModerationReason `json:"reason"`
+}
+
+// RemoveJobRequestAction defines model for RemoveJobRequest.Action.
+type RemoveJobRequestAction string
+
+// SuspendUserRequest defines model for SuspendUserRequest.
+type SuspendUserRequest struct {
+	DurationDays int32 `json:"duration_days"`
+
+	// Reason At most 500 characters as sent, then trimmed; a blank reason is `422` code `required`.
+	Reason ModerationReason `json:"reason"`
+}
+
+// ValidationError One field-level validation failure.
+type ValidationError struct {
+	// Code Machine-readable reason, for example `required` or `too_long`.
+	Code string `json:"code"`
+
+	// Field Field path in the request, for example `email` or `educations[0].start_date`.
+	Field string `json:"field"`
+
+	// Message Human-readable message.
+	Message string `json:"message"`
+}
+
+// VerifyOrganizationRequest defines model for VerifyOrganizationRequest.
+type VerifyOrganizationRequest struct {
+	// Note Optional note, trimmed; an empty note is stored as null.
+	Note *string `json:"note,omitempty"`
+}
+
+// JobId defines model for JobId.
+type JobId = openapi_types.UUID
+
+// OrganizationId defines model for OrganizationId.
+type OrganizationId = openapi_types.UUID
+
+// Page defines model for Page.
+type Page = int32
+
+// PerPage defines model for PerPage.
+type PerPage = int32
+
+// UserId defines model for UserId.
+type UserId = openapi_types.UUID
+
+// AdminDependencyUnavailable Body of every non-2xx response.
+type AdminDependencyUnavailable = ErrorEnvelope
+
+// BadRequest Body of every non-2xx response.
+type BadRequest = ErrorEnvelope
+
+// Conflict Body of every non-2xx response.
+type Conflict = ErrorEnvelope
+
+// Forbidden Body of every non-2xx response.
+type Forbidden = ErrorEnvelope
+
+// NotFound Body of every non-2xx response.
+type NotFound = ErrorEnvelope
+
+// TooManyRequests Body of every non-2xx response.
+type TooManyRequests = ErrorEnvelope
+
+// Unauthorized Body of every non-2xx response.
+type Unauthorized = ErrorEnvelope
+
+// UnprocessableEntity Body of every non-2xx response.
+type UnprocessableEntity = ErrorEnvelope
+
+// AdminListJobsParams defines parameters for AdminListJobs.
+type AdminListJobsParams struct {
+	Status         *AdminModerationStatus `form:"status,omitempty" json:"status,omitempty"`
+	OrganizationId *openapi_types.UUID    `form:"organization_id,omitempty" json:"organization_id,omitempty"`
+	Page           *Page                  `form:"page,omitempty" json:"page,omitempty"`
+	PerPage        *PerPage               `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// AdminListModerationLogsParams defines parameters for AdminListModerationLogs.
+type AdminListModerationLogsParams struct {
+	AdminId    *openapi_types.UUID   `form:"admin_id,omitempty" json:"admin_id,omitempty"`
+	Action     *ModerationAction     `form:"action,omitempty" json:"action,omitempty"`
+	EntityType *ModerationEntityType `form:"entity_type,omitempty" json:"entity_type,omitempty"`
+	EntityId   *openapi_types.UUID   `form:"entity_id,omitempty" json:"entity_id,omitempty"`
+	Page       *Page                 `form:"page,omitempty" json:"page,omitempty"`
+	PerPage    *PerPage              `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// AdminListPendingOrganizationsParams defines parameters for AdminListPendingOrganizations.
+type AdminListPendingOrganizationsParams struct {
+	Type    *AdminOrganizationType `form:"type,omitempty" json:"type,omitempty"`
+	Page    *Page                  `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage               `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// AdminListUsersParams defines parameters for AdminListUsers.
+type AdminListUsersParams struct {
+	Role   *AdminUserRole              `form:"role,omitempty" json:"role,omitempty"`
+	Status *AdminListUsersParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Q Case-insensitive substring of the email.
+	Q       *string                   `form:"q,omitempty" json:"q,omitempty"`
+	Sort    *AdminListUsersParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+	Page    *Page                     `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage                  `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// AdminListUsersParamsStatus defines parameters for AdminListUsers.
+type AdminListUsersParamsStatus string
+
+// AdminListUsersParamsSort defines parameters for AdminListUsers.
+type AdminListUsersParamsSort string
+
+// AdminRemoveJobJSONRequestBody defines body for AdminRemoveJob for application/json ContentType.
+type AdminRemoveJobJSONRequestBody = RemoveJobRequest
+
+// AdminRejectOrganizationJSONRequestBody defines body for AdminRejectOrganization for application/json ContentType.
+type AdminRejectOrganizationJSONRequestBody = RejectOrganizationRequest
+
+// AdminVerifyOrganizationJSONRequestBody defines body for AdminVerifyOrganization for application/json ContentType.
+type AdminVerifyOrganizationJSONRequestBody = VerifyOrganizationRequest
+
+// AdminBanUserJSONRequestBody defines body for AdminBanUser for application/json ContentType.
+type AdminBanUserJSONRequestBody = BanUserRequest
+
+// AdminSuspendUserJSONRequestBody defines body for AdminSuspendUser for application/json ContentType.
+type AdminSuspendUserJSONRequestBody = SuspendUserRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// AdminGetDashboard Get the admin dashboard totals
+	// (GET /admin/dashboard)
+	AdminGetDashboard(w http.ResponseWriter, r *http.Request)
+	// AdminListJobs List jobs for moderation
+	// (GET /admin/jobs)
+	AdminListJobs(w http.ResponseWriter, r *http.Request, params AdminListJobsParams)
+	// AdminApproveJob Approve a job
+	// (POST /admin/jobs/{job_id}/approve)
+	AdminApproveJob(w http.ResponseWriter, r *http.Request, jobId JobId)
+	// AdminRemoveJob Flag or remove a job
+	// (POST /admin/jobs/{job_id}/remove)
+	AdminRemoveJob(w http.ResponseWriter, r *http.Request, jobId JobId)
+	// AdminListModerationLogs List moderation log entries
+	// (GET /admin/moderation-logs)
+	AdminListModerationLogs(w http.ResponseWriter, r *http.Request, params AdminListModerationLogsParams)
+	// AdminListPendingOrganizations List organizations waiting for verification
+	// (GET /admin/organizations/pending)
+	AdminListPendingOrganizations(w http.ResponseWriter, r *http.Request, params AdminListPendingOrganizationsParams)
+	// AdminRejectOrganization Reject an organization's verification
+	// (POST /admin/organizations/{organization_id}/reject)
+	AdminRejectOrganization(w http.ResponseWriter, r *http.Request, organizationId OrganizationId)
+	// AdminVerifyOrganization Verify an organization
+	// (POST /admin/organizations/{organization_id}/verify)
+	AdminVerifyOrganization(w http.ResponseWriter, r *http.Request, organizationId OrganizationId)
+	// AdminListUsers List accounts
+	// (GET /admin/users)
+	AdminListUsers(w http.ResponseWriter, r *http.Request, params AdminListUsersParams)
+	// AdminDeleteUser Soft-delete an account
+	// (DELETE /admin/users/{user_id})
+	AdminDeleteUser(w http.ResponseWriter, r *http.Request, userId UserId)
+	// AdminGetUser Get one account
+	// (GET /admin/users/{user_id})
+	AdminGetUser(w http.ResponseWriter, r *http.Request, userId UserId)
+	// AdminBanUser Ban an account
+	// (POST /admin/users/{user_id}/ban)
+	AdminBanUser(w http.ResponseWriter, r *http.Request, userId UserId)
+	// AdminRestoreUser Lift a suspension or ban
+	// (POST /admin/users/{user_id}/restore)
+	AdminRestoreUser(w http.ResponseWriter, r *http.Request, userId UserId)
+	// AdminSuspendUser Suspend an account
+	// (POST /admin/users/{user_id}/suspend)
+	AdminSuspendUser(w http.ResponseWriter, r *http.Request, userId UserId)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// AdminGetDashboard Get the admin dashboard totals
+// (GET /admin/dashboard)
+func (_ Unimplemented) AdminGetDashboard(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminListJobs List jobs for moderation
+// (GET /admin/jobs)
+func (_ Unimplemented) AdminListJobs(w http.ResponseWriter, r *http.Request, params AdminListJobsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminApproveJob Approve a job
+// (POST /admin/jobs/{job_id}/approve)
+func (_ Unimplemented) AdminApproveJob(w http.ResponseWriter, r *http.Request, jobId JobId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminRemoveJob Flag or remove a job
+// (POST /admin/jobs/{job_id}/remove)
+func (_ Unimplemented) AdminRemoveJob(w http.ResponseWriter, r *http.Request, jobId JobId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminListModerationLogs List moderation log entries
+// (GET /admin/moderation-logs)
+func (_ Unimplemented) AdminListModerationLogs(w http.ResponseWriter, r *http.Request, params AdminListModerationLogsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminListPendingOrganizations List organizations waiting for verification
+// (GET /admin/organizations/pending)
+func (_ Unimplemented) AdminListPendingOrganizations(w http.ResponseWriter, r *http.Request, params AdminListPendingOrganizationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminRejectOrganization Reject an organization's verification
+// (POST /admin/organizations/{organization_id}/reject)
+func (_ Unimplemented) AdminRejectOrganization(w http.ResponseWriter, r *http.Request, organizationId OrganizationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminVerifyOrganization Verify an organization
+// (POST /admin/organizations/{organization_id}/verify)
+func (_ Unimplemented) AdminVerifyOrganization(w http.ResponseWriter, r *http.Request, organizationId OrganizationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminListUsers List accounts
+// (GET /admin/users)
+func (_ Unimplemented) AdminListUsers(w http.ResponseWriter, r *http.Request, params AdminListUsersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminDeleteUser Soft-delete an account
+// (DELETE /admin/users/{user_id})
+func (_ Unimplemented) AdminDeleteUser(w http.ResponseWriter, r *http.Request, userId UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminGetUser Get one account
+// (GET /admin/users/{user_id})
+func (_ Unimplemented) AdminGetUser(w http.ResponseWriter, r *http.Request, userId UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminBanUser Ban an account
+// (POST /admin/users/{user_id}/ban)
+func (_ Unimplemented) AdminBanUser(w http.ResponseWriter, r *http.Request, userId UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminRestoreUser Lift a suspension or ban
+// (POST /admin/users/{user_id}/restore)
+func (_ Unimplemented) AdminRestoreUser(w http.ResponseWriter, r *http.Request, userId UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminSuspendUser Suspend an account
+// (POST /admin/users/{user_id}/suspend)
+func (_ Unimplemented) AdminSuspendUser(w http.ResponseWriter, r *http.Request, userId UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
@@ -34,6 +1012,581 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// AdminGetDashboard operation middleware
+func (siw *ServerInterfaceWrapper) AdminGetDashboard(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminGetDashboard(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListJobs operation middleware
+func (siw *ServerInterfaceWrapper) AdminListJobs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListJobsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "organization_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "organization_id", r.URL.Query(), &params.OrganizationId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "organization_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organization_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListJobs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminApproveJob operation middleware
+func (siw *ServerInterfaceWrapper) AdminApproveJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "job_id" -------------
+	var jobId JobId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "job_id", chi.URLParam(r, "job_id"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "job_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminApproveJob(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminRemoveJob operation middleware
+func (siw *ServerInterfaceWrapper) AdminRemoveJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "job_id" -------------
+	var jobId JobId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "job_id", chi.URLParam(r, "job_id"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "job_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminRemoveJob(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListModerationLogs operation middleware
+func (siw *ServerInterfaceWrapper) AdminListModerationLogs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListModerationLogsParams
+
+	// ------------- Optional query parameter "admin_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "admin_id", r.URL.Query(), &params.AdminId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "admin_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "admin_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "entity_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_type", r.URL.Query(), &params.EntityType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "entity_type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entity_type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "entity_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_id", r.URL.Query(), &params.EntityId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "entity_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entity_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListModerationLogs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListPendingOrganizations operation middleware
+func (siw *ServerInterfaceWrapper) AdminListPendingOrganizations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListPendingOrganizationsParams
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListPendingOrganizations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminRejectOrganization operation middleware
+func (siw *ServerInterfaceWrapper) AdminRejectOrganization(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organization_id" -------------
+	var organizationId OrganizationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organization_id", chi.URLParam(r, "organization_id"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organization_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminRejectOrganization(w, r, organizationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminVerifyOrganization operation middleware
+func (siw *ServerInterfaceWrapper) AdminVerifyOrganization(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "organization_id" -------------
+	var organizationId OrganizationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organization_id", chi.URLParam(r, "organization_id"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organization_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminVerifyOrganization(w, r, organizationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListUsers operation middleware
+func (siw *ServerInterfaceWrapper) AdminListUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListUsersParams
+
+	// ------------- Optional query parameter "role" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "role", r.URL.Query(), &params.Role, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "role"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "per_page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "per_page", r.URL.Query(), &params.PerPage, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "per_page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "per_page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminDeleteUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminDeleteUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "user_id" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminDeleteUser(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminGetUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminGetUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "user_id" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminGetUser(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminBanUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminBanUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "user_id" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminBanUser(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminRestoreUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminRestoreUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "user_id" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminRestoreUser(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminSuspendUser operation middleware
+func (siw *ServerInterfaceWrapper) AdminSuspendUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "user_id" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminSuspendUser(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 type UnescapedCookieParamError struct {
 	ParamName string
@@ -142,12 +1695,1811 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		}
 	}
+	wrapper := ServerInterfaceWrapper{
+		Handler:            si,
+		HandlerMiddlewares: options.Middlewares,
+		ErrorHandlerFunc:   options.ErrorHandlerFunc,
+	}
+
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/dashboard", wrapper.AdminGetDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/users", wrapper.AdminListUsers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/admin/users/{user_id}", wrapper.AdminDeleteUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/users/{user_id}", wrapper.AdminGetUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/users/{user_id}/suspend", wrapper.AdminSuspendUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/users/{user_id}/ban", wrapper.AdminBanUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/users/{user_id}/restore", wrapper.AdminRestoreUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/organizations/pending", wrapper.AdminListPendingOrganizations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/organizations/{organization_id}/verify", wrapper.AdminVerifyOrganization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/organizations/{organization_id}/reject", wrapper.AdminRejectOrganization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/jobs", wrapper.AdminListJobs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/jobs/{job_id}/approve", wrapper.AdminApproveJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/jobs/{job_id}/remove", wrapper.AdminRemoveJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/moderation-logs", wrapper.AdminListModerationLogs)
+	})
 
 	return r
 }
 
+type AdminDependencyUnavailableJSONResponse ErrorEnvelope
+
+type BadRequestJSONResponse ErrorEnvelope
+
+type ConflictJSONResponse ErrorEnvelope
+
+type ForbiddenJSONResponse ErrorEnvelope
+
+type NotFoundJSONResponse ErrorEnvelope
+
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter int32
+}
+type TooManyRequestsJSONResponse struct {
+	Body ErrorEnvelope
+
+	Headers TooManyRequestsResponseHeaders
+}
+
+type UnauthorizedJSONResponse ErrorEnvelope
+
+type UnprocessableEntityJSONResponse ErrorEnvelope
+
+type AdminGetDashboardRequestObject struct {
+}
+
+type AdminGetDashboardResponseObject interface {
+	VisitAdminGetDashboardResponse(w http.ResponseWriter) error
+}
+
+type AdminGetDashboard200JSONResponse AdminDashboardEnvelope
+
+func (response AdminGetDashboard200JSONResponse) VisitAdminGetDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetDashboard401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminGetDashboard401JSONResponse) VisitAdminGetDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetDashboard403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminGetDashboard403JSONResponse) VisitAdminGetDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetDashboard429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminGetDashboard429JSONResponse) VisitAdminGetDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetDashboard503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminGetDashboard503JSONResponse) VisitAdminGetDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListJobsRequestObject struct {
+	Params AdminListJobsParams
+}
+
+type AdminListJobsResponseObject interface {
+	VisitAdminListJobsResponse(w http.ResponseWriter) error
+}
+
+type AdminListJobs200JSONResponse AdminJobListEnvelope
+
+func (response AdminListJobs200JSONResponse) VisitAdminListJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListJobs400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminListJobs400JSONResponse) VisitAdminListJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListJobs401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminListJobs401JSONResponse) VisitAdminListJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListJobs403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminListJobs403JSONResponse) VisitAdminListJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListJobs422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AdminListJobs422JSONResponse) VisitAdminListJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListJobs429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminListJobs429JSONResponse) VisitAdminListJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListJobs503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminListJobs503JSONResponse) VisitAdminListJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminApproveJobRequestObject struct {
+	JobId JobId `json:"job_id"`
+}
+
+type AdminApproveJobResponseObject interface {
+	VisitAdminApproveJobResponse(w http.ResponseWriter) error
+}
+
+type AdminApproveJob200JSONResponse AdminJobEnvelope
+
+func (response AdminApproveJob200JSONResponse) VisitAdminApproveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminApproveJob400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminApproveJob400JSONResponse) VisitAdminApproveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminApproveJob401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminApproveJob401JSONResponse) VisitAdminApproveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminApproveJob403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminApproveJob403JSONResponse) VisitAdminApproveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminApproveJob404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminApproveJob404JSONResponse) VisitAdminApproveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminApproveJob409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminApproveJob409JSONResponse) VisitAdminApproveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminApproveJob429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminApproveJob429JSONResponse) VisitAdminApproveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminApproveJob503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminApproveJob503JSONResponse) VisitAdminApproveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRemoveJobRequestObject struct {
+	JobId JobId `json:"job_id"`
+	Body  *AdminRemoveJobJSONRequestBody
+}
+
+type AdminRemoveJobResponseObject interface {
+	VisitAdminRemoveJobResponse(w http.ResponseWriter) error
+}
+
+type AdminRemoveJob200JSONResponse AdminJobEnvelope
+
+func (response AdminRemoveJob200JSONResponse) VisitAdminRemoveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRemoveJob400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminRemoveJob400JSONResponse) VisitAdminRemoveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRemoveJob401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminRemoveJob401JSONResponse) VisitAdminRemoveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRemoveJob403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminRemoveJob403JSONResponse) VisitAdminRemoveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRemoveJob404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminRemoveJob404JSONResponse) VisitAdminRemoveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRemoveJob409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminRemoveJob409JSONResponse) VisitAdminRemoveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRemoveJob422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AdminRemoveJob422JSONResponse) VisitAdminRemoveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRemoveJob429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminRemoveJob429JSONResponse) VisitAdminRemoveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRemoveJob503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminRemoveJob503JSONResponse) VisitAdminRemoveJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListModerationLogsRequestObject struct {
+	Params AdminListModerationLogsParams
+}
+
+type AdminListModerationLogsResponseObject interface {
+	VisitAdminListModerationLogsResponse(w http.ResponseWriter) error
+}
+
+type AdminListModerationLogs200JSONResponse ModerationLogListEnvelope
+
+func (response AdminListModerationLogs200JSONResponse) VisitAdminListModerationLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListModerationLogs400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminListModerationLogs400JSONResponse) VisitAdminListModerationLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListModerationLogs401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminListModerationLogs401JSONResponse) VisitAdminListModerationLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListModerationLogs403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminListModerationLogs403JSONResponse) VisitAdminListModerationLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListModerationLogs422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AdminListModerationLogs422JSONResponse) VisitAdminListModerationLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListModerationLogs429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminListModerationLogs429JSONResponse) VisitAdminListModerationLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListPendingOrganizationsRequestObject struct {
+	Params AdminListPendingOrganizationsParams
+}
+
+type AdminListPendingOrganizationsResponseObject interface {
+	VisitAdminListPendingOrganizationsResponse(w http.ResponseWriter) error
+}
+
+type AdminListPendingOrganizations200JSONResponse AdminOrganizationListEnvelope
+
+func (response AdminListPendingOrganizations200JSONResponse) VisitAdminListPendingOrganizationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListPendingOrganizations400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminListPendingOrganizations400JSONResponse) VisitAdminListPendingOrganizationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListPendingOrganizations401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminListPendingOrganizations401JSONResponse) VisitAdminListPendingOrganizationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListPendingOrganizations403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminListPendingOrganizations403JSONResponse) VisitAdminListPendingOrganizationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListPendingOrganizations422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AdminListPendingOrganizations422JSONResponse) VisitAdminListPendingOrganizationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListPendingOrganizations429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminListPendingOrganizations429JSONResponse) VisitAdminListPendingOrganizationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListPendingOrganizations503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminListPendingOrganizations503JSONResponse) VisitAdminListPendingOrganizationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRejectOrganizationRequestObject struct {
+	OrganizationId OrganizationId `json:"organization_id"`
+	Body           *AdminRejectOrganizationJSONRequestBody
+}
+
+type AdminRejectOrganizationResponseObject interface {
+	VisitAdminRejectOrganizationResponse(w http.ResponseWriter) error
+}
+
+type AdminRejectOrganization200JSONResponse AdminOrganizationEnvelope
+
+func (response AdminRejectOrganization200JSONResponse) VisitAdminRejectOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRejectOrganization400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminRejectOrganization400JSONResponse) VisitAdminRejectOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRejectOrganization401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminRejectOrganization401JSONResponse) VisitAdminRejectOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRejectOrganization403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminRejectOrganization403JSONResponse) VisitAdminRejectOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRejectOrganization404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminRejectOrganization404JSONResponse) VisitAdminRejectOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRejectOrganization409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminRejectOrganization409JSONResponse) VisitAdminRejectOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRejectOrganization422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AdminRejectOrganization422JSONResponse) VisitAdminRejectOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRejectOrganization429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminRejectOrganization429JSONResponse) VisitAdminRejectOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRejectOrganization503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminRejectOrganization503JSONResponse) VisitAdminRejectOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminVerifyOrganizationRequestObject struct {
+	OrganizationId OrganizationId `json:"organization_id"`
+	Body           *AdminVerifyOrganizationJSONRequestBody
+}
+
+type AdminVerifyOrganizationResponseObject interface {
+	VisitAdminVerifyOrganizationResponse(w http.ResponseWriter) error
+}
+
+type AdminVerifyOrganization200JSONResponse AdminOrganizationEnvelope
+
+func (response AdminVerifyOrganization200JSONResponse) VisitAdminVerifyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminVerifyOrganization400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminVerifyOrganization400JSONResponse) VisitAdminVerifyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminVerifyOrganization401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminVerifyOrganization401JSONResponse) VisitAdminVerifyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminVerifyOrganization403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminVerifyOrganization403JSONResponse) VisitAdminVerifyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminVerifyOrganization404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminVerifyOrganization404JSONResponse) VisitAdminVerifyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminVerifyOrganization409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminVerifyOrganization409JSONResponse) VisitAdminVerifyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminVerifyOrganization422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AdminVerifyOrganization422JSONResponse) VisitAdminVerifyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminVerifyOrganization429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminVerifyOrganization429JSONResponse) VisitAdminVerifyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminVerifyOrganization503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminVerifyOrganization503JSONResponse) VisitAdminVerifyOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListUsersRequestObject struct {
+	Params AdminListUsersParams
+}
+
+type AdminListUsersResponseObject interface {
+	VisitAdminListUsersResponse(w http.ResponseWriter) error
+}
+
+type AdminListUsers200JSONResponse AdminUserListEnvelope
+
+func (response AdminListUsers200JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListUsers400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminListUsers400JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListUsers401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminListUsers401JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListUsers403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminListUsers403JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListUsers422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AdminListUsers422JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListUsers429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminListUsers429JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminListUsers503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminListUsers503JSONResponse) VisitAdminListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminDeleteUserRequestObject struct {
+	UserId UserId `json:"user_id"`
+}
+
+type AdminDeleteUserResponseObject interface {
+	VisitAdminDeleteUserResponse(w http.ResponseWriter) error
+}
+
+type AdminDeleteUser200JSONResponse AdminUserEnvelope
+
+func (response AdminDeleteUser200JSONResponse) VisitAdminDeleteUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminDeleteUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminDeleteUser400JSONResponse) VisitAdminDeleteUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminDeleteUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminDeleteUser401JSONResponse) VisitAdminDeleteUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminDeleteUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminDeleteUser403JSONResponse) VisitAdminDeleteUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminDeleteUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminDeleteUser404JSONResponse) VisitAdminDeleteUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminDeleteUser409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminDeleteUser409JSONResponse) VisitAdminDeleteUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminDeleteUser429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminDeleteUser429JSONResponse) VisitAdminDeleteUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminDeleteUser503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminDeleteUser503JSONResponse) VisitAdminDeleteUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetUserRequestObject struct {
+	UserId UserId `json:"user_id"`
+}
+
+type AdminGetUserResponseObject interface {
+	VisitAdminGetUserResponse(w http.ResponseWriter) error
+}
+
+type AdminGetUser200JSONResponse AdminUserEnvelope
+
+func (response AdminGetUser200JSONResponse) VisitAdminGetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminGetUser400JSONResponse) VisitAdminGetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminGetUser401JSONResponse) VisitAdminGetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminGetUser403JSONResponse) VisitAdminGetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminGetUser404JSONResponse) VisitAdminGetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetUser429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminGetUser429JSONResponse) VisitAdminGetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminGetUser503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminGetUser503JSONResponse) VisitAdminGetUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUserRequestObject struct {
+	UserId UserId `json:"user_id"`
+	Body   *AdminBanUserJSONRequestBody
+}
+
+type AdminBanUserResponseObject interface {
+	VisitAdminBanUserResponse(w http.ResponseWriter) error
+}
+
+type AdminBanUser200JSONResponse AdminUserEnvelope
+
+func (response AdminBanUser200JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminBanUser400JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminBanUser401JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminBanUser403JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminBanUser404JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminBanUser409JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AdminBanUser422JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminBanUser429JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminBanUser503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminBanUser503JSONResponse) VisitAdminBanUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRestoreUserRequestObject struct {
+	UserId UserId `json:"user_id"`
+}
+
+type AdminRestoreUserResponseObject interface {
+	VisitAdminRestoreUserResponse(w http.ResponseWriter) error
+}
+
+type AdminRestoreUser200JSONResponse AdminUserEnvelope
+
+func (response AdminRestoreUser200JSONResponse) VisitAdminRestoreUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRestoreUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminRestoreUser400JSONResponse) VisitAdminRestoreUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRestoreUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminRestoreUser401JSONResponse) VisitAdminRestoreUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRestoreUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminRestoreUser403JSONResponse) VisitAdminRestoreUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRestoreUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminRestoreUser404JSONResponse) VisitAdminRestoreUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRestoreUser409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminRestoreUser409JSONResponse) VisitAdminRestoreUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRestoreUser429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminRestoreUser429JSONResponse) VisitAdminRestoreUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminRestoreUser503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminRestoreUser503JSONResponse) VisitAdminRestoreUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuspendUserRequestObject struct {
+	UserId UserId `json:"user_id"`
+	Body   *AdminSuspendUserJSONRequestBody
+}
+
+type AdminSuspendUserResponseObject interface {
+	VisitAdminSuspendUserResponse(w http.ResponseWriter) error
+}
+
+type AdminSuspendUser200JSONResponse AdminUserEnvelope
+
+func (response AdminSuspendUser200JSONResponse) VisitAdminSuspendUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuspendUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AdminSuspendUser400JSONResponse) VisitAdminSuspendUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuspendUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminSuspendUser401JSONResponse) VisitAdminSuspendUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuspendUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AdminSuspendUser403JSONResponse) VisitAdminSuspendUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuspendUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AdminSuspendUser404JSONResponse) VisitAdminSuspendUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuspendUser409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AdminSuspendUser409JSONResponse) VisitAdminSuspendUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuspendUser422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response AdminSuspendUser422JSONResponse) VisitAdminSuspendUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuspendUser429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response AdminSuspendUser429JSONResponse) VisitAdminSuspendUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminSuspendUser503JSONResponse struct {
+	AdminDependencyUnavailableJSONResponse
+}
+
+func (response AdminSuspendUser503JSONResponse) VisitAdminSuspendUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// AdminGetDashboard Get the admin dashboard totals
+	// (GET /admin/dashboard)
+	AdminGetDashboard(ctx context.Context, request AdminGetDashboardRequestObject) (AdminGetDashboardResponseObject, error)
+	// AdminListJobs List jobs for moderation
+	// (GET /admin/jobs)
+	AdminListJobs(ctx context.Context, request AdminListJobsRequestObject) (AdminListJobsResponseObject, error)
+	// AdminApproveJob Approve a job
+	// (POST /admin/jobs/{job_id}/approve)
+	AdminApproveJob(ctx context.Context, request AdminApproveJobRequestObject) (AdminApproveJobResponseObject, error)
+	// AdminRemoveJob Flag or remove a job
+	// (POST /admin/jobs/{job_id}/remove)
+	AdminRemoveJob(ctx context.Context, request AdminRemoveJobRequestObject) (AdminRemoveJobResponseObject, error)
+	// AdminListModerationLogs List moderation log entries
+	// (GET /admin/moderation-logs)
+	AdminListModerationLogs(ctx context.Context, request AdminListModerationLogsRequestObject) (AdminListModerationLogsResponseObject, error)
+	// AdminListPendingOrganizations List organizations waiting for verification
+	// (GET /admin/organizations/pending)
+	AdminListPendingOrganizations(ctx context.Context, request AdminListPendingOrganizationsRequestObject) (AdminListPendingOrganizationsResponseObject, error)
+	// AdminRejectOrganization Reject an organization's verification
+	// (POST /admin/organizations/{organization_id}/reject)
+	AdminRejectOrganization(ctx context.Context, request AdminRejectOrganizationRequestObject) (AdminRejectOrganizationResponseObject, error)
+	// AdminVerifyOrganization Verify an organization
+	// (POST /admin/organizations/{organization_id}/verify)
+	AdminVerifyOrganization(ctx context.Context, request AdminVerifyOrganizationRequestObject) (AdminVerifyOrganizationResponseObject, error)
+	// AdminListUsers List accounts
+	// (GET /admin/users)
+	AdminListUsers(ctx context.Context, request AdminListUsersRequestObject) (AdminListUsersResponseObject, error)
+	// AdminDeleteUser Soft-delete an account
+	// (DELETE /admin/users/{user_id})
+	AdminDeleteUser(ctx context.Context, request AdminDeleteUserRequestObject) (AdminDeleteUserResponseObject, error)
+	// AdminGetUser Get one account
+	// (GET /admin/users/{user_id})
+	AdminGetUser(ctx context.Context, request AdminGetUserRequestObject) (AdminGetUserResponseObject, error)
+	// AdminBanUser Ban an account
+	// (POST /admin/users/{user_id}/ban)
+	AdminBanUser(ctx context.Context, request AdminBanUserRequestObject) (AdminBanUserResponseObject, error)
+	// AdminRestoreUser Lift a suspension or ban
+	// (POST /admin/users/{user_id}/restore)
+	AdminRestoreUser(ctx context.Context, request AdminRestoreUserRequestObject) (AdminRestoreUserResponseObject, error)
+	// AdminSuspendUser Suspend an account
+	// (POST /admin/users/{user_id}/suspend)
+	AdminSuspendUser(ctx context.Context, request AdminSuspendUserRequestObject) (AdminSuspendUserResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -189,17 +3541,500 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// AdminGetDashboard operation middleware
+func (sh *strictHandler) AdminGetDashboard(w http.ResponseWriter, r *http.Request) {
+	var request AdminGetDashboardRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminGetDashboard(ctx, request.(AdminGetDashboardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminGetDashboard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminGetDashboardResponseObject); ok {
+		if err := validResponse.VisitAdminGetDashboardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListJobs operation middleware
+func (sh *strictHandler) AdminListJobs(w http.ResponseWriter, r *http.Request, params AdminListJobsParams) {
+	var request AdminListJobsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListJobs(ctx, request.(AdminListJobsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListJobs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminListJobsResponseObject); ok {
+		if err := validResponse.VisitAdminListJobsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminApproveJob operation middleware
+func (sh *strictHandler) AdminApproveJob(w http.ResponseWriter, r *http.Request, jobId JobId) {
+	var request AdminApproveJobRequestObject
+
+	request.JobId = jobId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminApproveJob(ctx, request.(AdminApproveJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminApproveJob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminApproveJobResponseObject); ok {
+		if err := validResponse.VisitAdminApproveJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminRemoveJob operation middleware
+func (sh *strictHandler) AdminRemoveJob(w http.ResponseWriter, r *http.Request, jobId JobId) {
+	var request AdminRemoveJobRequestObject
+
+	request.JobId = jobId
+
+	var body AdminRemoveJobJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminRemoveJob(ctx, request.(AdminRemoveJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminRemoveJob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminRemoveJobResponseObject); ok {
+		if err := validResponse.VisitAdminRemoveJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListModerationLogs operation middleware
+func (sh *strictHandler) AdminListModerationLogs(w http.ResponseWriter, r *http.Request, params AdminListModerationLogsParams) {
+	var request AdminListModerationLogsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListModerationLogs(ctx, request.(AdminListModerationLogsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListModerationLogs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminListModerationLogsResponseObject); ok {
+		if err := validResponse.VisitAdminListModerationLogsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListPendingOrganizations operation middleware
+func (sh *strictHandler) AdminListPendingOrganizations(w http.ResponseWriter, r *http.Request, params AdminListPendingOrganizationsParams) {
+	var request AdminListPendingOrganizationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListPendingOrganizations(ctx, request.(AdminListPendingOrganizationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListPendingOrganizations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminListPendingOrganizationsResponseObject); ok {
+		if err := validResponse.VisitAdminListPendingOrganizationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminRejectOrganization operation middleware
+func (sh *strictHandler) AdminRejectOrganization(w http.ResponseWriter, r *http.Request, organizationId OrganizationId) {
+	var request AdminRejectOrganizationRequestObject
+
+	request.OrganizationId = organizationId
+
+	var body AdminRejectOrganizationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminRejectOrganization(ctx, request.(AdminRejectOrganizationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminRejectOrganization")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminRejectOrganizationResponseObject); ok {
+		if err := validResponse.VisitAdminRejectOrganizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminVerifyOrganization operation middleware
+func (sh *strictHandler) AdminVerifyOrganization(w http.ResponseWriter, r *http.Request, organizationId OrganizationId) {
+	var request AdminVerifyOrganizationRequestObject
+
+	request.OrganizationId = organizationId
+
+	var body AdminVerifyOrganizationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminVerifyOrganization(ctx, request.(AdminVerifyOrganizationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminVerifyOrganization")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminVerifyOrganizationResponseObject); ok {
+		if err := validResponse.VisitAdminVerifyOrganizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListUsers operation middleware
+func (sh *strictHandler) AdminListUsers(w http.ResponseWriter, r *http.Request, params AdminListUsersParams) {
+	var request AdminListUsersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListUsers(ctx, request.(AdminListUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminListUsersResponseObject); ok {
+		if err := validResponse.VisitAdminListUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminDeleteUser operation middleware
+func (sh *strictHandler) AdminDeleteUser(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request AdminDeleteUserRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminDeleteUser(ctx, request.(AdminDeleteUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminDeleteUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminDeleteUserResponseObject); ok {
+		if err := validResponse.VisitAdminDeleteUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminGetUser operation middleware
+func (sh *strictHandler) AdminGetUser(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request AdminGetUserRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminGetUser(ctx, request.(AdminGetUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminGetUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminGetUserResponseObject); ok {
+		if err := validResponse.VisitAdminGetUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminBanUser operation middleware
+func (sh *strictHandler) AdminBanUser(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request AdminBanUserRequestObject
+
+	request.UserId = userId
+
+	var body AdminBanUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminBanUser(ctx, request.(AdminBanUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminBanUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminBanUserResponseObject); ok {
+		if err := validResponse.VisitAdminBanUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminRestoreUser operation middleware
+func (sh *strictHandler) AdminRestoreUser(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request AdminRestoreUserRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminRestoreUser(ctx, request.(AdminRestoreUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminRestoreUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminRestoreUserResponseObject); ok {
+		if err := validResponse.VisitAdminRestoreUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminSuspendUser operation middleware
+func (sh *strictHandler) AdminSuspendUser(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request AdminSuspendUserRequestObject
+
+	request.UserId = userId
+
+	var body AdminSuspendUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminSuspendUser(ctx, request.(AdminSuspendUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminSuspendUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminSuspendUserResponseObject); ok {
+		if err := validResponse.VisitAdminSuspendUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"XJFBi9swEIX/yjBn1bvZ0h50c+kupLQlJIEeQg6KPK6H2JKQxi4m6L8XOSFt9qg3T/O+4V3Q+iF4R04S",
-	"6gsmsmNkmXe2o4EW6UQmUqxH6f693nwcjKDGb7/2qLChZCMHYe9Q43b38ukzGGspJRB/Jgec0kgNnGaQ",
-	"jqDsgkRxYktgXAMTRW6ZGui9NX0/FyMZezdVqDAtRKhvBKhQ5lDenUjAnLNCdq0vjO9wXnd7qDdr8O2S",
-	"/rb++fXHK9TNwO4eAF9MIghGOngygZ+mFZyoY9csX/bRUMtn+G2E/pi54PRsySUqcdyQk8IfUeP3q76l",
-	"9sMm+hCZxMQZFTqz0P8vZoXC0hf5AarerFHhRDFdL1hVz9VzcftAzgRGjR+rVfWCCgtxaSmre3WoD4+l",
-	"HY75WMaxbFymY+xR4+1QzMf8dwA=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -133,6 +133,7 @@ func serve(ctx context.Context) error {
 				{eventstransport.ApplicationsConsumer, eventstransport.ApplicationsHandler(s, store)},
 				{eventstransport.JobAlertConsumer, eventstransport.JobAlertHandler(s, store)},
 				{eventstransport.MessageUnreadConsumer, eventstransport.MessageUnreadHandler(s, store)},
+				{eventstransport.JobModeratedConsumer, eventstransport.JobModeratedHandler(s, store)},
 			} {
 				consumer, err := natsx.NewConsumer(d.JS, c.cfg, pgtx.Pool{DB: d.Pool}, d.Events, c.h, d.Logger)
 				if err != nil {

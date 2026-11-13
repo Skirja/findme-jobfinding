@@ -73,11 +73,37 @@ type User struct {
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	DeletedAt       *time.Time
+	// SuspendedUntil is the end of the current suspension (FR-704).
+	SuspendedUntil *time.Time
+	// StatusReason is the reason of the current suspension or ban.
+	StatusReason *string
 }
 
 // Available reports whether the account may sign in: active and not deleted.
 func (u User) Available() bool {
 	return u.Status == StatusActive && u.DeletedAt == nil
+}
+
+// SuspensionLapsed reports whether u is suspended and its suspension has
+// ended at now: it is then treated as active and set back to active at
+// login or refresh (lazy expiry, ADR-0029 §3).
+func (u User) SuspensionLapsed(now time.Time) bool {
+	return u.Status == StatusSuspended && u.SuspendedUntil != nil && !u.SuspendedUntil.After(now)
+}
+
+// EffectiveStatus is the status at now, with a lapsed suspension reported
+// as active.
+func (u User) EffectiveStatus(now time.Time) Status {
+	if u.SuspensionLapsed(now) {
+		return StatusActive
+	}
+	return u.Status
+}
+
+// Reactivated returns u with a lapsed suspension lifted.
+func (u User) Reactivated() User {
+	u.Status, u.SuspendedUntil, u.StatusReason = StatusActive, nil, nil
+	return u
 }
 
 // NormalizeEmail trims and lower-cases an email; emails are stored

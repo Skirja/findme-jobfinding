@@ -58,6 +58,9 @@ func (s *Service) Refresh(ctx context.Context, in RefreshInput) (Session, error)
 		if err != nil {
 			return err
 		}
+		if u, err = endLapsedSuspension(ctx, tx, u, now); err != nil {
+			return err
+		}
 		if !u.Available() {
 			return domain.ErrAccountUnavailable
 		}
@@ -148,6 +151,23 @@ func (s *Service) revokeAll(ctx context.Context, userID, keep uuid.UUID, reason 
 	}
 	s.markRevoked(ctx, families)
 	return families, nil
+}
+
+// RevokeAllInTx revokes every active session of userID inside tx and
+// queues one findme.auth.session_revoked.v1 per session with reason, for a
+// use case that changes the account in the same transaction (admin
+// suspend, ban and delete, ADR-0029 §2). The caller sets the markers with
+// MarkRevoked after the commit.
+func (s *Service) RevokeAllInTx(ctx context.Context, tx Tx, userID uuid.UUID, reason string) ([]uuid.UUID, error) {
+	var families []uuid.UUID
+	err := s.revokeAllTx(ctx, tx, userID, uuid.Nil, reason, &families)
+	return families, err
+}
+
+// MarkRevoked sets the revoked-sid markers of families after the
+// revocation committed.
+func (s *Service) MarkRevoked(ctx context.Context, families []uuid.UUID) {
+	s.markRevoked(ctx, families)
 }
 
 func (s *Service) revokeAllTx(ctx context.Context, tx Tx, userID, keep uuid.UUID, reason string, out *[]uuid.UUID) error {

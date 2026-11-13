@@ -16,6 +16,15 @@ type Config struct {
 	DatabaseURL string `env:"FINDME_ADMIN_DATABASE_URL" required:"true"`
 	RedisURL    string `env:"FINDME_REDIS_URL" required:"true"`
 	LogLevel    string `env:"FINDME_LOG_LEVEL" default:"info"`
+	// ServiceToken authenticates Admin to Auth and Job (TDD §4.2).
+	ServiceToken string `env:"FINDME_ADMIN_SERVICE_TOKEN" required:"true"`
+	// AuthGRPCAddr serves AdminUserService (FR-701–FR-707).
+	AuthGRPCAddr string `env:"FINDME_AUTH_GRPC_ADDR" required:"true"`
+	// JobGRPCAddr serves the organization and job admin RPCs (FR-701,
+	// FR-708–FR-713).
+	JobGRPCAddr string `env:"FINDME_JOB_GRPC_ADDR" required:"true"`
+	// JWKSURL is where access-token keys are fetched (ADR-0009).
+	JWKSURL string `env:"FINDME_JWKS_URL" required:"true"`
 }
 
 // Load reads and validates the configuration.

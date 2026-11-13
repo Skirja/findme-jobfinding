@@ -67,6 +67,19 @@ func (m *MemStore) InTx(ctx context.Context, fn func(ctx context.Context, tx aut
 	return nil
 }
 
+// InTxState is InTx that also hands fn the transaction's working state, so
+// fakes of wider transaction ports can build on MemStore.
+func (m *MemStore) InTxState(ctx context.Context, fn func(ctx context.Context, tx auth.Tx, s *State) error) error {
+	m.Mu.Lock()
+	defer m.Mu.Unlock()
+	tx := &memTx{s: m.State.clone()}
+	if err := fn(ctx, tx, &tx.s); err != nil {
+		return err
+	}
+	m.State = tx.s
+	return nil
+}
+
 // Snapshot copies the current state.
 func (m *MemStore) Snapshot() State {
 	m.Mu.Lock()
@@ -141,6 +154,15 @@ func (t *memTx) SetLastLogin(_ context.Context, id uuid.UUID, at time.Time) erro
 		return domain.ErrNotFound
 	}
 	t.s.Users[i].LastLoginAt = &at
+	return nil
+}
+
+func (t *memTx) ReactivateUser(_ context.Context, id uuid.UUID, now time.Time) error {
+	i := t.userIndex(id)
+	if i >= 0 && t.s.Users[i].SuspensionLapsed(now) {
+		t.s.Users[i] = t.s.Users[i].Reactivated()
+		t.s.Users[i].UpdatedAt = now
+	}
 	return nil
 }
 
@@ -355,14 +377,18 @@ func TokenFromLink(t *testing.T, link string) string {
 	return tok
 }
 
-// FakeRevoker records the revoked sids.
+// FakeRevoker records the revoked sids. Like the Valkey adapter, it sets
+// nothing for a cancelled context.
 type FakeRevoker struct {
 	mu   sync.Mutex
 	sids []string
 }
 
 // Revoke implements auth.Revoker.
-func (r *FakeRevoker) Revoke(_ context.Context, sids ...string) error {
+func (r *FakeRevoker) Revoke(ctx context.Context, sids ...string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sids = append(r.sids, sids...)

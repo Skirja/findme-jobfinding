@@ -35,6 +35,7 @@ import (
 	s3adapter "github.com/Skirja/findme-jobfinding/services/job/internal/adapter/s3"
 	useradapter "github.com/Skirja/findme-jobfinding/services/job/internal/adapter/user"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/adapter/valkey"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/admin"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/applications"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/campus"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
@@ -195,7 +196,9 @@ func serve(ctx context.Context) error {
 		GRPC: &service.GRPCSpec{Port: cfg.GRPCPort, CallerTokens: callers, Allowlist: grpcAllowlist},
 		Setup: func(_ context.Context, d *service.Deps) error {
 			org, js, apps, sv := build(d)
-			jobv1.RegisterOrganizationServiceServer(d.GRPC, grpctransport.NewOrganizationServer(org))
+			adminSvc := admin.New(admin.Deps{Store: postgres.NewAdminStore(d.Pool), Media: objects})
+			jobv1.RegisterOrganizationServiceServer(d.GRPC, grpctransport.NewAdminOrganizationServer(org, adminSvc))
+			jobv1.RegisterJobModerationServiceServer(d.GRPC, grpctransport.NewJobModerationServer(adminSvc))
 			jobv1.RegisterJobServiceServer(d.GRPC, grpctransport.NewJobServer(js))
 			consumer, err := natsx.NewConsumer(d.JS, eventstransport.PlanConsumer, pgtx.Pool{DB: d.Pool}, d.Events, eventstransport.PlanHandler(js), d.Logger)
 			if err != nil {

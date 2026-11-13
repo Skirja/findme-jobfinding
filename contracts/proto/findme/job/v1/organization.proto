@@ -87,31 +87,59 @@ message GetMemberOrganizationResponse {
   string verification_status = 6;
 }
 
-// AdminOrganization is one row of the admin verification queue.
+// AdminOrganization is one row of the admin verification queue, with the
+// profile material the owner submitted for review (ADR-0029 §4). Empty
+// strings mean the field is not set.
 message AdminOrganization {
   string organization_id = 1;
   string name = 2;
   string slug = 3;
+  // company or campus.
   string type = 4;
   string owner_user_id = 5;
+  // unverified, pending, verified or rejected.
   string verification_status = 6;
   string verification_note = 7;
   google.protobuf.Timestamp created_at = 8;
   google.protobuf.Timestamp verified_at = 9;
+  string description = 10;
+  string industry = 11;
+  string website = 12;
+  string location_city = 13;
+  string location_province = 14;
+  // 0 means unknown (company only).
+  int32 employee_count = 15;
+  // Campus academic metadata as a JSON object (accreditation, faculties,
+  // study_programs, student_count); empty for companies or when unset.
+  string academic_metadata_json = 16;
+  // Logo URL built like the public organization profile; empty without a logo.
+  string logo_url = 17;
+  // Photo URLs built like the public organization profile, in display order.
+  repeated string photo_urls = 18;
+  // Last change of the organization.
+  google.protobuf.Timestamp updated_at = 19;
 }
 
 message ListOrganizationsForAdminRequest {
+  // actor.user_id is the acting admin, actor.role is admin.
   findme.common.v1.ActorContext actor = 1;
-  // Empty means every status.
+  // Empty means every status. The admin queue asks for pending (oldest
+  // request first).
   string verification_status = 2;
   // Empty means both types.
   string type = 3;
+  // page.page_token is the decimal offset of the first row ("" or "0" for
+  // the first page); page.page_size is capped at 100.
   findme.common.v1.PageRequest page = 4;
 }
 
 message ListOrganizationsForAdminResponse {
   repeated AdminOrganization organizations = 1;
+  // next_page_token is the decimal offset of the next page; empty on the
+  // last page.
   findme.common.v1.PageResponse page = 2;
+  // Number of organizations matching the filters.
+  int64 total = 3;
 }
 
 // ReviewDecision is the admin decision on a pending organization.
@@ -122,10 +150,13 @@ enum ReviewDecision {
 }
 
 message ReviewOrganizationRequest {
+  // actor.user_id is the acting admin, actor.role is admin.
   findme.common.v1.ActorContext actor = 1;
   string organization_id = 2;
   ReviewDecision decision = 3;
-  // Note on verify, required reason on reject.
+  // Optional note on verify (at most 500 characters), required reason on
+  // reject (1-500 characters). Only a pending organization can be reviewed
+  // (FailedPrecondition otherwise).
   string note = 4;
 }
 

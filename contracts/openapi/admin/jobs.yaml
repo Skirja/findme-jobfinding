@@ -1,0 +1,252 @@
+# Admin job moderation through Job `JobModerationService` (API.md §10.4,
+# FR-711..FR-713, ADR-0029 §5-§6). For the `admin` role only (any other role
+# is `403 ROLE_NOT_ALLOWED`). Every decision writes `admin.moderation_logs`
+# (FR-721).
+paths:
+  jobs:
+    get:
+      operationId: adminListJobs
+      tags: [admin]
+      summary: List jobs for moderation
+      description: >-
+        FR-711. Jobs newest first, page-based; drafts and deleted jobs are not
+        listed. `status` filters the moderation status. `503
+        SERVICE_UNAVAILABLE` when Job cannot answer.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AdminModerationStatus'
+        - name: organization_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of jobs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminJobListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  approveJob:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: adminApproveJob
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Approve a job
+      description: >-
+        FR-712. Sets `moderation_status=approved` from `pending` or `flagged`
+        (`409 INVALID_STATE` otherwise). Unknown, draft or deleted job is
+        `404 NOT_FOUND`. Nothing is sent to the employer. No body.
+      responses:
+        '200':
+          description: Approved; the job after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminJobEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  removeJob:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: adminRemoveJob
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Flag or remove a job
+      description: >-
+        FR-713. `action=flag` sets `moderation_status=flagged` from `pending`
+        or `approved` (the job stays listed and is marked for follow-up);
+        `action=remove` (default) sets `rejected` from `pending`, `approved`
+        or `flagged`, which hides the job from every public listing. Any
+        other move is `409 INVALID_STATE`: a `flagged` job cannot be flagged
+        again and a `rejected` job cannot be flagged or removed. Unknown,
+        draft or deleted job is `404 NOT_FOUND`. With `notify_employer` (default true) Job
+        publishes `findme.job.moderated.v1` and the organization owner gets
+        an in-app notification and an email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoveJobRequest'
+      responses:
+        '200':
+          description: Flagged or removed; the job after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminJobEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+components:
+  parameters:
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    AdminModerationStatus:
+      type: string
+      enum: [pending, approved, flagged, rejected]
+
+    AdminJobStatus:
+      type: string
+      description: Lifecycle status; drafts are not listed.
+      enum: [active, closed, expired]
+
+    AdminJobEmploymentType:
+      type: string
+      enum: [internship, full_time, part_time, contract, freelance]
+
+    AdminJob:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - organization_name
+        - title
+        - slug
+        - status
+        - moderation_status
+        - moderation_reason
+        - employment_type
+        - location_city
+        - posted_at
+        - created_at
+        - moderated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        organization_name:
+          type: string
+        title:
+          type: string
+        slug:
+          type: string
+        status:
+          $ref: '#/components/schemas/AdminJobStatus'
+        moderation_status:
+          $ref: '#/components/schemas/AdminModerationStatus'
+        moderation_reason:
+          type: [string, 'null']
+          description: Reason of the last flag or removal; null otherwise.
+        employment_type:
+          $ref: '#/components/schemas/AdminJobEmploymentType'
+        location_city:
+          type: [string, 'null']
+        posted_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        moderated_at:
+          type: [string, 'null']
+          format: date-time
+          description: Time of the last admin decision; null before the first one.
+
+    AdminJobEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/AdminJob'
+
+    AdminJobListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminJob'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    RemoveJobRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        action:
+          type: string
+          enum: [flag, remove]
+          default: remove
+        reason:
+          $ref: './schemas.yaml#/components/schemas/ModerationReason'
+        notify_employer:
+          type: boolean
+          default: true

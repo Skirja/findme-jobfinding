@@ -1,0 +1,297 @@
+# Admin organization verification through Job `ListOrganizationsForAdmin`
+# and `ReviewOrganization` (API.md §10.3, FR-708..FR-710, ADR-0029 §4). For
+# the `admin` role only (any other role is `403 ROLE_NOT_ALLOWED`). Every
+# decision writes `admin.moderation_logs` (FR-721).
+paths:
+  pendingOrganizations:
+    get:
+      operationId: adminListPendingOrganizations
+      tags: [admin]
+      summary: List organizations waiting for verification
+      description: >-
+        FR-708. Organizations whose verification is `pending`, oldest request
+        first, page-based. Each row carries the profile material the owner
+        submitted for review (description, industry, website, location,
+        employee count, academic metadata, logo and photos). `503
+        SERVICE_UNAVAILABLE` when Job cannot answer.
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AdminOrganizationType'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of pending organizations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOrganizationListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  verifyOrganization:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    post:
+      operationId: adminVerifyOrganization
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Verify an organization
+      description: >-
+        FR-709. Sets `verification_status=verified` and `verified_at`, stores
+        the note in `verification_note` and publishes
+        `findme.organization.verification_updated.v1` in the same
+        transaction. Only a `pending` organization can be verified
+        (`409 INVALID_STATE` otherwise); unknown or deleted is
+        `404 NOT_FOUND`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOrganizationRequest'
+      responses:
+        '200':
+          description: Verified; the organization after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOrganizationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  rejectOrganization:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    post:
+      operationId: adminRejectOrganization
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Reject an organization's verification
+      description: >-
+        FR-710. Sets `verification_status=rejected`, stores the reason in
+        `verification_note` and publishes
+        `findme.organization.verification_updated.v1` in the same
+        transaction. Only a `pending` organization can be rejected
+        (`409 INVALID_STATE` otherwise); unknown or deleted is
+        `404 NOT_FOUND`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectOrganizationRequest'
+      responses:
+        '200':
+          description: Rejected; the organization after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOrganizationEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+components:
+  parameters:
+    OrganizationId:
+      name: organization_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    AdminOrganizationType:
+      type: string
+      enum: [company, campus]
+
+    AdminVerificationStatus:
+      type: string
+      enum: [unverified, pending, verified, rejected]
+
+    AdminAcademicMetadata:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [accreditation, faculties, study_programs, student_count]
+      description: Campus academic metadata; null for company organizations or when unset.
+      properties:
+        accreditation:
+          type: [string, 'null']
+        faculties:
+          type: array
+          items:
+            type: string
+        study_programs:
+          type: array
+          items:
+            type: string
+        student_count:
+          type: [integer, 'null']
+          format: int32
+          minimum: 0
+
+    AdminOrganization:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - slug
+        - type
+        - owner_user_id
+        - verification_status
+        - verification_note
+        - description
+        - industry
+        - website
+        - location_city
+        - location_province
+        - employee_count
+        - academic_metadata
+        - logo_url
+        - photo_urls
+        - created_at
+        - updated_at
+        - verified_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        type:
+          $ref: '#/components/schemas/AdminOrganizationType'
+        owner_user_id:
+          type: string
+          format: uuid
+        verification_status:
+          $ref: '#/components/schemas/AdminVerificationStatus'
+        verification_note:
+          type: [string, 'null']
+        description:
+          type: [string, 'null']
+        industry:
+          type: [string, 'null']
+        website:
+          type: [string, 'null']
+        location_city:
+          type: [string, 'null']
+        location_province:
+          type: [string, 'null']
+        employee_count:
+          type: [integer, 'null']
+          format: int32
+          description: Company only; null when unknown.
+        academic_metadata:
+          $ref: '#/components/schemas/AdminAcademicMetadata'
+        logo_url:
+          type: [string, 'null']
+          description: Logo URL built like the public organization profile; null without a logo.
+        photo_urls:
+          type: array
+          description: Photo URLs built like the public organization profile, in display order.
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+          description: Last change of the organization.
+        verified_at:
+          type: [string, 'null']
+          format: date-time
+
+    AdminOrganizationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/AdminOrganization'
+
+    AdminOrganizationListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminOrganization'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    VerifyOrganizationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: [string, 'null']
+          maxLength: 500
+          description: Optional note, trimmed; an empty note is stored as null.
+
+    RejectOrganizationRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          $ref: './schemas.yaml#/components/schemas/ModerationReason'

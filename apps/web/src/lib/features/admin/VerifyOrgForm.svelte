@@ -1,0 +1,62 @@
+<script lang="ts">
+	import { defaults, superForm } from 'sveltekit-superforms';
+	import { zod4 } from 'sveltekit-superforms/adapters';
+	import * as Form from '#lib/components/ui/form/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import FormAlert from '#lib/features/auth/FormAlert.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import { submitError } from './errors';
+	import { createOrganizationDecision } from './queries';
+	import { charCount, REASON_MAX, verifyBody, verifySchema } from './schemas';
+	import type { AdminOrganization } from './types';
+
+	/** Verifies a pending organization with an optional note (FR-709). */
+	let { orgId, ondone }: { orgId: string; ondone: (o: AdminOrganization) => void } = $props();
+
+	const decide = createOrganizationDecision();
+	let formError = $state<string | null>(null);
+
+	const form = superForm(defaults({ note: '' }, zod4(verifySchema)), {
+		SPA: true,
+		resetForm: false,
+		validators: zod4(verifySchema),
+		async onUpdate({ form: f }) {
+			formError = null;
+			if (!f.valid) return;
+			try {
+				ondone(await decide.mutateAsync({ kind: 'verify', id: orgId, body: verifyBody(f.data) }));
+			} catch (err) {
+				formError = submitError(f, err);
+			}
+		}
+	});
+	const { form: formData, enhance, submitting } = form;
+	const noteLength = $derived(charCount($formData.note.trim()));
+</script>
+
+<FormAlert message={formError} />
+<form method="POST" use:enhance class="flex flex-col gap-4" novalidate>
+	<Form.Field {form} name="note">
+		<Form.Control>
+			{#snippet children({ props })}
+				<Form.Label>{m.admin_field_note()}</Form.Label>
+				<Textarea
+					{...props}
+					aria-label={m.admin_field_note()}
+					rows={3}
+					placeholder={m.admin_field_note_placeholder()}
+					bind:value={$formData.note}
+					data-testid="decision-note"
+				/>
+			{/snippet}
+		</Form.Control>
+		<Form.Description
+			>{m.admin_field_count({ count: noteLength, max: REASON_MAX })}</Form.Description
+		>
+		<Form.FieldErrors />
+	</Form.Field>
+
+	<Form.Button disabled={$submitting} class="self-end" data-testid="decision-submit">
+		{$submitting ? m.admin_saving() : m.admin_org_verify()}
+	</Form.Button>
+</form>

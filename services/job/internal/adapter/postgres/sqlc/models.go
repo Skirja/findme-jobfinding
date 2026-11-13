@@ -103,6 +103,12 @@ type Job struct {
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
 	DeletedAt              *time.Time
+	// Reason of the last flag or removal (FR-713, ADR-0029 §5)
+	ModerationReason *string
+	// Admin of the last moderation decision; logical ref auth.users.id
+	ModeratedBy *uuid.UUID
+	// Time of the last moderation decision
+	ModeratedAt *time.Time
 }
 
 type JobAlert struct {

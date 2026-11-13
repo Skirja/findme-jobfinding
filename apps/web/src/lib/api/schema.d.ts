@@ -2636,6 +2636,286 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the admin dashboard totals
+         * @description FR-701. Live platform totals read from Auth and Job `GetDailyStats` for today (UTC): platform users per role (live, not deleted; admin accounts are not counted), organizations, jobs, active jobs, applications and organizations waiting for verification. `pending_reports`, `revenue_this_month` and `growth` are null until S18 adds the reports, Payment `GetDailyStats` and `admin.platform_stats`. `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer.
+         */
+        get: operations["adminGetDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List accounts
+         * @description FR-702. Page-based list of accounts. Deleted accounts are listed only with `status=deleted`; without `status` every live account is listed. `q` matches a case-insensitive substring of the email (names belong to User and are not searched, ADR-0029 §2). `503 SERVICE_UNAVAILABLE` when Auth cannot answer.
+         */
+        get: operations["adminListUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one account
+         * @description FR-703. One account, including a soft-deleted one (`deleted_at` set). Unknown id is `404 NOT_FOUND`.
+         */
+        get: operations["adminGetUser"];
+        put?: never;
+        post?: never;
+        /**
+         * Soft-delete an account
+         * @description FR-707. Sets `deleted_at`, revokes every session and publishes `findme.user.deleted.v1` (`deleted_by: admin`). Unknown or already deleted account is `404 NOT_FOUND`; an admin account or the caller itself is `409 INVALID_STATE`.
+         */
+        delete: operations["adminDeleteUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{user_id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend an account
+         * @description FR-704. Sets `status=suspended` and `suspended_until` to now plus `duration_days`, and revokes every session in the same transaction. A suspended account is active again once `suspended_until` has passed (lazy expiry at login and refresh). Unknown or deleted account is `404 NOT_FOUND`; an admin account or the caller itself is `409 INVALID_STATE`.
+         */
+        post: operations["adminSuspendUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{user_id}/ban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ban an account
+         * @description FR-705. Sets `status=banned` (clearing `suspended_until`) and revokes every session in the same transaction. Unknown or deleted account is `404 NOT_FOUND`; an admin account or the caller itself is `409 INVALID_STATE`.
+         */
+        post: operations["adminBanUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{user_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lift a suspension or ban
+         * @description FR-706. Sets a suspended or banned account back to `active` and clears `suspended_until` and `status_reason`. An active account, an admin account or the caller itself is `409 INVALID_STATE`; unknown or deleted is `404 NOT_FOUND`. No body.
+         */
+        post: operations["adminRestoreUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/organizations/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List organizations waiting for verification
+         * @description FR-708. Organizations whose verification is `pending`, oldest request first, page-based. Each row carries the profile material the owner submitted for review (description, industry, website, location, employee count, academic metadata, logo and photos). `503 SERVICE_UNAVAILABLE` when Job cannot answer.
+         */
+        get: operations["adminListPendingOrganizations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/organizations/{organization_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify an organization
+         * @description FR-709. Sets `verification_status=verified` and `verified_at`, stores the note in `verification_note` and publishes `findme.organization.verification_updated.v1` in the same transaction. Only a `pending` organization can be verified (`409 INVALID_STATE` otherwise); unknown or deleted is `404 NOT_FOUND`.
+         */
+        post: operations["adminVerifyOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/organizations/{organization_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject an organization's verification
+         * @description FR-710. Sets `verification_status=rejected`, stores the reason in `verification_note` and publishes `findme.organization.verification_updated.v1` in the same transaction. Only a `pending` organization can be rejected (`409 INVALID_STATE` otherwise); unknown or deleted is `404 NOT_FOUND`.
+         */
+        post: operations["adminRejectOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List jobs for moderation
+         * @description FR-711. Jobs newest first, page-based; drafts and deleted jobs are not listed. `status` filters the moderation status. `503 SERVICE_UNAVAILABLE` when Job cannot answer.
+         */
+        get: operations["adminListJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/jobs/{job_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a job
+         * @description FR-712. Sets `moderation_status=approved` from `pending` or `flagged` (`409 INVALID_STATE` otherwise). Unknown, draft or deleted job is `404 NOT_FOUND`. Nothing is sent to the employer. No body.
+         */
+        post: operations["adminApproveJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/jobs/{job_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Flag or remove a job
+         * @description FR-713. `action=flag` sets `moderation_status=flagged` from `pending` or `approved` (the job stays listed and is marked for follow-up); `action=remove` (default) sets `rejected` from `pending`, `approved` or `flagged`, which hides the job from every public listing. Any other move is `409 INVALID_STATE`: a `flagged` job cannot be flagged again and a `rejected` job cannot be flagged or removed. Unknown, draft or deleted job is `404 NOT_FOUND`. With `notify_employer` (default true) Job publishes `findme.job.moderated.v1` and the organization owner gets an in-app notification and an email.
+         */
+        post: operations["adminRemoveJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/moderation-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List moderation log entries
+         * @description FR-721. Every admin action, newest first, page-based. `old_value` and `new_value` hold statuses only (no email or other personal data).
+         */
+        get: operations["adminListModerationLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -5262,6 +5542,270 @@ export interface components {
             success: true;
             data: components["schemas"]["JobDescriptionDraft"];
         };
+        /** @description Growth in percent against the previous month; null until S18 adds `admin.platform_stats`. */
+        AdminGrowth: {
+            /** Format: double */
+            users_growth: number;
+            /** Format: double */
+            jobs_growth: number;
+            /** Format: double */
+            applications_growth: number;
+        } | null;
+        AdminDashboard: {
+            /**
+             * Format: int64
+             * @description Live (not deleted) platform users: seekers, employers and campus users, so it equals `total_seekers + total_employers + total_campus_users`. Admin accounts are not counted.
+             */
+            total_users: number;
+            /** Format: int64 */
+            total_seekers: number;
+            /** Format: int64 */
+            total_employers: number;
+            /** Format: int64 */
+            total_campus_users: number;
+            /**
+             * Format: int64
+             * @description Live (not deleted) organizations.
+             */
+            total_organizations: number;
+            /**
+             * Format: int64
+             * @description Jobs that are not drafts and not deleted.
+             */
+            total_jobs: number;
+            /**
+             * Format: int64
+             * @description Active jobs not rejected by moderation.
+             */
+            total_active_jobs: number;
+            /** Format: int64 */
+            total_applications: number;
+            /**
+             * Format: int64
+             * @description Organizations whose verification is pending.
+             */
+            pending_verifications: number;
+            /**
+             * Format: int64
+             * @description Open user reports; null until S18 (FR-714).
+             */
+            pending_reports: number | null;
+            /**
+             * Format: int64
+             * @description Revenue of the current month in IDR; null until S18 (Payment `GetDailyStats`).
+             */
+            revenue_this_month: number | null;
+            growth: components["schemas"]["AdminGrowth"];
+        };
+        AdminDashboardEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminDashboard"];
+        };
+        /** @enum {string} */
+        AdminUserRole: "seeker" | "employer" | "campus" | "admin";
+        /**
+         * @description Account status. A suspension whose `suspended_until` has passed is reported as `active`. A deleted account keeps its last status and has `deleted_at` set.
+         * @enum {string}
+         */
+        AdminUserStatus: "active" | "suspended" | "banned";
+        AdminUser: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["AdminUserRole"];
+            status: components["schemas"]["AdminUserStatus"];
+            email_verified: boolean;
+            /** Format: date-time */
+            last_login_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            deleted_at: string | null;
+            /**
+             * Format: date-time
+             * @description End of the current suspension; null unless suspended.
+             */
+            suspended_until: string | null;
+            /** @description Reason of the current suspension or ban; null when active. */
+            status_reason: string | null;
+        };
+        AdminUserListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminUser"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        AdminUserEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminUser"];
+        };
+        /** @description At most 500 characters as sent, then trimmed; a blank reason is `422` code `required`. */
+        ModerationReason: string;
+        SuspendUserRequest: {
+            reason: components["schemas"]["ModerationReason"];
+            /** Format: int32 */
+            duration_days: number;
+        };
+        BanUserRequest: {
+            reason: components["schemas"]["ModerationReason"];
+        };
+        /** @enum {string} */
+        AdminOrganizationType: "company" | "campus";
+        /** @enum {string} */
+        AdminVerificationStatus: "unverified" | "pending" | "verified" | "rejected";
+        /** @description Campus academic metadata; null for company organizations or when unset. */
+        AdminAcademicMetadata: {
+            accreditation: string | null;
+            faculties: string[];
+            study_programs: string[];
+            /** Format: int32 */
+            student_count: number | null;
+        } | null;
+        AdminOrganization: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            type: components["schemas"]["AdminOrganizationType"];
+            /** Format: uuid */
+            owner_user_id: string;
+            verification_status: components["schemas"]["AdminVerificationStatus"];
+            verification_note: string | null;
+            description: string | null;
+            industry: string | null;
+            website: string | null;
+            location_city: string | null;
+            location_province: string | null;
+            /**
+             * Format: int32
+             * @description Company only; null when unknown.
+             */
+            employee_count: number | null;
+            academic_metadata: components["schemas"]["AdminAcademicMetadata"];
+            /** @description Logo URL built like the public organization profile; null without a logo. */
+            logo_url: string | null;
+            /** @description Photo URLs built like the public organization profile, in display order. */
+            photo_urls: string[];
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Last change of the organization.
+             */
+            updated_at: string;
+            /** Format: date-time */
+            verified_at: string | null;
+        };
+        AdminOrganizationListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminOrganization"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        VerifyOrganizationRequest: {
+            /** @description Optional note, trimmed; an empty note is stored as null. */
+            note?: string | null;
+        };
+        AdminOrganizationEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminOrganization"];
+        };
+        RejectOrganizationRequest: {
+            reason: components["schemas"]["ModerationReason"];
+        };
+        /** @enum {string} */
+        AdminModerationStatus: "pending" | "approved" | "flagged" | "rejected";
+        /**
+         * @description Lifecycle status; drafts are not listed.
+         * @enum {string}
+         */
+        AdminJobStatus: "active" | "closed" | "expired";
+        /** @enum {string} */
+        AdminJobEmploymentType: "internship" | "full_time" | "part_time" | "contract" | "freelance";
+        AdminJob: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organization_id: string;
+            organization_name: string;
+            title: string;
+            slug: string;
+            status: components["schemas"]["AdminJobStatus"];
+            moderation_status: components["schemas"]["AdminModerationStatus"];
+            /** @description Reason of the last flag or removal; null otherwise. */
+            moderation_reason: string | null;
+            employment_type: components["schemas"]["AdminJobEmploymentType"];
+            location_city: string | null;
+            /** Format: date-time */
+            posted_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Time of the last admin decision; null before the first one.
+             */
+            moderated_at: string | null;
+        };
+        AdminJobListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminJob"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        AdminJobEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminJob"];
+        };
+        RemoveJobRequest: {
+            /**
+             * @default remove
+             * @enum {string}
+             */
+            action: "flag" | "remove";
+            reason: components["schemas"]["ModerationReason"];
+            /** @default true */
+            notify_employer: boolean;
+        };
+        /**
+         * @description `suspend`, `ban`, `restore`, `delete` (user); `verify`, `reject` (organization); `approve`, `flag`, `reject` (job).
+         * @enum {string}
+         */
+        ModerationAction: "approve" | "reject" | "suspend" | "ban" | "verify" | "delete" | "restore" | "flag";
+        /** @enum {string} */
+        ModerationEntityType: "user" | "organization" | "job" | "report";
+        ModerationLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            admin_id: string;
+            action: components["schemas"]["ModerationAction"];
+            entity_type: components["schemas"]["ModerationEntityType"];
+            /** Format: uuid */
+            entity_id: string;
+            /** @description State before the action (statuses only). */
+            old_value: {
+                [key: string]: unknown;
+            } | null;
+            /** @description State after the action (statuses only). */
+            new_value: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Reason or note given with the action. */
+            note: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ModerationLogListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["ModerationLog"][];
+            meta: components["schemas"]["PageMeta"];
+        };
         /**
          * @description Kind of in-app notification (FR-901, ERD §11.1).
          * @enum {string}
@@ -5527,6 +6071,15 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description `SERVICE_UNAVAILABLE`: the Auth or Job service could not be reached; nothing changed. */
+        AdminDependencyUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
     };
     parameters: {
         /** @description Opaque refresh token. A missing cookie is `401 UNAUTHORIZED`. */
@@ -5598,6 +6151,8 @@ export interface components {
         AcceptLanguage: string;
         HistoryPerPage: number;
         AssessmentId: string;
+        UserId: string;
+        OrganizationId: string;
         NotificationId: string;
     };
     requestBodies: never;
@@ -10003,6 +10558,442 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             502: components["responses"]["AiBadGateway"];
             503: components["responses"]["AiServiceUnavailable"];
+        };
+    };
+    adminGetDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDashboardEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminListUsers: {
+        parameters: {
+            query?: {
+                role?: components["schemas"]["AdminUserRole"];
+                status?: "active" | "suspended" | "banned" | "deleted";
+                /** @description Case-insensitive substring of the email. */
+                q?: string;
+                sort?: "created_at:desc" | "created_at:asc" | "last_login_at:desc" | "email:asc";
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminGetUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminDeleteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted; the account after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminSuspendUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspendUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Suspended; the account after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminBanUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BanUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Banned; the account after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminRestoreUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored; the account after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminListPendingOrganizations: {
+        parameters: {
+            query?: {
+                type?: components["schemas"]["AdminOrganizationType"];
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of pending organizations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrganizationListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminVerifyOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyOrganizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Verified; the organization after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrganizationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminRejectOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectOrganizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Rejected; the organization after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrganizationEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminListJobs: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AdminModerationStatus"];
+                organization_id?: string;
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of jobs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminJobListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminApproveJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved; the job after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminJobEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminRemoveJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveJobRequest"];
+            };
+        };
+        responses: {
+            /** @description Flagged or removed; the job after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminJobEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminListModerationLogs: {
+        parameters: {
+            query?: {
+                admin_id?: string;
+                action?: components["schemas"]["ModerationAction"];
+                entity_type?: components["schemas"]["ModerationEntityType"];
+                entity_id?: string;
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of log entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationLogListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listNotifications: {

@@ -10,6 +10,24 @@ import (
 	"github.com/google/uuid"
 )
 
+// Append-only audit log of admin moderation actions (ERD 10.2).
+type ModerationLog struct {
+	ID uuid.UUID
+	// Logical ref to auth.users.id (the acting admin); no cross-schema FK.
+	AdminID uuid.UUID
+	Action  string
+	// user, organization, job or report; validated by the Admin service.
+	EntityType string
+	// Polymorphic logical ref by entity_type (auth.users, job.organizations, job.jobs, admin.reports).
+	EntityID uuid.UUID
+	// State before the action, statuses only (no personal data).
+	OldValue []byte
+	// State after the action, statuses only (no personal data).
+	NewValue  []byte
+	Note      *string
+	CreatedAt time.Time
+}
+
 type OutboxEvent struct {
 	ID            uuid.UUID
 	AggregateType string

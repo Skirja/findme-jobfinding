@@ -107,7 +107,7 @@ func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) (int64
 }
 
 const userByEmail = `-- name: UserByEmail :one
-SELECT id, email, password_hash, role, status, email_verified, email_verified_at, age_confirmed_at, terms_version, terms_accepted_at, consent_ip, last_login_at, created_at, updated_at, deleted_at FROM users WHERE email = $1
+SELECT id, email, password_hash, role, status, email_verified, email_verified_at, age_confirmed_at, terms_version, terms_accepted_at, consent_ip, last_login_at, created_at, updated_at, deleted_at, suspended_until, status_reason FROM users WHERE email = $1
 `
 
 func (q *Queries) UserByEmail(ctx context.Context, email string) (User, error) {
@@ -129,12 +129,14 @@ func (q *Queries) UserByEmail(ctx context.Context, email string) (User, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.SuspendedUntil,
+		&i.StatusReason,
 	)
 	return i, err
 }
 
 const userByID = `-- name: UserByID :one
-SELECT id, email, password_hash, role, status, email_verified, email_verified_at, age_confirmed_at, terms_version, terms_accepted_at, consent_ip, last_login_at, created_at, updated_at, deleted_at FROM users WHERE id = $1
+SELECT id, email, password_hash, role, status, email_verified, email_verified_at, age_confirmed_at, terms_version, terms_accepted_at, consent_ip, last_login_at, created_at, updated_at, deleted_at, suspended_until, status_reason FROM users WHERE id = $1
 `
 
 func (q *Queries) UserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -156,6 +158,8 @@ func (q *Queries) UserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.SuspendedUntil,
+		&i.StatusReason,
 	)
 	return i, err
 }
