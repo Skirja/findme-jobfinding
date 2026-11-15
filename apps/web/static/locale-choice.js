@@ -1,8 +1,9 @@
 // Remembers a language picked in the switcher even before the app has hydrated (TC-UI-1201).
 // Prerendered pages show the switcher's plain links at once, and the Svelte click handler
 // (`LanguageSwitcher`, `rememberLocale` in #lib/i18n) only exists after hydration, so an early
-// click would load the other locale without storing the choice. This listener is attached
-// from app.html before the page renders; it only stores the choice and lets the link work.
+// click would load the other locale without storing the choice. app.html loads this listener
+// with `defer`: it runs as soon as the document is parsed, while the app's modules still load, and
+// does not hold up the first paint. It only stores the choice and lets the link work.
 // The key mirrors LOCALE_CHOICE_KEY in #lib/i18n.
 document.addEventListener(
 	'click',
