@@ -2,7 +2,8 @@
 // (FR-701), user management (FR-702–FR-707), organization verification
 // (FR-708–FR-710), job moderation (FR-711–FR-713) and the moderation log
 // (FR-721), per ADR-0029, and the user reports of S18 (create, FR-714,
-// FR-715), per ADR-0030. Reads and changes of other services' data go
+// FR-715), per ADR-0030, and the company review moderation of S20
+// (FR-1104), per ADR-0032. Reads and changes of other services' data go
 // through their gRPC APIs; Admin records each change in its own log.
 package moderation
 
@@ -47,6 +48,16 @@ type Jobs interface {
 	Moderate(ctx context.Context, adminID, jobID uuid.UUID, a domain.JobAction, reason string, notify bool) (domain.Job, string, error)
 	// Stats returns the live job, application and organization totals.
 	Stats(ctx context.Context, adminID uuid.UUID, date string) (domain.JobStats, error)
+}
+
+// CompanyReviews is Job CompanyReviewModerationService (ADR-0032 §5).
+type CompanyReviews interface {
+	// ListCompanyReviews lists reviews oldest first with the matching
+	// total; f.Status is set.
+	ListCompanyReviews(ctx context.Context, adminID uuid.UUID, f domain.CompanyReviewFilter, offset int64, limit int32) ([]domain.CompanyReview, int64, error)
+	// ModerateCompanyReview applies the decision and returns the review
+	// after it and the status it had before it.
+	ModerateCompanyReview(ctx context.Context, adminID, reviewID uuid.UUID, d domain.CompanyReviewDecision, reason string) (domain.CompanyReview, string, error)
 }
 
 // Logs is the admin.moderation_logs store.

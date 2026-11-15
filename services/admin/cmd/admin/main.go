@@ -79,7 +79,10 @@ func serve(ctx context.Context) error {
 	defer func() { _ = payConn.Close() }()
 	payConn.Connect()
 	users := authadapter.Client{Users: authv1.NewAdminUserServiceClient(authConn)}
-	jobs := jobadapter.Client{Orgs: jobv1.NewOrganizationServiceClient(jobConn), Jobs: jobv1.NewJobModerationServiceClient(jobConn)}
+	jobs := jobadapter.Client{
+		Orgs: jobv1.NewOrganizationServiceClient(jobConn), Jobs: jobv1.NewJobModerationServiceClient(jobConn),
+		Reviews: jobv1.NewCompanyReviewModerationServiceClient(jobConn),
+	}
 	pay := paymentadapter.Client{Admin: paymentv1.NewPaymentAdminServiceClient(payConn)}
 	return service.Run(ctx, service.Spec{
 		Name:        config.Name,
@@ -93,7 +96,7 @@ func serve(ctx context.Context) error {
 			content := postgres.NewContent(d.Pool)
 			svc := moderation.New(moderation.Deps{
 				Users: users, Organizations: jobs, Jobs: jobs, Logs: postgres.NewModerationLogs(d.Pool),
-				Reports: postgres.NewReports(d.Pool), Stats: platform, Billing: pay,
+				Reports: postgres.NewReports(d.Pool), Stats: platform, Billing: pay, CompanyReviews: jobs,
 				Now: time.Now, Logger: d.Logger,
 			})
 			aggregator := stats.New(stats.Deps{

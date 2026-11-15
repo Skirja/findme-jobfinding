@@ -281,6 +281,8 @@ const (
 	EntityOrganization = "organization"
 	EntityJob          = "job"
 	EntityReport       = "report"
+	// EntityCompanyReview is a Job company review (S20, ADR-0032 §5).
+	EntityCompanyReview = "company_review"
 )
 
 // NewLog is a moderation log entry to write.

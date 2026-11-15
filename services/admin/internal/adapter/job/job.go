@@ -1,8 +1,9 @@
 // Package job is the client of the Job admin RPCs (API.md §13.2):
 // OrganizationService ListOrganizationsForAdmin and ReviewOrganization
 // (FR-708–FR-710) and JobModerationService GetAllJobs, ModerateJob and
-// GetDailyStats (FR-701, FR-711–FR-713). Admin passes the acting admin as
-// actor {user_id, role: admin}.
+// GetDailyStats (FR-701, FR-711–FR-713), and CompanyReviewModerationService
+// ListCompanyReviewsForModeration and ModerateCompanyReview (FR-1104,
+// ADR-0032). Admin passes the acting admin as actor {user_id, role: admin}.
 package job
 
 import (
@@ -29,10 +30,12 @@ const deadline = 2 * time.Second
 // pendingStatus is the verification queue filter (ADR-0029 §4).
 const pendingStatus = "pending"
 
-// Client implements moderation.Organizations and moderation.Jobs.
+// Client implements moderation.Organizations, moderation.Jobs and
+// moderation.CompanyReviews.
 type Client struct {
-	Orgs jobv1.OrganizationServiceClient
-	Jobs jobv1.JobModerationServiceClient
+	Orgs    jobv1.OrganizationServiceClient
+	Jobs    jobv1.JobModerationServiceClient
+	Reviews jobv1.CompanyReviewModerationServiceClient
 }
 
 var (
