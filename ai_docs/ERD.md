@@ -1223,7 +1223,7 @@ A review is valid only for an organization with `type = 'company'` (validated by
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 
-**Indexes**: `idx_company_reviews_org_status_created` (`organization_id`, `status`, `created_at DESC`); unique `uq_company_reviews_org_user` (`organization_id`, `user_id`) over every status, one review per seeker per company ([ADR-0032](adr/0032-company-reviews.md) §2).
+**Indexes**: `idx_company_reviews_org_status_created` (`organization_id`, `status`, `created_at DESC`); `idx_company_reviews_status_created` (`status`, `created_at`, `id`) for the admin moderation queue (ADR-0032 §5); unique `uq_company_reviews_org_user` (`organization_id`, `user_id`) over every status, one review per seeker per company ([ADR-0032](adr/0032-company-reviews.md) §2).
 
 The three category ratings are nullable in the table, but the write contract requires all four ratings (ADR-0032 §3). `application_id` holds the newest `offered` application of the seeker to the company at write time (ADR-0032 §1). The reject reason is not stored here; Admin keeps it in `admin.moderation_logs` (ADR-0032 §5).
 
