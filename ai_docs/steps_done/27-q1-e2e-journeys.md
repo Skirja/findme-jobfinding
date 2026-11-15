@@ -10,7 +10,7 @@
 - **Migrasi down lalu up:** subcommand baru `migrate reset` (goose `DownTo(0)`), helper `servicetest.MigrationRoundTrip`, dan tes `TC-Q1-MIGRATIONS` untuk 8 service di Postgres testcontainers. Script `pnpm db:roundtrip` untuk database compose disiapkan dan ditambahkan ke job CI `e2e` (manual).
 - **Journey Playwright:** `tests/e2e/journeys/{seeker,employer,campus,admin}.journey.e2e.ts` di project `journeys` (Desktop Chrome) dan `journeys-mobile` (Pixel 7). Semua data dibuat unik per run.
 - **Rate limit e2e:** `tests/e2e/support/ratelimit.ts` menunggu `Retry-After` pada 429 untuk register/login/forgot-password (per IP). Dipakai journey Q1 dan semua tes `stack` lama.
-- **Stabilitas suite:** `TC-AI-601` kini mengisi kota profil dulu (kartu pertama tidak lagi bergantung pada lowongan e2e lain); `TC-UI-1201` menunggu hidrasi sebelum klik switcher bahasa.
+- **Stabilitas suite:** `TC-AI-601` kini mengisi kota profil dulu (kartu pertama tidak lagi bergantung pada lowongan e2e lain); `TC-UI-1201`: klik switcher bahasa sebelum hidrasi kini juga menyimpan pilihan (perbaikan produk `apps/web/static/locale-choice.js`, dimuat di `app.html`), dengan tes baru yang menahan bundle `_app` agar klik pasti terjadi sebelum hidrasi.
 
 ## Perubahan
 - **Ditambah:** ADR-0033; `packages/go-kit/testkit/conformance{,_test}.go`; `packages/go-kit/service/servicetest/**`; `services/*/migrations/roundtrip_integration_test.go`; `scripts/db-roundtrip.mjs`; `tests/e2e/journeys/**`; `tests/e2e/support/ratelimit.ts`.
@@ -33,12 +33,12 @@ ADR-0033 (Proposed, keputusan agen):
 - Suite Playwright penuh (chromium, mobile, stack, journeys, journeys-mobile) terhadap stack bersama: 128/130 lulus; 2 yang gagal (`TC-AI-601`, `TC-UI-1201`) diperbaiki lalu lulus saat dijalankan ulang terpisah.
 - Integrasi penuh `go test -p 1 -race -tags=integration ./...` di 9 modul: go-kit, auth, user, chat, payment, ai, admin, notification lulus. Job: paket `transport/grpc` gagal sekali saat start container (17 tes 0.00s) lalu lulus saat diulang sendiri (137 s); `TC-JOB-318` (p95 pencarian < 100 ms) gagal di bawah `-race`, dan gagal juga di `main` (dicek di worktree `main` terpisah), jadi bukan regresi Q1 (overhead race detector; ranah Q3).
 - Run ulang suite penuh setelah perbaikan tidak bisa diselesaikan: gateway `:8080` dan `docker compose ps` berhenti merespons (timeout) di tengah sesi, sementara Q2/Q3 memakai stack yang sama. Hasil suite penuh terakhir yang valid adalah 128/130 di atas.
-- Catatan: stack bersama dibangun dari `main`, jadi journey menguji kode `main`; perubahan branch ini hanya kontrak dan tes, tanpa perubahan handler.
+- Catatan: stack bersama dibangun dari `main`, jadi journey menguji kode `main`; perubahan branch ini kontrak, tes, guard `migrate reset --confirm=<schema>` dan listener pilihan bahasa di web, tanpa perubahan handler.
 
 ## Belum selesai / butuh akses eksklusif
 - Item TODO "fresh database passes the full suite" belum dicentang: `pnpm db:reset && pnpm db:roundtrip && pnpm test:e2e` belum dijalankan karena merusak data stack bersama. Image `<svc>-migrate` harus di-rebuild dari branch ini dulu (butuh `migrate reset`).
 
 ## Isu terbuka
-- Klik switcher bahasa sebelum hidrasi halaman prerender tidak menyimpan pilihan bahasa (link biasa). Tes kini menunggu hidrasi; produk belum diubah.
+- E2E hanya Chromium (Desktop Chrome, Pixel 7); Firefox/WebKit dicatat sebagai gap di ADR-0033 keputusan 7 (SRS C3 tetap berlaku).
 - `TC-AI-601` bergantung data: profil tanpa kota membuat lowongan e2e tanpa skill (skor 50, tanpa alasan) menduduki peringkat atas.
 - Data dev: akun/organisasi/lowongan `e2e-q1-*` dari journey tertinggal di stack bersama.
