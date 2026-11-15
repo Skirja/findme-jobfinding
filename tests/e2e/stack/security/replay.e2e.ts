@@ -1,4 +1,4 @@
-import { expect, test, type APIResponse, type PlaywrightWorkerArgs } from '@playwright/test';
+import { expect, type APIResponse, type PlaywrightWorkerArgs } from '@playwright/test';
 import {
 	ACCOUNTS,
 	bearer,
@@ -8,7 +8,8 @@ import {
 	refreshCookieOf,
 	registerSeeker,
 	retry429,
-	stamp
+	stamp,
+	test
 } from './api';
 
 // Q2 security gate (ADR-0034): replays. A consumed refresh token, a used WebSocket ticket and
@@ -49,7 +50,10 @@ test('TC-SEC-203 a replayed refresh token revokes its whole session family', asy
 
 	const first = await refreshWith(playwright, s.refreshCookie);
 	expect(first.status).toBe(200);
+	// Rotation sets a new refresh cookie: without it the successor check below proves nothing.
+	expect(first.cookie).toMatch(/^__Host-findme_rt=.+/);
 	expect(first.cookie).not.toBe(s.refreshCookie);
+	expect(first.token).toBeTruthy();
 
 	// Within 10 s of its rotation the old token is a concurrent tab: refused, nothing revoked.
 	const race = await refreshWith(playwright, s.refreshCookie);

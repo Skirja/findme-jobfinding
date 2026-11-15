@@ -1,9 +1,17 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { expect, test } from '@playwright/test';
-import { bearer, errorCode, registerSeeker, stamp } from './api';
+import { test as base, expect } from '@playwright/test';
+import { bearer, errorCode, patient, registerSeeker, stamp } from './api';
 
 // Q2 security gate (ADR-0034): rate limits (NFR-210), response headers and same-origin only
 // (NFR-208, NFR-212), the body limit, and no secret in any log (NFR-214, LOG-03).
+
+// Only the gateway's per-IP 429 is waited out here: the service limits are what these tests
+// observe, so their `429 RATE_LIMITED` must reach the assertions.
+const test = base.extend({
+	request: async ({ request }, use) => {
+		await use(patient(request, true));
+	}
+});
 
 test('TC-SEC-210 a per-user operation limit answers 429 with Retry-After and spares others', async ({
 	request
@@ -31,28 +39,37 @@ test('TC-SEC-210 a per-user operation limit answers 429 with Retry-After and spa
 test('TC-SEC-210 every authenticated user has a default limit of 100 requests per minute', async ({
 	request
 }) => {
-	test.setTimeout(120_000);
+	test.setTimeout(180_000);
 	const s = await registerSeeker(request, 'limit-default');
+	// The profile reads registerSeeker sent already count against this user's default bucket
+	// at the User service (sliding minute, ratelimit.Default).
+	const used = s.profileReads ?? 0;
+	expect(used).toBeGreaterThan(0);
+	const limit = 100;
 	let first429 = 0;
-	for (let i = 1; i <= 101 && first429 === 0; i++) {
-		let res = await request.get('/api/v1/users/profile/educations', { headers: bearer(s) });
+	for (let i = 1; i <= limit + 1 && first429 === 0; i++) {
+		const get = () => request.get('/api/v1/users/profile/educations', { headers: bearer(s) });
+		let res = await get();
 		// The gateway's coarse per-IP limit (burst 100) answers without the envelope and never
-		// reaches the service: wait it out and repeat the same request.
-		while (res.status() === 429 && (await errorCode(res)) === '') {
+		// reaches the service: wait it out and repeat the same request, a bounded number of times.
+		for (let wait = 0; wait < 30 && res.status() === 429 && (await errorCode(res)) === ''; wait++) {
 			await new Promise((r) => setTimeout(r, 1000));
-			res = await request.get('/api/v1/users/profile/educations', { headers: bearer(s) });
+			res = await get();
 		}
 		if (res.status() === 429) {
-			first429 = i;
+			expect(await errorCode(res), `request ${i}: 429 still from the gateway`).toBe('RATE_LIMITED');
 			expect(Number(res.headers()['retry-after'])).toBeGreaterThan(0);
-			expect(await errorCode(res)).toBe('RATE_LIMITED');
+			first429 = i;
 			break;
 		}
 		expect(res.status(), `request ${i}`).toBe(200);
 	}
-	// registerSeeker already read the profile from this service at least once.
-	expect(first429).toBeGreaterThan(0);
-	expect(first429).toBeLessThanOrEqual(101);
+	// The remainder of the 100 requests passes and a later one within the minute is refused.
+	// (Only the lower bound is exact: a gateway wait may let early requests leave the window.)
+	expect(first429, `a 429 within ${limit + 1} requests`).toBeGreaterThan(0);
+	expect(first429, `first 429 after ${used} profile reads`).toBeGreaterThanOrEqual(
+		limit + 1 - used
+	);
 });
 
 test('TC-SEC-208 API and page responses carry the security headers', async ({ request }) => {

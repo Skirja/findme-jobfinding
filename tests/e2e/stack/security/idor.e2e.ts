@@ -1,16 +1,20 @@
-import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import {
 	ACCOUNTS,
 	bearer,
+	errorCode,
 	login,
 	operations,
 	pdfBytes,
+	pngBytes,
 	registerSeeker,
 	retry429,
 	sample,
+	stamp,
 	upload,
 	webmBytes,
-	type Session
+	type Session,
+	test
 } from './api';
 
 // Q2 security gate (ADR-0034): own versus other resource (IDOR, ASVS V8.2.2). For every
@@ -144,14 +148,34 @@ test('TC-SEC-205 IDOR seeker profile sub-resources of another seeker', async ({ 
 
 test('TC-SEC-205 IDOR resumes and video CVs of another seeker', async ({ request }) => {
 	test.setTimeout(120_000);
+	const resumeBase = '/api/v1/users/profile/resumes';
+	// The owner uploads the bytes but has not confirmed yet: its ticket is still pending.
 	const resume = await upload(request, owner.token, {
 		ticketPath: '/api/v1/users/profile/resumes/uploads',
-		confirmPath: '/api/v1/users/profile/resumes',
+		confirmPath: resumeBase,
 		bytes: pdfBytes(),
 		contentType: 'application/pdf',
-		fileName: 'cv-q2.pdf'
+		fileName: 'cv-q2.pdf',
+		skipConfirm: true
 	});
-	const r = await json<{ id: string }>(resume.confirm as APIResponse, 'confirm resume');
+	expect(resume.put?.ok(), `PUT resume → ${resume.put?.status()}`).toBeTruthy();
+	expect(resume.objectKey).toBeTruthy();
+	// Tickets are per user (API.md §1.8): another seeker cannot confirm the owner's pending
+	// object key as its own, and the attempt does not consume the owner's ticket.
+	const stolen = await attack(request, otherSeeker, 'POST', resumeBase, {
+		object_key: resume.objectKey
+	});
+	expect(stolen.status(), `confirm a foreign object key → ${await stolen.text()}`).toBe(422);
+	expect(await errorCode(stolen)).toBe('UPLOAD_NOT_FOUND');
+	const r = await json<{ id: string }>(
+		await retry429(() =>
+			request.post(resumeBase, {
+				headers: bearer(owner),
+				data: { object_key: resume.objectKey }
+			})
+		),
+		'owner confirms resume'
+	);
 	const video = await upload(request, owner.token, {
 		ticketPath: '/api/v1/users/profile/video-cvs/uploads',
 		confirmPath: '/api/v1/users/profile/video-cvs',
@@ -162,7 +186,6 @@ test('TC-SEC-205 IDOR resumes and video CVs of another seeker', async ({ request
 	});
 	const v = await json<{ id: string }>(video.confirm as APIResponse, 'confirm video');
 
-	const resumeBase = '/api/v1/users/profile/resumes';
 	await expectRefused(
 		await attack(request, otherSeeker, 'PATCH', `${resumeBase}/${r.id}/primary`),
 		'other seeker primary resume'
@@ -178,13 +201,6 @@ test('TC-SEC-205 IDOR resumes and video CVs of another seeker', async ({ request
 	await expectRefused(
 		await attack(request, otherSeeker, 'DELETE', `/api/v1/users/profile/video-cvs/${v.id}`),
 		'other seeker delete video'
-	);
-	// The other seeker cannot confirm the owner's uploaded object as its own either.
-	const stolen = await attack(request, otherSeeker, 'POST', resumeBase, {
-		object_key: resume.objectKey
-	});
-	expect([404, 422], `confirm a foreign object key → ${stolen.status()}`).toContain(
-		stolen.status()
 	);
 
 	const resumes = await json<{ id: string }[]>(
@@ -426,7 +442,9 @@ test('TC-SEC-205 IDOR jobs, applicants and members of another organization', asy
 		application_ids: [app],
 		status: 'rejected'
 	});
-	expect(bulk.status(), `other org bulk status → ${bulk.status()}`).not.toBe(200);
+	// API.md §6.11: an id outside the caller's organization makes the whole request 404.
+	expect(bulk.status(), `other org bulk status → ${await bulk.text()}`).toBe(404);
+	expect(await errorCode(bulk)).toBe('NOT_FOUND');
 	await expectRefused(
 		await attack(request, otherEmployer, 'GET', `/api/v1/applications/${app}/resume`),
 		'other org applicant resume'
@@ -475,4 +493,117 @@ test('TC-SEC-205 IDOR student affiliations of another campus', async ({ request 
 		'students'
 	);
 	expect(students.find((s) => s.id === id)?.status).toBe('pending');
+});
+
+test('TC-SEC-205 IDOR sessions of another user', async ({ request }) => {
+	const sessions = await json<{ id: string; current: boolean }[]>(
+		await request.get('/api/v1/auth/sessions', { headers: bearer(owner) }),
+		'sessions'
+	);
+	const mine = sessions.find((x) => x.current);
+	expect(mine, 'the owner sees its current session').toBeDefined();
+	// API.md §5: another user's session is 404, and it stays signed in.
+	const res = await attack(request, otherSeeker, 'DELETE', `/api/v1/auth/sessions/${mine?.id}`);
+	expect(res.status(), `other user revokes a session → ${await res.text()}`).toBe(404);
+	const me = await request.get('/api/v1/auth/me', { headers: bearer(owner) });
+	expect(me.status(), 'the owner is still signed in').toBe(200);
+	const after = await json<{ id: string }[]>(
+		await request.get('/api/v1/auth/sessions', { headers: bearer(owner) }),
+		'sessions'
+	);
+	expect(after.map((x) => x.id)).toContain(mine?.id);
+});
+
+test('TC-SEC-205 IDOR assessment submission of another seeker', async ({ request }) => {
+	const assessments = await json<{ id: string }[]>(
+		await request.get('/api/v1/ai/assessments', { headers: bearer(seeker) }),
+		'assessments'
+	);
+	expect(assessments.length).toBeGreaterThan(0);
+	await expectRefused(
+		await attack(
+			request,
+			otherSeeker,
+			'POST',
+			`/api/v1/ai/assessments/${assessments[0].id}/submit`,
+			body('submitAssessment')
+		),
+		'other seeker submits an assessment'
+	);
+	const after = await json<{ id: string }[]>(
+		await request.get('/api/v1/ai/assessments', { headers: bearer(seeker) }),
+		'assessments'
+	);
+	expect(after).toEqual(assessments);
+});
+
+test('TC-SEC-205 IDOR photos and invitations of another organization', async ({ request }) => {
+	test.setTimeout(120_000);
+	// The employer adds a photo and an invitation of its own; another company cannot remove them.
+	const before = await json<{ photos: { id: string }[] }>(
+		await request.get('/api/v1/organizations/me', { headers: bearer(employer) }),
+		'own organization'
+	);
+	const photo = await upload(request, employer.token, {
+		ticketPath: '/api/v1/organizations/me/photos/uploads',
+		confirmPath: '/api/v1/organizations/me/photos',
+		bytes: pngBytes(),
+		contentType: 'image/png',
+		fileName: 'q2-office.png'
+	});
+	const org = await json<{ photos: { id: string }[] }>(
+		photo.confirm as APIResponse,
+		'confirm photo'
+	);
+	const added = org.photos.find((p) => !before.photos.some((b) => b.id === p.id));
+	expect(added, 'the new photo').toBeDefined();
+	const photoId = (added as { id: string }).id;
+
+	const invited = await json<{ id: string }>(
+		await request.post('/api/v1/organizations/me/members', {
+			headers: bearer(employer),
+			data: { email: `e2e-sec-invite-${stamp()}@example.test`, role: 'recruiter' }
+		}),
+		'invite a member'
+	);
+
+	await expectRefused(
+		await attack(request, otherEmployer, 'DELETE', `/api/v1/organizations/me/photos/${photoId}`),
+		'other org deletes a photo'
+	);
+	await expectRefused(
+		await attack(
+			request,
+			otherEmployer,
+			'DELETE',
+			`/api/v1/organizations/me/invitations/${invited.id}`
+		),
+		'other org revokes an invitation'
+	);
+
+	const orgAfter = await json<{ photos: { id: string }[] }>(
+		await request.get('/api/v1/organizations/me', { headers: bearer(employer) }),
+		'own organization'
+	);
+	expect(orgAfter.photos.map((p) => p.id)).toContain(photoId);
+	const invitations = await json<{ id: string }[]>(
+		await request.get('/api/v1/organizations/me/invitations', { headers: bearer(employer) }),
+		'invitations'
+	);
+	expect(invitations.map((i) => i.id)).toContain(invited.id);
+
+	expect(
+		(
+			await request.delete(`/api/v1/organizations/me/photos/${photoId}`, {
+				headers: bearer(employer)
+			})
+		).ok()
+	).toBeTruthy();
+	expect(
+		(
+			await request.delete(`/api/v1/organizations/me/invitations/${invited.id}`, {
+				headers: bearer(employer)
+			})
+		).ok()
+	).toBeTruthy();
 });

@@ -1,5 +1,14 @@
-import { expect, test, type APIResponse } from '@playwright/test';
-import { bearer, errorCode, pdfBytes, pngBytes, registerSeeker, upload, type Session } from './api';
+import { expect, type APIResponse } from '@playwright/test';
+import {
+	bearer,
+	errorCode,
+	pdfBytes,
+	pngBytes,
+	registerSeeker,
+	upload,
+	type Session,
+	test
+} from './api';
 
 // Q2 security gate (ADR-0034): upload abuse (NFR-211, ASVS V5). Uploads go through a
 // presigned PUT bound to the declared type and size, and confirm checks the stored bytes by

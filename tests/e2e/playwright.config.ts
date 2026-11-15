@@ -17,6 +17,20 @@ export default defineConfig({
 		{
 			name: 'stack',
 			testDir: 'stack',
+			testIgnore: 'security/**',
+			use: {
+				...devices['Desktop Chrome'],
+				baseURL: process.env.E2E_STACK_URL ?? 'http://localhost:8080'
+			}
+		},
+		// Q2 security gate (ADR-0034) against the same stack: one worker, after the journeys, so
+		// its hundreds of calls from one IP and its seeded sign-ins never race them for the rate
+		// limits. Alone: `--project security --no-deps`.
+		{
+			name: 'security',
+			testDir: 'stack/security',
+			workers: 1,
+			dependencies: ['stack'],
 			use: {
 				...devices['Desktop Chrome'],
 				baseURL: process.env.E2E_STACK_URL ?? 'http://localhost:8080'

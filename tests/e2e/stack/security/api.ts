@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { test as base, expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { parse } from 'yaml';
 
 // Shared helpers of the Q2 security gate (ADR-0034). They talk to the API directly through the
@@ -29,13 +29,18 @@ export function stamp(): string {
 	return `${Date.now()}${Math.floor(Math.random() * 1000)}`;
 }
 
-/** Waits out a 429 (Retry-After, or 5 s when the gateway sends none) and repeats the call. */
+/**
+ * Waits out a 429 (Retry-After, or 5 s when the gateway sends none) and repeats the call. With
+ * `gatewayOnly`, only the gateway's per-IP 429 (no FINDME envelope) is waited out, so a test
+ * can still observe a service limit (`429 RATE_LIMITED`).
+ */
 export async function retry429(
 	call: () => Promise<APIResponse>,
-	attempts = 8
+	attempts = 8,
+	gatewayOnly = false
 ): Promise<APIResponse> {
 	let res = await call();
-	for (let i = 0; i < attempts && res.status() === 429; i++) {
+	for (let i = 0; i < attempts && (await limited(res, gatewayOnly)); i++) {
 		const after = Number(res.headers()['retry-after'] ?? '5');
 		await new Promise((r) => setTimeout(r, (Number.isFinite(after) ? after : 5) * 1000 + 250));
 		res = await call();
@@ -43,10 +48,45 @@ export async function retry429(
 	return res;
 }
 
+async function limited(res: APIResponse, gatewayOnly: boolean): Promise<boolean> {
+	if (res.status() !== 429) return false;
+	return gatewayOnly ? (await errorCode(res)) === '' : true;
+}
+
+const RETRIED = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'fetch']);
+
+/**
+ * The same request context, with every call wrapped in retry429: the security suite sends
+ * hundreds of calls from one IP and shares seeded accounts with the journeys, so a rate limit
+ * it does not test must delay a call, never fail it.
+ */
+export function patient(request: APIRequestContext, gatewayOnly = false): APIRequestContext {
+	return new Proxy(request, {
+		get(target, prop) {
+			const value: unknown = Reflect.get(target, prop, target);
+			if (typeof value !== 'function') return value;
+			const fn = value as (...args: unknown[]) => Promise<APIResponse>;
+			if (typeof prop === 'string' && RETRIED.has(prop)) {
+				return (...args: unknown[]) => retry429(() => fn.apply(target, args), 8, gatewayOnly);
+			}
+			return fn.bind(target);
+		}
+	});
+}
+
+/** The Playwright `test` of the security suite: its `request` waits out every 429. */
+export const test = base.extend({
+	request: async ({ request }, use) => {
+		await use(patient(request));
+	}
+});
+
 export interface Session {
 	token: string;
 	userId: string;
 	refreshCookie: string;
+	/** Authenticated profile reads registerSeeker sent while it waited for the profile. */
+	profileReads?: number;
 }
 
 /** The `__Host-findme_rt=<value>` pair of a Set-Cookie header, or ''. */
@@ -96,19 +136,23 @@ export async function registerSeeker(request: APIRequestContext, tag: string): P
 	expect(res.status(), `register ${email}`).toBe(201);
 	const body = (await res.json()) as { data: { access_token: string; user: { id: string } } };
 	const token = body.data.access_token;
-	// The User profile is created from the registration event: wait until it exists.
+	// The User profile is created from the registration event: wait until it exists. Every
+	// read is counted, since it uses the user's default rate-limit bucket at the User service.
+	let profileReads = 0;
 	await expect
 		.poll(
-			async () =>
-				(
+			async () => {
+				profileReads++;
+				return (
 					await request.get('/api/v1/users/profile', {
 						headers: { Authorization: `Bearer ${token}` }
 					})
-				).status(),
+				).status();
+			},
 			{ timeout: 20_000 }
 		)
 		.toBe(200);
-	return { token, userId: body.data.user.id, refreshCookie: refreshCookieOf(res) };
+	return { token, userId: body.data.user.id, refreshCookie: refreshCookieOf(res), profileReads };
 }
 
 export function bearer(s: Session | string): Record<string, string> {
@@ -386,6 +430,8 @@ export async function upload(
 		/** Declared size; defaults to the real size. */
 		declaredLength?: number;
 		confirmBody?: Record<string, unknown>;
+		/** Stop after the PUT: the caller confirms (or attacks) the object key itself. */
+		skipConfirm?: boolean;
 	}
 ): Promise<UploadResult> {
 	const ticket = await retry429(() =>
@@ -407,6 +453,7 @@ export async function upload(
 		headers: t.data.headers,
 		data: o.bytes
 	});
+	if (o.skipConfirm) return { ticket, put, objectKey: t.data.object_key };
 	const confirm = await retry429(() =>
 		request.post(o.confirmPath, {
 			headers: bearer(token),

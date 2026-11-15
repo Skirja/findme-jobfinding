@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import {
 	ACCOUNTS,
 	ROLES,
@@ -7,13 +7,16 @@ import {
 	login,
 	operations,
 	type Operation,
-	type Role
+	type Role,
+	test
 } from './api';
 
 // Q2 security gate (ADR-0034): the authorization matrix. Every operation of the bundled
 // contract × every role:
 // - anonymous: every operation that needs a credential answers 401 (NFR-204);
-// - a role the operation does not allow answers 403 (NFR-205), before any resource lookup;
+// - a role the operation does not allow answers 403 ROLE_NOT_ALLOWED (NFR-205), before any
+//   resource lookup or plan/membership rule (those answer other codes, so a missing role
+//   check cannot hide behind them);
 // - a role it allows is never refused for its role (no 401, no 403 ROLE_NOT_ALLOWED), checked
 //   with reads only so the shared stack keeps its data.
 // Own/other resource checks (IDOR) live in idor.e2e.ts. The table is the API.md §3 index; a
@@ -237,16 +240,26 @@ const MATRIX: Record<string, Access> = {
 	markNotificationRead: 'any'
 };
 
+/** The refusal of a role the operation does not allow, unless DENIED_STATUS documents another. */
+const ROLE_REFUSAL = { status: 403, code: 'ROLE_NOT_ALLOWED' };
+
 /**
- * Documented refusals that are not 403. The organization type is a property of the caller's
- * organization, not of the role: API.md §6.1 answers `422 invalid_value` when a campus edits
- * company culture or a company edits campus academic metadata. Nothing is written either way.
+ * Documented refusals that are not 403 ROLE_NOT_ALLOWED. The organization type is a property
+ * of the caller's organization, not of the role: API.md §6.1 answers `422 invalid_value` when
+ * a campus edits company culture or a company edits campus academic metadata. Nothing is
+ * written either way.
  */
-const DENIED_STATUS: Record<string, { role: Role; status: number; why: string }[]> = {
-	updateOrganizationAcademic: [{ role: 'employer', status: 422, why: 'API.md §6.1 campus only' }],
-	updateOrganizationCulture: [{ role: 'campus', status: 422, why: 'API.md §6.1 company only' }],
+const DENIED_STATUS: Record<string, { role: Role; status: number; code: string; why: string }[]> = {
+	updateOrganizationAcademic: [
+		{ role: 'employer', status: 422, code: 'VALIDATION_FAILED', why: 'API.md §6.1 campus only' }
+	],
+	updateOrganizationCulture: [
+		{ role: 'campus', status: 422, code: 'VALIDATION_FAILED', why: 'API.md §6.1 company only' }
+	],
 	// "Anyone else gets 404 NOT_FOUND" (API.md §6.10): existence of an application is not leaked.
-	getApplicationResume: [{ role: 'admin', status: 404, why: 'API.md §6.10 anyone else 404' }]
+	getApplicationResume: [
+		{ role: 'admin', status: 404, code: 'NOT_FOUND', why: 'API.md §6.10 anyone else 404' }
+	]
 };
 
 /** Bodies the schema alone cannot make semantically valid (domain rules in the service). */
@@ -311,9 +324,12 @@ for (const role of ROLES) {
 		for (const op of OPS.filter((o) => o.security !== 'public')) {
 			if (!allowed(op, role)) {
 				const res = await call(request, op, session.token, {}, BODIES[op.id]);
-				const want = DENIED_STATUS[op.id]?.find((d) => d.role === role)?.status ?? 403;
-				if (res.status() !== want) {
-					wrong.push(`${op.id} denied → ${res.status()} ${await errorCode(res)} (want ${want})`);
+				const want = DENIED_STATUS[op.id]?.find((d) => d.role === role) ?? ROLE_REFUSAL;
+				const code = await errorCode(res);
+				if (res.status() !== want.status || code !== want.code) {
+					wrong.push(
+						`${op.id} denied → ${res.status()} ${code} (want ${want.status} ${want.code})`
+					);
 				}
 				continue;
 			}
