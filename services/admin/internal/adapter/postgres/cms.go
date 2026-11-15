@@ -34,6 +34,7 @@ type metadataJSON struct {
 	SEOTitle       *string `json:"seo_title,omitempty"`
 	SEODescription *string `json:"seo_description,omitempty"`
 	OGImage        *string `json:"og_image,omitempty"`
+	Category       *string `json:"category,omitempty"`
 }
 
 // contentErr maps the slug index and the parent foreign key.

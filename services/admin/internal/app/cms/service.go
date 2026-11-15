@@ -259,6 +259,13 @@ func metadata(m domain.ContentMetadata) (domain.ContentMetadata, error) {
 			out.OGImage = &u
 		}
 	}
+	if m.Category != nil {
+		if !slices.Contains(domain.BlogCategories, *m.Category) {
+			return out, &domain.FieldError{Field: "metadata.category", Code: domain.CodeInvalid}
+		}
+		c := *m.Category
+		out.Category = &c
+	}
 	return out, nil
 }
 

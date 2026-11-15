@@ -19,6 +19,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/testkit"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/billing"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/blog"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/cms"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation/moderationtest"
@@ -88,6 +89,7 @@ func newEnv(t *testing.T) *env {
 	h, err := service.NewHTTPHandler(logger, gen.GetSpec, nil, func(api chi.Router) {
 		mountErr = httptransport.Mount(api, httptransport.Options{
 			Moderation: svc, Stats: st, Billing: billing.New(e.payment), CMS: cms.New(e.content, time.Now),
+			Blog: blog.New(e.content), WebOrigin: webOrigin + "/",
 			Verifier: authjwt.NewVerifier(authjwt.NewJWKS(jwks)), Limiter: allowAll{}, Logger: logger,
 		})
 	})

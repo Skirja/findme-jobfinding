@@ -35,6 +35,9 @@ type Config struct {
 	StatsInterval time.Duration `env:"FINDME_ADMIN_STATS_INTERVAL" default:"1h"`
 	// JWKSURL is where access-token keys are fetched (ADR-0009).
 	JWKSURL string `env:"FINDME_JWKS_URL" required:"true"`
+	// WebOrigin is the public web origin of the blog sitemap URLs (S19,
+	// ADR-0031 §5).
+	WebOrigin string `env:"FINDME_WEB_ORIGIN" required:"true"`
 }
 
 // Load reads and validates the configuration.
