@@ -1,0 +1,326 @@
+# User reports (API.md §10.5, FR-714, FR-715, ADR-0030 §1-§3). `POST
+# /reports` is open to every authenticated role; the `/admin/reports`
+# operations are for the `admin` role only (any other role is
+# `403 ROLE_NOT_ALLOWED`). Resolving a report writes `admin.moderation_logs`
+# (FR-721).
+paths:
+  reports:
+    post:
+      operationId: createReport
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 3600
+      tags: [admin]
+      summary: Report a user, organization, job, message or company review
+      description: >-
+        Slice S18 (ADR-0030 §1). Any authenticated role. Admin does not check
+        that the target exists (polymorphic logical reference). A `user`
+        report on the caller itself is `422` (`target_id` code `invalid`). A
+        second `pending` or `reviewed` report by the same reporter on the same
+        target is `409 ALREADY_REPORTED`. Limited to 10 per hour per user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportRequest'
+      responses:
+        '201':
+          description: Created; the new report (status `pending`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  adminReports:
+    get:
+      operationId: adminListReports
+      tags: [admin]
+      summary: List reports
+      description: >-
+        FR-714. Reports newest first (`created_at` descending), page-based.
+        `status` and `target_type` filter the list; without them every report
+        is listed.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ReportStatus'
+        - name: target_type
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ReportTargetType'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of reports.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminReportListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  resolveReport:
+    parameters:
+      - $ref: '#/components/parameters/ReportId'
+    post:
+      operationId: adminResolveReport
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Review, dismiss or resolve a report
+      description: >-
+        FR-715 (ADR-0030 §3). `review` moves a `pending` report to
+        `reviewed`; `dismiss` moves a `pending` or `reviewed` report to
+        `dismissed`; every other action moves a `pending` or `reviewed`
+        report to `resolved` after its side action: `warn` (any target; the
+        warning is recorded in the report and the log only), `suspend_user`
+        (target `user`, needs `duration_days` and `note`; Auth
+        `SuspendUser`), `ban_user` (target `user`, needs `note`; Auth
+        `BanUser`), `remove_job` (target `job`; Job `ModerateJob` action
+        `remove`, employer notified) and `flag_job` (target `job`; Job
+        `ModerateJob` action `flag`). An action not allowed for the target
+        type is `422` (`action` code `invalid`); a missing `note` for
+        `suspend_user` or `ban_user` is `422` (`note` code `required`), a
+        missing `duration_days` for `suspend_user` is `422`
+        (`duration_days` code `required`). A report in another state is
+        `409 INVALID_STATE`. The side action runs first; its errors map like
+        the S17 endpoints (`404`, `409 INVALID_STATE`, `503`) and the report
+        is not changed when it fails. The report update and its log rows
+        (`report` with action `resolve`, `dismiss` or `review`, plus the
+        S17 row of the side action) are written in one transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveReportRequest'
+      responses:
+        '200':
+          description: The report after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminReportEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+components:
+  parameters:
+    ReportId:
+      name: report_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    ReportTargetType:
+      type: string
+      enum: [user, organization, job, message, company_review]
+
+    ReportReason:
+      type: string
+      enum: [spam, inappropriate, fraud, other]
+
+    ReportStatus:
+      type: string
+      enum: [pending, reviewed, resolved, dismissed]
+
+    ReportAction:
+      type: string
+      description: >-
+        `review`, `dismiss` and `warn` apply to every target type;
+        `suspend_user` and `ban_user` to `user`; `remove_job` and `flag_job`
+        to `job`.
+      enum: [review, dismiss, warn, suspend_user, ban_user, remove_job, flag_job]
+
+    CreateReportRequest:
+      type: object
+      additionalProperties: false
+      required: [target_type, target_id, reason]
+      properties:
+        target_type:
+          $ref: '#/components/schemas/ReportTargetType'
+        target_id:
+          type: string
+          format: uuid
+        reason:
+          $ref: '#/components/schemas/ReportReason'
+        description:
+          type: string
+          maxLength: 1000
+          description: Optional details; trimmed, an empty one is stored as null.
+
+    Report:
+      type: object
+      additionalProperties: false
+      required: [id, target_type, target_id, reason, description, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        target_type:
+          $ref: '#/components/schemas/ReportTargetType'
+        target_id:
+          type: string
+          format: uuid
+        reason:
+          $ref: '#/components/schemas/ReportReason'
+        description:
+          type: [string, 'null']
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        created_at:
+          type: string
+          format: date-time
+
+    ReportEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/Report'
+
+    AdminReport:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - reporter_id
+        - target_type
+        - target_id
+        - reason
+        - description
+        - status
+        - resolved_by
+        - resolution_note
+        - resolved_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        reporter_id:
+          type: string
+          format: uuid
+        target_type:
+          $ref: '#/components/schemas/ReportTargetType'
+        target_id:
+          type: string
+          format: uuid
+        reason:
+          $ref: '#/components/schemas/ReportReason'
+        description:
+          type: [string, 'null']
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        resolved_by:
+          type: [string, 'null']
+          format: uuid
+          description: Admin of the last review, dismissal or resolution; null while pending.
+        resolution_note:
+          type: [string, 'null']
+          description: Note given with the last decision; null when none.
+        resolved_at:
+          type: [string, 'null']
+          format: date-time
+          description: Time of the dismissal or resolution; null otherwise.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AdminReportEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/AdminReport'
+
+    AdminReportListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminReport'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    ResolveReportRequest:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action:
+          $ref: '#/components/schemas/ReportAction'
+        note:
+          type: string
+          maxLength: 500
+          description: >-
+            At most 500 characters as sent, then trimmed. Required for
+            `suspend_user` and `ban_user` (passed to Auth as the reason);
+            optional otherwise.
+        duration_days:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 365
+          description: Suspension length; required for `suspend_user`, ignored otherwise.

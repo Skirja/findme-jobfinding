@@ -16,8 +16,8 @@ components:
   responses:
     AdminDependencyUnavailable:
       description: >-
-        `SERVICE_UNAVAILABLE`: the Auth or Job service could not be reached;
-        nothing changed.
+        `SERVICE_UNAVAILABLE`: the Auth, Job or Payment service could not be
+        reached; nothing changed.
       content:
         application/json:
           schema:

@@ -1913,7 +1913,7 @@ erDiagram
     moderation_logs {
         uuid id PK
         uuid admin_id "logical ref auth.users.id"
-        varchar action "approve | reject | suspend | ban | verify | delete"
+        varchar action "approve | reject | suspend | ban | verify | delete | restore | flag | review | dismiss | resolve"
         varchar entity_type "user | organization | job | report"
         uuid entity_id "polymorphic logical ref"
         jsonb old_value
@@ -1973,7 +1973,9 @@ erDiagram
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 
-**Indexes**: `idx_reports_status_created` (`status`, `created_at DESC`); `idx_reports_target` (`target_type`, `target_id`).
+**Indexes**: `idx_reports_status_created` (`status`, `created_at DESC`); `idx_reports_target` (`target_type`, `target_id`); `uq_reports_open_per_reporter` UNIQUE (`reporter_id`, `target_type`, `target_id`) WHERE `status IN ('pending','reviewed')` (S18, ADR-0030 §1: one open report per reporter and target, `409 ALREADY_REPORTED`).
+
+Status transitions (S18, ADR-0030 §3): `pending` → `reviewed` (action `review`); `pending`/`reviewed` → `dismissed` (`dismiss`) or `resolved` (`warn`, `suspend_user`, `ban_user`, `remove_job`, `flag_job`). `resolved_by` and `resolution_note` hold the admin and note of the last decision; `resolved_at` is set on `dismissed` and `resolved`. `description` is at most 1000 characters (checked by Admin).
 
 ### 10.2 `admin.moderation_logs`
 
@@ -1983,7 +1985,7 @@ Append-only audit log of moderation actions.
 |--------|------|-------------|-------------|
 | `id` | UUID | PK, DEFAULT uuidv7() | ID |
 | `admin_id` | UUID | NOT NULL, logical ref → `auth.users.id` | Acting admin |
-| `action` | VARCHAR(20) | NOT NULL, CHECK IN ('approve','reject','suspend','ban','verify','delete','restore','flag') | Action (`restore` and `flag` added in S17, ADR-0029 §7) |
+| `action` | VARCHAR(20) | NOT NULL, CHECK IN ('approve','reject','suspend','ban','verify','delete','restore','flag','review','dismiss','resolve') | Action (`restore` and `flag` added in S17, ADR-0029 §7; `review`, `dismiss` and `resolve` on `report` added in S18, ADR-0030 §3) |
 | `entity_type` | VARCHAR(20) | NOT NULL | Entity type: `user`, `organization`, `job`, `report` (validated by Admin Service) |
 | `entity_id` | UUID | NOT NULL | Entity ID (polymorphic logical ref by `entity_type`) |
 | `old_value` | JSONB | NULL | State before, with personal data minimized |
@@ -1998,24 +2000,26 @@ Append-only audit log of moderation actions.
 | Column | Type | Constraints | Description |
 |--------|------|-------------|-------------|
 | `id` | UUID | PK, DEFAULT uuidv7() | ID |
-| `slug` | VARCHAR(255) | NOT NULL, UNIQUE | URL slug |
+| `slug` | VARCHAR(255) | NOT NULL, unique among live rows (partial index below) | URL slug, `^[a-z0-9]+(-[a-z0-9]+)*$` |
 | `title` | VARCHAR(255) | NOT NULL | Title |
 | `body` | TEXT | NOT NULL | Content |
 | `type` | VARCHAR(20) | NOT NULL, CHECK IN ('page','blog','faq','terms','privacy') | Type |
 | `status` | VARCHAR(20) | NOT NULL DEFAULT 'draft', CHECK IN ('draft','published','archived') | Status |
 | `parent_id` | UUID | NULL, FK → `admin.cms_content.id` | Parent (self reference) |
-| `metadata` | JSONB | NULL | `{seo_title, seo_desc, og_image}` |
+| `metadata` | JSONB | NULL | `{seo_title ≤ 255, seo_description ≤ 500, og_image (https URL ≤ 500)}` (S18, ADR-0030 §8) |
 | `author_id` | UUID | NOT NULL, logical ref → `auth.users.id` | Author |
-| `published_at` | TIMESTAMPTZ | NULL | Publish time |
+| `published_at` | TIMESTAMPTZ | NULL | First publish time; set the first time the row becomes `published` and kept afterwards |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 | `deleted_at` | TIMESTAMPTZ | NULL | Soft delete |
 
-**Indexes**: `idx_cms_content_slug` UNIQUE (`slug`); `idx_cms_content_type_status` (`type`, `status`, `published_at DESC`) WHERE `deleted_at IS NULL`.
+**Indexes**: `idx_cms_content_slug` UNIQUE (`slug`) WHERE `deleted_at IS NULL` (S18, ADR-0030 §8: a soft-deleted row frees its slug; `409 SLUG_TAKEN`); `idx_cms_content_type_status` (`type`, `status`, `published_at DESC`) WHERE `deleted_at IS NULL`.
 
 ### 10.4 `admin.platform_stats`
 
 One row per day. The daily aggregator inside Admin Service fills it by calling the `GetDailyStats` gRPC RPC of Auth Service (user counts), Job Service (organization, job and application counts) and Payment Service (revenue and subscription counts). The admin dashboard and platform analytics read only this table. Admin never reads other schemas.
+
+S18 (ADR-0030 §4): the aggregator runs every `FINDME_ADMIN_STATS_INTERVAL` (default `1h`, first run at start) for today and yesterday (UTC) and upserts by `stat_date` (`ON CONFLICT (stat_date) DO UPDATE`); a run where one RPC fails writes nothing for that date. The `total_*` columns take the live totals at the time of the run (`total_users` counts seekers, employers and campus users); `revenue_idr` and `extra_stats` take the day's counts. Days without a running Admin are not backfilled.
 
 | Column | Type | Constraints | Description |
 |--------|------|-------------|-------------|
@@ -2029,7 +2033,7 @@ One row per day. The daily aggregator inside Admin Service fills it by calling t
 | `total_active_jobs` | INT | NOT NULL DEFAULT 0 | Active jobs |
 | `total_applications` | INT | NOT NULL DEFAULT 0 | Total applications |
 | `revenue_idr` | BIGINT | NOT NULL DEFAULT 0 | Revenue from invoices paid on `stat_date` (Payment `GetDailyStats`) |
-| `extra_stats` | JSONB | NULL | Additional statistics returned by the `GetDailyStats` RPCs (for example active subscriptions per plan) |
+| `extra_stats` | JSONB | NULL | The day's counts from the `GetDailyStats` RPCs (S18, ADR-0030 §4): `new_users`, `new_users_by_role` (object role → count), `jobs_posted`, `applications_submitted`, `organizations_created`, `completed_payments`, `new_subscriptions`, `active_subscriptions` (live, total and per plan slug), `post_credits_sold` |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 
 Plus `admin.outbox_events` and `admin.processed_events` (Section 13).

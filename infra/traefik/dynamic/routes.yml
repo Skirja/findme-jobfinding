@@ -37,7 +37,7 @@ http:
       service: ai
       middlewares: [ratelimit-ip, headers]
     admin:
-      rule: "PathPrefix(`/api/v1/admin`) || PathPrefix(`/api/v1/content`) || Path(`/sitemaps/blog.xml`)"
+      rule: "PathPrefix(`/api/v1/admin`) || PathPrefix(`/api/v1/content`) || PathPrefix(`/api/v1/reports`) || Path(`/sitemaps/blog.xml`)"
       service: admin
       middlewares: [ratelimit-ip, headers]
     notification:

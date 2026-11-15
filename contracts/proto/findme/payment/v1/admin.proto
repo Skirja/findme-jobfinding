@@ -1,0 +1,259 @@
+// Payment gRPC API for the admin panel (API.md §13.2, TDD §4.2, ADR-0030
+// §7). Defined and implemented in S18; the only caller is Admin. Payment
+// trusts the allowlisted Admin for the role check; admin_user_id identifies
+// the acting admin.
+//
+// Pagination: PageRequest.page_token is the decimal offset of the first row
+// ("" or "0" for the first page) and PageRequest.page_size is capped at 100;
+// PageResponse.next_page_token is the decimal offset of the next page, empty
+// on the last page.
+//
+// Errors: an unknown plan is NotFound; a slug used by another plan is
+// AlreadyExists (Admin answers 409 SLUG_TAKEN); a malformed request is
+// InvalidArgument. FailedPrecondition carries a google.rpc.ErrorInfo detail
+// whose reason is PLAN_IN_USE (DeletePlan while a subscription of the plan is
+// pending, active or suspended; Admin answers 409 PLAN_IN_USE) or
+// PLAN_PROTECTED (UpdatePlan or DeletePlan of the campus partnership plan;
+// Admin answers 409 INVALID_STATE, as for a FailedPrecondition without that
+// detail).
+edition = "2024";
+
+package findme.payment.v1;
+
+import "findme/common/v1/context.proto";
+import "google/protobuf/timestamp.proto";
+
+// PaymentAdminService lets Admin read every subscription and transaction,
+// manage the plans and read the billing counters of one day (FR-717–FR-719,
+// FR-722).
+service PaymentAdminService {
+  // GetAllSubscriptions lists the subscriptions of every organization,
+  // newest first (created_at descending, then id descending) (FR-717).
+  rpc GetAllSubscriptions(GetAllSubscriptionsRequest) returns (GetAllSubscriptionsResponse);
+  // GetAllTransactions lists every payment transaction, newest first
+  // (created_at descending, then id descending). Provider responses are
+  // never returned (FR-718).
+  rpc GetAllTransactions(GetAllTransactionsRequest) returns (GetAllTransactionsResponse);
+  // GetAllPlans returns every plan, offered or not, ordered by price_idr then
+  // name, each with its number of active subscriptions (FR-719).
+  rpc GetAllPlans(GetAllPlansRequest) returns (GetAllPlansResponse);
+  // CreatePlan adds a plan (FR-719).
+  rpc CreatePlan(CreatePlanRequest) returns (CreatePlanResponse);
+  // UpdatePlan changes the fields that are set. A price or limit change
+  // applies to new checkouts only; running subscriptions keep their
+  // posts_limit (FR-719).
+  rpc UpdatePlan(UpdatePlanRequest) returns (UpdatePlanResponse);
+  // DeletePlan deletes a plan that no subscription references, or
+  // deactivates (is_active false) one that only ended subscriptions
+  // reference (FR-719).
+  rpc DeletePlan(DeletePlanRequest) returns (DeletePlanResponse);
+  // GetDailyStats returns the billing counters of one UTC day and the live
+  // active subscriptions (FR-701, FR-722; ADR-0030 §6-§7).
+  rpc GetDailyStats(GetDailyStatsRequest) returns (GetDailyStatsResponse);
+}
+
+// AdminSubscription is one row of the admin subscription table. Empty
+// strings mean the field is not set.
+message AdminSubscription {
+  string subscription_id = 1;
+  string organization_id = 2;
+  // Filled through Job GetOrganizationBillingInfo, once per distinct
+  // organization of the page; empty when Job cannot answer.
+  string organization_name = 3;
+  string plan_id = 4;
+  string plan_name = 5;
+  string plan_slug = 6;
+  // pending, active, suspended, expired or cancelled.
+  string status = 7;
+  // UTC days, YYYY-MM-DD; empty when not set. end_date is exclusive and
+  // empty for the campus partnership plan.
+  string start_date = 8;
+  string end_date = 9;
+  int32 posts_used = 10;
+  int32 posts_limit = 11;
+  google.protobuf.Timestamp activated_at = 12;
+  google.protobuf.Timestamp cancelled_at = 13;
+  google.protobuf.Timestamp created_at = 14;
+}
+
+message GetAllSubscriptionsRequest {
+  string admin_user_id = 1;
+  // Optional filters; empty means any. status: pending, active, suspended,
+  // expired or cancelled.
+  string status = 2;
+  string plan_id = 3;
+  string organization_id = 4;
+  findme.common.v1.PageRequest page = 5;
+}
+
+message GetAllSubscriptionsResponse {
+  repeated AdminSubscription subscriptions = 1;
+  findme.common.v1.PageResponse page = 2;
+  // Number of subscriptions matching the filters.
+  int64 total = 3;
+}
+
+// AdminTransaction is one row of the admin transaction table. Empty strings
+// mean the field is not set.
+message AdminTransaction {
+  string transaction_id = 1;
+  string invoice_id = 2;
+  string invoice_number = 3;
+  string organization_id = 4;
+  // Empty when Job cannot answer.
+  string organization_name = 5;
+  // subscription or post_purchase.
+  string purpose = 6;
+  // Plan of a subscription invoice; empty for a post purchase.
+  string plan_name = 7;
+  int64 amount_idr = 8;
+  // qris, va, card or ewallet.
+  string payment_method = 9;
+  // pending, success or failed.
+  string status = 10;
+  google.protobuf.Timestamp processed_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+}
+
+message GetAllTransactionsRequest {
+  string admin_user_id = 1;
+  // Optional filters; empty means any. status: pending, success or failed.
+  string status = 2;
+  // qris, va, card or ewallet.
+  string payment_method = 3;
+  string organization_id = 4;
+  // Inclusive UTC days (YYYY-MM-DD) on created_at; empty means open.
+  string from_date = 5;
+  string to_date = 6;
+  findme.common.v1.PageRequest page = 7;
+}
+
+message GetAllTransactionsResponse {
+  repeated AdminTransaction transactions = 1;
+  findme.common.v1.PageResponse page = 2;
+  // Number of transactions matching the filters.
+  int64 total = 3;
+}
+
+// AdminPlan is a plan as the admin plan editor sees it.
+message AdminPlan {
+  string plan_id = 1;
+  string name = 2;
+  string slug = 3;
+  int64 price_idr = 4;
+  int32 duration_days = 5;
+  int32 post_limit = 6;
+  bool is_featured_allowed = 7;
+  bool is_sponsored_allowed = 8;
+  bool has_analytics = 9;
+  bool has_talent_pool = 10;
+  repeated string features = 11;
+  // False when the plan is not offered on pricing and checkout.
+  bool is_active = 12;
+  // Number of active subscriptions of the plan.
+  int64 active_subscriptions = 13;
+}
+
+// PlanFeatures wraps the feature lines so UpdatePlan can tell "not set"
+// from "set to an empty list".
+message PlanFeatures {
+  // At most 20 lines of 1-100 characters.
+  repeated string items = 1;
+}
+
+message GetAllPlansRequest {
+  string admin_user_id = 1;
+}
+
+message GetAllPlansResponse {
+  repeated AdminPlan plans = 1;
+}
+
+message CreatePlanRequest {
+  string admin_user_id = 1;
+  // 1-50 characters.
+  string name = 2;
+  // ^[a-z0-9]+(-[a-z0-9]+)*$, at most 50 characters, unique.
+  string slug = 3;
+  // 0-1 000 000 000.
+  int64 price_idr = 4;
+  // 1-3650.
+  int32 duration_days = 5;
+  // 1-100 000.
+  int32 post_limit = 6;
+  bool is_featured_allowed = 7;
+  bool is_sponsored_allowed = 8;
+  bool has_analytics = 9;
+  bool has_talent_pool = 10;
+  // At most 20 lines of 1-100 characters.
+  repeated string features = 11;
+  // Admin sends the resolved value (default true).
+  bool is_active = 12;
+}
+
+message CreatePlanResponse {
+  AdminPlan plan = 1;
+}
+
+// UpdatePlanRequest changes only the fields that are set (explicit field
+// presence of edition 2024); the rules are those of CreatePlanRequest.
+message UpdatePlanRequest {
+  string admin_user_id = 1;
+  string plan_id = 2;
+  string name = 3;
+  string slug = 4;
+  int64 price_idr = 5;
+  int32 duration_days = 6;
+  int32 post_limit = 7;
+  bool is_featured_allowed = 8;
+  bool is_sponsored_allowed = 9;
+  bool has_analytics = 10;
+  bool has_talent_pool = 11;
+  // Set to replace the feature lines.
+  PlanFeatures features = 12;
+  bool is_active = 13;
+}
+
+message UpdatePlanResponse {
+  AdminPlan plan = 1;
+}
+
+message DeletePlanRequest {
+  string admin_user_id = 1;
+  string plan_id = 2;
+}
+
+message DeletePlanResponse {
+  string plan_id = 1;
+  // True when the plan was removed; false when it was deactivated.
+  bool deleted = 2;
+  // is_active after the call (false in both cases).
+  bool is_active = 3;
+}
+
+message GetDailyStatsRequest {
+  string admin_user_id = 1;
+  // UTC day, YYYY-MM-DD.
+  string date = 2;
+}
+
+// PlanCount is a number of subscriptions of one plan.
+message PlanCount {
+  string plan_slug = 1;
+  int64 count = 2;
+}
+
+message GetDailyStatsResponse {
+  // Sum of invoices.amount_idr of the invoices paid that UTC day.
+  int64 revenue_idr = 1;
+  // Transactions with status success processed that day.
+  int64 completed_payments = 2;
+  // Subscriptions activated that day.
+  int64 new_subscriptions = 3;
+  // Live active subscriptions at the time of the call.
+  int64 active_subscriptions = 4;
+  // Live active subscriptions per plan slug.
+  repeated PlanCount active_subscriptions_by_plan = 5;
+  // Quantity of the post purchases activated that day.
+  int64 post_credits_sold = 6;
+}

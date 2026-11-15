@@ -2645,7 +2645,7 @@ export interface paths {
         };
         /**
          * Get the admin dashboard totals
-         * @description FR-701. Live platform totals read from Auth and Job `GetDailyStats` for today (UTC): platform users per role (live, not deleted; admin accounts are not counted), organizations, jobs, active jobs, applications and organizations waiting for verification. `pending_reports`, `revenue_this_month` and `growth` are null until S18 adds the reports, Payment `GetDailyStats` and `admin.platform_stats`. `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer.
+         * @description FR-701. Live platform totals read from Auth and Job `GetDailyStats` for today (UTC): platform users per role (live, not deleted; admin accounts are not counted), organizations, jobs, active jobs, applications and organizations waiting for verification. `pending_reports` counts Admin's own open reports, `revenue_this_month` adds this month's `admin.platform_stats` revenue before today to Payment `GetDailyStats` for today (null when Payment cannot answer), and `growth` compares the last 30 complete days of `admin.platform_stats` with the 30 days before them (ADR-0030 §6). `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer.
          */
         get: operations["adminGetDashboard"];
         put?: never;
@@ -2910,6 +2910,254 @@ export interface paths {
         get: operations["adminListModerationLogs"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a user, organization, job, message or company review
+         * @description Slice S18 (ADR-0030 §1). Any authenticated role. Admin does not check that the target exists (polymorphic logical reference). A `user` report on the caller itself is `422` (`target_id` code `invalid`). A second `pending` or `reviewed` report by the same reporter on the same target is `409 ALREADY_REPORTED`. Limited to 10 per hour per user.
+         */
+        post: operations["createReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List reports
+         * @description FR-714. Reports newest first (`created_at` descending), page-based. `status` and `target_type` filter the list; without them every report is listed.
+         */
+        get: operations["adminListReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/{report_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: components["parameters"]["ReportId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review, dismiss or resolve a report
+         * @description FR-715 (ADR-0030 §3). `review` moves a `pending` report to `reviewed`; `dismiss` moves a `pending` or `reviewed` report to `dismissed`; every other action moves a `pending` or `reviewed` report to `resolved` after its side action: `warn` (any target; the warning is recorded in the report and the log only), `suspend_user` (target `user`, needs `duration_days` and `note`; Auth `SuspendUser`), `ban_user` (target `user`, needs `note`; Auth `BanUser`), `remove_job` (target `job`; Job `ModerateJob` action `remove`, employer notified) and `flag_job` (target `job`; Job `ModerateJob` action `flag`). An action not allowed for the target type is `422` (`action` code `invalid`); a missing `note` for `suspend_user` or `ban_user` is `422` (`note` code `required`), a missing `duration_days` for `suspend_user` is `422` (`duration_days` code `required`). A report in another state is `409 INVALID_STATE`. The side action runs first; its errors map like the S17 endpoints (`404`, `409 INVALID_STATE`, `503`) and the report is not changed when it fails. The report update and its log rows (`report` with action `resolve`, `dismiss` or `review`, plus the S17 row of the side action) are written in one transaction.
+         */
+        post: operations["adminResolveReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the daily series of one platform metric
+         * @description FR-716. One point per date of the range, in order. `value` is the day's new count (`users`: new users, `jobs`: jobs posted, `applications`: applications submitted, `revenue`: IDR of invoices paid that day) and null for a date without a `platform_stats` row; `total` is the sum of the non-null values. Defaults: `metric=users`, `end_date` today (UTC), `start_date` 29 days before `end_date`. `start_date` after `end_date`, a range over 366 days or a date after today is `422`.
+         */
+        get: operations["adminGetAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every subscription
+         * @description FR-717. Subscriptions of every organization, newest first (`created_at` descending), page-based. `organization_name` is filled through Job best effort and is null when Job cannot answer.
+         */
+        get: operations["adminListSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every payment transaction
+         * @description FR-718. Transactions newest first (`created_at` descending), page-based. `from` and `to` are inclusive UTC days on `created_at`; `from` after `to` is `422`. Provider responses are never returned. `organization_name` is null when Job cannot answer.
+         */
+        get: operations["adminListTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every plan
+         * @description FR-719. Every plan, offered or not, ordered by `price_idr` then `name`, each with its number of `active` subscriptions. Not paginated.
+         */
+        get: operations["adminListPlans"];
+        put?: never;
+        /**
+         * Create a plan
+         * @description FR-719. A `slug` already used by another plan is `409 SLUG_TAKEN`. `is_active` defaults to true and the feature flags to false.
+         */
+        post: operations["adminCreatePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: components["parameters"]["PlanId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete or deactivate a plan
+         * @description FR-719. `409 PLAN_IN_USE` while any subscription of the plan is `pending`, `active` or `suspended`. Otherwise the plan is deleted when no subscription references it (`deleted: true`), else deactivated (`deleted: false`, `is_active: false`; hidden from pricing and checkout). Unknown plan is `404 NOT_FOUND`; the campus partnership plan is `409 INVALID_STATE`.
+         */
+        delete: operations["adminDeletePlan"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a plan
+         * @description FR-719. Changes only the fields sent, with the create rules. A price or limit change applies to new checkouts only (running subscriptions keep their `posts_limit`). Unknown plan is `404 NOT_FOUND`; a `slug` used by another plan is `409 SLUG_TAKEN`; the campus partnership plan (`campus-partnership`) is `409 INVALID_STATE`.
+         */
+        patch: operations["adminUpdatePlan"];
+        trace?: never;
+    };
+    "/admin/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List content
+         * @description FR-720. Live (not deleted) content of every status, newest `updated_at` first, page-based. `q` matches a case-insensitive substring of the title. Rows leave out `body`; the editor reads it with `GET /admin/content/{content_id}`.
+         */
+        get: operations["adminListContent"];
+        put?: never;
+        /**
+         * Create content
+         * @description FR-720. `author_id` is the calling admin. A `slug` used by other live content is `409 SLUG_TAKEN`. `parent_id` must be live content (`422`, `parent_id` code `invalid`). `published_at` is set when the item is created as `published`.
+         */
+        post: operations["adminCreateContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/content/{content_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                content_id: components["parameters"]["ContentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one content item
+         * @description FR-720. The full item for the editor. Unknown or deleted is `404 NOT_FOUND`.
+         */
+        get: operations["adminGetContent"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete content
+         * @description FR-720. Soft delete (`deleted_at`); the slug becomes free for new content. Unknown or already deleted is `404 NOT_FOUND`.
+         */
+        delete: operations["adminDeleteContent"];
+        options?: never;
+        head?: never;
+        /**
+         * Update content
+         * @description FR-720. Changes only the fields sent, with the create rules; `parent_id: null` removes the parent and `metadata` replaces the whole object. A parent that is the item itself or not live content is `422` (`parent_id` code `invalid`). `published_at` is set the first time the item becomes `published` and kept afterwards. Unknown or deleted is `404 NOT_FOUND`; a `slug` used by other live content is `409 SLUG_TAKEN`.
+         */
+        patch: operations["adminUpdateContent"];
+        trace?: never;
+    };
+    "/admin/content/{content_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                content_id: components["parameters"]["ContentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish content
+         * @description FR-720. Sets `status=published` from `draft` or `archived`; sets `published_at` the first time. A published item is `409 INVALID_STATE`; unknown or deleted is `404 NOT_FOUND`. No body.
+         */
+        post: operations["adminPublishContent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5542,14 +5790,14 @@ export interface components {
             success: true;
             data: components["schemas"]["JobDescriptionDraft"];
         };
-        /** @description Growth in percent against the previous month; null until S18 adds `admin.platform_stats`. */
+        /** @description Growth in percent of the sum of the last 30 complete days (new users, jobs posted, applications submitted from `admin.platform_stats`) against the 30 days before them, rounded to one decimal. Each figure is null when the earlier window has no stats rows or sums to 0. */
         AdminGrowth: {
             /** Format: double */
-            users_growth: number;
+            users_growth: number | null;
             /** Format: double */
-            jobs_growth: number;
+            jobs_growth: number | null;
             /** Format: double */
-            applications_growth: number;
+            applications_growth: number | null;
         } | null;
         AdminDashboard: {
             /**
@@ -5587,12 +5835,12 @@ export interface components {
             pending_verifications: number;
             /**
              * Format: int64
-             * @description Open user reports; null until S18 (FR-714).
+             * @description Reports with status `pending` or `reviewed` (FR-714); always set.
              */
             pending_reports: number | null;
             /**
              * Format: int64
-             * @description Revenue of the current month in IDR; null until S18 (Payment `GetDailyStats`).
+             * @description Revenue of the current UTC month in IDR: this month's `admin.platform_stats.revenue_idr` before today plus Payment `GetDailyStats` for today; null when Payment cannot answer.
              */
             revenue_this_month: number | null;
             growth: components["schemas"]["AdminGrowth"];
@@ -5772,10 +6020,10 @@ export interface components {
             notify_employer: boolean;
         };
         /**
-         * @description `suspend`, `ban`, `restore`, `delete` (user); `verify`, `reject` (organization); `approve`, `flag`, `reject` (job).
+         * @description `suspend`, `ban`, `restore`, `delete` (user); `verify`, `reject` (organization); `approve`, `flag`, `reject` (job; a report's `remove_job` logs `reject` like S17); `review`, `dismiss`, `resolve` (report, ADR-0030 §3).
          * @enum {string}
          */
-        ModerationAction: "approve" | "reject" | "suspend" | "ban" | "verify" | "delete" | "restore" | "flag";
+        ModerationAction: "approve" | "reject" | "suspend" | "ban" | "verify" | "delete" | "restore" | "flag" | "review" | "dismiss" | "resolve";
         /** @enum {string} */
         ModerationEntityType: "user" | "organization" | "job" | "report";
         ModerationLog: {
@@ -5805,6 +6053,391 @@ export interface components {
             success: true;
             data: components["schemas"]["ModerationLog"][];
             meta: components["schemas"]["PageMeta"];
+        };
+        /** @enum {string} */
+        ReportTargetType: "user" | "organization" | "job" | "message" | "company_review";
+        /** @enum {string} */
+        ReportReason: "spam" | "inappropriate" | "fraud" | "other";
+        CreateReportRequest: {
+            target_type: components["schemas"]["ReportTargetType"];
+            /** Format: uuid */
+            target_id: string;
+            reason: components["schemas"]["ReportReason"];
+            /** @description Optional details; trimmed, an empty one is stored as null. */
+            description?: string;
+        };
+        /** @enum {string} */
+        ReportStatus: "pending" | "reviewed" | "resolved" | "dismissed";
+        Report: {
+            /** Format: uuid */
+            id: string;
+            target_type: components["schemas"]["ReportTargetType"];
+            /** Format: uuid */
+            target_id: string;
+            reason: components["schemas"]["ReportReason"];
+            description: string | null;
+            status: components["schemas"]["ReportStatus"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        ReportEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Report"];
+        };
+        AdminReport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            reporter_id: string;
+            target_type: components["schemas"]["ReportTargetType"];
+            /** Format: uuid */
+            target_id: string;
+            reason: components["schemas"]["ReportReason"];
+            description: string | null;
+            status: components["schemas"]["ReportStatus"];
+            /**
+             * Format: uuid
+             * @description Admin of the last review, dismissal or resolution; null while pending.
+             */
+            resolved_by: string | null;
+            /** @description Note given with the last decision; null when none. */
+            resolution_note: string | null;
+            /**
+             * Format: date-time
+             * @description Time of the dismissal or resolution; null otherwise.
+             */
+            resolved_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AdminReportListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminReport"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        /**
+         * @description `review`, `dismiss` and `warn` apply to every target type; `suspend_user` and `ban_user` to `user`; `remove_job` and `flag_job` to `job`.
+         * @enum {string}
+         */
+        ReportAction: "review" | "dismiss" | "warn" | "suspend_user" | "ban_user" | "remove_job" | "flag_job";
+        ResolveReportRequest: {
+            action: components["schemas"]["ReportAction"];
+            /** @description At most 500 characters as sent, then trimmed. Required for `suspend_user` and `ban_user` (passed to Auth as the reason); optional otherwise. */
+            note?: string;
+            /**
+             * Format: int32
+             * @description Suspension length; required for `suspend_user`, ignored otherwise.
+             */
+            duration_days?: number;
+        };
+        AdminReportEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminReport"];
+        };
+        /**
+         * @default users
+         * @enum {string}
+         */
+        AnalyticsMetric: "users" | "jobs" | "applications" | "revenue";
+        AnalyticsPoint: {
+            /** Format: date */
+            date: string;
+            /**
+             * Format: int64
+             * @description The day's count (IDR for `revenue`); null when the day has no stats row.
+             */
+            value: number | null;
+        };
+        PlatformAnalytics: {
+            metric: components["schemas"]["AnalyticsMetric"];
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            /**
+             * Format: int64
+             * @description Sum of the non-null values of `series`.
+             */
+            total: number;
+            series: components["schemas"]["AnalyticsPoint"][];
+        };
+        PlatformAnalyticsEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["PlatformAnalytics"];
+        };
+        /** @enum {string} */
+        AdminSubscriptionStatus: "pending" | "active" | "suspended" | "expired" | "cancelled";
+        AdminSubscription: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organization_id: string;
+            /** @description Null when Job could not answer. */
+            organization_name: string | null;
+            /** Format: uuid */
+            plan_id: string;
+            plan_name: string;
+            plan_slug: string;
+            status: components["schemas"]["AdminSubscriptionStatus"];
+            /** Format: date */
+            start_date: string | null;
+            /**
+             * Format: date
+             * @description Exclusive end day; null when the subscription does not end (campus partnership).
+             */
+            end_date: string | null;
+            /** Format: int32 */
+            posts_used: number;
+            /** Format: int32 */
+            posts_limit: number;
+            /** Format: date-time */
+            activated_at: string | null;
+            /** Format: date-time */
+            cancelled_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AdminSubscriptionListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminSubscription"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        /** @enum {string} */
+        AdminTransactionStatus: "pending" | "success" | "failed";
+        /** @enum {string} */
+        AdminPaymentMethod: "qris" | "va" | "card" | "ewallet";
+        /** @enum {string} */
+        AdminTransactionPurpose: "subscription" | "post_purchase";
+        AdminTransaction: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_number: string;
+            /** Format: uuid */
+            organization_id: string;
+            /** @description Null when Job could not answer. */
+            organization_name: string | null;
+            purpose: components["schemas"]["AdminTransactionPurpose"];
+            /** @description Plan of a subscription invoice; null for a post purchase. */
+            plan_name: string | null;
+            /** Format: int64 */
+            amount_idr: number;
+            payment_method: components["schemas"]["AdminPaymentMethod"];
+            status: components["schemas"]["AdminTransactionStatus"];
+            /** Format: date-time */
+            processed_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AdminTransactionListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminTransaction"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        AdminPlan: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            /** Format: int64 */
+            price_idr: number;
+            /** Format: int32 */
+            duration_days: number;
+            /** Format: int32 */
+            post_limit: number;
+            is_featured_allowed: boolean;
+            is_sponsored_allowed: boolean;
+            has_analytics: boolean;
+            has_talent_pool: boolean;
+            features: string[];
+            /** @description False when the plan is not offered on pricing and checkout. */
+            is_active: boolean;
+            /**
+             * Format: int64
+             * @description Number of `active` subscriptions of the plan.
+             */
+            active_subscriptions: number;
+        };
+        AdminPlanListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminPlan"][];
+        };
+        /** @description At most 50 characters as sent, then trimmed; a blank name is `422` code `required`. */
+        PlanName: string;
+        PlanSlug: string;
+        /**
+         * Format: int64
+         * @description Price in whole rupiah.
+         */
+        PlanPrice: number;
+        /** Format: int32 */
+        PlanDurationDays: number;
+        /** Format: int32 */
+        PlanPostLimit: number;
+        /** @description Display lines of the plan. */
+        PlanFeatures: string[];
+        CreatePlanRequest: {
+            name: components["schemas"]["PlanName"];
+            slug: components["schemas"]["PlanSlug"];
+            price_idr: components["schemas"]["PlanPrice"];
+            duration_days: components["schemas"]["PlanDurationDays"];
+            post_limit: components["schemas"]["PlanPostLimit"];
+            /** @default false */
+            is_featured_allowed: boolean;
+            /** @default false */
+            is_sponsored_allowed: boolean;
+            /** @default false */
+            has_analytics: boolean;
+            /** @default false */
+            has_talent_pool: boolean;
+            features?: components["schemas"]["PlanFeatures"];
+            /** @default true */
+            is_active: boolean;
+        };
+        AdminPlanEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminPlan"];
+        };
+        DeletePlanResult: {
+            /** Format: uuid */
+            id: string;
+            /** @description True when the plan was removed; false when it was deactivated. */
+            deleted: boolean;
+            is_active: boolean;
+        };
+        DeletePlanEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["DeletePlanResult"];
+        };
+        /** @description Only the fields sent are changed. */
+        UpdatePlanRequest: {
+            name?: components["schemas"]["PlanName"];
+            slug?: components["schemas"]["PlanSlug"];
+            price_idr?: components["schemas"]["PlanPrice"];
+            duration_days?: components["schemas"]["PlanDurationDays"];
+            post_limit?: components["schemas"]["PlanPostLimit"];
+            is_featured_allowed?: boolean;
+            is_sponsored_allowed?: boolean;
+            has_analytics?: boolean;
+            has_talent_pool?: boolean;
+            features?: components["schemas"]["PlanFeatures"];
+            is_active?: boolean;
+        };
+        /** @enum {string} */
+        ContentType: "page" | "blog" | "faq" | "terms" | "privacy";
+        /** @enum {string} */
+        ContentStatus: "draft" | "published" | "archived";
+        /** @description SEO metadata; every field is optional. */
+        ContentMetadata: {
+            seo_title?: string;
+            seo_description?: string;
+            /**
+             * Format: uri
+             * @description Absolute https URL of the Open Graph image.
+             */
+            og_image?: string;
+        };
+        AdminContentSummary: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            type: components["schemas"]["ContentType"];
+            status: components["schemas"]["ContentStatus"];
+            /** Format: uuid */
+            parent_id: string | null;
+            metadata: components["schemas"]["ContentMetadata"];
+            /** Format: uuid */
+            author_id: string;
+            /**
+             * Format: date-time
+             * @description First time the item was published; null if never.
+             */
+            published_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AdminContentListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminContentSummary"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        ContentSlug: string;
+        /** @description At most 255 characters as sent, then trimmed; a blank title is `422` code `required`. */
+        ContentTitle: string;
+        /** @description Markdown; a blank body is `422` code `required`. */
+        ContentBody: string;
+        CreateContentRequest: {
+            slug: components["schemas"]["ContentSlug"];
+            title: components["schemas"]["ContentTitle"];
+            body: components["schemas"]["ContentBody"];
+            type: components["schemas"]["ContentType"];
+            /**
+             * @default draft
+             * @enum {string}
+             */
+            status: "draft" | "published" | "archived";
+            /** Format: uuid */
+            parent_id?: string | null;
+            metadata?: components["schemas"]["ContentMetadata"];
+        };
+        AdminContent: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            /** @description Markdown. */
+            body: string;
+            type: components["schemas"]["ContentType"];
+            status: components["schemas"]["ContentStatus"];
+            /** Format: uuid */
+            parent_id: string | null;
+            metadata: components["schemas"]["ContentMetadata"];
+            /** Format: uuid */
+            author_id: string;
+            /**
+             * Format: date-time
+             * @description First time the item was published; null if never.
+             */
+            published_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AdminContentEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminContent"];
+        };
+        /** @description Only the fields sent are changed. */
+        UpdateContentRequest: {
+            slug?: components["schemas"]["ContentSlug"];
+            title?: components["schemas"]["ContentTitle"];
+            body?: components["schemas"]["ContentBody"];
+            type?: components["schemas"]["ContentType"];
+            status?: components["schemas"]["ContentStatus"];
+            /**
+             * Format: uuid
+             * @description A uuid sets the parent; null removes it.
+             */
+            parent_id?: string | null;
+            metadata?: components["schemas"]["ContentMetadata"];
         };
         /**
          * @description Kind of in-app notification (FR-901, ERD §11.1).
@@ -6071,7 +6704,7 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
-        /** @description `SERVICE_UNAVAILABLE`: the Auth or Job service could not be reached; nothing changed. */
+        /** @description `SERVICE_UNAVAILABLE`: the Auth, Job or Payment service could not be reached; nothing changed. */
         AdminDependencyUnavailable: {
             headers: {
                 [name: string]: unknown;
@@ -6153,6 +6786,9 @@ export interface components {
         AssessmentId: string;
         UserId: string;
         OrganizationId: string;
+        ReportId: string;
+        PlanId: string;
+        ContentId: string;
         NotificationId: string;
     };
     requestBodies: never;
@@ -10993,6 +11629,491 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; the new report (status `pending`). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    adminListReports: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ReportStatus"];
+                target_type?: components["schemas"]["ReportTargetType"];
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of reports. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    adminResolveReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: components["parameters"]["ReportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveReportRequest"];
+            };
+        };
+        responses: {
+            /** @description The report after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminGetAnalytics: {
+        parameters: {
+            query?: {
+                metric?: components["schemas"]["AnalyticsMetric"];
+                /** @description First day (inclusive, UTC). */
+                start_date?: string;
+                /** @description Last day (inclusive, UTC); not after today. */
+                end_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAnalyticsEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    adminListSubscriptions: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AdminSubscriptionStatus"];
+                plan_id?: string;
+                organization_id?: string;
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of subscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSubscriptionListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminListTransactions: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AdminTransactionStatus"];
+                payment_method?: components["schemas"]["AdminPaymentMethod"];
+                organization_id?: string;
+                /** @description First day (inclusive, UTC) of `created_at`. */
+                from?: string;
+                /** @description Last day (inclusive, UTC) of `created_at`. */
+                to?: string;
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of transactions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTransactionListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminListPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPlanListEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminCreatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; the new plan. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPlanEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminDeletePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: components["parameters"]["PlanId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted or deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletePlanEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminUpdatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: components["parameters"]["PlanId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description The plan after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPlanEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminListContent: {
+        parameters: {
+            query?: {
+                type?: components["schemas"]["ContentType"];
+                status?: components["schemas"]["ContentStatus"];
+                /** @description Case-insensitive substring of the title. */
+                q?: string;
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of content. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminContentListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    adminCreateContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateContentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; the new content. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminContentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    adminGetContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                content_id: components["parameters"]["ContentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The content. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminContentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    adminDeleteContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                content_id: components["parameters"]["ContentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    adminUpdateContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                content_id: components["parameters"]["ContentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateContentRequest"];
+            };
+        };
+        responses: {
+            /** @description The content after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminContentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    adminPublishContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                content_id: components["parameters"]["ContentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The content after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminContentEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
         };
     };

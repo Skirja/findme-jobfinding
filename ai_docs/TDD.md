@@ -168,7 +168,7 @@ Use gRPC only when the caller **needs an answer now**. Prefer events for everyth
 | Job → Notification | `SendTransactionalEmail` | organization member invitations (FR-226) |
 | Admin → Auth | `GetAllUsers`, `GetUser`, `SuspendUser`, `BanUser`, `RestoreUser`, `DeleteUser`, `GetDailyStats` | FR-701–FR-707, FR-722 |
 | Admin → Job | `GetAllJobs`, `ListOrganizationsForAdmin`, `ModerateJob`, `ReviewOrganization`, `ListCompanyReviewsForModeration`, `ModerateCompanyReview`, `GetDailyStats` | FR-708–FR-713, FR-1104, FR-722 |
-| Admin → Payment | `GetAllSubscriptions`, `GetAllTransactions`, `CreatePlan`, `UpdatePlan`, `DeletePlan`, `GetDailyStats` | FR-717–FR-719, FR-722 |
+| Admin → Payment | `GetAllSubscriptions`, `GetAllTransactions`, `GetAllPlans`, `CreatePlan`, `UpdatePlan`, `DeletePlan`, `GetDailyStats` (`PaymentAdminService`, S18, ADR-0030 §7) | FR-701, FR-717–FR-719, FR-722 |
 
 This table is an **allowlist**. A provider rejects any caller/RPC pair that is not listed:
 
@@ -184,7 +184,7 @@ Every RPC carries the actor/resource context declared in its `.proto` (for examp
 
 **Service tokens (owner decision 2026-11-07).** A caller sends its own token from `FINDME_<SVC>_SERVICE_TOKEN`. A provider reads `FINDME_<SVC>_GRPC_CALLER_TOKENS="caller:token,..."`, maps the presented token to a caller name with a constant-time comparison, and then checks the per-RPC allowlist kept in code (`grpcAllowlist` in `cmd/<svc>`). The variable is per service rather than one shared `FINDME_SERVICE_TOKEN`, because natively run services (`pnpm dev`) share one environment. Clients dial `FINDME_<SVC>_GRPC_ADDR`; providers listen on `FINDME_<SVC>_GRPC_PORT`. Implemented by `go-kit/grpcx`: unary **and** streaming RPCs pass through the same recover → authenticate → allowlist → log chain (rejected calls are logged at warn, tokens never), and the client propagates `x-request-id` and `traceparent`.
 
-Chat, AI and Admin **provide** no gRPC API; they are clients only. Admin builds its dashboard and `platform_stats` from the `GetDailyStats` RPCs and never reads other schemas.
+Chat, AI and Admin **provide** no gRPC API; they are clients only. Admin builds its dashboard and `platform_stats` from the `GetDailyStats` RPCs and never reads other schemas. Its stats aggregator (S18, ADR-0030 §4) runs in the Admin process every `FINDME_ADMIN_STATS_INTERVAL` (default `1h`, first run at start) for today and yesterday (UTC) and upserts one `platform_stats` row per date; a run where one of the three RPCs fails writes nothing for that date.
 
 ### 4.3 Events (asynchronous)
 
@@ -673,7 +673,7 @@ In dev, Traefik uses its **file provider** (`infra/traefik/dynamic/*.yml`). Upst
 | `PathPrefix(/api/v1/chat)`, `Path(/ws)` | chat:8004 | ratelimit-ip, headers |
 | `PathPrefix(/api/v1/payment)`, `Path(/webhooks/xendit)` | payment:8005 | ratelimit-ip, headers |
 | `PathPrefix(/api/v1/ai)` | ai:8006 | ratelimit-ip, headers |
-| `PathPrefix(/api/v1/admin)`, `PathPrefix(/api/v1/content)`, `Path(/sitemaps/blog.xml)` | admin:8007 | ratelimit-ip, headers |
+| `PathPrefix(/api/v1/admin)`, `PathPrefix(/api/v1/content)`, `PathPrefix(/api/v1/reports)`, `Path(/sitemaps/blog.xml)` | admin:8007 | ratelimit-ip, headers |
 | `PathPrefix(/api/v1/notifications)` | notification:8008 | ratelimit-ip, headers |
 | any other `PathPrefix(/api/)` or `PathPrefix(/webhooks/)` (priority 2, S5) | auth:8001, which answers the JSON `404 NOT_FOUND` envelope like every go-kit service | ratelimit-ip, headers |
 | everything else | web | headers, compress |
@@ -752,7 +752,7 @@ Deployment is the **last** work slice. CI and release exist from F0 onward.
 
 ## 17. Configuration
 
-All configuration comes from env vars, parsed and validated at startup (the service fails fast on invalid config). The naming pattern is `FINDME_<SERVICE>_<KEY>` for service-specific values and `FINDME_<KEY>` for shared ones. The full list is in `.env.example`. Each service connects to Postgres as its own role through `FINDME_<SVC>_DATABASE_URL`; the superuser `FINDME_DATABASE_URL` is used only by dev tooling (`pnpm db:reset`). In a repository checkout the services also read the root `.env` without overriding variables already set; with no `.env` nothing is loaded and missing settings fail fast. Containers get their environment from compose. Examples: `FINDME_<SVC>_DATABASE_URL`, `FINDME_NATS_URL`, `FINDME_NATS_<SVC>_PASSWORD`, `FINDME_REDIS_URL`, `FINDME_S3_ENDPOINT`, `FINDME_AUTH_JWT_PRIVATE_KEY_PATH`, `FINDME_AUTH_JWT_PREVIOUS_KEY_PATH`, `FINDME_AUTH_TERMS_VERSION`, `FINDME_AUTH_{GOOGLE,LINKEDIN}_CLIENT_ID/_SECRET`, `VITE_FINDME_OAUTH_PROVIDERS` (web build: which OAuth buttons to show), `FINDME_NOTIFICATION_SMTP_HOST/_PORT`, `FINDME_NOTIFICATION_EMAIL_FROM`, `FINDME_JWKS_URL`, `FINDME_<SVC>_SERVICE_TOKEN`, `FINDME_<SVC>_GRPC_PORT`, `FINDME_<SVC>_GRPC_CALLER_TOKENS`, `FINDME_LOG_LEVEL`, `FINDME_WEB_ORIGIN` (origin for absolute URLs: prerendered pages, a required build arg of the web image, and links in Job and Notification emails), `FINDME_PAYMENT_XENDIT_SECRET_KEY`, `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN`, `FINDME_NOTIFICATION_BREVO_API_KEY` (set: Brevo, empty: SMTP), `FINDME_NOTIFICATION_BREVO_BASE_URL`, `FINDME_AI_BASE_URL`, `FINDME_AI_API_KEY`, `FINDME_AI_MODEL`, `FINDME_AI_ASSESSMENT_TIME_LIMIT_MINUTES`, `FINDME_AI_ASSESSMENT_PASS_SCORE` (S14, ADR-0026).
+All configuration comes from env vars, parsed and validated at startup (the service fails fast on invalid config). The naming pattern is `FINDME_<SERVICE>_<KEY>` for service-specific values and `FINDME_<KEY>` for shared ones. The full list is in `.env.example`. Each service connects to Postgres as its own role through `FINDME_<SVC>_DATABASE_URL`; the superuser `FINDME_DATABASE_URL` is used only by dev tooling (`pnpm db:reset`). In a repository checkout the services also read the root `.env` without overriding variables already set; with no `.env` nothing is loaded and missing settings fail fast. Containers get their environment from compose. Examples: `FINDME_<SVC>_DATABASE_URL`, `FINDME_NATS_URL`, `FINDME_NATS_<SVC>_PASSWORD`, `FINDME_REDIS_URL`, `FINDME_S3_ENDPOINT`, `FINDME_AUTH_JWT_PRIVATE_KEY_PATH`, `FINDME_AUTH_JWT_PREVIOUS_KEY_PATH`, `FINDME_AUTH_TERMS_VERSION`, `FINDME_AUTH_{GOOGLE,LINKEDIN}_CLIENT_ID/_SECRET`, `VITE_FINDME_OAUTH_PROVIDERS` (web build: which OAuth buttons to show), `FINDME_NOTIFICATION_SMTP_HOST/_PORT`, `FINDME_NOTIFICATION_EMAIL_FROM`, `FINDME_JWKS_URL`, `FINDME_<SVC>_SERVICE_TOKEN`, `FINDME_<SVC>_GRPC_PORT`, `FINDME_<SVC>_GRPC_CALLER_TOKENS`, `FINDME_LOG_LEVEL`, `FINDME_WEB_ORIGIN` (origin for absolute URLs: prerendered pages, a required build arg of the web image, and links in Job and Notification emails), `FINDME_PAYMENT_XENDIT_SECRET_KEY`, `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN`, `FINDME_NOTIFICATION_BREVO_API_KEY` (set: Brevo, empty: SMTP), `FINDME_NOTIFICATION_BREVO_BASE_URL`, `FINDME_AI_BASE_URL`, `FINDME_AI_API_KEY`, `FINDME_AI_MODEL`, `FINDME_AI_ASSESSMENT_TIME_LIMIT_MINUTES`, `FINDME_AI_ASSESSMENT_PASS_SCORE` (S14, ADR-0026), `FINDME_ADMIN_STATS_INTERVAL` (S18, ADR-0030 §4).
 
 ---
 

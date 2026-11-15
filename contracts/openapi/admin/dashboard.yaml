@@ -1,4 +1,5 @@
-# Admin dashboard overview (API.md §10.1, FR-701, ADR-0029 §8). For the
+# Admin dashboard overview (API.md §10.1, FR-701, ADR-0029 §8, ADR-0030
+# §6). For the
 # `admin` role only (any other role is `403 ROLE_NOT_ALLOWED`).
 paths:
   dashboard:
@@ -10,10 +11,13 @@ paths:
         FR-701. Live platform totals read from Auth and Job `GetDailyStats`
         for today (UTC): platform users per role (live, not deleted; admin
         accounts are not counted), organizations, jobs, active jobs,
-        applications and organizations waiting for verification. `pending_reports`, `revenue_this_month` and `growth` are
-        null until S18 adds the reports, Payment `GetDailyStats` and
-        `admin.platform_stats`. `503 SERVICE_UNAVAILABLE` when Auth or Job
-        cannot answer.
+        applications and organizations waiting for verification.
+        `pending_reports` counts Admin's own open reports, `revenue_this_month`
+        adds this month's `admin.platform_stats` revenue before today to
+        Payment `GetDailyStats` for today (null when Payment cannot answer),
+        and `growth` compares the last 30 complete days of
+        `admin.platform_stats` with the 30 days before them (ADR-0030 §6).
+        `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer.
       responses:
         '200':
           description: The dashboard totals.
@@ -37,17 +41,19 @@ components:
       additionalProperties: false
       required: [users_growth, jobs_growth, applications_growth]
       description: >-
-        Growth in percent against the previous month; null until S18 adds
-        `admin.platform_stats`.
+        Growth in percent of the sum of the last 30 complete days (new users,
+        jobs posted, applications submitted from `admin.platform_stats`)
+        against the 30 days before them, rounded to one decimal. Each figure
+        is null when the earlier window has no stats rows or sums to 0.
       properties:
         users_growth:
-          type: number
+          type: [number, 'null']
           format: double
         jobs_growth:
-          type: number
+          type: [number, 'null']
           format: double
         applications_growth:
-          type: number
+          type: [number, 'null']
           format: double
 
     AdminDashboard:
@@ -115,12 +121,15 @@ components:
           type: [integer, 'null']
           format: int64
           minimum: 0
-          description: Open user reports; null until S18 (FR-714).
+          description: Reports with status `pending` or `reviewed` (FR-714); always set.
         revenue_this_month:
           type: [integer, 'null']
           format: int64
           minimum: 0
-          description: Revenue of the current month in IDR; null until S18 (Payment `GetDailyStats`).
+          description: >-
+            Revenue of the current UTC month in IDR: this month's
+            `admin.platform_stats.revenue_idr` before today plus Payment
+            `GetDailyStats` for today; null when Payment cannot answer.
         growth:
           $ref: '#/components/schemas/AdminGrowth'
 
