@@ -313,7 +313,7 @@ export const contentSchema = z.object({
 		.refine((s) => s.trim().length <= OG_IMAGE_MAX, {
 			error: () => m.admin_v_too_long({ max: OG_IMAGE_MAX })
 		}),
-	category: z.union([z.literal(''), z.enum(BLOG_CATEGORIES)])
+	category: z.union([z.literal(''), z.enum(BLOG_CATEGORIES)]).default('')
 });
 
 /** Only blog items carry a category (ADR-0031 §2). */

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { defaults } from 'sveltekit-superforms';
+import { zod4 } from 'sveltekit-superforms/adapters';
 import {
 	contentBody,
 	contentForm,
@@ -183,6 +185,11 @@ describe('blog category in the CMS editor (TC-BLOG-1003)', () => {
 		for (const t of ['page', 'faq', 'terms', 'privacy'] as const) {
 			expect(contentHasCategory(t)).toBe(false);
 		}
+	});
+
+	it('builds the editor form with Superforms (no empty category crash)', () => {
+		const form = defaults(contentForm(null), zod4(contentSchema));
+		expect(form.data.category).toBe('');
 	});
 
 	it('starts from the item metadata', () => {
