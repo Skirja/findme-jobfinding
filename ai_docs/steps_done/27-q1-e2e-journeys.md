@@ -1,7 +1,7 @@
 # Sesi 27 — Q1 Journey end-to-end penuh dan regresi
 
 **Tanggal:** 2026-11-16 WIB
-**Status:** in-progress (tahap 1–3 impl-todo selesai; langkah yang butuh akses eksklusif ke stack bersama disiapkan tapi belum dijalankan)
+**Status:** in-progress (tahap 1–3 impl-todo dan gate run eksklusif selesai; tahap 4–8 belum)
 
 ## Yang dikerjakan
 - Gerbang Q1 di branch `slice/Q1-e2e-journeys` (worktree `findme-wt/Q1`), dikerjakan paralel dengan Q2 dan Q3 di worktree lain.
@@ -35,8 +35,20 @@ ADR-0033 (Proposed, keputusan agen):
 - Run ulang suite penuh setelah perbaikan tidak bisa diselesaikan: gateway `:8080` dan `docker compose ps` berhenti merespons (timeout) di tengah sesi, sementara Q2/Q3 memakai stack yang sama. Hasil suite penuh terakhir yang valid adalah 128/130 di atas.
 - Catatan: stack bersama dibangun dari `main`, jadi journey menguji kode `main`; perubahan branch ini kontrak, tes, guard `migrate reset --confirm=<schema>` dan listener pilihan bahasa di web, tanpa perubahan handler.
 
-## Belum selesai / butuh akses eksklusif
-- Item TODO "fresh database passes the full suite" belum dicentang: `pnpm db:reset && pnpm db:roundtrip && pnpm test:e2e` belum dijalankan karena merusak data stack bersama. Image `<svc>-migrate` harus di-rebuild dari branch ini dulu (butuh `migrate reset`).
+## Gate run dengan akses eksklusif
+- Docker Desktop hang di awal (`docker ps`/`info` 500 lalu timeout); dipulihkan dengan `docker desktop restart`.
+- Stack di-rebuild dan di-recreate dari branch ini (`FINDME_UPSTREAM=docker COMPOSE_PARALLEL_LIMIT=2 docker compose --profile all up -d --build --wait`), semua container healthy.
+- `pnpm db:reset` lalu `pnpm db:roundtrip`: exit 0; 32 Down section (8 service) sampai versi 0, lalu up dan seed, app di-restart dan sehat.
+- Run penuh pertama (`pnpm test:e2e`): 129 lulus, 3 gagal:
+  - `TC-Q1-SEEKER` dan `TC-AI-638`: `429` dari limit per-IP Traefik (300/menit, burst 100); suite mengirim 600–800 request API per menit dari satu IP. Keputusan ADR-0033 no. 9: limit dibaca dari env `FINDME_GATEWAY_RATELIMIT_AVERAGE`/`_BURST` (default tetap 300/100), suite penuh memakai 3000/1000 (job CI `e2e` juga).
+  - `TC-UI-1203`: klik tombol tema sebelum hidrasi hilang. Fix produk: `ThemeToggle` disabled sampai `onMount`; tes baru menahan bundle `_app` (merah dulu di build lama, lalu hijau).
+- Run kedua di DB fresh (limit dinaikkan): 132 lulus, 2 gagal:
+  - `TC-USER-201`: resume baru yang sudah ter-parse sebelum polling melihat `pending` tidak me-refresh daftar pengalaman. Fix produk `parseFinished` (resume baru yang sudah selesai juga dihitung), unit test baru (merah dulu).
+  - `TC-ADMIN-720`: halaman admin bersama ter-logout karena `goto` berikutnya membatalkan `POST /auth/refresh` yang sudah me-rotasi token (499, lalu 4× `409`). Fix tes: tunggu refresh 200 sebelum lanjut. Kelemahan produk dicatat untuk owner (CURRENT_STATE).
+- Run ketiga di DB fresh (`db:reset` + `db:roundtrip` lagi): **134/134 lulus** (4.7 menit; chromium, mobile, stack, journeys, journeys-mobile). Run keempat di data yang sama: **134/134 lulus**.
+- Ketiga item TODO Q1 dicentang.
+- Verifikasi lokal di commit akhir: `pnpm gen` bersih tanpa drift; `pnpm lint` 22/22; `pnpm typecheck` 21/21; `pnpm test` 21/21; `go test -race -tags=integration -p 1 ./...` (`TESTCONTAINERS_RYUK_DISABLED=true`) di 9 modul semuanya lulus (go-kit, auth, user, job termasuk TC-JOB-318 kali ini, chat, payment, ai, admin, notification).
+- Stack ditinggalkan dengan `pnpm db:reset` (seed normal) dan `traefik` kembali ke limit default 300/100.
 
 ## Isu terbuka
 - E2E hanya Chromium (Desktop Chrome, Pixel 7); Firefox/WebKit dicatat sebagai gap di ADR-0033 keputusan 7 (SRS C3 tetap berlaku).

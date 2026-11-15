@@ -1,9 +1,9 @@
 # Current State
 
-**Diperbarui:** 2026-11-16 WIB (sesi 27, Q1 tahap 1–3 di branch, belum di-push)
+**Diperbarui:** 2026-11-16 WIB (sesi 27, Q1 tahap 1–3 + gate run eksklusif di branch, belum di-push)
 
 ## Sedang dikerjakan
-- Q1 — tahap 1–3 impl-todo selesai di branch `slice/Q1-e2e-journeys` (worktree `findme-wt/Q1`), belum di-push. Item "fresh database passes the full suite" menunggu akses eksklusif ke stack; item journey juga dibuka lagi karena journey versi `efdc58b` belum pernah dijalankan (gateway bersama timeout). Q2 dan Q3 dikerjakan paralel di worktree lain. PR S20 (#31) sudah di-merge.
+- Q1 — tahap 1–3 impl-todo selesai di branch `slice/Q1-e2e-journeys` (worktree `findme-wt/Q1`), belum di-push. Gate run dengan akses eksklusif (stack dibangun dari branch): `db:reset` + `db:roundtrip` + `pnpm test:e2e` 134/134 (dua kali); ketiga item TODO Q1 dicentang. Q2 dan Q3 dikerjakan paralel di worktree lain. PR S20 (#31) sudah di-merge.
 
 ## Terakhir selesai
 - **S20:** FR-1101..FR-1104 ✅ di TRACEABILITY (ADR-0032, Proposed).
@@ -604,6 +604,8 @@
 - **Tes timing** (mis. TC-JOB-318) mengukur handler tanpa wrapper (`httpEnv.bare` di Job).
 - **Migrasi:** `<svc> migrate reset --confirm=<schema>` (semua Down, dev/CI saja; tanpa konfirmasi nama schema sendiri ditolak sebelum membuka database). `servicetest.MigrationRoundTrip` (build tag integration) dipakai `services/*/migrations/roundtrip_integration_test.go`. `pnpm db:roundtrip` = reset → up → seed untuk 8 service (docker lewat image `<svc>-migrate` lalu restart app dan tunggu healthcheck dengan `up --wait`, native lewat `go run`).
 - **E2E:** project `journeys` (Desktop Chrome) dan `journeys-mobile` (Pixel 7) di `tests/e2e/journeys`; data unik per run (`e2e-q1-*`). Register/login/forgot-password di semua tes stack lewat `tests/e2e/support/ratelimit.ts` (tunggu `Retry-After` pada 429, timeout tes ikut diperpanjang). 429 di operasi lain tetap gagal.
+- **Limit per-IP gateway:** `ratelimit-ip` Traefik dibaca dari `FINDME_GATEWAY_RATELIMIT_AVERAGE`/`_BURST` (default 300/100). Suite e2e penuh butuh 3000/1000 (job CI `e2e`; lokal: recreate `traefik` dengan env itu, lalu kembalikan ke default). Default untuk dev dan deploy tetap 300/100.
+- **Web:** tombol tema disabled sampai hidrasi (klik sebelum hidrasi tidak hilang diam-diam); daftar profil di-refresh juga saat resume baru muncul sudah ter-parse.
 
 ## Temuan / blocker terbuka
 - **S20:** ADR-0032 masih Proposed (keputusan agen); owner perlu menyetujui atau membatalkan di review PR.
@@ -760,11 +762,13 @@
 - **Web S3:** saran autofixer (attachment ganti `use:enhance`/`bind:this`) tidak diterapkan demi konsistensi pola S2.
 - **S9 digest:** pencarian due tanpa match di-query ulang tiap 15 menit (biaya linear); >20 match baru per window bisa membuat match lama tidak terkirim; off→daily/weekly mengirim backfill maks 20.
 - **Tombol 32px:** tombol shadcn di seluruh proyek berukuran 32px; hanya kontrol simpan S9 yang dinaikkan ke 44px di mobile.
+- **Refresh terputus (S1, untuk owner):** refresh yang dibatalkan klien (navigasi penuh saat `POST /auth/refresh` belum selesai) bisa sudah me-rotasi token di DB (`pgtx: commit: context canceled`, 499) tanpa cookie baru sampai ke browser; load berikutnya dapat `409 REFRESH_IN_PROGRESS` 4× lalu dianggap logout, dan setelah 10 detik token lama = reuse (family dicabut). Terlihat di e2e TC-ADMIN-720 (tes diperbaiki: tunggu refresh selesai). Perbaikan produk (mis. mengembalikan penerus dalam grace) mengubah keputusan S1 dan beririsan dengan Q2 (replay refresh token), jadi tidak dikerjakan di Q1.
+- **Docker Desktop (Q1):** engine sempat hang (`docker ps` 500/timeout, distro tetap Running); `docker desktop restart` memulihkan, container `findme` naik lagi sehat.
 - **Data dev:** akun QA S9 di-`suspended` (tidak ada alur hapus akun), lowongan dan organisasi QA di-soft-delete. Akun QA sesi S4/S8 dan data `e2e-*` dari journey e2e masih ada.
 
 
 ## Next action
-- Dengan akses eksklusif ke stack yang dibangun dari branch Q1: `FINDME_UPSTREAM=docker pnpm db:reset`, `FINDME_UPSTREAM=docker pnpm db:roundtrip`, lalu `pnpm test:e2e`; centang item fresh-database di TODO Q1 kalau hijau. Lalu tahap 4–8 impl-todo (demo, 2× review, tes akhir, PR). Owner masih perlu memutuskan ADR-0020..0033 (Proposed).
+- Q1: tahap 4–8 impl-todo (demo, 2× review, tes akhir, PR). Gate run eksklusif sudah hijau. Owner masih perlu memutuskan ADR-0020..0033 (Proposed).
 
 ## Arsip terakhir
 - ai_docs/steps_done/27-q1-e2e-journeys.md
