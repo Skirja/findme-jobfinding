@@ -69,10 +69,15 @@
 			{:else}
 				{@const a = dashboard.data.affiliations}
 				<dl class="grid gap-3 sm:grid-cols-3" data-testid="campus-affiliation-counts">
-					<a href={queueHref} class="rounded-xl border p-4 hover:bg-muted/50">
-						<dt class="text-sm text-muted-foreground">{m.campus_dash_pending()}</dt>
+					<!-- A dl may only hold dt/dd groups in a div: the link covers the card instead. -->
+					<div class="relative rounded-xl border p-4 hover:bg-muted/50">
+						<dt class="text-sm text-muted-foreground">
+							<a href={queueHref} class="after:absolute after:inset-0 after:rounded-xl">
+								{m.campus_dash_pending()}
+							</a>
+						</dt>
 						<dd class="text-3xl font-bold" data-testid="count-pending">{n(a.pending)}</dd>
-					</a>
+					</div>
 					<div class="rounded-xl border p-4">
 						<dt class="text-sm text-muted-foreground">{m.campus_dash_verified()}</dt>
 						<dd class="text-3xl font-bold" data-testid="count-verified">{n(a.verified)}</dd>

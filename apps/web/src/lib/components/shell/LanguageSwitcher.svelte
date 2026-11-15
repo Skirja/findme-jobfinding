@@ -44,13 +44,13 @@
 			href={resolve(localizeHref(basePath, { locale: option.locale }) as LocalizedPath)}
 			hreflang={option.locale}
 			lang={option.locale}
-			aria-label={option.name}
 			aria-current={option.locale === current ? 'true' : undefined}
 			data-sveltekit-reload
 			onclick={(event) => choose(event, option.locale)}
 			class="rounded-full px-2.5 py-1 transition-colors hover:bg-muted aria-[current=true]:bg-primary aria-[current=true]:text-primary-foreground"
 		>
-			{option.short}
+			<!-- WCAG 2.5.3 Label in Name: the accessible name starts with the visible code. -->
+			{option.short}<span class="sr-only">, {option.name}</span>
 		</a>
 	{/each}
 </nav>

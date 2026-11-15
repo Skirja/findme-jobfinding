@@ -57,12 +57,14 @@
 	<div class="flex min-h-dvh flex-col">
 		<a
 			href="#main"
-			class="sr-only rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50"
+			class="sr-only rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 		>
 			{m.shell_skip_to_content()}
 		</a>
 		<SiteHeader />
-		<main id="main" class="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
+		<!-- min-h-dvh keeps the footer below the first viewport, so content that loads after
+		     the skeleton never shifts it (CLS, NFR-807). -->
+		<main id="main" class="mx-auto min-h-dvh w-full max-w-6xl flex-1 px-4 py-10">
 			{@render children()}
 		</main>
 		<SiteFooter />

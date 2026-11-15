@@ -404,7 +404,7 @@
 								<span
 									class={[
 										'mt-1 flex items-center justify-end gap-1 text-[11px]',
-										mine ? 'text-primary-foreground/80' : 'text-muted-foreground'
+										mine ? 'text-primary-foreground/90' : 'text-muted-foreground'
 									]}
 								>
 									<time datetime={msg.sent_at}>{clock(msg.sent_at, getLocale())}</time>
