@@ -1,6 +1,7 @@
 // Package grpctransport is the gRPC transport of Payment. EntitlementService
 // serves the job-publish entitlements and plan features Job asks for
-// (API.md §13.2, TDD §4.2, §6.2); the admin RPCs are added in S18.
+// (API.md §13.2, TDD §4.2, §6.2); PaymentAdminService serves the billing
+// administration of the Admin service (S18, ADR-0030 §7).
 package grpctransport
 
 import (
@@ -24,6 +25,14 @@ var Allowlist = grpcx.Allowlist{
 	paymentv1.EntitlementService_CommitJobPublishEntitlement_FullMethodName:  {"job"},
 	paymentv1.EntitlementService_ReleaseJobPublishEntitlement_FullMethodName: {"job"},
 	paymentv1.EntitlementService_GetOrganizationEntitlements_FullMethodName:  {"job"},
+
+	paymentv1.PaymentAdminService_GetAllSubscriptions_FullMethodName: {"admin"},
+	paymentv1.PaymentAdminService_GetAllTransactions_FullMethodName:  {"admin"},
+	paymentv1.PaymentAdminService_GetAllPlans_FullMethodName:         {"admin"},
+	paymentv1.PaymentAdminService_CreatePlan_FullMethodName:          {"admin"},
+	paymentv1.PaymentAdminService_UpdatePlan_FullMethodName:          {"admin"},
+	paymentv1.PaymentAdminService_DeletePlan_FullMethodName:          {"admin"},
+	paymentv1.PaymentAdminService_GetDailyStats_FullMethodName:       {"admin"},
 }
 
 // EntitlementServer implements paymentv1.EntitlementServiceServer.
