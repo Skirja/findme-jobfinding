@@ -6,7 +6,8 @@ import { test, type Page, type Response } from '@playwright/test';
  * stack suite runs from one IP, so a `429` there is the documented limit, not a defect of the
  * journey under test: wait the `Retry-After` it names (plus a random spread, so parallel
  * workers do not race for the same slot) and submit the same form again, for up to three
- * minutes. The test gets the waited time on top of its timeout. Any other status is returned
+ * minutes. The test gets the waited time on top of its timeout
+ * (an unlimited timeout stays unlimited). Any other status is returned
  * for the caller to assert on.
  */
 export async function submitThroughRateLimit(
@@ -26,7 +27,8 @@ export async function submitThroughRateLimit(
 		const wait = (Number.isFinite(retryAfter) ? retryAfter : 10) * 1000 + Math.random() * 5000;
 		if (Date.now() + wait > deadline) throw new Error(`${path} stayed rate limited`);
 		const info = test.info();
-		info.setTimeout(info.timeout + wait);
+		// A timeout of 0 means none (`--debug`, `--timeout=0`): leave it unlimited.
+		if (info.timeout > 0) info.setTimeout(info.timeout + wait);
 		await page.waitForTimeout(wait);
 	}
 }

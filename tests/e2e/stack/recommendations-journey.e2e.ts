@@ -32,15 +32,30 @@ test("TC-AI-601 recommendations: list, explain, filter and dismiss", async ({
 
   await expect(page.getByTestId("rec-widget")).toBeVisible();
 
-  // Q1 (ADR-0033): a city makes the first card independent of the other jobs on the stack.
-  // Every active job of the city outranks the jobs elsewhere and carries the location reason,
-  // whereas the e2e jobs without skills of any other test outrank the seed jobs for a profile
-  // without a city and have no reason to show. Saving the profile also waits for the profile
-  // the registration event creates (an earlier read finds no profile and lists nothing).
+  // Q1 (ADR-0033): the first card must carry a reason whatever other jobs the stack holds.
+  // Which job ranks first depends on the e2e jobs of other tests (a job without skills gets
+  // half the skill weight), so the profile prefers every employment type: the score of every
+  // job rises by the same 5 points, the order stays the same, and every job, the first one
+  // included, gets the employment-type reason (FR-602, ADR-0025 §2). The rule score stays at
+  // most 65 (combined at most 58), so the 70 filter below is still empty. Saving the profile
+  // first also waits for the profile the registration event creates (an earlier read finds
+  // no profile and lists nothing).
   await page.goto("/seeker/profile");
   await page.getByLabel("Kota").fill("Jakarta");
   await page.getByLabel("Provinsi").fill("DKI Jakarta");
   await page.getByRole("button", { name: "Simpan" }).first().click();
+  await expect(page.getByText("Perubahan tersimpan.").first()).toBeVisible();
+  await page.goto("/seeker/settings");
+  for (const type of ["full_time", "part_time", "contract", "freelance", "internship"]) {
+    const box = page.locator(`#pref-et-${type}`);
+    await box.click();
+    await expect(box).toBeChecked();
+  }
+  await page
+    .locator("form")
+    .filter({ has: page.locator("#pref-et-internship") })
+    .getByRole("button", { name: "Simpan" })
+    .click();
   await expect(page.getByText("Perubahan tersimpan.").first()).toBeVisible();
 
   await page.goto("/seeker/recommendations?min_score=0");

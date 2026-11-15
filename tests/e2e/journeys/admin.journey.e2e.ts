@@ -214,19 +214,26 @@ test('TC-Q1-ADMIN full admin journey', async ({ page, browser }) => {
 
 /**
  * The verification queue lists the oldest request first, 20 per page, so on a used database
- * the journey's company can be on any page: walk the pages until its card shows up.
+ * the journey's company can be on any page: walk the pages until its card shows up. Other
+ * workers (the other viewport, the stack admin tests) verify organizations of the same queue
+ * meanwhile, and a row removed from an earlier page moves the company one page back, past the
+ * walker, or leaves the page after the last empty: a walk that misses it starts again from
+ * the first page until the time runs out.
  */
 async function findInVerificationQueue(page: Page, company: string): Promise<Locator> {
 	const cards = page.getByTestId('org-review');
-	for (let n = 1; ; n++) {
-		await page.goto(`/admin/organizations?type=company&page=${n}`);
-		await expect(cards.first()).toBeVisible({ timeout: 15_000 });
-		const org = cards.filter({ hasText: company });
-		if ((await org.count()) === 1) return org;
-		const next = page
-			.getByRole('navigation', { name: 'Halaman', exact: true })
-			.getByRole('button', { name: 'Berikutnya' });
-		const more = (await next.count()) === 1 && (await next.isEnabled());
-		expect(more, `${company} is not in the verification queue`).toBe(true);
-	}
+	const org = cards.filter({ hasText: company });
+	await expect(async () => {
+		for (let n = 1; ; n++) {
+			await page.goto(`/admin/organizations?type=company&page=${n}`);
+			await expect(cards.first()).toBeVisible({ timeout: 15_000 });
+			if ((await org.count()) === 1) return;
+			const next = page
+				.getByRole('navigation', { name: 'Halaman', exact: true })
+				.getByRole('button', { name: 'Berikutnya' });
+			const more = (await next.count()) === 1 && (await next.isEnabled());
+			expect(more, `${company} is not in the verification queue`).toBe(true);
+		}
+	}).toPass({ timeout: 90_000 });
+	return org;
 }
