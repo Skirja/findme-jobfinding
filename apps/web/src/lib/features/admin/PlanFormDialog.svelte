@@ -62,7 +62,9 @@
 	/** Fills the form from the plan each time the dialog opens. */
 	export function start(p: AdminPlan | null) {
 		formError = null;
-		form.reset({ data: planForm(p) });
+		const data = planForm(p);
+		// newState also replaces the initial data superforms keeps from the last submit.
+		form.reset({ newState: data, data });
 	}
 
 	const flags = [

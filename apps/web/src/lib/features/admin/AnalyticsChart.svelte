@@ -4,7 +4,7 @@
 	import { formatDate } from '#lib/features/billing/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { formatMetricValue, metricLabel } from './labels';
+	import { formatCount, formatMetricValue, metricLabel } from './labels';
 	import { chartPoints, type ChartPoint } from './params';
 	import type { PlatformAnalytics } from './types';
 
@@ -27,7 +27,10 @@
 			x="date"
 			y="value"
 			series={[{ key: 'value', label, color: 'var(--color-primary)' }]}
-			props={{ spline: { defined: (d: ChartPoint) => d.value !== null } }}
+			props={{
+				spline: { defined: (d: ChartPoint) => d.value !== null },
+				yAxis: { format: (v: number) => formatCount(v, locale) }
+			}}
 			padding={{ left: 56, bottom: 24, right: 16, top: 8 }}
 		/>
 	</div>

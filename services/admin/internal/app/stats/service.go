@@ -17,6 +17,10 @@ import (
 // (FINDME_ADMIN_STATS_INTERVAL, ADR-0030 §4).
 const DefaultInterval = time.Hour
 
+// DefaultRetryDelay is the wait after a run that skipped a date, for
+// example the first run while the gRPC connections are still warming up.
+const DefaultRetryDelay = time.Minute
+
 // systemActor is the admin_user_id of the aggregator's RPCs: the run is
 // started by Admin itself, not by an admin account. Auth, Job and Payment
 // accept the nil UUID for GetDailyStats as Admin's scheduled run
@@ -33,6 +37,9 @@ type Deps struct {
 	Logger  *slog.Logger
 	// Interval is the time between two aggregator runs.
 	Interval time.Duration
+	// RetryDelay is the wait after a run that skipped a date, when shorter
+	// than Interval (ADR-0030 §4).
+	RetryDelay time.Duration
 }
 
 // Service runs the analytics and the aggregator.
@@ -48,6 +55,9 @@ func New(d Deps) *Service {
 	}
 	if d.Interval <= 0 {
 		d.Interval = DefaultInterval
+	}
+	if d.RetryDelay <= 0 {
+		d.RetryDelay = DefaultRetryDelay
 	}
 	return &Service{d: d}
 }
@@ -190,18 +200,22 @@ func copyCounts(m map[string]int64) map[string]int64 {
 }
 
 // Run aggregates at once and then every Interval until ctx ends. A failed
-// run is logged; days the service was down are not backfilled.
+// run is logged and retried after RetryDelay; days the service was down
+// are not backfilled.
 func (s *Service) Run(ctx context.Context) error {
-	t := time.NewTicker(s.d.Interval)
+	t := time.NewTimer(0)
 	defer t.Stop()
 	for {
-		if err := s.Aggregate(ctx); err != nil && ctx.Err() == nil {
-			s.d.Logger.ErrorContext(ctx, "platform stats aggregation skipped a date", "error", err.Error())
-		}
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-t.C:
 		}
+		next := s.d.Interval
+		if err := s.Aggregate(ctx); err != nil && ctx.Err() == nil {
+			s.d.Logger.ErrorContext(ctx, "platform stats aggregation skipped a date", "error", err.Error())
+			next = min(s.d.Interval, s.d.RetryDelay)
+		}
+		t.Reset(next)
 	}
 }

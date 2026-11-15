@@ -39,6 +39,7 @@
 	const locale = $derived(getLocale());
 	const filtered = $derived(filter.status !== null || filter.targetType !== null);
 	let resolving = $state<AdminReport | null>(null);
+	let resolver = $state<ReturnType<typeof ResolveReportDialog> | null>(null);
 
 	function apply(f: ReportFilter) {
 		goto(resolve(localized('/admin/reports' + queryString(reportFilterToSearch(f)))), {
@@ -185,7 +186,7 @@
 							{/if}
 							{#if reportActions(r).length > 0}
 								<div class="flex justify-end">
-									<Button onclick={() => (resolving = r)} data-testid="report-resolve">
+									<Button onclick={() => resolver?.start(r)} data-testid="report-resolve">
 										{m.admin_report_resolve()}
 									</Button>
 								</div>
@@ -203,4 +204,4 @@
 	{/if}
 </div>
 
-<ResolveReportDialog bind:report={resolving} />
+<ResolveReportDialog bind:this={resolver} bind:report={resolving} />

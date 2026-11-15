@@ -73,7 +73,17 @@
 		last = report ?? last;
 		report = null;
 		formError = null;
-		form.reset({ data: initial() });
+	}
+
+	/**
+	 * Opens the dialog on a fresh form. Resetting at close time is not enough: superforms writes
+	 * the submitted data back after onUpdate, so newState replaces its initial data too.
+	 */
+	export function start(r: AdminReport) {
+		formError = null;
+		const data = initial();
+		form.reset({ newState: data, data });
+		report = r;
 	}
 </script>
 

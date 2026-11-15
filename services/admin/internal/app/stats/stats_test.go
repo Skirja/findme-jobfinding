@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -334,6 +335,57 @@ func TestTC_ADMIN_722_RunStartsAtOnce(t *testing.T) {
 		case <-deadline:
 			cancel()
 			t.Fatal("no aggregation at start")
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("Run = %v, want nil after cancel", err)
+	}
+}
+
+// failFirst fails the first Payment call and answers the rest.
+type failFirst struct {
+	*moderationtest.Billing
+	mu    sync.Mutex
+	calls int
+}
+
+func (f *failFirst) DailyStats(ctx context.Context, adminID uuid.UUID, date string) (domain.BillingStats, error) {
+	f.mu.Lock()
+	f.calls++
+	first := f.calls == 1
+	f.mu.Unlock()
+	if first {
+		return domain.BillingStats{}, domain.ErrUnavailable
+	}
+	return f.Billing.DailyStats(ctx, adminID, date)
+}
+
+// TestTC_ADMIN_722_RunRetriesSoonAfterFailure: a run that skipped a date is
+// retried after RetryDelay, not after the full Interval (ADR-0030 §4).
+func TestTC_ADMIN_722_RunRetriesSoonAfterFailure(t *testing.T) {
+	f := newFixture(t)
+	liveStats(f)
+	bill := &failFirst{Billing: f.billing}
+	svc := stats.New(stats.Deps{Store: f.store, Users: f.users, Jobs: f.jobs, Billing: bill,
+		Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		Interval: time.Hour, RetryDelay: 20 * time.Millisecond})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- svc.Run(ctx) }()
+	deadline := time.After(5 * time.Second)
+	for {
+		bill.mu.Lock()
+		n := bill.calls
+		bill.mu.Unlock()
+		if n >= 4 {
+			break
+		}
+		select {
+		case <-deadline:
+			cancel()
+			t.Fatalf("Payment called %d times, want a retry before the interval", n)
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
