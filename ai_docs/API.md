@@ -2870,10 +2870,10 @@ S18 rules (FR-720, ADR-0030 §8):
 S19 rules ([ADR-0031](adr/0031-public-blog-and-career-resources.md), Proposed):
 
 - A public article is a CMS item with `type = blog`, `status = published`, not deleted. Career resources are blog articles grouped by `metadata.category`. Anything else is `404 NOT_FOUND` on the detail and absent from the list and the sitemap.
-- `GET /content/blog`: `category` (`career_tips`, `cv_resume`, `interview`, `internship`, `workplace`; another value is `422`), `page`, `per_page` (§1.6). Newest `published_at` first, then `id`. A row is `{slug, title, excerpt, category, og_image, published_at, updated_at}`; `excerpt` is `metadata.seo_description` when set, else the first 200 characters of the body without markdown markers (a cut ends with `…`). The author is not exposed.
+- `GET /content/blog`: `category` (`career_tips`, `cv_resume`, `interview`, `internship`, `workplace`; another value is `422`), `page`, `per_page` (§1.6). Newest `published_at` first, then `id`. A row is `{slug, title, excerpt, category, og_image, published_at, updated_at}`; `excerpt` is `metadata.seo_description` when set, else the first 200 characters of the body as plain text, heading lines left out (a cut ends with `…`). The author is not exposed.
 - `GET /content/blog/{slug}`: `{slug, title, body, excerpt, category, seo_title, seo_description, og_image, published_at, updated_at}`.
 - `GET /sitemaps/blog.xml`: absolute `FINDME_WEB_ORIGIN/blog/{slug}` URLs, `lastmod` = `updated_at` (RFC 3339), newest first, at most 50,000, `Cache-Control: public, max-age=3600`.
-- The web pages `/blog` and `/blog/{slug}` (also under `/en`) set the title, meta description, canonical URL, Open Graph tags and `Article` JSON-LD client-side.
+- The web pages `/blog` and `/blog/{slug}` (also under `/en`) set the title, meta description, canonical URL of the locale (with `hreflang`), Open Graph tags and `Article` JSON-LD client-side.
 
 ### 10.10 Company review moderation (via Job gRPC)
 

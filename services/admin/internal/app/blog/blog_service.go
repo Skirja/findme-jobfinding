@@ -88,16 +88,15 @@ func Excerpt(body string, cut bool, seoDescription *string) string {
 }
 
 // plainText removes the markers of the ADR-0030 §9 markdown subset
-// (headings, emphasis, inline and fenced code, lists, links, blockquotes)
+// (heading lines are left out; emphasis, inline and fenced code, lists, links, blockquotes)
 // and joins the text with single spaces.
 func plainText(md string) string {
 	var words []string
 	for line := range strings.SplitSeq(md, "\n") {
 		line = strings.TrimSpace(line)
-		if fencePattern.MatchString(line) || rulePattern.MatchString(line) {
+		if fencePattern.MatchString(line) || rulePattern.MatchString(line) || headingPattern.MatchString(line) {
 			continue
 		}
-		line = headingPattern.ReplaceAllString(line, "")
 		line = quotePattern.ReplaceAllString(line, "")
 		line = bulletPattern.ReplaceAllString(line, "")
 		line = imagePattern.ReplaceAllString(line, "$1")

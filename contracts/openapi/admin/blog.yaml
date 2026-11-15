@@ -116,8 +116,8 @@ components:
           type: string
           description: >-
             `metadata.seo_description` when set, else the first 200
-            characters of the body without markdown markers (a cut ends with
-            `…`).
+            characters of the body as plain text, heading lines left out (a
+            cut ends with `…`).
         category:
           oneOf:
             - $ref: './cms.yaml#/components/schemas/BlogCategory'

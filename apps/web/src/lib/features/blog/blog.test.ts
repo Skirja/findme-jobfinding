@@ -8,6 +8,7 @@ import {
 	contentSchema
 } from '#lib/features/admin/schemas.js';
 import type { AdminContent, ContentForm } from '#lib/features/admin/types.js';
+import { renderMarkdown } from '#lib/features/cms/markdown.js';
 import { m } from '#lib/paraglide/messages.js';
 import { articleDescription, articleJsonLd, articleTitle } from './jsonld';
 import { blogCategoryLabel } from './labels';
@@ -216,5 +217,18 @@ describe('blog category in the CMS editor (TC-BLOG-1003)', () => {
 		const f: ContentForm = contentForm(content());
 		expect(contentBody({ ...f, category: '' }).metadata).toEqual({});
 		expect(contentBody({ ...f, type: 'page', category: 'interview' }).metadata).toEqual({});
+	});
+});
+
+describe('article body keeps a single h1 (TC-BLOG-1002)', () => {
+	it('moves markdown headings one level down', () => {
+		const html = renderMarkdown('# Judul\n\n## Bagian\n\nTeks', 1);
+		expect(html).toContain('<h2>Judul</h2>');
+		expect(html).toContain('<h3>Bagian</h3>');
+		expect(html).not.toContain('<h1>');
+	});
+
+	it('leaves headings as they are without a shift', () => {
+		expect(renderMarkdown('# Judul')).toBe('<h1>Judul</h1>');
 	});
 });

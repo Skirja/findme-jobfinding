@@ -61,5 +61,5 @@
 			class="aspect-[1.91/1] w-full rounded-xl bg-muted object-cover"
 		/>
 	{/if}
-	<MarkdownPreview source={post.body} />
+	<MarkdownPreview source={post.body} headingShift={1} />
 </article>

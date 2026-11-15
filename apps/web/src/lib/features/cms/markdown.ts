@@ -94,7 +94,7 @@ function startsBlock(line: string): boolean {
 }
 
 /** Block rules on escaped lines. */
-function blocks(lines: string[]): string {
+function blocks(lines: string[], headingShift: number): string {
 	const out: string[] = [];
 	let i = 0;
 	while (i < lines.length) {
@@ -113,7 +113,7 @@ function blocks(lines: string[]): string {
 		}
 		const heading = HEADING.exec(line);
 		if (heading) {
-			const level = heading[1].length;
+			const level = Math.min(heading[1].length + headingShift, 6);
 			out.push(`<h${level}>${inline(heading[2].trim())}</h${level}>`);
 			i++;
 			continue;
@@ -124,7 +124,7 @@ function blocks(lines: string[]): string {
 				inner.push((QUOTE.exec(lines[i]) as RegExpExecArray)[1]);
 				i++;
 			}
-			out.push(`<blockquote>${blocks(inner)}</blockquote>`);
+			out.push(`<blockquote>${blocks(inner, headingShift)}</blockquote>`);
 			continue;
 		}
 		const list = BULLET.test(line) ? BULLET : NUMBERED.test(line) ? NUMBERED : null;
@@ -152,8 +152,12 @@ function blocks(lines: string[]): string {
 	return out.join('');
 }
 
-/** Renders the markdown subset to HTML; the source is escaped before any rule applies. */
-export function renderMarkdown(source: string): string {
+/**
+ * Renders the markdown subset to HTML; the source is escaped before any rule applies.
+ * `headingShift` moves every heading down that many levels (at most `h6`), so a page that
+ * has its own `h1` keeps it single (ADR-0031 §6).
+ */
+export function renderMarkdown(source: string, headingShift = 0): string {
 	const escaped = escapeHtml(source.replaceAll(HOLE, ''));
-	return blocks(escaped.split(/\r?\n/));
+	return blocks(escaped.split(/\r?\n/), headingShift);
 }

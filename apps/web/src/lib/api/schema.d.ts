@@ -6508,7 +6508,7 @@ export interface components {
         BlogPostSummary: {
             slug: string;
             title: string;
-            /** @description `metadata.seo_description` when set, else the first 200 characters of the body without markdown markers (a cut ends with `…`). */
+            /** @description `metadata.seo_description` when set, else the first 200 characters of the body as plain text, heading lines left out (a cut ends with `…`). */
             excerpt: string;
             category: components["schemas"]["BlogCategory"] | null;
             og_image: string | null;

@@ -86,7 +86,7 @@ func TestTC_BLOG_1001_ListPublicHTTP(t *testing.T) {
 		cv["title"] != "Judul tips-cv" || cv["published_at"] != "2026-10-28T08:00:00Z" || cv["updated_at"] != "2026-10-28T10:00:00Z" {
 		t.Fatalf("cv row = %v", cv)
 	}
-	if rows[0]["excerpt"] != "wawancara Isi artikel." || rows[0]["og_image"] != nil {
+	if rows[0]["excerpt"] != "Isi artikel." || rows[0]["og_image"] != nil {
 		t.Fatalf("interview row = %v", rows[0])
 	}
 	m := decode[map[string]any](t, r.Meta)
@@ -153,7 +153,7 @@ func TestTC_BLOG_1002_DetailHTTP(t *testing.T) {
 	}
 	code, r = e.do(t, http.MethodGet, "/content/blog/wawancara", "", "")
 	got = decode[map[string]any](t, r.Data)
-	if code != http.StatusOK || got["seo_title"] != nil || got["seo_description"] != nil || got["og_image"] != nil || got["excerpt"] != "wawancara Isi artikel." {
+	if code != http.StatusOK || got["seo_title"] != nil || got["seo_description"] != nil || got["og_image"] != nil || got["excerpt"] != "Isi artikel." {
 		t.Fatalf("no seo = %d %v", code, got)
 	}
 	for _, slug := range []string{"draf", "arsip", "dihapus", "tentang", "tidak-ada"} {
@@ -245,7 +245,7 @@ func TestTC_BLOG_1003_CMSPublishedAppearsPublicly(t *testing.T) {
 	code, r = e.do(t, http.MethodGet, "/content/blog?category=internship", "", "")
 	list := decode[[]map[string]any](t, r.Data)
 	if code != http.StatusOK || len(list) != 1 || list[0]["slug"] != "magang-pertama" || list[0]["category"] != "internship" ||
-		list[0]["excerpt"] != "Magang Siapkan diri." || list[0]["published_at"] == nil {
+		list[0]["excerpt"] != "Siapkan diri." || list[0]["published_at"] == nil {
 		t.Fatalf("public list = %d %v", code, list)
 	}
 	code, r = e.do(t, http.MethodGet, "/content/blog/magang-pertama", "", "")

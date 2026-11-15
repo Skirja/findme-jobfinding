@@ -104,7 +104,7 @@ func TestTC_BLOG_1001_UnknownCategoryIsInvalid(t *testing.T) {
 func TestTC_BLOG_1001_Excerpt(t *testing.T) {
 	md := "# Judul Utama\n\nTeks **tebal** dan *miring* dengan `kode` dan [tautan](https://findme.id/a).\n\n" +
 		"- satu\n* dua\n1. tiga\n> kutipan __penting__ dan _miring_\n\n```go\nfmt.Println(1)\n```\n---\n## Akhir"
-	want := "Judul Utama Teks tebal dan miring dengan kode dan tautan. satu dua tiga kutipan penting dan miring fmt.Println(1) Akhir"
+	want := "Teks tebal dan miring dengan kode dan tautan. satu dua tiga kutipan penting dan miring fmt.Println(1)"
 	for _, c := range []struct {
 		name string
 		body string
