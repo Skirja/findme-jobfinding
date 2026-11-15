@@ -2853,7 +2853,7 @@ Create request:
 S18 rules (FR-720, ADR-0030 §8):
 
 - `GET /admin/content`: filters `type`, `status`, `q` (title substring, 1–100); live content only, newest `updated_at` first; page-based. List rows leave out `body`; `GET /admin/content/{content_id}` returns the full item.
-- Fields: `slug` (`^[a-z0-9]+(-[a-z0-9]+)*$`, ≤ 255, unique among live content: `409 SLUG_TAKEN`), `title` 1–255, `body` markdown 1–100 000 characters, `type` `page|blog|faq|terms|privacy`, `status` `draft|published|archived` (default `draft`), `parent_id` (optional, a live content item, not itself and not one of its own descendants: a parent whose live ancestor chain contains the item is a cycle, checked up to 100 levels; otherwise `422` `parent_id` code `invalid`), `metadata` `{seo_title ≤ 255, seo_description ≤ 500, og_image (https URL ≤ 500)}`. An item is `{id, slug, title, body, type, status, parent_id, metadata, author_id, published_at, created_at, updated_at}`; `author_id` is the creating admin.
+- Fields: `slug` (`^[a-z0-9]+(-[a-z0-9]+)*$`, ≤ 255, unique among live content: `409 SLUG_TAKEN`), `title` 1–255, `body` markdown 1–100 000 characters, `type` `page|blog|faq|terms|privacy`, `status` `draft|published|archived` (default `draft`), `parent_id` (optional, a live content item, not itself and not one of its own descendants: a parent whose live ancestor chain contains the item is a cycle, checked up to 100 levels; otherwise `422` `parent_id` code `invalid`), `metadata` `{seo_title ≤ 255, seo_description ≤ 500, og_image (https URL ≤ 500), category?}` (`category` added in S19: `career_tips|cv_resume|interview|internship|workplace`, ADR-0031 §2). An item is `{id, slug, title, body, type, status, parent_id, metadata, author_id, published_at, created_at, updated_at}`; `author_id` is the creating admin.
 - `PATCH` changes only the fields sent; `parent_id: null` removes the parent and `metadata` replaces the whole object.
 - `published_at` is set the first time the item becomes `published` (create, update or publish) and kept afterwards. Publishing a published item is `409 INVALID_STATE`.
 - `DELETE` is a soft delete (`204`); the slug becomes free again. An item that still has live children (`parent_id` pointing at it) is `409 INVALID_STATE`, checked in the delete's transaction. Deleted or unknown items are `404`.
@@ -2866,6 +2866,14 @@ S18 rules (FR-720, ADR-0030 §8):
 | GET | `/content/blog` | Public | Published articles (page-based) |
 | GET | `/content/blog/{slug}` | Public | Article detail |
 | GET | `/sitemaps/blog.xml` (absolute) | Public | Sitemap of published blog articles and career resources (`application/xml`, no envelope); listed by the Job Service sitemap index `/sitemap.xml` (6.14) |
+
+S19 rules ([ADR-0031](adr/0031-public-blog-and-career-resources.md), Proposed):
+
+- A public article is a CMS item with `type = blog`, `status = published`, not deleted. Career resources are blog articles grouped by `metadata.category`. Anything else is `404 NOT_FOUND` on the detail and absent from the list and the sitemap.
+- `GET /content/blog`: `category` (`career_tips`, `cv_resume`, `interview`, `internship`, `workplace`; another value is `422`), `page`, `per_page` (§1.6). Newest `published_at` first, then `id`. A row is `{slug, title, excerpt, category, og_image, published_at, updated_at}`; `excerpt` is `metadata.seo_description` when set, else the first 200 characters of the body without markdown markers (a cut ends with `…`). The author is not exposed.
+- `GET /content/blog/{slug}`: `{slug, title, body, excerpt, category, seo_title, seo_description, og_image, published_at, updated_at}`.
+- `GET /sitemaps/blog.xml`: absolute `FINDME_WEB_ORIGIN/blog/{slug}` URLs, `lastmod` = `updated_at` (RFC 3339), newest first, at most 50,000, `Cache-Control: public, max-age=3600`.
+- The web pages `/blog` and `/blog/{slug}` (also under `/en`) set the title, meta description, canonical URL, Open Graph tags and `Article` JSON-LD client-side.
 
 ### 10.10 Company review moderation (via Job gRPC)
 
