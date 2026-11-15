@@ -47,6 +47,8 @@ type env struct {
 	billing *moderationtest.Billing
 	payment *moderationtest.Payment
 	content *moderationtest.Content
+	// reviews is Job CompanyReviewModerationService (S20).
+	reviews *moderationtest.CompanyReviews
 	admin   uuid.UUID
 	seeker  uuid.UUID
 	org     uuid.UUID
@@ -55,6 +57,11 @@ type env struct {
 }
 
 func newEnv(t *testing.T) *env {
+	t.Helper()
+	return newEnvWithLimiter(t, allowAll{})
+}
+
+func newEnvWithLimiter(t *testing.T, limiter ratelimit.Limiter) *env {
 	t.Helper()
 	key := testkit.RSAKey(t)
 	jwks := testkit.JWKSServer(t, key)
@@ -79,10 +86,11 @@ func newEnv(t *testing.T) *env {
 	e.billing = &moderationtest.Billing{}
 	e.payment = &moderationtest.Payment{Err: map[string]error{}, Plans: map[uuid.UUID]domain.Plan{}}
 	e.content = moderationtest.NewContent()
+	e.reviews = moderationtest.NewCompanyReviews()
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	svc := moderation.New(moderation.Deps{
 		Users: e.users, Organizations: e.orgs, Jobs: e.jobs, Logs: e.logs,
-		Reports: e.reports, Stats: e.stats, Billing: e.billing, Now: time.Now, Logger: logger,
+		Reports: e.reports, Stats: e.stats, Billing: e.billing, CompanyReviews: e.reviews, Now: time.Now, Logger: logger,
 	})
 	st := stats.New(stats.Deps{Store: e.stats, Users: e.users, Jobs: e.jobs, Billing: e.billing, Now: time.Now, Logger: logger})
 	var mountErr error
@@ -90,7 +98,7 @@ func newEnv(t *testing.T) *env {
 		mountErr = httptransport.Mount(api, httptransport.Options{
 			Moderation: svc, Stats: st, Billing: billing.New(e.payment), CMS: cms.New(e.content, time.Now),
 			Blog: blog.New(e.content), WebOrigin: webOrigin + "/",
-			Verifier: authjwt.NewVerifier(authjwt.NewJWKS(jwks)), Limiter: allowAll{}, Logger: logger,
+			Verifier: authjwt.NewVerifier(authjwt.NewJWKS(jwks)), Limiter: limiter, Logger: logger,
 		})
 	})
 	if err != nil || mountErr != nil {
