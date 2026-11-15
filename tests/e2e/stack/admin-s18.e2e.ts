@@ -40,7 +40,14 @@ let sharedAdmin: Page | null = null;
 
 async function adminPage(browser: Browser): Promise<Page> {
 	if (sharedAdmin && !sharedAdmin.isClosed()) {
+		// A full page load signs in again through the refresh cookie. Let that rotation finish
+		// before the test navigates on: a refresh aborted by the next `goto` can lose the new
+		// cookie after the server has rotated the old one, which signs the page out.
+		const refreshed = sharedAdmin.waitForResponse(
+			(r) => new URL(r.url()).pathname === '/api/v1/auth/refresh'
+		);
 		await sharedAdmin.goto('/admin/dashboard');
+		expect((await refreshed).status()).toBe(200);
 		await expect(sharedAdmin).toHaveURL(/\/admin\/dashboard$/);
 		return sharedAdmin;
 	}
