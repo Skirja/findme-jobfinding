@@ -1,16 +1,16 @@
 # Current State
 
-**Diperbarui:** 2026-11-13 WIB (sesi 23, S17 selesai di branch, PR dibuka)
+**Diperbarui:** 2026-11-15 WIB (sesi 24, S18 selesai di branch, PR dibuka)
 
 ## Sedang dikerjakan
-- S17 — completed di branch `slice/S17-admin-moderation`; PR terbuka ke `main`, belum di-merge (bagian owner).
+- S18 — completed di branch `slice/S18-admin-reports-billing-cms`; PR terbuka ke `main`, belum di-merge (bagian owner). PR S17 (#28) sudah di-merge.
 
 ## Terakhir selesai
-- **S17:** FR-701..FR-713, FR-721 ✅ di TRACEABILITY (ADR-0029, Proposed).
-  - Auth gRPC `AdminUserService` + `GetDailyStats`; kolom `users.suspended_until`/`status_reason`; lazy expiry suspend di login password/OAuth, refresh, forgot-password.
-  - Job: `ListOrganizationsForAdmin`/`ReviewOrganization`, service baru `JobModerationService` (`GetAllJobs`, `ModerateJob`, `GetDailyStats`); kolom `jobs.moderation_reason/moderated_by/moderated_at`; event baru `findme.job.moderated.v1` → Notification (`notification-job-moderated`).
-  - Admin: 14 endpoint `/admin/*`, tabel `admin.moderation_logs`; Web `/admin/{dashboard,users,organizations,jobs,logs}`.
-- **Kode tersentuh:** `services/{auth,job,admin,notification}/**` (admin*, migrasi, seed, wiring), seed User, `contracts/{openapi/admin/*,proto/findme/{auth,job}/v1/*,events/job/moderated.v1*}`, `compose.yaml`, `apps/web/src/{lib/features/admin,routes/admin,lib/features/notifications/text.ts}`, `apps/web/messages/*`, `tests/e2e/stack/admin-journey.e2e.ts`, `ai_docs/*`, `adr/0029`.
+- **S18:** FR-714..FR-720, FR-722 ✅ di TRACEABILITY (ADR-0030, Proposed).
+  - Admin: `POST /reports` (semua role), `/admin/{reports,analytics,subscriptions,transactions,plans,content}`; tabel `admin.reports`, `cms_content`, `platform_stats`; aggregator harian; dashboard S17 kini mengisi laporan/revenue/growth.
+  - Payment: `PaymentAdminService` (`GetAllSubscriptions`, `GetAllTransactions`, `GetAllPlans`, `CreatePlan`/`UpdatePlan`/`DeletePlan`, `GetDailyStats`), allowlist Admin saja.
+  - Web: `/admin/{reports,analytics,billing,billing/plans,billing/transactions,cms}`, tombol "Laporkan" di job/organisasi publik dan `PublicProfileView`.
+- **Kode tersentuh:** `services/{admin,payment}/**`, `services/{auth,job}/internal/app/admin` (aturan aktor nil `DailyStats`), `contracts/{openapi/admin/*,proto/findme/payment/v1/admin.proto}`, `infra/traefik/dynamic/routes.yml`, `compose.yaml`, `.env.example`, `apps/web/src/{lib/features/{admin,cms,report},routes/admin,routes/(public)/{jobs,organizations}}`, `apps/web/messages/*`, `tests/e2e/stack/admin-{s18,journey}.e2e.ts`, `ai_docs/*`, `adr/0030`.
 
 ## Keputusan yang dikunci
 
@@ -562,7 +562,19 @@
 - Balas owner dalam Bahasa Indonesia.
 - Jalankan steps-done sebelum PR.
 
+### Admin S18 — agent decided 2026-11-15 (ADR-0030, Proposed)
+- `POST /reports` dilayani Admin (route Traefik `/api/v1/reports`), 10/jam per user; unik terbuka per (pelapor, target_type, target_id) lewat partial index; target tidak dicek.
+- Resolve: aksi samping dulu (Auth/Job, timeout 15 s terlepas dari request), lalu update laporan + log dalam satu transaksi; log aksi samping tetap ditulis kalau update kalah race. Aksi log baru: `review`, `dismiss`, `resolve`.
+- Aggregator: run terjadwal memakai aktor `uuid.Nil` (Auth `ScheduledRunActor`, Job role admin + id nil, Payment cek UUID) — hanya untuk `GetDailyStats`; kemarin mempertahankan `total_*` dan `active_subscriptions`; gagal → retry 1 menit.
+- Dashboard: `pending_reports` = pending+reviewed; revenue bulan = baris stats + Payment untuk hari ini dan hari tanpa baris; growth = rata-rata harian per jendela.
+- Payment: `ErrorInfo.reason` `PLAN_IN_USE`/`PLAN_PROTECTED` untuk FailedPrecondition; slug terpakai = AlreadyExists; nama organisasi best-effort maks 8 paralel.
+- CMS: slug unik partial (`deleted_at IS NULL`); loop parent 422 (CTE rekursif, batas 100); hapus dengan anak hidup 409; markdown preview in-house escape-first (`lib/features/cms/markdown.ts`), tanpa dependency baru.
+- Web: dialog superforms di-reset saat dibuka dengan `form.reset({ newState, data })` (reset saat tutup tertimpa write-back superforms).
+- E2E S18 login admin sekali per worker (rate limit login).
+
 ## Temuan / blocker terbuka
+- **S18:** ADR-0030 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (`6292a6f`) dan perubahan e2e (`3391352`) belum direview ulang. Temuan tes akhir yang dibiarkan: format tanggal sumbu X analytics (gaya AS), pesan loop parent CMS generik, teks "Peringatkan" vs opsi "Beri peringatan", antrean laporan hanya menampilkan ID target.
+- **Tindak lanjut S18 (belum dikerjakan):** notifikasi peringatan ke user dilaporkan dan hasil ke pelapor (butuh event di katalog); tombol Laporkan di ulasan perusahaan (menunggu slice review) dan di chat; nama target di antrean laporan.
 - **S15:** ADR-0027 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (`042dd65`) belum direview ulang. Temuan dilewati: mapper 403 bersama role-neutral, refactor helper hasControl/collapse/languageName lintas fitur AI, props editor per ketikan. Tes browser dijalankan sesi utama (tool Agent tidak tersedia).
 - **S16:** ADR-0028 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 dan fix overflow mobile `152d03e` belum direview ulang. Temuan dilewati: writer proyeksi S8/S14 bisa mengisi baris tombstone, `meta.total` menghitung profil yang hilang, refactor reuse fan-out profil/cache plan, map → struct di User. Kode app/adapter ditulis sebelum file tes (merah dibuktikan dengan handler stub).
 - **Tindak lanjut S16 (belum dikerjakan):** notifikasi/email undangan; daftar undangan terkirim untuk employer; persempit `GET /users/{id}`; filter pendidikan bila SRS menambahkannya.
@@ -586,7 +598,6 @@
 - **SRS LEG-03:** banner persetujuan cookie belum punya slice.
 - **Draf hukum:** teks terms dan privacy masih draf; `FINDME_AUTH_TERMS_VERSION` default `2026-11-07`.
 - **Untuk S10:** listing/detail `campus_only` untuk mahasiswa terverifikasi (search S7 hanya public; auth opsional sudah ada). Editor campus memakai `JobEditor` dengan `visibility` tetap `campus_only` + audience = org sendiri (backend sudah menegakkan); targeting kampus oleh company butuh UI pemilih kampus.
-- **Untuk S18:** RPC admin Payment (`GetAllSubscriptions`, `GetAllTransactions`, `CreatePlan`/`UpdatePlan`/`DeletePlan`, `GetDailyStats`) belum didefinisikan di proto.
 - **Proses S5:** tes ditulis setelah implementasi (bukan red-first, AGENTS §3); disebutkan di PR.
 - **Follow-up S17:** kolom `verification_requested_at` untuk urutan antrean stabil; pencarian user berdasarkan nama (butuh RPC User); dokumen verifikasi asli bila owner mau; penanda flagged/dihapus di daftar lowongan employer; nama admin/entitas di log.
 - **Untuk S8/S16:** route employer/campus yang memakai `PublicProfileView` dan `GET /users/{id}`; aturan baca yang lebih ketat kalau diperlukan.
@@ -596,8 +607,13 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Admin (S18):**
+  - hari ketika Admin mati tidak di-backfill di `platform_stats` (RPC melaporkan total live); seed S18 mengisi 45 hari statistik palsu sehingga revenue analytics tidak cocok dengan transaksi;
+  - Docker Desktop sempat mati di tengah sesi (engine 500, distro WSL `docker-desktop` stopped): hentikan Docker Desktop, `wsl --shutdown`, jalankan ulang; build stack dari nol pakai `COMPOSE_PARALLEL_LIMIT=2`;
+  - run aggregator pertama setelah start Admin bisa DeadlineExceeded (koneksi gRPC hangat) — retry 1 menit;
+  - data dev: laporan QA S18 tertinggal (ditinjau/diabaikan/selesai), paket/konten QA sudah dihapus.
 - **Admin (S17):**
-  - dashboard belum lengkap (revenue/laporan/growth menunggu S18); log lama sebelum fix punya `old_value` job null;
+  - log lama sebelum fix punya `old_value` job null;
   - dialog moderasi default "Hapus" (sesuai default API); log menampilkan UUID, bukan nama;
   - akun seed S16 (`talent.employer@`, `siti@`, `andi@`) belum punya kontak Notification (email tidak terkirim);
   - stack bersama: image auth/job/admin/notification/web dari branch S17; web juga dilayani Vite native `127.0.0.1:5173` untuk upstream `host`; setelah recreate job → restart payment/chat/ai;
@@ -700,7 +716,7 @@
 
 
 ## Next action
-- Owner mereview dan me-merge PR S17, lalu jalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0029 (Proposed).
+- Owner mereview dan me-merge PR S18, lalu jalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0030 (Proposed).
 
 ## Arsip terakhir
-- ai_docs/steps_done/23-s17-admin-users-organizations-job-moderation.md
+- ai_docs/steps_done/24-s18-admin-reports-analytics-billing-cms.md
