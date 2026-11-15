@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '#lib/api/errors.js';
+import { logValueLabel } from '#lib/features/admin/labels.js';
 import { canReport } from '#lib/features/report/errors.js';
 import { m } from '#lib/paraglide/messages.js';
 import {
@@ -288,5 +289,13 @@ describe('TC-REVIEW-1104 moderation queue', () => {
 		expect(reviewStatusLabel('pending')).toBe(m.review_status_pending());
 		expect(reviewStatusLabel('approved')).toBe(m.review_status_approved());
 		expect(reviewStatusLabel('rejected')).toBe(m.review_status_rejected());
+	});
+});
+
+describe('TC-REVIEW-1104 moderation log labels', () => {
+	it('reads a company review decision in review words', () => {
+		expect(logValueLabel('status', 'approved', 'id')).toBe(m.review_status_approved());
+		expect(logValueLabel('status', 'rejected', 'id')).toBe(m.review_status_rejected());
+		expect(logValueLabel('status', 'pending', 'id')).toBe(m.admin_report_status_pending());
 	});
 });
