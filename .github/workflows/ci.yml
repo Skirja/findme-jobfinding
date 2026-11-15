@@ -149,10 +149,14 @@ jobs:
         run: pnpm --filter @findme/e2e exec playwright install --with-deps chromium
       - name: Dev JWT signing key
         run: node scripts/gen-jwt-key.mjs --if-missing
+      # The whole suite plays many users from one IP: raise the coarse gateway limit
+      # for this run only (ADR-0033 decision 9; the default stays 300/100).
       - name: Start stack
         run: docker compose --profile all up -d --build --wait
         env:
           FINDME_UPSTREAM: docker
+          FINDME_GATEWAY_RATELIMIT_AVERAGE: "3000"
+          FINDME_GATEWAY_RATELIMIT_BURST: "1000"
       - name: Reset databases
         run: pnpm db:reset
         env:
