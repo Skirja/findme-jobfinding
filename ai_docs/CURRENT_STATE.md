@@ -1,9 +1,9 @@
 # Current State
 
-**Diperbarui:** 2026-11-16 WIB (sesi 26, S20 selesai di branch, PR dibuka)
+**Diperbarui:** 2026-11-16 WIB (sesi 27, Q1 tahap 1–3 di branch, belum di-push)
 
 ## Sedang dikerjakan
-- S20 — completed di branch `slice/S20-company-reviews`; PR terbuka ke `main`, belum di-merge (bagian owner). PR S19 (#30) sudah di-merge.
+- Q1 — tahap 1–3 impl-todo selesai di branch `slice/Q1-e2e-journeys` (worktree `findme-wt/Q1`), belum di-push. Item "fresh database passes the full suite" menunggu akses eksklusif ke stack. Q2 dan Q3 dikerjakan paralel di worktree lain. PR S20 (#31) sudah di-merge.
 
 ## Terakhir selesai
 - **S20:** FR-1101..FR-1104 ✅ di TRACEABILITY (ADR-0032, Proposed).
@@ -599,6 +599,12 @@
   - Label log `status` untuk review memakai `review_status_*` ("Ditolak"), bukan label moderasi lowongan ("Dihapus").
   - Report `company_review` ditawarkan ke semua user yang login.
 
+### Q1 — agent decided 2026-11-16 (ADR-0033, Proposed)
+- **Contract conformance:** `testkit.ConformResponses(t, gen.GetSpec, h)` membungkus handler di env tes transport setiap service. Status harus dideklarasikan operasi; 5xx yang tidak dideklarasikan harus `ErrorEnvelope`; `application/xml` harus well-formed. Operasi baru wajib mendeklarasikan semua status, termasuk `422` dari validator untuk parameter path/query/cookie yang dibatasi.
+- **Tes timing** (mis. TC-JOB-318) mengukur handler tanpa wrapper (`httpEnv.bare` di Job).
+- **Migrasi:** `<svc> migrate reset` (semua Down, dev/CI saja). `servicetest.MigrationRoundTrip` (build tag integration) dipakai `services/*/migrations/roundtrip_integration_test.go`. `pnpm db:roundtrip` = reset → up → seed untuk 8 service (docker lewat image `<svc>-migrate` lalu restart app, native lewat `go run`).
+- **E2E:** project `journeys` (Desktop Chrome) dan `journeys-mobile` (Pixel 7) di `tests/e2e/journeys`; data unik per run (`e2e-q1-*`). Register/login/forgot-password di semua tes stack lewat `tests/e2e/support/ratelimit.ts` (tunggu `Retry-After` pada 429, timeout tes ikut diperpanjang). 429 di operasi lain tetap gagal.
+
 ## Temuan / blocker terbuka
 - **S20:** ADR-0032 masih Proposed (keputusan agen); owner perlu menyetujui atau membatalkan di review PR.
   - Fix putaran 2 (`7cd76a1`) dan fix label log setelah tes akhir (`2d831a6`) belum direview ulang.
@@ -758,7 +764,7 @@
 
 
 ## Next action
-- Owner mereview dan me-merge PR S20, lalu menjalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0032 (Proposed). Semua slice fitur sudah selesai; berikutnya Q1.
+- Dengan akses eksklusif ke stack yang dibangun dari branch Q1: `FINDME_UPSTREAM=docker pnpm db:reset`, `FINDME_UPSTREAM=docker pnpm db:roundtrip`, lalu `pnpm test:e2e`; centang item fresh-database di TODO Q1 kalau hijau. Lalu tahap 4–8 impl-todo (demo, 2× review, tes akhir, PR). Owner masih perlu memutuskan ADR-0020..0033 (Proposed).
 
 ## Arsip terakhir
-- ai_docs/steps_done/26-s20-company-reviews.md
+- ai_docs/steps_done/27-q1-e2e-journeys.md
