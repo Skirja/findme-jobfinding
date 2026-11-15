@@ -38,10 +38,6 @@ test.describe('language memory', () => {
 		page
 	}) => {
 		await page.goto('/');
-		// The switcher remembers the choice in its click handler, which exists once the
-		// prerendered page is hydrated; under a loaded parallel run the click could come first
-		// and follow the plain link (Q1, ADR-0033).
-		await page.waitForLoadState('networkidle');
 		await page.getByRole('link', { name: 'English' }).click();
 		await expect(page).toHaveURL(/\/en$/);
 		expect(await page.evaluate(() => localStorage.getItem('findme-locale'))).toBe('en');
@@ -56,6 +52,23 @@ test.describe('language memory', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(HERO_ID);
 		await expect(page).not.toHaveURL(/\/en/);
 	});
+});
+
+test('TC-UI-1201 remembers a choice clicked before the page is interactive', async ({ page }) => {
+	// Hold the app bundle back so the click lands on the prerendered page before hydration,
+	// as on a slow connection.
+	await page.route('**/_app/**', (route) => route.abort());
+	await page.goto('/');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(HERO_ID);
+	await page.getByRole('link', { name: 'English' }).click();
+	await expect(page).toHaveURL(/\/en$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(HERO_EN);
+	expect(await page.evaluate(() => localStorage.getItem('findme-locale'))).toBe('en');
+
+	await page.unroute('**/_app/**');
+	await page.goto('/help');
+	await expect(page).toHaveURL(/\/en\/help$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Frequently asked questions');
 });
 
 test('TC-UI-1201 opening an /en link does not change the remembered language', async ({ page }) => {
