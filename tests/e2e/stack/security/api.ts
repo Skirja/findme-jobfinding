@@ -95,11 +95,20 @@ export async function registerSeeker(request: APIRequestContext, tag: string): P
 	);
 	expect(res.status(), `register ${email}`).toBe(201);
 	const body = (await res.json()) as { data: { access_token: string; user: { id: string } } };
-	return {
-		token: body.data.access_token,
-		userId: body.data.user.id,
-		refreshCookie: refreshCookieOf(res)
-	};
+	const token = body.data.access_token;
+	// The User profile is created from the registration event: wait until it exists.
+	await expect
+		.poll(
+			async () =>
+				(
+					await request.get('/api/v1/users/profile', {
+						headers: { Authorization: `Bearer ${token}` }
+					})
+				).status(),
+			{ timeout: 20_000 }
+		)
+		.toBe(200);
+	return { token, userId: body.data.user.id, refreshCookie: refreshCookieOf(res) };
 }
 
 export function bearer(s: Session | string): Record<string, string> {
