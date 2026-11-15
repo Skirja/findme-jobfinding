@@ -8,6 +8,7 @@
 	import JobDetailView from '#lib/features/job-search/JobDetailView.svelte';
 	import { jobPostingJsonLd } from '#lib/features/job-search/jsonld.js';
 	import { createPublicJobQuery } from '#lib/features/job-search/queries.js';
+	import ReportButton from '#lib/features/report/ReportButton.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
@@ -73,4 +74,9 @@
 	<ErrorState error={job.error} retry={() => job.refetch()} />
 {:else if job.data}
 	<JobDetailView job={job.data} {url} />
+	<div class="mx-auto mt-4 flex w-full max-w-6xl justify-end">
+		<ReportButton
+			target={{ type: 'job', id: job.data.id, organizationId: job.data.organization.id }}
+		/>
+	</div>
 {/if}

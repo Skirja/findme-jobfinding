@@ -1,8 +1,18 @@
-import { formatDateTime } from '#lib/features/billing/format.js';
+import { formatDateTime, formatIDR } from '#lib/features/billing/format.js';
 import { statusLabel as verificationLabel } from '#lib/features/organization/labels.js';
 import type { VerificationStatus } from '#lib/features/organization/types.js';
 import { m } from '#lib/paraglide/messages.js';
 import type {
+	AdminGrowth,
+	AdminPaymentMethod,
+	AdminSubscriptionStatus,
+	AdminTransactionPurpose,
+	AdminTransactionStatus,
+	AnalyticsMetric,
+	ContentStatus,
+	ContentType,
+	ReportAction,
+	ReportStatus,
 	AdminModerationStatus,
 	AdminOrganizationType,
 	AdminUser,
@@ -100,7 +110,10 @@ const ACTION: Record<ModerationAction, () => string> = {
 	verify: m.admin_action_verify,
 	delete: m.admin_action_delete,
 	restore: m.admin_action_restore,
-	flag: m.admin_action_flag
+	flag: m.admin_action_flag,
+	review: m.admin_action_review,
+	dismiss: m.admin_action_dismiss,
+	resolve: m.admin_action_resolve
 };
 
 export function actionLabel(a: ModerationAction): string {
@@ -172,6 +185,145 @@ export function logValueLabel(key: string, v: string | null, locale: string): st
 /** A total of the dashboard, or "—" when the figure is not available yet (null). */
 export function formatCount(v: number | null, locale: string): string {
 	return v === null ? '—' : new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'id-ID').format(v);
+}
+
+// ---- S18 (ADR-0030) ----
+
+const REPORT_STATUS: Record<ReportStatus, () => string> = {
+	pending: m.admin_report_status_pending,
+	reviewed: m.admin_report_status_reviewed,
+	resolved: m.admin_report_status_resolved,
+	dismissed: m.admin_report_status_dismissed
+};
+
+export function reportStatusLabel(s: ReportStatus): string {
+	return REPORT_STATUS[s]();
+}
+
+export function reportStatusVariant(s: ReportStatus): Variant {
+	switch (s) {
+		case 'pending':
+			return 'default';
+		case 'reviewed':
+			return 'outline';
+		default:
+			return 'secondary';
+	}
+}
+
+const REPORT_ACTION: Record<ReportAction, () => string> = {
+	review: m.admin_report_action_review,
+	dismiss: m.admin_report_action_dismiss,
+	warn: m.admin_report_action_warn,
+	suspend_user: m.admin_report_action_suspend_user,
+	ban_user: m.admin_report_action_ban_user,
+	remove_job: m.admin_report_action_remove_job,
+	flag_job: m.admin_report_action_flag_job
+};
+
+export function reportActionLabel(a: ReportAction): string {
+	return REPORT_ACTION[a]();
+}
+
+const METRIC: Record<AnalyticsMetric, () => string> = {
+	users: m.admin_metric_users,
+	jobs: m.admin_metric_jobs,
+	applications: m.admin_metric_applications,
+	revenue: m.admin_metric_revenue
+};
+
+export function metricLabel(metric: AnalyticsMetric): string {
+	return METRIC[metric]();
+}
+
+/** A value of the analytics series: IDR for revenue, a count otherwise, "—" for no data. */
+export function formatMetricValue(
+	metric: AnalyticsMetric,
+	v: number | null,
+	locale: string
+): string {
+	if (v === null) return '—';
+	return metric === 'revenue' ? formatIDR(v, locale) : formatCount(v, locale);
+}
+
+/** The three growth figures of the dashboard; each one is null on its own (ADR-0030 §6). */
+export function growthFigures(g: AdminGrowth) {
+	return [
+		{ key: 'users', label: m.admin_growth_users, value: g?.users_growth ?? null },
+		{ key: 'jobs', label: m.admin_growth_jobs, value: g?.jobs_growth ?? null },
+		{
+			key: 'applications',
+			label: m.admin_growth_applications,
+			value: g?.applications_growth ?? null
+		}
+	];
+}
+
+const TX_STATUS: Record<AdminTransactionStatus, () => string> = {
+	pending: m.admin_tx_status_pending,
+	success: m.admin_tx_status_success,
+	failed: m.admin_tx_status_failed
+};
+
+export function transactionStatusLabel(s: AdminTransactionStatus): string {
+	return TX_STATUS[s]();
+}
+
+export function transactionStatusVariant(s: AdminTransactionStatus): Variant {
+	return s === 'success' ? 'secondary' : s === 'failed' ? 'destructive' : 'outline';
+}
+
+const PAY_METHOD: Record<AdminPaymentMethod, () => string> = {
+	qris: m.admin_pay_method_qris,
+	va: m.admin_pay_method_va,
+	card: m.admin_pay_method_card,
+	ewallet: m.admin_pay_method_ewallet
+};
+
+export function paymentMethodLabel(p: AdminPaymentMethod): string {
+	return PAY_METHOD[p]();
+}
+
+export function purposeLabel(p: AdminTransactionPurpose): string {
+	return p === 'subscription' ? m.admin_tx_purpose_subscription() : m.admin_tx_purpose_posts();
+}
+
+export function subscriptionVariant(s: AdminSubscriptionStatus): Variant {
+	switch (s) {
+		case 'active':
+			return 'secondary';
+		case 'pending':
+		case 'suspended':
+			return 'outline';
+		default:
+			return 'destructive';
+	}
+}
+
+const CONTENT_TYPE: Record<ContentType, () => string> = {
+	page: m.admin_content_type_page,
+	blog: m.admin_content_type_blog,
+	faq: m.admin_content_type_faq,
+	terms: m.admin_content_type_terms,
+	privacy: m.admin_content_type_privacy
+};
+
+export function contentTypeLabel(t: ContentType): string {
+	return CONTENT_TYPE[t]();
+}
+
+const CONTENT_STATUS: Record<ContentStatus, () => string> = {
+	draft: m.admin_content_status_draft,
+	published: m.admin_content_status_published,
+	archived: m.admin_content_status_archived
+};
+
+export function contentStatusLabel(s: ContentStatus): string {
+	return CONTENT_STATUS[s]();
+}
+
+export function contentStatusVariant(s: ContentStatus): Variant {
+	return s === 'published' ? 'secondary' : s === 'draft' ? 'outline' : 'default';
 }
 
 /** A growth percentage with its sign ("+12,5%"), or "—" when not available yet. */

@@ -10,6 +10,7 @@
 	import SectionCard from './SectionCard.svelte';
 	import VerifiedStudentBadge from '#lib/features/campus/VerifiedStudentBadge.svelte';
 	import SkillBadgeItem from '#lib/features/assessments/SkillBadgeItem.svelte';
+	import ReportButton from '#lib/features/report/ReportButton.svelte';
 	import type { PublicProfile } from './types';
 
 	/**
@@ -49,6 +50,9 @@
 					<MapPinIcon class="size-4" aria-hidden="true" />{profile.location_city}
 				</p>
 			{/if}
+		</div>
+		<div class="sm:ml-auto">
+			<ReportButton target={{ type: 'user', id: profile.user_id }} />
 		</div>
 	</header>
 

@@ -60,3 +60,99 @@ export interface LogFilter {
 
 /** The account actions of FR-704..FR-707. */
 export type UserAction = 'suspend' | 'ban' | 'restore' | 'delete';
+
+// ---- S18 (ADR-0030) ----
+
+export type AdminReport = S['AdminReport'];
+export type ReportStatus = S['ReportStatus'];
+export type ReportTargetType = S['ReportTargetType'];
+export type ReportReason = S['ReportReason'];
+export type ReportAction = S['ReportAction'];
+export type ResolveReportRequest = S['ResolveReportRequest'];
+export type AdminGrowth = S['AdminGrowth'];
+export type AnalyticsMetric = S['AnalyticsMetric'];
+export type AnalyticsPoint = S['AnalyticsPoint'];
+export type PlatformAnalytics = S['PlatformAnalytics'];
+export type AdminSubscription = S['AdminSubscription'];
+export type AdminSubscriptionStatus = S['AdminSubscriptionStatus'];
+export type AdminTransaction = S['AdminTransaction'];
+export type AdminTransactionStatus = S['AdminTransactionStatus'];
+export type AdminPaymentMethod = S['AdminPaymentMethod'];
+export type AdminTransactionPurpose = S['AdminTransactionPurpose'];
+export type AdminPlan = S['AdminPlan'];
+export type CreatePlanRequest = S['CreatePlanRequest'];
+export type DeletePlanResult = S['DeletePlanResult'];
+export type AdminContent = S['AdminContent'];
+export type AdminContentSummary = S['AdminContentSummary'];
+export type ContentType = S['ContentType'];
+export type ContentStatus = S['ContentStatus'];
+export type ContentMetadata = S['ContentMetadata'];
+export type CreateContentRequest = S['CreateContentRequest'];
+
+/** The filters of the report queue (FR-714). */
+export interface ReportFilter {
+	status: ReportStatus | null;
+	targetType: ReportTargetType | null;
+	page: number;
+}
+
+/** The metric and inclusive UTC day range of the analytics page (FR-716). */
+export interface AnalyticsFilter {
+	metric: AnalyticsMetric;
+	start: string;
+	end: string;
+}
+
+/** The filters of the subscription table (FR-717). */
+export interface SubscriptionFilter {
+	status: AdminSubscriptionStatus | null;
+	planId: string;
+	organizationId: string;
+	page: number;
+}
+
+/** The filters of the transaction table (FR-718); `from`/`to` are UTC days or "". */
+export interface TransactionFilter {
+	status: AdminTransactionStatus | null;
+	method: AdminPaymentMethod | null;
+	organizationId: string;
+	from: string;
+	to: string;
+	page: number;
+}
+
+/** The filters of the CMS list (FR-720). */
+export interface ContentFilter {
+	type: ContentType | null;
+	status: ContentStatus | null;
+	q: string;
+	page: number;
+}
+
+/** The plan editor's form (FR-719): the features as one line each. */
+export interface PlanForm {
+	name: string;
+	slug: string;
+	price_idr: number;
+	duration_days: number;
+	post_limit: number;
+	is_featured_allowed: boolean;
+	is_sponsored_allowed: boolean;
+	has_analytics: boolean;
+	has_talent_pool: boolean;
+	features: string;
+	is_active: boolean;
+}
+
+/** The content editor's form (FR-720): metadata flattened, "" for an unset field. */
+export interface ContentForm {
+	slug: string;
+	title: string;
+	body: string;
+	type: ContentType;
+	status: ContentStatus;
+	parent_id: string;
+	seo_title: string;
+	seo_description: string;
+	og_image: string;
+}

@@ -1,7 +1,34 @@
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { api } from '#lib/api/index.js';
-import { isUuid, jobQuery, logQuery, organizationQuery, userQuery } from './params';
+import {
+	analyticsQuery,
+	contentQuery,
+	isUuid,
+	jobQuery,
+	logQuery,
+	organizationQuery,
+	reportQuery,
+	subscriptionQuery,
+	transactionQuery,
+	userQuery
+} from './params';
 import type {
+	AdminContent,
+	AdminContentSummary,
+	AdminPlan,
+	AdminReport,
+	AdminSubscription,
+	AdminTransaction,
+	AnalyticsFilter,
+	ContentFilter,
+	CreateContentRequest,
+	CreatePlanRequest,
+	DeletePlanResult,
+	PlatformAnalytics,
+	ReportFilter,
+	ResolveReportRequest,
+	SubscriptionFilter,
+	TransactionFilter,
 	AdminDashboard,
 	AdminJob,
 	AdminOrganization,
@@ -24,7 +51,18 @@ export const adminKeys = {
 	organizations: (f: OrganizationFilter) => ['admin', 'organizations', f.type, f.page] as const,
 	jobs: (f: JobFilter) => ['admin', 'jobs', f.status, f.organizationId, f.page] as const,
 	logs: (f: LogFilter) =>
-		['admin', 'logs', f.action, f.entityType, f.adminId, f.entityId, f.page] as const
+		['admin', 'logs', f.action, f.entityType, f.adminId, f.entityId, f.page] as const,
+	reports: (f: ReportFilter) => ['admin', 'reports', f.status, f.targetType, f.page] as const,
+	analytics: (f: AnalyticsFilter) => ['admin', 'analytics', f.metric, f.start, f.end] as const,
+	subscriptions: (f: SubscriptionFilter) =>
+		['admin', 'subscriptions', f.status, f.planId, f.organizationId, f.page] as const,
+	transactions: (f: TransactionFilter) =>
+		['admin', 'transactions', f.status, f.method, f.organizationId, f.from, f.to, f.page] as const,
+	plans: ['admin', 'plans'] as const,
+	contents: ['admin', 'content', 'list'] as const,
+	contentList: (f: ContentFilter) =>
+		['admin', 'content', 'list', f.type, f.status, f.q, f.page] as const,
+	content: (id: string) => ['admin', 'content', 'detail', id] as const
 };
 
 /** Refresh period of the verification queue, under the 5-minute life of its presigned URLs. */
@@ -222,4 +260,182 @@ export function createLogsQuery(filter: () => LogFilter) {
 			placeholderData: keepPage<AdminPage<ModerationLog>>(key)
 		};
 	});
+}
+
+// ---- S18 (ADR-0030) ----
+
+/** `GET /admin/reports` (FR-714). */
+export function createReportsQuery(filter: () => ReportFilter) {
+	return createQuery(() => {
+		const f = filter();
+		const key = adminKeys.reports(f);
+		return {
+			queryKey: key,
+			queryFn: async (): Promise<AdminPage<AdminReport>> =>
+				paged(await api.GET('/admin/reports', { params: { query: reportQuery(f) } })),
+			placeholderData: keepPage<AdminPage<AdminReport>>(key)
+		};
+	});
+}
+
+/**
+ * `POST /admin/reports/{report_id}/resolve` (FR-715). The side action may change accounts
+ * or jobs too, so every admin list, the dashboard and the log are read again.
+ */
+export function createResolveReport() {
+	const client = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: async (v: { id: string; body: ResolveReportRequest }): Promise<AdminReport> =>
+			data(
+				await api.POST('/admin/reports/{report_id}/resolve', {
+					params: { path: { report_id: v.id } },
+					body: v.body
+				})
+			),
+		onSettled: () => client.invalidateQueries({ queryKey: adminKeys.all })
+	}));
+}
+
+/** `GET /admin/analytics` (FR-716); not sent while the range is invalid. */
+export function createAnalyticsQuery(filter: () => AnalyticsFilter, enabled: () => boolean) {
+	return createQuery(() => {
+		const f = filter();
+		return {
+			queryKey: adminKeys.analytics(f),
+			queryFn: async (): Promise<PlatformAnalytics> =>
+				data(await api.GET('/admin/analytics', { params: { query: analyticsQuery(f) } })),
+			enabled: enabled()
+		};
+	});
+}
+
+/** `GET /admin/subscriptions` (FR-717). */
+export function createSubscriptionsQuery(filter: () => SubscriptionFilter) {
+	return createQuery(() => {
+		const f = filter();
+		const key = adminKeys.subscriptions(f);
+		return {
+			queryKey: key,
+			queryFn: async (): Promise<AdminPage<AdminSubscription>> =>
+				paged(await api.GET('/admin/subscriptions', { params: { query: subscriptionQuery(f) } })),
+			placeholderData: keepPage<AdminPage<AdminSubscription>>(key)
+		};
+	});
+}
+
+/** `GET /admin/transactions` (FR-718); not sent while `from` is after `to`. */
+export function createTransactionsQuery(filter: () => TransactionFilter, enabled: () => boolean) {
+	return createQuery(() => {
+		const f = filter();
+		const key = adminKeys.transactions(f);
+		return {
+			queryKey: key,
+			queryFn: async (): Promise<AdminPage<AdminTransaction>> =>
+				paged(await api.GET('/admin/transactions', { params: { query: transactionQuery(f) } })),
+			placeholderData: keepPage<AdminPage<AdminTransaction>>(key),
+			enabled: enabled()
+		};
+	});
+}
+
+/** `GET /admin/plans` (FR-719): every plan, offered or not. */
+export function createAdminPlansQuery() {
+	return createQuery(() => ({
+		queryKey: adminKeys.plans,
+		queryFn: async (): Promise<AdminPlan[]> => data(await api.GET('/admin/plans'))
+	}));
+}
+
+/** The plan changes of FR-719. */
+export type PlanMutation =
+	| { kind: 'create'; body: CreatePlanRequest }
+	| { kind: 'update'; id: string; body: CreatePlanRequest };
+
+/** Create or update a plan; the plan list and the subscription tables are read again. */
+export function createPlanSave() {
+	const client = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: async (v: PlanMutation): Promise<AdminPlan> =>
+			v.kind === 'create'
+				? data(await api.POST('/admin/plans', { body: v.body }))
+				: data(
+						await api.PATCH('/admin/plans/{plan_id}', {
+							params: { path: { plan_id: v.id } },
+							body: v.body
+						})
+					),
+		onSettled: () => client.invalidateQueries({ queryKey: adminKeys.plans })
+	}));
+}
+
+/** `DELETE /admin/plans/{plan_id}`: deleted, or only deactivated when it has history. */
+export function createPlanDelete() {
+	const client = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: async (id: string): Promise<DeletePlanResult> =>
+			data(await api.DELETE('/admin/plans/{plan_id}', { params: { path: { plan_id: id } } })),
+		onSettled: () => client.invalidateQueries({ queryKey: adminKeys.plans })
+	}));
+}
+
+/** `GET /admin/content` (FR-720). */
+export function createContentListQuery(filter: () => ContentFilter) {
+	return createQuery(() => {
+		const f = filter();
+		const key = adminKeys.contentList(f);
+		return {
+			queryKey: key,
+			queryFn: async (): Promise<AdminPage<AdminContentSummary>> =>
+				paged(await api.GET('/admin/content', { params: { query: contentQuery(f) } })),
+			placeholderData: keepPage<AdminPage<AdminContentSummary>>(key)
+		};
+	});
+}
+
+/** `GET /admin/content/{content_id}` (FR-720), for the editor. */
+export function createContentQuery(id: () => string) {
+	return createQuery(() => ({
+		queryKey: adminKeys.content(id()),
+		queryFn: async (): Promise<AdminContent> =>
+			data(
+				await api.GET('/admin/content/{content_id}', { params: { path: { content_id: id() } } })
+			),
+		// A malformed id in the URL is shown as not found without asking the server.
+		enabled: isUuid(id())
+	}));
+}
+
+/** The content changes of FR-720. */
+export type ContentMutation =
+	| { kind: 'create'; body: CreateContentRequest }
+	| { kind: 'update'; id: string; body: CreateContentRequest }
+	| { kind: 'publish'; id: string };
+
+/** Create, update or publish content; the editor takes the answer, the list is read again. */
+export function createContentSave() {
+	const client = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: async (v: ContentMutation): Promise<AdminContent> => {
+			if (v.kind === 'create') return data(await api.POST('/admin/content', { body: v.body }));
+			const path = { content_id: v.id };
+			return v.kind === 'update'
+				? data(await api.PATCH('/admin/content/{content_id}', { params: { path }, body: v.body }))
+				: data(await api.POST('/admin/content/{content_id}/publish', { params: { path } }));
+		},
+		onSuccess: (c: AdminContent) => client.setQueryData(adminKeys.content(c.id), c),
+		onSettled: () => client.invalidateQueries({ queryKey: adminKeys.contents })
+	}));
+}
+
+/** `DELETE /admin/content/{content_id}` (soft delete). */
+export function createContentDelete() {
+	const client = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: async (id: string): Promise<string> => {
+			await api.DELETE('/admin/content/{content_id}', { params: { path: { content_id: id } } });
+			return id;
+		},
+		onSuccess: (id: string) => client.removeQueries({ queryKey: adminKeys.content(id) }),
+		onSettled: () => client.invalidateQueries({ queryKey: adminKeys.contents })
+	}));
 }

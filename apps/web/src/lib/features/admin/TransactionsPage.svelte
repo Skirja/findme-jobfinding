@@ -1,0 +1,270 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { Empty, ErrorState, Forbidden, Loading } from '#lib/components/state/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Table from '#lib/components/ui/table/index.js';
+	import FormAlert from '#lib/features/auth/FormAlert.svelte';
+	import { formatDateTime, formatIDR } from '#lib/features/billing/format.js';
+	import { selectClass } from '#lib/features/profile/form.js';
+	import { localized } from '#lib/nav.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import AdminPager from './AdminPager.svelte';
+	import BillingNav from './BillingNav.svelte';
+	import { isRoleRefused } from './errors';
+	import {
+		paymentMethodLabel,
+		purposeLabel,
+		transactionStatusLabel,
+		transactionStatusVariant
+	} from './labels';
+	import {
+		emptyTransactionFilter,
+		isDay,
+		parseTransactionFilter,
+		PAYMENT_METHODS,
+		queryString,
+		TRANSACTION_STATUSES,
+		transactionFilterToSearch,
+		transactionRangeInvalid
+	} from './params';
+	import { createTransactionsQuery } from './queries';
+	import type { AdminPaymentMethod, AdminTransactionStatus, TransactionFilter } from './types';
+
+	/**
+	 * Every payment transaction (FR-718), newest first, filtered by status, method,
+	 * organization and a UTC day range. Provider responses are never shown.
+	 */
+	const filter = $derived(parseTransactionFilter(page.url.searchParams));
+	const invalidRange = $derived(transactionRangeInvalid(filter));
+	const txs = createTransactionsQuery(
+		() => filter,
+		() => !invalidRange
+	);
+	const items = $derived(txs.data?.items ?? []);
+	const locale = $derived(getLocale());
+	const filtered = $derived(
+		filter.status !== null ||
+			filter.method !== null ||
+			filter.organizationId !== '' ||
+			filter.from !== '' ||
+			filter.to !== ''
+	);
+	const orgName = $derived(
+		filter.organizationId
+			? (items.find((t) => t.organization_id === filter.organizationId)?.organization_name ??
+					filter.organizationId)
+			: null
+	);
+
+	function apply(f: TransactionFilter) {
+		goto(
+			resolve(localized('/admin/billing/transactions' + queryString(transactionFilterToSearch(f)))),
+			{ reset: f.page !== filter.page }
+		);
+	}
+
+	function setDay(key: 'from' | 'to', v: string) {
+		apply({ ...filter, [key]: isDay(v) ? v : '', page: 1 });
+	}
+
+	const pastEnd = $derived(
+		!!txs.data && txs.data.items.length === 0 && txs.data.meta.total > 0 && filter.page > 1
+	);
+</script>
+
+<svelte:head>
+	<title>{m.admin_billing_transactions_title()} | FINDME</title>
+</svelte:head>
+
+<div class="flex flex-col gap-6">
+	<div class="flex flex-col gap-1">
+		<h1 class="text-3xl font-extrabold tracking-tight">{m.admin_billing_title()}</h1>
+		<p class="text-muted-foreground">{m.admin_billing_transactions_subtitle()}</p>
+	</div>
+	<BillingNav />
+
+	{#if txs.isError && isRoleRefused(txs.error)}
+		<Forbidden />
+	{:else}
+		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+			<div class="flex flex-col gap-2">
+				<Label for="tx-status">{m.admin_billing_status()}</Label>
+				<select
+					id="tx-status"
+					class={selectClass}
+					value={filter.status ?? ''}
+					onchange={(e) =>
+						apply({
+							...filter,
+							status: (e.currentTarget.value || null) as AdminTransactionStatus | null,
+							page: 1
+						})}
+					data-testid="tx-status"
+				>
+					<option value="">{m.admin_filter_all()}</option>
+					{#each TRANSACTION_STATUSES as s (s)}
+						<option value={s}>{transactionStatusLabel(s)}</option>
+					{/each}
+				</select>
+			</div>
+			<div class="flex flex-col gap-2">
+				<Label for="tx-method">{m.admin_billing_method()}</Label>
+				<select
+					id="tx-method"
+					class={selectClass}
+					value={filter.method ?? ''}
+					onchange={(e) =>
+						apply({
+							...filter,
+							method: (e.currentTarget.value || null) as AdminPaymentMethod | null,
+							page: 1
+						})}
+					data-testid="tx-method"
+				>
+					<option value="">{m.admin_filter_all()}</option>
+					{#each PAYMENT_METHODS as p (p)}
+						<option value={p}>{paymentMethodLabel(p)}</option>
+					{/each}
+				</select>
+			</div>
+			<div class="flex flex-col gap-2">
+				<Label for="tx-from">{m.admin_billing_from()}</Label>
+				<Input
+					id="tx-from"
+					type="date"
+					value={filter.from}
+					onchange={(e) => setDay('from', e.currentTarget.value)}
+					aria-invalid={invalidRange}
+					data-testid="tx-from"
+				/>
+			</div>
+			<div class="flex flex-col gap-2">
+				<Label for="tx-to">{m.admin_billing_to()}</Label>
+				<Input
+					id="tx-to"
+					type="date"
+					value={filter.to}
+					onchange={(e) => setDay('to', e.currentTarget.value)}
+					aria-invalid={invalidRange}
+					data-testid="tx-to"
+				/>
+			</div>
+		</div>
+		{#if orgName}
+			<div class="flex flex-wrap items-center gap-2 text-sm" data-testid="tx-org-filter">
+				<span>{m.admin_jobs_org_filter({ name: orgName })}</span>
+				<Button
+					variant="outline"
+					size="sm"
+					onclick={() => apply({ ...filter, organizationId: '', page: 1 })}
+				>
+					{m.admin_jobs_org_clear()}
+				</Button>
+			</div>
+		{/if}
+
+		<section class="flex min-w-0 flex-col gap-4" aria-live="polite" aria-busy={txs.isFetching}>
+			{#if invalidRange}
+				<FormAlert message={m.admin_billing_err_range()} />
+			{:else if txs.isPending}
+				<Loading rows={6} />
+			{:else if txs.isError}
+				<ErrorState error={txs.error} retry={() => txs.refetch()} />
+			{:else if pastEnd}
+				<Empty title={m.admin_page_out_title()}>
+					{#snippet action()}
+						<Button
+							variant="outline"
+							onclick={() =>
+								apply({ ...filter, page: Math.max(txs.data?.meta.total_pages ?? 1, 1) })}
+						>
+							{m.admin_page_out_action()}
+						</Button>
+					{/snippet}
+				</Empty>
+			{:else if items.length === 0}
+				<Empty
+					title={m.admin_billing_transactions_empty()}
+					description={filtered ? m.admin_empty_filtered() : undefined}
+				>
+					{#snippet action()}
+						{#if filtered}
+							<Button variant="outline" onclick={() => apply(emptyTransactionFilter())}>
+								{m.admin_filter_reset()}
+							</Button>
+						{/if}
+					{/snippet}
+				</Empty>
+			{:else}
+				<p class="text-sm text-muted-foreground">
+					{m.admin_total({ count: txs.data.meta.total })}
+				</p>
+				<div class={['overflow-x-auto rounded-xl border', txs.isPlaceholderData && 'opacity-60']}>
+					<Table.Root data-testid="admin-transactions">
+						<Table.Header>
+							<Table.Row>
+								<Table.Head>{m.admin_billing_col_invoice()}</Table.Head>
+								<Table.Head>{m.admin_billing_col_organization()}</Table.Head>
+								<Table.Head>{m.admin_billing_col_purpose()}</Table.Head>
+								<Table.Head class="text-right">{m.admin_billing_col_amount()}</Table.Head>
+								<Table.Head>{m.admin_billing_method()}</Table.Head>
+								<Table.Head>{m.admin_billing_status()}</Table.Head>
+								<Table.Head>{m.admin_billing_col_created()}</Table.Head>
+							</Table.Row>
+						</Table.Header>
+						<Table.Body>
+							{#each items as t (t.id)}
+								<Table.Row data-testid="admin-transaction-row">
+									<Table.Cell class="font-mono text-xs">{t.invoice_number}</Table.Cell>
+									<Table.Cell class="max-w-56 whitespace-normal">
+										<a
+											href={resolve(
+												localized(
+													'/admin/billing/transactions' +
+														queryString(
+															transactionFilterToSearch({
+																...filter,
+																organizationId: t.organization_id,
+																page: 1
+															})
+														)
+												)
+											)}
+											class="text-primary hover:underline"
+										>
+											{t.organization_name ?? m.admin_billing_org_unknown()}
+										</a>
+									</Table.Cell>
+									<Table.Cell>
+										{purposeLabel(t.purpose)}{t.plan_name ? ` · ${t.plan_name}` : ''}
+									</Table.Cell>
+									<Table.Cell class="text-right tabular-nums" data-testid="tx-amount">
+										{formatIDR(t.amount_idr, locale)}
+									</Table.Cell>
+									<Table.Cell>{paymentMethodLabel(t.payment_method)}</Table.Cell>
+									<Table.Cell>
+										<Badge variant={transactionStatusVariant(t.status)}>
+											{transactionStatusLabel(t.status)}
+										</Badge>
+									</Table.Cell>
+									<Table.Cell>{formatDateTime(t.created_at, locale)}</Table.Cell>
+								</Table.Row>
+							{/each}
+						</Table.Body>
+					</Table.Root>
+				</div>
+				<AdminPager
+					page={filter.page}
+					total={txs.data.meta.total_pages}
+					onpage={(p) => apply({ ...filter, page: p })}
+				/>
+			{/if}
+		</section>
+	{/if}
+</div>

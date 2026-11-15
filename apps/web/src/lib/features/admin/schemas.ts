@@ -1,5 +1,16 @@
 import { z } from 'zod';
 import { m } from '#lib/paraglide/messages.js';
+import { isUuid } from './params';
+import type {
+	AdminContent,
+	AdminPlan,
+	ContentForm,
+	ContentMetadata,
+	CreateContentRequest,
+	CreatePlanRequest,
+	PlanForm,
+	ResolveReportRequest
+} from './types';
 
 /** `ModerationReason` and the verify note (contracts/openapi/admin/schemas.yaml): 1..500. */
 export const REASON_MAX = 500;
@@ -80,4 +91,264 @@ export function verifyBody(f: VerifyForm) {
 /** The remove body as sent (the contract's defaults are sent explicitly). */
 export function removeJobBody(f: RemoveJobForm) {
 	return { action: f.action, reason: f.reason.trim(), notify_employer: f.notify_employer };
+}
+
+// ---- S18 (ADR-0030) ----
+
+/** `ResolveReportRequest.note`: at most 500 characters. */
+export const NOTE_MAX = REASON_MAX;
+
+/** Report actions that need a note (passed to Auth as the reason). */
+const NOTE_REQUIRED: ReadonlySet<string> = new Set(['suspend_user', 'ban_user']);
+
+/**
+ * FR-715 `ResolveReportRequest`: an action, a note (required for suspend and ban) and, for
+ * suspend, 1..365 days. The dialog offers only the actions of the report's target type.
+ */
+export const resolveReportSchema = z
+	.object({
+		action: z.enum([
+			'review',
+			'dismiss',
+			'warn',
+			'suspend_user',
+			'ban_user',
+			'remove_job',
+			'flag_job'
+		]),
+		note: z.string().refine((s) => charCount(s.trim()) <= NOTE_MAX, {
+			error: () => m.admin_v_reason_long({ max: NOTE_MAX })
+		}),
+		duration_days: z.number({
+			error: () => m.admin_v_duration({ min: DURATION_MIN, max: DURATION_MAX })
+		})
+	})
+	.superRefine((v, ctx) => {
+		if (NOTE_REQUIRED.has(v.action) && v.note.trim() === '') {
+			ctx.addIssue({ code: 'custom', path: ['note'], message: m.admin_v_note_required() });
+		}
+		const d = v.duration_days;
+		if (
+			v.action === 'suspend_user' &&
+			(!Number.isInteger(d) || d < DURATION_MIN || d > DURATION_MAX)
+		) {
+			ctx.addIssue({
+				code: 'custom',
+				path: ['duration_days'],
+				message: m.admin_v_duration({ min: DURATION_MIN, max: DURATION_MAX })
+			});
+		}
+	});
+
+export type ResolveReportForm = z.infer<typeof resolveReportSchema>;
+
+/** The resolve body as sent: the note trimmed and left out when blank, days only for suspend. */
+export function resolveReportBody(f: ResolveReportForm): ResolveReportRequest {
+	const note = f.note.trim();
+	return {
+		action: f.action,
+		...(note ? { note } : {}),
+		...(f.action === 'suspend_user' ? { duration_days: f.duration_days } : {})
+	};
+}
+
+/** `PlanName` 1..50, `PlanSlug` ≤ 50, `PlanPrice` 0..1e9, days 1..3650, posts 1..100000. */
+export const PLAN_NAME_MAX = 50;
+export const PLAN_SLUG_MAX = 50;
+export const PRICE_MAX = 1_000_000_000;
+export const PLAN_DAYS_MAX = 3650;
+export const POST_LIMIT_MAX = 100_000;
+/** `PlanFeatures`: at most 20 lines of 1..100 characters. */
+export const FEATURES_MAX = 20;
+export const FEATURE_MAX = 100;
+
+/** The slug of plans and content: lowercase words joined by single hyphens. */
+export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** The feature lines of the textarea: trimmed, blank lines dropped. */
+export function featureLines(text: string): string[] {
+	return text
+		.split(/\r?\n/)
+		.map((l) => l.trim())
+		.filter((l) => l !== '');
+}
+
+/** A required text: not blank after trimming and at most max characters as sent (trimmed). */
+function requiredText(max: number) {
+	return z
+		.string()
+		.refine((s) => s.trim() !== '', { error: () => m.admin_v_required() })
+		.refine((s) => charCount(s.trim()) <= max, { error: () => m.admin_v_too_long({ max }) });
+}
+
+function slugText(max: number) {
+	return z
+		.string()
+		.refine((s) => SLUG.test(s.trim()), { error: () => m.admin_v_slug() })
+		.refine((s) => s.trim().length <= max, { error: () => m.admin_v_too_long({ max }) });
+}
+
+function whole(min: number, max: number) {
+	const error = () => m.admin_v_between({ min, max });
+	return z.number({ error }).int({ error }).min(min, { error }).max(max, { error });
+}
+
+/** FR-719 `CreatePlanRequest` / `UpdatePlanRequest`. */
+export const planSchema = z.object({
+	name: requiredText(PLAN_NAME_MAX),
+	slug: slugText(PLAN_SLUG_MAX),
+	price_idr: whole(0, PRICE_MAX),
+	duration_days: whole(1, PLAN_DAYS_MAX),
+	post_limit: whole(1, POST_LIMIT_MAX),
+	is_featured_allowed: z.boolean(),
+	is_sponsored_allowed: z.boolean(),
+	has_analytics: z.boolean(),
+	has_talent_pool: z.boolean(),
+	features: z
+		.string()
+		.refine((s) => featureLines(s).length <= FEATURES_MAX, {
+			error: () => m.admin_v_features_count({ max: FEATURES_MAX })
+		})
+		.refine((s) => featureLines(s).every((l) => charCount(l) <= FEATURE_MAX), {
+			error: () => m.admin_v_feature_long({ max: FEATURE_MAX })
+		}),
+	is_active: z.boolean()
+});
+
+/** The editor's start: the contract defaults for a new plan, or the plan as it is. */
+export function planForm(p: AdminPlan | null): PlanForm {
+	if (!p) {
+		return {
+			name: '',
+			slug: '',
+			price_idr: 0,
+			duration_days: 30,
+			post_limit: 1,
+			is_featured_allowed: false,
+			is_sponsored_allowed: false,
+			has_analytics: false,
+			has_talent_pool: false,
+			features: '',
+			is_active: true
+		};
+	}
+	return {
+		name: p.name,
+		slug: p.slug,
+		price_idr: p.price_idr,
+		duration_days: p.duration_days,
+		post_limit: p.post_limit,
+		is_featured_allowed: p.is_featured_allowed,
+		is_sponsored_allowed: p.is_sponsored_allowed,
+		has_analytics: p.has_analytics,
+		has_talent_pool: p.has_talent_pool,
+		features: p.features.join('\n'),
+		is_active: p.is_active
+	};
+}
+
+/** The plan body as sent (create and update send every field). */
+export function planBody(f: PlanForm): CreatePlanRequest {
+	return {
+		name: f.name.trim(),
+		slug: f.slug.trim(),
+		price_idr: f.price_idr,
+		duration_days: f.duration_days,
+		post_limit: f.post_limit,
+		is_featured_allowed: f.is_featured_allowed,
+		is_sponsored_allowed: f.is_sponsored_allowed,
+		has_analytics: f.has_analytics,
+		has_talent_pool: f.has_talent_pool,
+		features: featureLines(f.features),
+		is_active: f.is_active
+	};
+}
+
+/** `ContentSlug` ≤ 255, `ContentTitle` 1..255, `ContentBody` 1..100000. */
+export const CONTENT_SLUG_MAX = 255;
+export const CONTENT_TITLE_MAX = 255;
+export const CONTENT_BODY_MAX = 100_000;
+/** `ContentMetadata`: seo_title ≤ 255, seo_description ≤ 500, og_image https ≤ 500. */
+export const SEO_TITLE_MAX = 255;
+export const SEO_DESCRIPTION_MAX = 500;
+export const OG_IMAGE_MAX = 500;
+
+function optionalText(max: number) {
+	return z.string().refine((s) => charCount(s.trim()) <= max, {
+		error: () => m.admin_v_too_long({ max })
+	});
+}
+
+function isHttpsUrl(s: string): boolean {
+	if (!s.startsWith('https://')) return false;
+	try {
+		return new URL(s).protocol === 'https:';
+	} catch {
+		return false;
+	}
+}
+
+/** FR-720 `CreateContentRequest` / `UpdateContentRequest`. */
+export const contentSchema = z.object({
+	slug: slugText(CONTENT_SLUG_MAX),
+	title: requiredText(CONTENT_TITLE_MAX),
+	body: z
+		.string()
+		.refine((s) => s.trim() !== '', { error: () => m.admin_v_required() })
+		.refine((s) => charCount(s) <= CONTENT_BODY_MAX, {
+			error: () => m.admin_v_too_long({ max: CONTENT_BODY_MAX })
+		}),
+	type: z.enum(['page', 'blog', 'faq', 'terms', 'privacy']),
+	status: z.enum(['draft', 'published', 'archived']),
+	parent_id: z.string().refine((s) => s.trim() === '' || isUuid(s.trim()), {
+		error: () => m.admin_v_parent()
+	}),
+	seo_title: optionalText(SEO_TITLE_MAX),
+	seo_description: optionalText(SEO_DESCRIPTION_MAX),
+	og_image: z
+		.string()
+		.refine((s) => s.trim() === '' || isHttpsUrl(s.trim()), { error: () => m.admin_v_https() })
+		.refine((s) => s.trim().length <= OG_IMAGE_MAX, {
+			error: () => m.admin_v_too_long({ max: OG_IMAGE_MAX })
+		})
+});
+
+/** The editor's start: a draft page, or the item as it is. */
+export function contentForm(c: AdminContent | null): ContentForm {
+	return {
+		slug: c?.slug ?? '',
+		title: c?.title ?? '',
+		body: c?.body ?? '',
+		type: c?.type ?? 'page',
+		status: c?.status ?? 'draft',
+		parent_id: c?.parent_id ?? '',
+		seo_title: c?.metadata.seo_title ?? '',
+		seo_description: c?.metadata.seo_description ?? '',
+		og_image: c?.metadata.og_image ?? ''
+	};
+}
+
+/**
+ * The content body as sent (create and update send every field): text trimmed, the parent
+ * null when blank (an update then removes it), and only the metadata fields that are set
+ * (`metadata` replaces the whole object).
+ */
+export function contentBody(f: ContentForm): CreateContentRequest {
+	const parent = f.parent_id.trim().toLowerCase();
+	const metadata: ContentMetadata = {};
+	const seoTitle = f.seo_title.trim();
+	const seoDescription = f.seo_description.trim();
+	const ogImage = f.og_image.trim();
+	if (seoTitle) metadata.seo_title = seoTitle;
+	if (seoDescription) metadata.seo_description = seoDescription;
+	if (ogImage) metadata.og_image = ogImage;
+	return {
+		slug: f.slug.trim(),
+		title: f.title.trim(),
+		body: f.body,
+		type: f.type,
+		status: f.status,
+		parent_id: parent === '' ? null : parent,
+		metadata
+	};
 }

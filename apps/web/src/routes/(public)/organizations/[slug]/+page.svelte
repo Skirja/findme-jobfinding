@@ -6,6 +6,7 @@
 	import { organizationJsonLd } from '#lib/features/organization/jsonld.js';
 	import PublicOrganizationView from '#lib/features/organization/PublicOrganizationView.svelte';
 	import { createPublicOrganizationQuery } from '#lib/features/organization/queries.js';
+	import ReportButton from '#lib/features/report/ReportButton.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 
@@ -58,5 +59,8 @@
 		<ErrorState error={org.error} retry={() => org.refetch()} />
 	{:else if org.data}
 		<PublicOrganizationView org={org.data} />
+		<div class="mx-auto flex w-full max-w-4xl justify-end">
+			<ReportButton target={{ type: 'organization', id: org.data.id }} />
+		</div>
 	{/if}
 </div>
