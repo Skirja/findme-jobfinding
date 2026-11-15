@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { parse } from 'yaml';
@@ -204,6 +204,12 @@ function resolve(doc: Schema, node: unknown): Schema {
 /** Every operation of the bundled contract, in document order. */
 export function operations(): Operation[] {
 	if (cached) return cached.ops;
+	if (!existsSync(SPEC_PATH)) {
+		throw new Error(
+			`${SPEC_PATH} is missing: it is a gitignored \`pnpm gen\` output. Run \`pnpm gen\` ` +
+				'(or `pnpm exec node scripts/openapi.mjs` in contracts/) first.'
+		);
+	}
 	const doc = parse(readFileSync(SPEC_PATH, 'utf8')) as Schema;
 	const ops: Operation[] = [];
 	const paths = doc.paths as Record<string, Schema>;

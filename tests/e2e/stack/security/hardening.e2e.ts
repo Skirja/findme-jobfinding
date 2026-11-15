@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { test as base, expect } from '@playwright/test';
-import { bearer, errorCode, patient, registerSeeker, stamp } from './api';
+import { test as base, expect, type APIResponse } from '@playwright/test';
+import { bearer, errorCode, patient, registerSeeker, retry429, stamp } from './api';
 
 // Q2 security gate (ADR-0034): rate limits (NFR-210), response headers and same-origin only
 // (NFR-208, NFR-212), the body limit, and no secret in any log (NFR-214, LOG-03).
@@ -132,28 +132,50 @@ function containers(): string[] {
 }
 
 test('TC-SEC-214 secrets sent to the stack never reach a log', async ({ request }) => {
-	test.setTimeout(120_000);
-	const since = new Date(Date.now() - 2000).toISOString();
+	test.setTimeout(180_000);
+	// `docker logs --since` filters on the Docker VM clock, which can lag the host clock (Docker
+	// Desktop on WSL2 after sleep). The canary is unique to this run, so a wide window costs only
+	// log volume and never hides the canary's lines.
+	const since = new Date(Date.now() - 15 * 60_000).toISOString();
 	const canary = `Q2canary${stamp()}`;
+	// Every canary request must reach its handler: a service 429 (Auth's per-IP login limit, for
+	// one) is waited out, and a request a limiter still refuses fails the test instead of passing
+	// it with nothing logged.
+	const sent: { what: string; status: number }[] = [];
+	const send = async (what: string, call: () => Promise<APIResponse>) => {
+		sent.push({ what, status: (await retry429(call)).status() });
+	};
 	// A password, a bearer token, a refresh cookie, one-time tokens in query strings, an OAuth
 	// code and state, a webhook token and a WebSocket ticket.
-	await request.post('/api/v1/auth/login', {
-		data: { email: `${canary}@example.test`, password: `Pw-${canary}-9!` }
-	});
-	await request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${canary}` } });
-	await request.post('/api/v1/auth/refresh', {
-		headers: { Cookie: `__Host-findme_rt=${canary}` }
-	});
-	await request.get(`/verify-email?token=${canary}`);
-	await request.get(`/reset-password?token=${canary}`);
-	await request.get(`/api/v1/auth/oauth/google/callback?code=${canary}&state=${canary}`, {
-		maxRedirects: 0
-	});
-	await request.post('/webhooks/xendit', {
-		headers: { 'x-callback-token': canary, 'webhook-id': canary },
-		data: {}
-	});
-	await request.get(`/ws?ticket=${canary}`);
+	await send('login', () =>
+		request.post('/api/v1/auth/login', {
+			data: { email: `${canary}@example.test`, password: `Pw-${canary}-9!` }
+		})
+	);
+	await send('bearer', () =>
+		request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${canary}` } })
+	);
+	await send('refresh cookie', () =>
+		request.post('/api/v1/auth/refresh', { headers: { Cookie: `__Host-findme_rt=${canary}` } })
+	);
+	await send('verify-email token', () => request.get(`/verify-email?token=${canary}`));
+	await send('reset-password token', () => request.get(`/reset-password?token=${canary}`));
+	await send('oauth code and state', () =>
+		request.get(`/api/v1/auth/oauth/google/callback?code=${canary}&state=${canary}`, {
+			maxRedirects: 0
+		})
+	);
+	await send('webhook token', () =>
+		request.post('/webhooks/xendit', {
+			headers: { 'x-callback-token': canary, 'webhook-id': canary },
+			data: {}
+		})
+	);
+	await send('websocket ticket', () => request.get(`/ws?ticket=${canary}`));
+	for (const { what, status } of sent) {
+		expect(status, `${what}: the canary request must reach its handler`).not.toBe(429);
+		expect(status, `${what}: the canary request must reach its handler`).toBeLessThan(500);
+	}
 	await new Promise((r) => setTimeout(r, 2000));
 
 	const names = containers();
@@ -163,7 +185,7 @@ test('TC-SEC-214 secrets sent to the stack never reach a log', async ({ request 
 		// docker logs replays the container's stdout and stderr on its own two streams.
 		const out = spawnSync('docker', ['logs', '--since', since, name], {
 			encoding: 'utf8',
-			maxBuffer: 64 * 1024 * 1024
+			maxBuffer: 256 * 1024 * 1024
 		});
 		expect(out.status, `docker logs ${name}`).toBe(0);
 		const all = `${out.stdout}${out.stderr}`;

@@ -133,7 +133,9 @@ jobs:
     needs: ci
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The serial Q2 security project (ADR-0034) waits out rate-limit windows
+    # after the journeys; 20 min no longer covered both.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -148,6 +150,11 @@ jobs:
         run: pnpm --filter @findme/e2e exec playwright install --with-deps chromium
       - name: Dev JWT signing key
         run: node scripts/gen-jwt-key.mjs --if-missing
+      # The security project reads the bundled contract, a gitignored
+      # `pnpm gen` output (ADR-0034). Bundling needs only Redocly, not Go.
+      - name: Bundle the OpenAPI contract
+        working-directory: contracts
+        run: pnpm exec node scripts/openapi.mjs
       - name: Start stack
         run: docker compose --profile all up -d --build --wait
         env:

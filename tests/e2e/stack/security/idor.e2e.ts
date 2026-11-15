@@ -314,7 +314,12 @@ test('TC-SEC-205 IDOR applications, notifications, AI results and invitations of
 	);
 	expect(recsAfter.map((r) => r.id)).toContain(recs[0].id);
 
-	const assessments = await json<{ id: string }[]>(
+	// active_session_remaining_seconds counts down between two reads; every other field is what
+	// a foreign submission could change.
+	type Assessment = { id: string; active_session_remaining_seconds?: unknown };
+	const stable = (list: Assessment[]) =>
+		list.map((a) => ({ ...a, active_session_remaining_seconds: undefined }));
+	const assessments = await json<Assessment[]>(
 		await request.get('/api/v1/ai/assessments', { headers: bearer(seeker) }),
 		'assessments'
 	);
@@ -352,12 +357,19 @@ test('TC-SEC-205 IDOR applications, notifications, AI results and invitations of
 
 test('TC-SEC-205 IDOR conversations of other participants', async ({ request }) => {
 	const conv = SEEDED.conversation;
-	const before = await json<unknown[]>(
-		await request.get(`/api/v1/chat/conversations/${conv}/messages`, { headers: bearer(seeker) }),
-		'messages'
-	);
+	// The seeded conversation is shared with the chat journeys (possibly running at the same
+	// time), so only what an intruder could change is compared: no intruder message, the messages
+	// read before are unchanged, and the conversation keeps its status.
+	type Msg = { id: string; content: string; type: string; sender_id: string };
+	const base = `/api/v1/chat/conversations/${conv}`;
+	const messages = async () =>
+		json<Msg[]>(await request.get(`${base}/messages`, { headers: bearer(seeker) }), 'messages');
+	const status = async () =>
+		(await json<{ status: string }>(await request.get(base, { headers: bearer(seeker) }), 'conv'))
+			.status;
+	const before = await messages();
+	const statusBefore = await status();
 	for (const intruder of [otherSeeker, otherEmployer]) {
-		const base = `/api/v1/chat/conversations/${conv}`;
 		await expectRefused(await attack(request, intruder, 'GET', base), 'intruder conversation');
 		await expectRefused(
 			await attack(request, intruder, 'GET', `${base}/messages`),
@@ -385,11 +397,19 @@ test('TC-SEC-205 IDOR conversations of other participants', async ({ request }) 
 			);
 		}
 	}
-	const after = await json<unknown[]>(
-		await request.get(`/api/v1/chat/conversations/${conv}/messages`, { headers: bearer(seeker) }),
-		'messages'
+	const after = await messages();
+	const intruders = [otherSeeker.userId, otherEmployer.userId];
+	const planted = after.filter(
+		(m) => intruders.includes(m.sender_id) || m.content === 'Q2 intruder'
 	);
-	expect(after).toEqual(before);
+	expect(planted).toEqual([]);
+	const pick = ({ id, content, type, sender_id }: Msg) => ({ id, content, type, sender_id });
+	const afterById = new Map(after.map((m) => [m.id, m]));
+	for (const m of before) {
+		const now = afterById.get(m.id);
+		if (now) expect(pick(now)).toEqual(pick(m));
+	}
+	expect(await status()).toBe(statusBefore);
 });
 
 test('TC-SEC-205 IDOR jobs, applicants and members of another organization', async ({
@@ -515,7 +535,12 @@ test('TC-SEC-205 IDOR sessions of another user', async ({ request }) => {
 });
 
 test('TC-SEC-205 IDOR assessment submission of another seeker', async ({ request }) => {
-	const assessments = await json<{ id: string }[]>(
+	// active_session_remaining_seconds counts down between two reads; every other field is what
+	// a foreign submission could change.
+	type Assessment = { id: string; active_session_remaining_seconds?: unknown };
+	const stable = (list: Assessment[]) =>
+		list.map((a) => ({ ...a, active_session_remaining_seconds: undefined }));
+	const assessments = await json<Assessment[]>(
 		await request.get('/api/v1/ai/assessments', { headers: bearer(seeker) }),
 		'assessments'
 	);
@@ -530,80 +555,91 @@ test('TC-SEC-205 IDOR assessment submission of another seeker', async ({ request
 		),
 		'other seeker submits an assessment'
 	);
-	const after = await json<{ id: string }[]>(
+	const after = await json<Assessment[]>(
 		await request.get('/api/v1/ai/assessments', { headers: bearer(seeker) }),
 		'assessments'
 	);
-	expect(after).toEqual(assessments);
+	expect(stable(after)).toEqual(stable(assessments));
 });
 
 test('TC-SEC-205 IDOR photos and invitations of another organization', async ({ request }) => {
 	test.setTimeout(120_000);
 	// The employer adds a photo and an invitation of its own; another company cannot remove them.
+	// Both live on the shared seeded organization: they are removed even when an assertion fails,
+	// and the removal itself is asserted once the attacks were refused.
 	const before = await json<{ photos: { id: string }[] }>(
 		await request.get('/api/v1/organizations/me', { headers: bearer(employer) }),
 		'own organization'
 	);
-	const photo = await upload(request, employer.token, {
-		ticketPath: '/api/v1/organizations/me/photos/uploads',
-		confirmPath: '/api/v1/organizations/me/photos',
-		bytes: pngBytes(),
-		contentType: 'image/png',
-		fileName: 'q2-office.png'
-	});
-	const org = await json<{ photos: { id: string }[] }>(
-		photo.confirm as APIResponse,
-		'confirm photo'
-	);
-	const added = org.photos.find((p) => !before.photos.some((b) => b.id === p.id));
-	expect(added, 'the new photo').toBeDefined();
-	const photoId = (added as { id: string }).id;
+	let photoId = '';
+	let invitationId = '';
+	let refused = false;
+	try {
+		const photo = await upload(request, employer.token, {
+			ticketPath: '/api/v1/organizations/me/photos/uploads',
+			confirmPath: '/api/v1/organizations/me/photos',
+			bytes: pngBytes(),
+			contentType: 'image/png',
+			fileName: 'q2-office.png'
+		});
+		const org = await json<{ photos: { id: string }[] }>(
+			photo.confirm as APIResponse,
+			'confirm photo'
+		);
+		const added = org.photos.find((p) => !before.photos.some((b) => b.id === p.id));
+		expect(added, 'the new photo').toBeDefined();
+		photoId = (added as { id: string }).id;
 
-	const invited = await json<{ id: string }>(
-		await request.post('/api/v1/organizations/me/members', {
-			headers: bearer(employer),
-			data: { email: `e2e-sec-invite-${stamp()}@example.test`, role: 'recruiter' }
-		}),
-		'invite a member'
-	);
+		const invited = await json<{ id: string }>(
+			await request.post('/api/v1/organizations/me/members', {
+				headers: bearer(employer),
+				data: { email: `e2e-sec-invite-${stamp()}@example.test`, role: 'recruiter' }
+			}),
+			'invite a member'
+		);
+		invitationId = invited.id;
 
-	await expectRefused(
-		await attack(request, otherEmployer, 'DELETE', `/api/v1/organizations/me/photos/${photoId}`),
-		'other org deletes a photo'
-	);
-	await expectRefused(
-		await attack(
-			request,
-			otherEmployer,
-			'DELETE',
-			`/api/v1/organizations/me/invitations/${invited.id}`
-		),
-		'other org revokes an invitation'
-	);
+		await expectRefused(
+			await attack(request, otherEmployer, 'DELETE', `/api/v1/organizations/me/photos/${photoId}`),
+			'other org deletes a photo'
+		);
+		await expectRefused(
+			await attack(
+				request,
+				otherEmployer,
+				'DELETE',
+				`/api/v1/organizations/me/invitations/${invitationId}`
+			),
+			'other org revokes an invitation'
+		);
 
-	const orgAfter = await json<{ photos: { id: string }[] }>(
-		await request.get('/api/v1/organizations/me', { headers: bearer(employer) }),
-		'own organization'
-	);
-	expect(orgAfter.photos.map((p) => p.id)).toContain(photoId);
-	const invitations = await json<{ id: string }[]>(
-		await request.get('/api/v1/organizations/me/invitations', { headers: bearer(employer) }),
-		'invitations'
-	);
-	expect(invitations.map((i) => i.id)).toContain(invited.id);
-
-	expect(
-		(
-			await request.delete(`/api/v1/organizations/me/photos/${photoId}`, {
-				headers: bearer(employer)
-			})
-		).ok()
-	).toBeTruthy();
-	expect(
-		(
-			await request.delete(`/api/v1/organizations/me/invitations/${invited.id}`, {
-				headers: bearer(employer)
-			})
-		).ok()
-	).toBeTruthy();
+		const orgAfter = await json<{ photos: { id: string }[] }>(
+			await request.get('/api/v1/organizations/me', { headers: bearer(employer) }),
+			'own organization'
+		);
+		expect(orgAfter.photos.map((p) => p.id)).toContain(photoId);
+		const invitations = await json<{ id: string }[]>(
+			await request.get('/api/v1/organizations/me/invitations', { headers: bearer(employer) }),
+			'invitations'
+		);
+		expect(invitations.map((i) => i.id)).toContain(invitationId);
+		refused = true;
+	} finally {
+		const removals: [string, APIResponse][] = [];
+		if (photoId) {
+			const url = `/api/v1/organizations/me/photos/${photoId}`;
+			const res = await request.delete(url, { headers: bearer(employer) });
+			removals.push(['remove the photo', res]);
+		}
+		if (invitationId) {
+			const url = `/api/v1/organizations/me/invitations/${invitationId}`;
+			const res = await request.delete(url, { headers: bearer(employer) });
+			removals.push(['revoke the invitation', res]);
+		}
+		if (refused) {
+			for (const [what, res] of removals) {
+				expect(res.ok(), `${what} → ${res.status()}`).toBeTruthy();
+			}
+		}
+	}
 });
