@@ -11,8 +11,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -33,27 +35,60 @@ import (
 //
 // A violation fails t with the method, path, status and the first part of
 // the body. Requests that match no operation (unknown paths, health checks)
-// pass through unchecked. load is the service's generated gen.GetSpec; a
-// fresh document is loaded so the handler under test keeps its own copy.
+// pass through unchecked, but a test whose requests under the spec's base
+// path all miss the spec fails at cleanup: the check would otherwise stop
+// running unnoticed (for example after a change of the servers URL). load is
+// the service's generated gen.GetSpec; a fresh document is loaded so the
+// handler under test keeps its own copy.
 func ConformResponses(t testing.TB, load func() (*openapi3.T, error), h http.Handler) http.Handler {
 	t.Helper()
 	spec, err := load()
 	if err != nil {
 		t.Fatalf("testkit: load openapi spec: %v", err)
 	}
-	wrapped, err := conformHandler(spec, h, func(msg string) { t.Errorf("%s", msg) })
+	c, err := conformHandler(spec, h, func(msg string) { t.Errorf("%s", msg) })
 	if err != nil {
 		t.Fatalf("testkit: %v", err)
 	}
-	return wrapped
+	t.Cleanup(func() {
+		if under, matched := c.under.Load(), c.matched.Load(); under > 0 && matched == 0 {
+			t.Errorf("contract conformance: none of the %d requests under %s matched an operation of the OpenAPI spec, so no response was validated", under, c.prefix)
+		}
+	})
+	return c
+}
+
+// conformance is the validating handler with its counters: requests under
+// the spec's base path and requests that matched an operation.
+type conformance struct {
+	http.Handler
+	prefix  string
+	under   atomic.Int64
+	matched atomic.Int64
+}
+
+// serverPrefix is the path of the spec's first server URL ("/api/v1" for
+// "/api/v1" and for "https://api.example.com/api/v1"), "/" without servers.
+func serverPrefix(spec *openapi3.T) (string, error) {
+	if len(spec.Servers) == 0 {
+		return "/", nil
+	}
+	u, err := url.Parse(spec.Servers[0].URL)
+	if err != nil {
+		return "", fmt.Errorf("servers[0].url %q: %w", spec.Servers[0].URL, err)
+	}
+	if u.Path == "" {
+		return "/", nil
+	}
+	return u.Path, nil
 }
 
 // conformHandler is ConformResponses with the failure report injected.
-func conformHandler(spec *openapi3.T, h http.Handler, report func(string)) (http.Handler, error) {
+func conformHandler(spec *openapi3.T, h http.Handler, report func(string)) (*conformance, error) {
 	registerXML.Do(func() { openapi3filter.RegisterBodyDecoder("application/xml", xmlBodyDecoder) })
-	prefix := "/"
-	if len(spec.Servers) > 0 && strings.HasPrefix(spec.Servers[0].URL, "/") {
-		prefix = spec.Servers[0].URL
+	prefix, err := serverPrefix(spec)
+	if err != nil {
+		return nil, err
 	}
 	// Servers carry only the path prefix; the test requests have no host.
 	spec.Servers = openapi3.Servers{{URL: prefix}}
@@ -61,17 +96,22 @@ func conformHandler(spec *openapi3.T, h http.Handler, report func(string)) (http
 	if err != nil {
 		return nil, fmt.Errorf("openapi router: %w", err)
 	}
+	c := &conformance{prefix: prefix}
 	opts := &openapi3filter.Options{
 		IncludeResponseStatus: true,
 		MultiError:            true,
 		AuthenticationFunc:    func(context.Context, *openapi3filter.AuthenticationInput) error { return nil },
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	c.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, strings.TrimSuffix(prefix, "/")+"/") {
+			c.under.Add(1)
+		}
 		route, params, err := router.FindRoute(r)
 		if err != nil {
 			h.ServeHTTP(w, r)
 			return
 		}
+		c.matched.Add(1)
 		tw := &teeWriter{ResponseWriter: w}
 		h.ServeHTTP(tw, r)
 		if tw.hijacked {
@@ -101,7 +141,8 @@ func conformHandler(spec *openapi3.T, h http.Handler, report func(string)) (http
 			report(fmt.Sprintf("contract conformance: %s %s -> %d (operation %s) does not match the OpenAPI spec: %v\nbody: %s",
 				r.Method, r.URL.Path, status, route.Operation.OperationID, err, excerpt(tw.body.Bytes())))
 		}
-	}), nil
+	})
+	return c, nil
 }
 
 var registerXML sync.Once
