@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	ADMIN,
 	applyToOpenJob,
 	createOrganization,
+	expectSearchSettled,
 	login,
 	newPage,
 	openJobFromSearch,
@@ -84,9 +85,7 @@ test('TC-Q1-ADMIN full admin journey', async ({ page, browser }) => {
 	await expect(page.getByTestId('kpi-total_users')).toBeVisible({ timeout: 15_000 });
 
 	// FR-708, FR-709: verify the organization from the queue.
-	await page.goto('/admin/organizations?type=company');
-	const org = page.getByTestId('org-review').filter({ hasText: company });
-	await expect(org).toHaveCount(1, { timeout: 15_000 });
+	const org = await findInVerificationQueue(page, company);
 	await org.getByTestId('org-verify').click();
 	const orgDialog = page.getByTestId('org-decision-dialog');
 	await orgDialog.getByTestId('decision-note').fill(`Dokumen lengkap ${tag}`);
@@ -107,7 +106,7 @@ test('TC-Q1-ADMIN full admin journey', async ({ page, browser }) => {
 	await expect(page.getByText('Laporan ditangani: Beri peringatan.')).toBeVisible();
 
 	// FR-711, FR-713: moderate the job: remove it from the public listing.
-	await page.goto('/admin/jobs');
+	await page.goto(`/admin/jobs?organization_id=${orgId}`);
 	const job = page.getByTestId('admin-job-row').filter({ hasText: title });
 	await expect(job).toHaveCount(1, { timeout: 15_000 });
 	await job.getByTestId('job-remove').click();
@@ -118,8 +117,7 @@ test('TC-Q1-ADMIN full admin journey', async ({ page, browser }) => {
 	await expect(job.getByTestId('job-moderation')).toHaveText('Dihapus');
 	const visitor = await newPage(browser);
 	await visitor.goto(`/jobs?q=${word}`);
-	await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible();
-	await visitor.waitForLoadState('networkidle');
+	await expectSearchSettled(visitor);
 	await expect(visitor.getByRole('link', { name: title })).toHaveCount(0);
 
 	// FR-719: create a plan, stop offering it, delete it.
@@ -213,3 +211,22 @@ test('TC-Q1-ADMIN full admin journey', async ({ page, browser }) => {
 
 	for (const p of [employer, seeker, visitor, blocked]) await p.context().close();
 });
+
+/**
+ * The verification queue lists the oldest request first, 20 per page, so on a used database
+ * the journey's company can be on any page: walk the pages until its card shows up.
+ */
+async function findInVerificationQueue(page: Page, company: string): Promise<Locator> {
+	const cards = page.getByTestId('org-review');
+	for (let n = 1; ; n++) {
+		await page.goto(`/admin/organizations?type=company&page=${n}`);
+		await expect(cards.first()).toBeVisible({ timeout: 15_000 });
+		const org = cards.filter({ hasText: company });
+		if ((await org.count()) === 1) return org;
+		const next = page
+			.getByRole('navigation', { name: 'Halaman', exact: true })
+			.getByRole('button', { name: 'Berikutnya' });
+		const more = (await next.count()) === 1 && (await next.isEnabled());
+		expect(more, `${company} is not in the verification queue`).toBe(true);
+	}
+}

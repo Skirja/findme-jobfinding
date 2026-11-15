@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
 	applyToOpenJob,
 	createOrganization,
+	expectSearchSettled,
 	newPage,
 	PNG,
 	publishJob,
@@ -54,8 +55,7 @@ test('TC-Q1-CAMPUS full campus journey', async ({ page, browser }) => {
 
 	// The campus-only job is not public, also not to the student before verification.
 	await seeker.goto(`/jobs?q=${word}`);
-	await expect(seeker.getByRole('heading', { level: 1 })).toBeVisible();
-	await seeker.waitForLoadState('networkidle');
+	await expectSearchSettled(seeker);
 	await expect(seeker.getByRole('link', { name: title })).toHaveCount(0);
 
 	// FR-802: the campus verifies the student from its queue.

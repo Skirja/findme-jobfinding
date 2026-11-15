@@ -234,6 +234,18 @@ export async function openJobFromSearch(page: Page, word: string, title: string)
 	await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 }
 
+/**
+ * Waits until the public search page has rendered its answer: the result count is shown once
+ * the search request has returned, whether it found jobs or not. A check that a job is absent
+ * must come after this, or it passes while the results are still loading.
+ */
+export async function expectSearchSettled(page: Page) {
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: 'Hasil pencarian' }).getByText(/^\d+ lowongan$/)
+	).toBeVisible();
+}
+
 /** Applies to the open job page with the primary resume and a cover letter. */
 export async function applyToOpenJob(page: Page, coverLetter: string) {
 	await page.getByTestId('apply-button').click();
