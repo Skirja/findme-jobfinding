@@ -133,7 +133,8 @@ jobs:
     needs: ci
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The Q1 journeys (desktop + mobile) wait out the per-IP Auth limits.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -154,6 +155,11 @@ jobs:
           FINDME_UPSTREAM: docker
       - name: Reset databases
         run: pnpm db:reset
+        env:
+          FINDME_UPSTREAM: docker
+      # Q1 (ADR-0033): every service's migrations down then up, then the seeds.
+      - name: Migrations down then up
+        run: pnpm db:roundtrip
         env:
           FINDME_UPSTREAM: docker
       - name: Playwright
