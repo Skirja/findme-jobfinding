@@ -63,6 +63,9 @@ test('TC-SEC-203 a replayed refresh token revokes its whole session family', asy
 	expect(successor.status, 'the successor token dies with its family').toBe(401);
 	const me = await request.get('/api/v1/auth/me', { headers: bearer(first.token) });
 	expect(me.status(), 'the access token of the revoked session').toBe(401);
+	// Every service checks the revoked-session marker, not only Auth.
+	const profile = await request.get('/api/v1/users/profile', { headers: bearer(first.token) });
+	expect(profile.status(), 'the revoked session at another service').toBe(401);
 
 	// A forged or unknown token is refused the same way.
 	const forged = await refreshWith(playwright, '__Host-findme_rt=Q2forgedTokenValue');
