@@ -250,6 +250,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/Forbidden'
         '404':
           $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
         '503':
           $ref: '#/components/responses/JobUnavailable'
 
@@ -287,6 +289,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/NotFound'
         '409':
           $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
         '429':
           $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
         '503':

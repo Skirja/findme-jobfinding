@@ -1,0 +1,47 @@
+# ADR-0033: Full journeys, migration round trip and contract conformance (Q1)
+
+- **Status:** Proposed (agent decision under the `impl-todo` delegation; the owner may revert any point at PR review)
+- **Date:** 2026-11-16
+- **Deciders:** agent (Q1), pending owner review
+
+## Context
+Gate Q1 (TODO.md) asks for three things the docs only name:
+- Playwright journeys for every role (seeker, employer, campus, admin) on a desktop and a mobile viewport against the docker stack with seeded data;
+- a fresh database (`pnpm db:reset`) that passes the full suite, and every service's migrations run down then up;
+- contract conformance: "all API tests validate responses against the bundled OpenAPI spec".
+
+Open points:
+- how the journeys stay repeatable on a stack that keeps its data, and how they live with the per-IP limits of Auth (register, login and forgot-password: 10 per minute per IP, `x-rate-limit`) when the whole suite runs from one IP;
+- how "down then up" is run: `<svc> migrate down` rolls back one step only;
+- which tests are "API tests", how strict the response check is (statuses not declared by an operation, 5xx, non-JSON bodies) and where the validator lives;
+- what to do with responses the code really sends but the contract does not declare.
+
+## Options considered
+1. **Contract conformance.** (a) Wrap the HTTP handler of every Go transport test (`service.NewHTTPHandler` + the strict handlers, the "API tests" of TDD §9) with a response validator built on kin-openapi, the library the services already use for request validation, against each service's bundled spec (`contracts/openapi/dist/<svc>.yaml`, embedded as `gen.GetSpec`). (b) Validate the live gateway responses seen by Playwright with a JSON Schema validator in Node (new dependencies `ajv`, `ajv-formats`, a YAML parser) or by recording them for a Go checker (a second pipeline step). (c) A separate generated contract-test suite (Schemathesis/Dredd in a container). Chosen: (a). It covers every test that already exercises the API (hundreds of requests, all error paths, every role), needs no new dependency and fails at the line that sent the request. (b) adds dependencies or a two-step run and only sees the happy paths of the journeys; (c) needs a new tool category, auth fixtures per role and a running stack.
+2. **Strictness.** (a) Status must be declared by the operation (or `default`); body must match the declared media type and schema. (b) Bodies only, any status allowed. Chosen: (a) with one exception: an undeclared `5xx` is accepted when its body is the shared `ErrorEnvelope`, because an unexpected `500 INTERNAL_ERROR` or an unavailable dependency can happen on any operation (API.md §1.4) and declaring it on all ~200 operations adds noise, not information. Every other status the code can send must be in the contract.
+3. **Migrations down then up.** (a) A new `migrate reset` subcommand (goose `DownTo(0)`) plus an integration test per service on a throw-away Postgres 18 (testcontainers): up → seeds twice → reset (the schema must be empty except the goose table) → up → seeds → same objects as the first run; and a prepared `pnpm db:roundtrip` that runs reset/up/seed against the compose database. (b) Only the script, looping `migrate down` until "nothing to roll back". Chosen: (a). The container test runs on every developer machine and in CI without touching the shared stack, and it checks that each Down section really removes what its Up created; the script stays for the exclusive full-stack run.
+4. **Rate limits in e2e.** (a) A helper that submits register/login/forgot-password, and on `429` waits the `Retry-After` (plus a random spread) and submits again, extending the test timeout by the wait. (b) Raise the limits with a test-only env switch in Auth. (c) Intercept and retry at the network layer (`page.route`). Chosen: (a). The limits are product behaviour and stay as they are; (c) hides the wait from the expect timeouts and breaks the assertions that follow a click.
+
+## Decision
+1. **Conformance helper.** `go-kit/testkit.ConformResponses(t, gen.GetSpec, handler)` validates every response to a request that matches an operation of the service's bundled spec with `openapi3filter.ValidateResponse` (`IncludeResponseStatus`, JSON Schema 2020-12 for OpenAPI 3.1). A violation fails the test with method, path, status, operation and the body excerpt. Requests that match no operation (unknown paths, `/healthz`) and hijacked connections (WebSocket) are not checked. `application/xml` bodies (sitemaps) must be well-formed XML. An undeclared `5xx` must be the JSON `ErrorEnvelope`. Each service's transport test env wraps its handler with it (one line per service). A timing test (Job TC-JOB-318 search p95) times the bare handler, so it measures the service and not the check.
+2. **Contract fixes.** The helper found operations whose request validator answers `422 VALIDATION_FAILED` for a malformed path or query parameter (a non-UUID id, a slug that breaks its pattern, a too-long cookie) while the operation did not declare `422`. `422` (`UnprocessableEntity`) is now declared on those 26 operations: auth `refresh`; job `listMyJobs`, `getJob`, `closeJob`, `deleteJob`, `duplicateJob`, `getPublicJob`, `saveJob`, `unsaveJob`, `deleteSavedSearch`, `getMyApplication`, `getApplicationResume`; user `getAffiliationEvidence`, `verifyAffiliation`; ai `listAssessments`, `startAssessment`; admin `adminApproveJob`, `adminGetUser`, `adminRestoreUser`, `adminDeleteUser`, `adminGetContent`, `adminPublishContent`, `adminDeleteContent`, `adminDeletePlan`, `adminApproveCompanyReview`, `getBlogPost`. No handler changed: the answers were already right, the contract was incomplete.
+3. **Migration round trip.** `<svc> migrate reset` runs every Down section, newest first (development and CI only). `go-kit/service/servicetest.MigrationRoundTrip` is the shared check, and `services/<svc>/migrations/roundtrip_integration_test.go` (TC-Q1-MIGRATIONS) runs it for all 8 services. `pnpm db:roundtrip` (`scripts/db-roundtrip.mjs`) runs reset → up → seed for every service against the compose database (through the `<svc>-migrate` images when `FINDME_UPSTREAM=docker`, then restarts the app containers; natively with `go run` otherwise). It is destructive, like `pnpm db:reset`.
+4. **Journeys.** `tests/e2e/journeys/{seeker,employer,campus,admin}.journey.e2e.ts` (TC-Q1-SEEKER, TC-Q1-EMPLOYER, TC-Q1-CAMPUS, TC-Q1-ADMIN) run in the Playwright projects `journeys` (Desktop Chrome) and `journeys-mobile` (Pixel 7) against `E2E_STACK_URL` (default the gateway `:8080`) and Mailpit. Each journey creates its own uniquely named accounts, organizations, jobs, plan and article, and uses the seeds only for what a user cannot create (the `admin@findme.local` account, the opted-in talent pool seeker `siti@findme.local`, the skills master, the plans). So the journeys run on a fresh database and on a used dev database alike, and the desktop and mobile runs can run in parallel. The stack runs the stub AI and payment providers; the employer journey plays the provider's capture webhook with the dev callback token (ADR-0015).
+5. **Rate-limit helper.** `tests/e2e/support/ratelimit.ts` (`submitRegister`, `submitLogin`, `submitForgotPassword`) is used by the journeys and by the existing `stack` tests for every register, login and forgot-password submit. Only these per-IP limited Auth operations are retried; a `429` anywhere else still fails the test.
+6. **Gate run (exclusive stack access).** With the stack built from the branch: `pnpm db:reset`, `pnpm db:roundtrip`, then `pnpm test:e2e` (all projects: `chromium`, `mobile`, `stack`, `journeys`, `journeys-mobile`). This is the "fresh database passes the full suite" check of Q1.
+
+## Consequences
+- Positive: every Go API test is now also a contract test, at no runtime cost to the services; contract drift fails the slice that causes it. Down sections are tested on every run of the integration suite. The journeys are repeatable and parallel-safe.
+- Negative / costs: response validation adds a few milliseconds per request to the transport tests; a new operation must declare every status its validator and handlers send. The e2e suite waits out the per-IP limits instead of failing, so a full run takes a few minutes longer. `migrate reset` is a destructive command available in every service binary (it needs the service's own database role and is documented as dev/CI only).
+- Follow-ups: validate the live gateway responses of the journeys as well (option 1b) if the owner wants conformance at the deployed level; run `pnpm db:roundtrip` and the full e2e suite in the manual CI `e2e` job.
+
+## Alternatives considered
+| Option | Why not chosen |
+|---|---|
+| Validate Playwright responses with ajv in Node | Three new dependencies, only happy paths, schema refs and 3.1 keywords to adapt |
+| Schemathesis/Dredd contract suite | New tool category, needs auth fixtures per role and a running stack |
+| Accept any status, check bodies only | Undeclared statuses are exactly the drift the generated clients cannot handle |
+| Declare `500`/`503` on every operation | ~200 identical entries that carry no information |
+| Loop `migrate down` in a script only | Not run by developers, cannot run without exclusive access to the shared stack |
+| Test-only switch to raise Auth rate limits | Changes product behaviour for tests; the limits are part of the contract |
+| Retry `429` in a `page.route` handler | The wait hides behind short expect timeouts after the click |

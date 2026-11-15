@@ -172,6 +172,8 @@ Validation is two-layered: OpenAPI request-validation middleware (schema) and do
 
 Precedence (S3 review): the schema check runs in front of the service and before authentication, because the contract it enforces is public. A request that cannot be parsed or breaks the schema gets `400`/`422` even without a token; a well-formed request without a valid token gets `401`; authorization (`403`) and resource checks (`404`, `409`) follow in the service.
 
+Declared statuses (Q1, [ADR-0033](adr/0033-e2e-journeys-and-contract-conformance.md)): every status an operation can answer is declared on it in the machine contract, including the `422` the schema check sends for a malformed path, query or cookie parameter (a non-UUID id, a slug that breaks its pattern). The only exception is an unexpected `5xx` (`500 INTERNAL_ERROR`, an unavailable dependency), which can happen on any operation and is declared only where the operation documents it; its body is still the error envelope of §1.4. The Go API tests check every response against the bundled spec (`testkit.ConformResponses`).
+
 ### 1.6 Pagination
 
 Page-based (default for list endpoints):

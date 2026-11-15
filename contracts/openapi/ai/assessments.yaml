@@ -37,6 +37,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/Unauthorized'
         '403':
           $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
         '429':
           $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
         '503':
@@ -79,6 +81,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/NotFound'
         '409':
           $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
         '429':
           $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
         '502':

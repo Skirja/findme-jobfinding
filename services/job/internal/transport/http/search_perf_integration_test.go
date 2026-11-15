@@ -54,6 +54,9 @@ FROM generate_series(1, 10000) AS g`, org)
 	for _, q := range queries {
 		want(t, e.search(t, q), 200, "")
 	}
+	// Time the service, not the test's own contract check (ADR-0033): the warm-up above went
+	// through the conformance wrapper; the timed requests use the bare handler.
+	e.h = e.bare
 	var samples []time.Duration
 	slowest := map[string]time.Duration{}
 	for range 10 {

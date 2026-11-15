@@ -193,6 +193,8 @@ paths:
             application/json:
               schema:
                 $ref: '../shared/components.yaml#/components/schemas/ErrorEnvelope'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
 
   logout:
     post:
