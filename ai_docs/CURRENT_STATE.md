@@ -1,16 +1,15 @@
 # Current State
 
-**Diperbarui:** 2026-11-15 WIB (sesi 24, S18 selesai di branch, PR dibuka)
+**Diperbarui:** 2026-11-15 WIB (sesi 25, S19 selesai di branch, PR dibuka)
 
 ## Sedang dikerjakan
-- S18 — completed di branch `slice/S18-admin-reports-billing-cms`; PR terbuka ke `main`, belum di-merge (bagian owner). PR S17 (#28) sudah di-merge.
+- S19 — completed di branch `slice/S19-blog`; PR terbuka ke `main`, belum di-merge (bagian owner). PR S18 (#29) sudah di-merge.
 
 ## Terakhir selesai
-- **S18:** FR-714..FR-720, FR-722 ✅ di TRACEABILITY (ADR-0030, Proposed).
-  - Admin: `POST /reports` (semua role), `/admin/{reports,analytics,subscriptions,transactions,plans,content}`; tabel `admin.reports`, `cms_content`, `platform_stats`; aggregator harian; dashboard S17 kini mengisi laporan/revenue/growth.
-  - Payment: `PaymentAdminService` (`GetAllSubscriptions`, `GetAllTransactions`, `GetAllPlans`, `CreatePlan`/`UpdatePlan`/`DeletePlan`, `GetDailyStats`), allowlist Admin saja.
-  - Web: `/admin/{reports,analytics,billing,billing/plans,billing/transactions,cms}`, tombol "Laporkan" di job/organisasi publik dan `PublicProfileView`.
-- **Kode tersentuh:** `services/{admin,payment}/**`, `services/{auth,job}/internal/app/admin` (aturan aktor nil `DailyStats`), `contracts/{openapi/admin/*,proto/findme/payment/v1/admin.proto}`, `infra/traefik/dynamic/routes.yml`, `compose.yaml`, `.env.example`, `apps/web/src/{lib/features/{admin,cms,report},routes/admin,routes/(public)/{jobs,organizations}}`, `apps/web/messages/*`, `tests/e2e/stack/admin-{s18,journey}.e2e.ts`, `ai_docs/*`, `adr/0030`.
+- **S19:** FR-1001..FR-1003 ✅ di TRACEABILITY (ADR-0031, Proposed).
+  - Admin: `GET /content/blog`, `GET /content/blog/{slug}` (publik, `security: []`), `GET /sitemaps/blog.xml` (root, `FINDME_WEB_ORIGIN` wajib); `metadata.category` di CMS.
+  - Web: `/blog`, `/blog/[slug]` (juga `/en`), link Blog di header, select kategori di editor CMS (hanya tipe blog).
+- **Kode tersentuh:** `services/admin/**` (blog + sedikit CMS/config/main), `contracts/openapi/{admin.yaml,admin/{blog,cms}.yaml}`, `compose.yaml`, `apps/web/src/{lib/features/{blog,admin,cms},routes/(public)/blog,lib/components/shell/SiteHeader.svelte}`, `apps/web/messages/*`, `tests/e2e/stack/blog-s19.e2e.ts`, `ai_docs/*`, `adr/0031`.
 
 ## Keputusan yang dikunci
 
@@ -572,7 +571,16 @@
 - Web: dialog superforms di-reset saat dibuka dengan `form.reset({ newState, data })` (reset saat tutup tertimpa write-back superforms).
 - E2E S18 login admin sekali per worker (rate limit login).
 
+### Blog S19 — agent decided 2026-11-15 (ADR-0031, Proposed)
+- Publik = `type='blog'`, `status='published'`, `deleted_at IS NULL`; selain itu 404 / tidak muncul di list dan sitemap. Career resources = artikel blog per kategori.
+- Kategori = `metadata.category` opsional, enum tetap `career_tips|cv_resume|interview|internship|workplace` (kontrak `BlogCategory`); web hanya mengirimnya untuk tipe blog.
+- Excerpt = `seo_description`, kalau tidak 200 karakter teks polos tanpa baris heading `#`–`###` (juga di dalam kutipan); isi heading saja → teks heading; list membaca prefix 2000 karakter isi.
+- Urutan `published_at DESC, id DESC` (kolom tersimpan, index `type,status,published_at`); sitemap absolut `FINDME_WEB_ORIGIN/blog/{slug}`, maks 50.000, cache 1 jam.
+- Web: 12 per halaman; canonical per locale + hreflang (pola `Meta.svelte`); heading isi artikel diturunkan satu level (`renderMarkdown(src, headingShift)`) supaya hanya satu h1; JSON-LD `Article` lewat `textContent`.
+- Skema superforms: field union (mis. `'' | enum`) wajib punya `.default(...)`, kalau tidak editor crash ("Multi-type unions must have a default value").
+
 ## Temuan / blocker terbuka
+- **S19:** ADR-0031 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (`f349272`) dan perubahan seed (`d2039cc`) belum direview ulang. Temuan dilewati: count+list dua query, kategori diterima di konten non-blog, `ArticleHead` duplikat `Meta.svelte`, encoder sitemap duplikat Job, fallback heading pada prefix terpotong, sitemap juga di `/api/v1/sitemaps/blog.xml`. Dua `ERR_NAME_NOT_RESOLVED` di konsol (sumber belum diketahui).
 - **S18:** ADR-0030 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (`6292a6f`) dan perubahan e2e (`3391352`) belum direview ulang. Temuan tes akhir yang dibiarkan: format tanggal sumbu X analytics (gaya AS), pesan loop parent CMS generik, teks "Peringatkan" vs opsi "Beri peringatan", antrean laporan hanya menampilkan ID target.
 - **Tindak lanjut S18 (belum dikerjakan):** notifikasi peringatan ke user dilaporkan dan hasil ke pelapor (butuh event di katalog); tombol Laporkan di ulasan perusahaan (menunggu slice review) dan di chat; nama target di antrean laporan.
 - **S15:** ADR-0027 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (`042dd65`) belum direview ulang. Temuan dilewati: mapper 403 bersama role-neutral, refactor helper hasControl/collapse/languageName lintas fitur AI, props editor per ketikan. Tes browser dijalankan sesi utama (tool Agent tidak tersedia).
@@ -607,6 +615,9 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Blog (S19):**
+  - e2e UI `TC-UI-1201`/`TC-UI-1204` (localStorage bahasa/tema) flaky saat suite paralel berjalan bersama e2e stack/QA; lulus terpisah dan dengan `--workers=1`;
+  - data dev: seed S19 di DB dev masih isi lama (heading judul) karena seed idempoten; artikel `e2e-*` lama di-soft-delete manual.
 - **Admin (S18):**
   - hari ketika Admin mati tidak di-backfill di `platform_stats` (RPC melaporkan total live); seed S18 mengisi 45 hari statistik palsu sehingga revenue analytics tidak cocok dengan transaksi;
   - Docker Desktop sempat mati di tengah sesi (engine 500, distro WSL `docker-desktop` stopped): hentikan Docker Desktop, `wsl --shutdown`, jalankan ulang; build stack dari nol pakai `COMPOSE_PARALLEL_LIMIT=2`;
@@ -716,7 +727,7 @@
 
 
 ## Next action
-- Owner mereview dan me-merge PR S18, lalu jalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0030 (Proposed).
+- Owner mereview dan me-merge PR S19, lalu jalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0031 (Proposed). Slice berikutnya: S20.
 
 ## Arsip terakhir
-- ai_docs/steps_done/24-s18-admin-reports-analytics-billing-cms.md
+- ai_docs/steps_done/25-s19-public-blog-and-career-resources.md
