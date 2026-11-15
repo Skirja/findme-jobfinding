@@ -1226,10 +1226,16 @@ Reviews apply only to organizations with `type=company`. Ratings `overall`, `cul
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| POST | `/organizations/{organization_id}/reviews` | seeker | Submit a review; eligibility is verified from application or experience evidence |
-| GET | `/organizations/{organization_id}/reviews` | Public | Approved reviews only (page-based) |
+| POST | `/organizations/{organization_id}/reviews` | seeker | Submit a review; eligibility is verified from an `offered` application ([ADR-0032](adr/0032-company-reviews.md) §1) |
+| GET | `/organizations/{organization_id}/reviews` | Public | Rating summary and approved reviews only (page-based) |
 
 Moderation: `GET /admin/company-reviews` and `POST /admin/company-reviews/{review_id}/approve|reject` (section 10.10), backed by Job `ListCompanyReviewsForModeration` and `ModerateCompanyReview`.
+
+S20 rules ([ADR-0032](adr/0032-company-reviews.md), Proposed):
+
+- A campus, unknown or deleted organization is `404 NOT_FOUND` on both endpoints.
+- **Write (FR-1101).** Seeker only (`403 ROLE_NOT_ALLOWED` otherwise). The seeker needs at least one application with `status = offered` to a job of the company (closed or expired jobs count, deleted ones do not); otherwise `403 FORBIDDEN` ("Only people who interned or worked at this company can review it"). Profile experience is not evidence. One review per seeker per company, whatever its status: a second one, also after a rejection, is `409 DUPLICATE_RESOURCE`. There is no edit or delete. Body: `rating_overall`, `rating_culture`, `rating_compensation`, `rating_work_life_balance` (required integers 1–5), `title` (optional, ≤ 120 after trim; blank becomes `null`), `body` (required, 20–5000 after trim); `422 VALIDATION_FAILED` otherwise. Response `201` with `{id, organization_id, title, body, rating_overall, rating_culture, rating_compensation, rating_work_life_balance, status, created_at}` (`status` `pending`). Limit 10 per hour per user (`429` with `Retry-After`). The seeker is not notified of the moderation decision.
+- **Read (FR-1102, FR-1103).** No token. `page`, `per_page` (default 10, max 50). Approved reviews only, `created_at DESC, id DESC`. `data` is `{summary, reviews}`: `summary` = `{count, average_overall, average_culture, average_compensation, average_work_life_balance, distribution}` over every approved review (averages rounded to one decimal, `null` when `count = 0`; `distribution` maps `"1"`–`"5"` to the number of reviews with that `rating_overall`). A review is `{id, title, body, rating_overall, rating_culture, rating_compensation, rating_work_life_balance, created_at}`; the author is never exposed.
 
 ### 6.3 List jobs (audience-aware)
 
@@ -2879,9 +2885,11 @@ S19 rules ([ADR-0031](adr/0031-public-blog-and-career-resources.md), Proposed):
 
 | Method | Path | Body | Job RPC |
 |---|---|---|---|
-| GET | `/admin/company-reviews` | query: `status` (`pending`, `approved`, `rejected`; default `pending`), `organization_id` | `ListCompanyReviewsForModeration` |
+| GET | `/admin/company-reviews` | query: `status` (`pending`, `approved`, `rejected`; default `pending`), `organization_id`, `page`, `per_page` | `ListCompanyReviewsForModeration` |
 | POST | `/admin/company-reviews/{review_id}/approve` | none | `ModerateCompanyReview` |
 | POST | `/admin/company-reviews/{review_id}/reject` | `{"reason": "Contains personal data"}` | `ModerateCompanyReview` |
+
+S20 rules ([ADR-0032](adr/0032-company-reviews.md) §5, Proposed): the list is oldest first (`created_at ASC, id ASC`) with `total` in `meta`. A row is `{id, organization_id, organization_name, organization_slug, user_id, application_id, rating_overall, rating_culture, rating_compensation, rating_work_life_balance, title, body, status, moderated_by, moderated_at, created_at}`. Approve sets `approved` from `pending` or `rejected`; reject sets `rejected` from `pending` or `approved` with a required `reason` (1–500); any other move is `409 INVALID_STATE`, an unknown review `404 NOT_FOUND`. Job stores `status`, `moderated_by`, `moderated_at` and returns the previous status; the reason is not stored in Job: Admin writes it as the `note` of the `approve`/`reject` log row (`entity_type = company_review`, `old_value {status}`, `new_value {status}`). Mutations are limited to 60/min per admin; Job unreachable is `503 SERVICE_UNAVAILABLE`. Nothing is sent to the seeker.
 
 ### 10.11 Moderation logs
 
@@ -2891,7 +2899,7 @@ S19 rules ([ADR-0031](adr/0031-public-blog-and-career-resources.md), Proposed):
 |---|---|---|
 | `admin_id` | uuid | Admin |
 | `action` | string | `approve`, `reject`, `suspend`, `ban`, `verify`, `delete`, `restore`, `flag`, `review`, `dismiss`, `resolve` (the last three on `report`, S18) |
-| `entity_type` | string | `user`, `organization`, `job`, `report` |
+| `entity_type` | string | `user`, `organization`, `job`, `report`, `company_review` (S20) |
 | `entity_id` | uuid | Entity |
 | `page`, `per_page` | int | Page-based, newest first |
 
@@ -3117,8 +3125,8 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | Job | `ListOrganizationsForAdmin` | Admin | `actor` (admin), filters, page (token = decimal offset); verification queue with review material and `total` | FR-708 |
 | Job | `ModerateJob` | Admin | Request: `actor` (admin), `job_id`, action (`approve`, `flag`, `remove`), `reason`, `notify_employer`. Response: the job after the decision and `previous_moderation_status` (read in the same transaction, logged as `old_value`); publishes `findme.job.moderated.v1` when notifying (`JobModerationService`, S17) | FR-712, FR-713 |
 | Job | `ReviewOrganization` | Admin | `admin_user_id`, `organization_id`, decision, note/reason; publishes `findme.organization.verification_updated.v1` | FR-709, FR-710 |
-| Job | `ListCompanyReviewsForModeration` | Admin | Request: `admin_user_id`, `status`, `organization_id`, page. Response: page of reviews (organization, ratings, text, author, `status`, `created_at`) | FR-1104 |
-| Job | `ModerateCompanyReview` | Admin | Request: `admin_user_id`, `review_id`, decision (`approve` or `reject`), `reason`. Response: review `id`, new `status`, `moderated_at` | FR-1104 |
+| Job | `ListCompanyReviewsForModeration` | Admin | Request: `actor` (admin), `status` (empty = `pending`), `organization_id`, page (token = decimal offset). Response: page of reviews (organization id, name and slug, author `user_id`, `application_id`, ratings, title, body, `status`, `moderated_by`, `moderated_at`, `created_at`) oldest first, with `total` (`CompanyReviewModerationService`, S20, ADR-0032 §5) | FR-1104 |
+| Job | `ModerateCompanyReview` | Admin | Request: `actor` (admin), `review_id`, decision (`approve` or `reject`), `reason` (required for reject, not stored in Job). Response: the review after the decision and `previous_status` (read in the same transaction, logged as `old_value`) (`CompanyReviewModerationService`, S20) | FR-1104 |
 | Job | `GetDailyStats` | Admin | Request: `actor` (role `admin`; `user_id` the acting admin, or the nil UUID for Admin's scheduled run, ADR-0030 §4), `date`. Response: live totals `total_jobs`, `active_jobs`, `total_applications`, `total_organizations`, `pending_verifications`, and the day's `jobs_posted`, `applications_submitted`, `organizations_created` (`JobModerationService`, S17) | FR-701, FR-722 |
 | Payment (`findme.payment.v1`) | `ReserveJobPublishEntitlement` | Job | `organization_id`, `job_id`, request key; holds subscription quota, else purchased credit; returns `generation` | FR-522 |
 | Payment | `CommitJobPublishEntitlement` | Job | `organization_id`, `job_id`, `generation`; commit after Job persists the publish | FR-522 |

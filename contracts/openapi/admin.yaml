@@ -38,6 +38,12 @@ paths:
     $ref: ./admin/jobs.yaml#/paths/approveJob
   /admin/jobs/{job_id}/remove:
     $ref: ./admin/jobs.yaml#/paths/removeJob
+  /admin/company-reviews:
+    $ref: ./admin/reviews.yaml#/paths/companyReviews
+  /admin/company-reviews/{review_id}/approve:
+    $ref: ./admin/reviews.yaml#/paths/approveCompanyReview
+  /admin/company-reviews/{review_id}/reject:
+    $ref: ./admin/reviews.yaml#/paths/rejectCompanyReview
   /admin/moderation-logs:
     $ref: ./admin/logs.yaml#/paths/moderationLogs
   /reports:

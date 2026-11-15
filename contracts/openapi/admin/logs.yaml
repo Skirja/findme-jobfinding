@@ -60,12 +60,13 @@ components:
         `suspend`, `ban`, `restore`, `delete` (user); `verify`, `reject`
         (organization); `approve`, `flag`, `reject` (job; a report's
         `remove_job` logs `reject` like S17); `review`, `dismiss`, `resolve`
-        (report, ADR-0030 §3).
+        (report, ADR-0030 §3); `approve`, `reject` (company review,
+        ADR-0032 §5).
       enum: [approve, reject, suspend, ban, verify, delete, restore, flag, review, dismiss, resolve]
 
     ModerationEntityType:
       type: string
-      enum: [user, organization, job, report]
+      enum: [user, organization, job, report, company_review]
 
     ModerationLog:
       type: object
