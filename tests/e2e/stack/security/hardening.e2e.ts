@@ -96,6 +96,14 @@ test('TC-SEC-208 API and page responses carry the security headers', async ({ re
 	expect(html).toMatch(
 		/<meta http-equiv="content-security-policy" content="[^"]*script-src 'self'/
 	);
+
+	// An SPA route is served the adapter-static fallback, which must carry the same page policy.
+	const spa = await request.get('/login');
+	expect(spa.status()).toBe(200);
+	expect(spa.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+	expect(await spa.text()).toMatch(
+		/<meta http-equiv="content-security-policy" content="[^"]*script-src 'self'/
+	);
 });
 
 test('TC-SEC-212 no cross-origin access is granted to the API', async ({ request }) => {

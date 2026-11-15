@@ -13,11 +13,11 @@ const DEV_ORIGIN = 'http://localhost:8080';
  * Origin for absolute URLs (canonical, Open Graph, hreflang) in prerendered pages: the
  * environment first, then the repository-root `.env` (Vite only exposes `VITE_*` itself).
  */
-function webOrigin(mode: string, command: string): string {
+function webOrigin(mode: string, command: string, warn = true): string {
 	const fromEnv =
 		process.env.FINDME_WEB_ORIGIN || loadEnv(mode, '../..', 'FINDME_').FINDME_WEB_ORIGIN;
 	if (fromEnv) return fromEnv;
-	if (command === 'build') {
+	if (command === 'build' && warn) {
 		console.warn(`FINDME_WEB_ORIGIN is not set; prerendered URLs use ${DEV_ORIGIN}.`);
 	}
 	return DEV_ORIGIN;
@@ -45,9 +45,13 @@ function storageOrigin(mode: string): string {
  */
 type CspConfig = NonNullable<NonNullable<Parameters<typeof sveltekit>[0]>['csp']>;
 
-function contentSecurityPolicy(mode: string): CspConfig {
+function contentSecurityPolicy(mode: string, origin: string): CspConfig {
 	// The storage origin is a build-time value, not a literal: typed as one source like 'self'.
 	const storage = storageOrigin(mode) as 'self';
+	// The chat socket is same-origin (`ws(s)://<web origin>/ws`). CSP Level 3 matches it with
+	// 'self', older WebKit does not: name the socket origin explicitly.
+	const web = new URL(origin);
+	const socket = `${web.protocol === 'https:' ? 'wss:' : 'ws:'}//${web.host}` as 'self';
 	return {
 		mode: 'hash' as const,
 		directives: {
@@ -58,7 +62,7 @@ function contentSecurityPolicy(mode: string): CspConfig {
 			'img-src': ['self' as const, 'data:' as const, 'blob:' as const, 'https:' as const, storage],
 			'media-src': ['self' as const, 'blob:' as const, storage],
 			'font-src': ['self' as const, 'data:' as const],
-			'connect-src': ['self' as const, storage],
+			'connect-src': ['self' as const, socket, storage],
 			'object-src': ['none' as const],
 			'base-uri': ['self' as const],
 			'form-action': ['self' as const],
@@ -81,7 +85,7 @@ export default defineConfig(({ mode, command }) => ({
 			},
 			adapter: adapter({ fallback: '200.html', strict: true }),
 			paths: { origin: webOrigin(mode, command) },
-			csp: contentSecurityPolicy(mode)
+			csp: contentSecurityPolicy(mode, webOrigin(mode, command, false))
 		}),
 
 		paraglideVitePlugin({

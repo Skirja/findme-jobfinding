@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
 // Q2 security gate, NFR-208 (ADR-0034): every page carries a Content Security Policy that
@@ -65,4 +67,26 @@ test('TC-SEC-208 the saved dark mode applies before the app starts without an in
 	// The app bundle is blocked: only the same-origin theme script can have set the class.
 	await expect(page.locator('html')).toHaveClass(/(^|\s)dark(\s|$)/);
 	expect(await violations()).toEqual([]);
+});
+
+test('TC-SEC-208 the SPA fallback document served for app routes carries the policy', () => {
+	// Production static hosting (Caddy) answers every SPA route (/login, /seeker/...) with
+	// adapter-static's 200.html; the preview server above renders those routes itself, so the
+	// fallback file is checked directly (the webServer builds it before the tests run).
+	const fallback = readFileSync(
+		fileURLToPath(new URL('../../../apps/web/build/200.html', import.meta.url)),
+		'utf8'
+	);
+	const content = /<meta http-equiv="content-security-policy" content="([^"]*)"/.exec(fallback);
+	expect(content, 'the CSP <meta> tag of 200.html').not.toBeNull();
+	const policy = directives(content?.[1] ?? '');
+	const scripts = policy.get('script-src') ?? [];
+	expect(scripts).toContain("'self'");
+	expect(scripts).not.toContain("'unsafe-inline'");
+	expect(scripts).not.toContain("'unsafe-eval'");
+	expect(policy.get('object-src')).toEqual(["'none'"]);
+	// The same-origin chat socket is named explicitly, not left to CSP Level 3 'self' matching.
+	expect((policy.get('connect-src') ?? []).filter((s) => /^wss?:\/\/[^/]+$/.test(s))).toHaveLength(
+		1
+	);
 });
