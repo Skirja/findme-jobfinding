@@ -100,6 +100,9 @@ type Tx interface {
 	// a job of the organization that is not deleted; domain.ErrNotFound
 	// when there is none.
 	OfferedApplication(ctx context.Context, orgID, userID uuid.UUID) (uuid.UUID, error)
+	// HasReview reports whether the user already reviewed the organization,
+	// whatever the review's status.
+	HasReview(ctx context.Context, orgID, userID uuid.UUID) (bool, error)
 	// InsertReview stores a new review and returns it as stored;
 	// domain.ErrDuplicate when the user already reviewed the organization.
 	InsertReview(ctx context.Context, r Review) (Review, error)

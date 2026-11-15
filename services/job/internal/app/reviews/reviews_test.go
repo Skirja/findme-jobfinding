@@ -78,6 +78,15 @@ func (t *memTx) OfferedApplication(_ context.Context, orgID, userID uuid.UUID) (
 	return id, nil
 }
 
+func (t *memTx) HasReview(_ context.Context, orgID, userID uuid.UUID) (bool, error) {
+	for _, x := range t.all() {
+		if x.OrganizationID == orgID && x.UserID == userID {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (t *memTx) InsertReview(_ context.Context, r reviews.Review) (reviews.Review, error) {
 	for _, x := range t.all() {
 		if x.OrganizationID == r.OrganizationID && x.UserID == r.UserID {
@@ -279,6 +288,25 @@ func ptrStr(p *string) string {
 
 // TC-REVIEW-1101, TC-REVIEW-1103: every rating is required and 1-5; the
 // title is at most 120 characters, the body 20-5000 after trimming.
+// TC-REVIEW-1101: a second review is 409 even when the evidence of the
+// first one is gone (ADR-0032 §2): the one-review rule comes before the
+// eligibility check.
+func TestTC_REVIEW_1101_DuplicateWithoutEvidence(t *testing.T) {
+	m := newMem()
+	svc := newSvc(m)
+	ctx := t.Context()
+	org := m.company()
+	a := seeker()
+	m.eligible(org, a)
+	if _, err := svc.Create(ctx, a, org, input()); err != nil {
+		t.Fatal(err)
+	}
+	delete(m.offered, orgKey{org, a.UserID})
+	if _, err := svc.Create(ctx, a, org, input()); !errors.Is(err, domain.ErrDuplicate) {
+		t.Fatalf("second review without evidence = %v, want ErrDuplicate", err)
+	}
+}
+
 func TestTC_REVIEW_1101_Validation(t *testing.T) {
 	m := newMem()
 	svc := newSvc(m)

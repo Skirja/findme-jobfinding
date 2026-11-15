@@ -34,17 +34,6 @@ func reviewActor(a *commonv1.ActorContext) (reviews.Actor, error) {
 	return reviews.Actor{UserID: x.UserID, Role: x.Role}, nil
 }
 
-// rating32 narrows a 1-5 rating for the message.
-func rating32(v int) int32 {
-	switch {
-	case v < 0:
-		return 0
-	case v > 5:
-		return 5
-	}
-	return int32(v)
-}
-
 func toAdminCompanyReview(r reviews.AdminReview) *jobv1.AdminCompanyReview {
 	m := &jobv1.AdminCompanyReview{}
 	m.SetReviewId(r.ID.String())
@@ -55,10 +44,10 @@ func toAdminCompanyReview(r reviews.AdminReview) *jobv1.AdminCompanyReview {
 	if r.ApplicationID != nil {
 		m.SetApplicationId(r.ApplicationID.String())
 	}
-	m.SetRatingOverall(rating32(r.Ratings.Overall))
-	m.SetRatingCulture(rating32(r.Ratings.Culture))
-	m.SetRatingCompensation(rating32(r.Ratings.Compensation))
-	m.SetRatingWorkLifeBalance(rating32(r.Ratings.WorkLifeBalance))
+	m.SetRatingOverall(reviews.Int32(r.Ratings.Overall))
+	m.SetRatingCulture(reviews.Int32(r.Ratings.Culture))
+	m.SetRatingCompensation(reviews.Int32(r.Ratings.Compensation))
+	m.SetRatingWorkLifeBalance(reviews.Int32(r.Ratings.WorkLifeBalance))
 	setString(m.SetTitle, r.Title)
 	m.SetBody(r.Body)
 	m.SetStatus(string(r.Status))

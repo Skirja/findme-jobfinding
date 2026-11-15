@@ -18,6 +18,14 @@ WHERE j.organization_id = sqlc.arg(organization_id) AND a.user_id = sqlc.arg(use
 ORDER BY a.applied_at DESC, a.id DESC
 LIMIT 1;
 
+-- name: CompanyReviewExists :one
+-- Whether the user already reviewed the organization, whatever the status
+-- (ADR-0032 §2).
+SELECT EXISTS (
+    SELECT 1 FROM company_reviews
+    WHERE organization_id = sqlc.arg(organization_id) AND user_id = sqlc.arg(user_id)
+);
+
 -- name: InsertCompanyReview :one
 INSERT INTO company_reviews (organization_id, user_id, application_id, rating_overall, rating_culture,
                              rating_compensation, rating_work_life_balance, title, body)
@@ -68,6 +76,7 @@ ORDER BY r.created_at, r.id
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: AdminCountCompanyReviews :one
+-- Served, like the queue, by idx_company_reviews_status_created.
 SELECT count(*) FROM company_reviews r
 WHERE r.status = sqlc.arg(status)
   AND (sqlc.narg(organization_id)::uuid IS NULL OR r.organization_id = sqlc.narg(organization_id)::uuid);

@@ -95,6 +95,11 @@ func (r reviewRepo) OfferedApplication(ctx context.Context, orgID, userID uuid.U
 	return id, nil
 }
 
+// HasReview implements reviews.Tx.
+func (r reviewRepo) HasReview(ctx context.Context, orgID, userID uuid.UUID) (bool, error) {
+	return r.q.CompanyReviewExists(ctx, sqlc.CompanyReviewExistsParams{OrganizationID: orgID, UserID: userID})
+}
+
 // InsertReview implements reviews.Tx.
 func (r reviewRepo) InsertReview(ctx context.Context, rv reviews.Review) (reviews.Review, error) {
 	row, err := r.q.InsertCompanyReview(ctx, sqlc.InsertCompanyReviewParams{

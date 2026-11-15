@@ -44,9 +44,10 @@
 		SPA: true,
 		resetForm: false,
 		validators: zod4(reviewSchema),
-		// Validate on submit only: an error shown on blur of the body would push the submit
-		// button down between pointer down and up, and the first click would be lost.
-		validationMethod: 'onsubmit',
+		// Validate while typing, not on blur: an error shown on blur of the body would push the
+		// submit button down between pointer down and up, and the first click would be lost.
+		// Errors still clear as soon as a field is fixed.
+		validationMethod: 'oninput',
 		async onUpdate({ form: f }) {
 			formError = null;
 			if (!f.valid) return;

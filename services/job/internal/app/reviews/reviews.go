@@ -111,6 +111,14 @@ func (s *Service) Create(ctx context.Context, a Actor, orgID uuid.UUID, in Creat
 		if err := tx.Company(ctx, orgID); err != nil {
 			return err
 		}
+		// The one-review rule comes first: a second review is a duplicate
+		// even when the evidence of the first one is gone (ADR-0032 §2).
+		switch done, err := tx.HasReview(ctx, orgID, a.UserID); {
+		case err != nil:
+			return err
+		case done:
+			return domain.ErrDuplicate
+		}
 		app, err := tx.OfferedApplication(ctx, orgID, a.UserID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
@@ -299,4 +307,9 @@ func (s *Service) Moderate(ctx context.Context, a Actor, id uuid.UUID, d Decisio
 		return AdminReview{}, "", err
 	}
 	return r, prev, nil
+}
+
+// Int32 narrows a rating, checked to be 1-5, for a response or a message.
+func Int32(v int) int32 {
+	return int32(min(max(v, 0), MaxRating))
 }

@@ -16,7 +16,7 @@ import (
 
 const (
 	msgNotReviewer     = "Only people who interned or worked at this company can review it"
-	msgAlreadyReviewed = "you have already reviewed this company"
+	msgAlreadyReviewed = "You have already reviewed this company"
 )
 
 // mapReviewErr is mapErr with the review messages for a seeker without an
@@ -34,8 +34,8 @@ func mapReviewErr(err error) error {
 func publicReview(r reviews.Review) gen.PublicCompanyReview {
 	return gen.PublicCompanyReview{
 		Id: r.ID, Title: nval(r.Title), Body: r.Body, CreatedAt: r.CreatedAt,
-		RatingOverall: ratingOut(r.Ratings.Overall), RatingCulture: ratingOut(r.Ratings.Culture),
-		RatingCompensation: ratingOut(r.Ratings.Compensation), RatingWorkLifeBalance: ratingOut(r.Ratings.WorkLifeBalance),
+		RatingOverall: reviews.Int32(r.Ratings.Overall), RatingCulture: reviews.Int32(r.Ratings.Culture),
+		RatingCompensation: reviews.Int32(r.Ratings.Compensation), RatingWorkLifeBalance: reviews.Int32(r.Ratings.WorkLifeBalance),
 	}
 }
 
@@ -96,20 +96,9 @@ func (s *Server) CreateOrganizationReview(ctx context.Context, req gen.CreateOrg
 		Success: true,
 		Data: gen.MyCompanyReview{
 			Id: r.ID, OrganizationId: r.OrganizationID, Title: nval(r.Title), Body: r.Body,
-			RatingOverall: ratingOut(r.Ratings.Overall), RatingCulture: ratingOut(r.Ratings.Culture),
-			RatingCompensation: ratingOut(r.Ratings.Compensation), RatingWorkLifeBalance: ratingOut(r.Ratings.WorkLifeBalance),
+			RatingOverall: reviews.Int32(r.Ratings.Overall), RatingCulture: reviews.Int32(r.Ratings.Culture),
+			RatingCompensation: reviews.Int32(r.Ratings.Compensation), RatingWorkLifeBalance: reviews.Int32(r.Ratings.WorkLifeBalance),
 			Status: gen.CompanyReviewStatus(r.Status), CreatedAt: r.CreatedAt,
 		},
 	}), nil
-}
-
-// ratingOut narrows a 1-5 rating for the response.
-func ratingOut(v int) int32 {
-	switch {
-	case v < 0:
-		return 0
-	case v > 5:
-		return 5
-	}
-	return int32(v)
 }

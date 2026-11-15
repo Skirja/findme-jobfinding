@@ -26,6 +26,8 @@ CREATE TABLE company_reviews (
 );
 
 CREATE INDEX idx_company_reviews_org_status_created ON company_reviews (organization_id, status, created_at DESC);
+-- The admin moderation queue: one status, oldest first (ADR-0032 §5).
+CREATE INDEX idx_company_reviews_status_created ON company_reviews (status, created_at, id);
 CREATE UNIQUE INDEX uq_company_reviews_org_user ON company_reviews (organization_id, user_id);
 
 COMMENT ON TABLE company_reviews IS 'Company reviews by seekers with an offered application (FR-1101..FR-1104, ADR-0032)';

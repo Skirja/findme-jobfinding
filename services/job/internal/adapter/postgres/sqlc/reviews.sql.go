@@ -23,6 +23,7 @@ type AdminCountCompanyReviewsParams struct {
 	OrganizationID *uuid.UUID
 }
 
+// Served, like the queue, by idx_company_reviews_status_created.
 func (q *Queries) AdminCountCompanyReviews(ctx context.Context, arg AdminCountCompanyReviewsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, adminCountCompanyReviews, arg.Status, arg.OrganizationID)
 	var count int64
@@ -307,6 +308,27 @@ func (q *Queries) ApprovedCompanyReviews(ctx context.Context, arg ApprovedCompan
 		return nil, err
 	}
 	return items, nil
+}
+
+const companyReviewExists = `-- name: CompanyReviewExists :one
+SELECT EXISTS (
+    SELECT 1 FROM company_reviews
+    WHERE organization_id = $1 AND user_id = $2
+)
+`
+
+type CompanyReviewExistsParams struct {
+	OrganizationID uuid.UUID
+	UserID         uuid.UUID
+}
+
+// Whether the user already reviewed the organization, whatever the status
+// (ADR-0032 §2).
+func (q *Queries) CompanyReviewExists(ctx context.Context, arg CompanyReviewExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, companyReviewExists, arg.OrganizationID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const insertCompanyReview = `-- name: InsertCompanyReview :one
