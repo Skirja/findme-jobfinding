@@ -63,7 +63,7 @@
 	<section class="flex min-w-0 flex-col gap-6" aria-label={m.blog_list_label()}>
 		{#if results.isPending}
 			<Loading rows={8} />
-		{:else if results.isError}
+		{:else if results.isError && !results.data}
 			<ErrorState error={results.error} retry={() => results.refetch()} />
 		{:else if pastEnd}
 			<Empty title={m.blog_page_out_title()} description={m.blog_page_out_body()}>

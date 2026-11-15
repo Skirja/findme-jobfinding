@@ -1,6 +1,8 @@
 -- Public blog (S19, ADR-0031 §1): a public article is a live, published
--- blog row. published_at is coalesced with updated_at so a row can never
--- miss its date; the output column published_at is also the sort key.
+-- blog row. A published row always has published_at (ADR-0030 §8); the
+-- output still falls back to updated_at so a row can never miss its date.
+-- Rows are ordered by the stored column, which
+-- idx_cms_content_type_status (type, status, published_at DESC) serves.
 
 -- name: ListPublishedBlog :many
 SELECT slug, title,
@@ -12,7 +14,7 @@ SELECT slug, title,
 FROM cms_content
 WHERE type = 'blog' AND status = 'published' AND deleted_at IS NULL
   AND (sqlc.narg('category')::text IS NULL OR metadata ->> 'category' = sqlc.narg('category')::text)
-ORDER BY published_at DESC, id DESC
+ORDER BY cms_content.published_at DESC, id DESC
 LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
 
 -- name: CountPublishedBlog :one
@@ -32,5 +34,5 @@ WHERE slug = @slug AND type = 'blog' AND status = 'published' AND deleted_at IS 
 SELECT slug, updated_at
 FROM cms_content
 WHERE type = 'blog' AND status = 'published' AND deleted_at IS NULL
-ORDER BY COALESCE(published_at, updated_at) DESC, id DESC
+ORDER BY published_at DESC, id DESC
 LIMIT sqlc.arg(row_limit)::int;

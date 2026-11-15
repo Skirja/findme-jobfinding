@@ -12,7 +12,8 @@
 
 	// Public SPA page (FR-1002, ADR-0031 §6): the canonical URL, Open Graph tags and the
 	// Article JSON-LD are set client-side (TDD §6.5). A draft, archived, deleted, non-blog or
-	// unknown article is a 404 from the API and shows the not-found state.
+	// unknown article is a 404 from the API and shows the not-found state. A failed background
+	// refetch keeps a loaded article on screen; a 404 on refetch (unpublished meanwhile) wins.
 	const slug = $derived(page.params.slug ?? '');
 	const post = createBlogPostQuery(() => slug);
 	const notFound = $derived(
@@ -22,12 +23,12 @@
 	);
 </script>
 
-{#if post.data}
+{#if post.data && !notFound}
 	<ArticleHead post={post.data} />
 {/if}
 
 <svelte:head>
-	{#if !post.data}
+	{#if !post.data || notFound}
 		<title>{notFound ? `${m.blog_not_found_title()} | FINDME` : 'FINDME'}</title>
 	{/if}
 	{#if notFound}
@@ -47,7 +48,7 @@
 			{/snippet}
 		</Empty>
 	</div>
-{:else if post.isError}
+{:else if post.isError && !post.data}
 	<div class="mx-auto w-full max-w-3xl">
 		<ErrorState error={post.error} retry={() => post.refetch()} />
 	</div>

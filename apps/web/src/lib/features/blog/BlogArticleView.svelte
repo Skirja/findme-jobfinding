@@ -16,7 +16,10 @@
 	 */
 	let { post }: { post: BlogPost } = $props();
 	const locale = getLocale();
-	const edited = $derived(post.updated_at.slice(0, 10) !== post.published_at.slice(0, 10));
+	const published = $derived(formatArticleDate(post.published_at, locale));
+	const updated = $derived(formatArticleDate(post.updated_at, locale));
+	// Compared as shown (the viewer's time zone), so the two lines never show the same day.
+	const edited = $derived(updated !== published);
 </script>
 
 <article class="mx-auto flex w-full max-w-3xl flex-col gap-6" data-testid="blog-article">
@@ -44,11 +47,11 @@
 		</h1>
 		<p class="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
 			<time datetime={post.published_at}>
-				{m.blog_published({ date: formatArticleDate(post.published_at, locale) })}
+				{m.blog_published({ date: published })}
 			</time>
 			{#if edited}
 				<time datetime={post.updated_at}>
-					{m.blog_updated({ date: formatArticleDate(post.updated_at, locale) })}
+					{m.blog_updated({ date: updated })}
 				</time>
 			{/if}
 		</p>

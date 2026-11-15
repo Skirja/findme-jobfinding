@@ -14,7 +14,7 @@ const blogSitemap = `-- name: BlogSitemap :many
 SELECT slug, updated_at
 FROM cms_content
 WHERE type = 'blog' AND status = 'published' AND deleted_at IS NULL
-ORDER BY COALESCE(published_at, updated_at) DESC, id DESC
+ORDER BY published_at DESC, id DESC
 LIMIT $1::int
 `
 
@@ -99,7 +99,7 @@ SELECT slug, title,
 FROM cms_content
 WHERE type = 'blog' AND status = 'published' AND deleted_at IS NULL
   AND ($2::text IS NULL OR metadata ->> 'category' = $2::text)
-ORDER BY published_at DESC, id DESC
+ORDER BY cms_content.published_at DESC, id DESC
 LIMIT $4::bigint OFFSET $3::bigint
 `
 
@@ -121,8 +121,10 @@ type ListPublishedBlogRow struct {
 }
 
 // Public blog (S19, ADR-0031 §1): a public article is a live, published
-// blog row. published_at is coalesced with updated_at so a row can never
-// miss its date; the output column published_at is also the sort key.
+// blog row. A published row always has published_at (ADR-0030 §8); the
+// output still falls back to updated_at so a row can never miss its date.
+// Rows are ordered by the stored column, which
+// idx_cms_content_type_status (type, status, published_at DESC) serves.
 func (q *Queries) ListPublishedBlog(ctx context.Context, arg ListPublishedBlogParams) ([]ListPublishedBlogRow, error) {
 	rows, err := q.db.Query(ctx, listPublishedBlog,
 		arg.BodyPrefix,

@@ -119,6 +119,9 @@ func TestTC_BLOG_1001_Excerpt(t *testing.T) {
 		{"exactly 200", strings.Repeat("é", 200), false, nil, strings.Repeat("é", 200)},
 		{"cut at 200 runes", strings.Repeat("é", 250), false, nil, strings.Repeat("é", 200) + "…"},
 		{"cut body source", "Pendek", true, nil, "Pendek…"},
+		{"quoted heading left out", "> ## Catatan\n> isi kutipan", false, nil, "isi kutipan"},
+		{"headings only use their text", "# Judul\n\n## Bagian", false, nil, "Judul Bagian"},
+		{"level 4 is not a heading of the subset", "#### teks", false, nil, "#### teks"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := blog.Excerpt(c.body, c.cut, c.seo)

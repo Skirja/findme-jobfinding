@@ -61,7 +61,7 @@ test('TC-BLOG-1001 TC-BLOG-1002 TC-BLOG-1003 publish an article and read it publ
 	const description = `Panduan wawancara kerja pertama ${tag}.`;
 
 	const admin = await adminPage(browser);
-	await createBlogItem(admin, {
+	const publishedEditor = await createBlogItem(admin, {
 		slug,
 		title,
 		body: '# Bersiap\n\nRiset perusahaan **lebih awal**. <script>alert(1)</script>',
@@ -72,13 +72,12 @@ test('TC-BLOG-1001 TC-BLOG-1002 TC-BLOG-1003 publish an article and read it publ
 	await expect(admin.getByText('Konten diterbitkan.')).toBeVisible();
 	await expect(admin.getByTestId('cms-current-status')).toHaveText('Terbit');
 
-	await createBlogItem(admin, {
+	const draftEditor = await createBlogItem(admin, {
 		slug: draftSlug,
 		title: draftTitle,
 		body: 'Belum siap.',
 		category: 'interview'
 	});
-	await admin.context().close();
 
 	const visitor = await (await browser.newContext()).newPage();
 
@@ -144,5 +143,17 @@ test('TC-BLOG-1001 TC-BLOG-1002 TC-BLOG-1003 publish an article and read it publ
 	const xml = await sitemap.text();
 	expect(xml).toContain(`/blog/${slug}</loc>`);
 	expect(xml).not.toContain(`/blog/${draftSlug}</loc>`);
+
+	// FR-1003: deleting the article in the CMS takes it off the public blog. Both test items
+	// are deleted, so runs leave no articles behind on the shared stack.
+	for (const editor of [publishedEditor, draftEditor]) {
+		await admin.goto(editor);
+		await admin.getByTestId('cms-delete').click();
+		await admin.getByTestId('cms-delete-confirm').click();
+		await expect(admin).toHaveURL(/\/admin\/cms$/);
+	}
+	await admin.context().close();
+	await visitor.goto(`/blog/${slug}`);
+	await expect(visitor.getByTestId('blog-not-found')).toBeVisible({ timeout: 15_000 });
 	await visitor.context().close();
 });

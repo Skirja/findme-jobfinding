@@ -58,7 +58,7 @@ func (s *Service) Sitemap(ctx context.Context) ([]domain.BlogSitemapEntry, error
 var (
 	fencePattern    = regexp.MustCompile("^(```|~~~)")
 	rulePattern     = regexp.MustCompile(`^([-*_])(\s*[-*_]){2,}$`)
-	headingPattern  = regexp.MustCompile(`^#{1,6}\s+`)
+	headingPattern  = regexp.MustCompile(`^#{1,3}\s+`)
 	quotePattern    = regexp.MustCompile(`^(>\s?)+`)
 	bulletPattern   = regexp.MustCompile(`^([-*+]|\d+[.)])\s+`)
 	imagePattern    = regexp.MustCompile(`!\[([^\]]*)\]\([^)]*\)`)
@@ -76,7 +76,11 @@ func Excerpt(body string, cut bool, seoDescription *string) string {
 			return d
 		}
 	}
-	text := plainText(body)
+	text := plainText(body, false)
+	if text == "" {
+		// A body of headings only still has a summary: its heading text.
+		text = plainText(body, true)
+	}
 	if utf8.RuneCountInString(text) > domain.BlogExcerptLen {
 		r := []rune(text)[:domain.BlogExcerptLen]
 		return strings.TrimRightFunc(string(r), unicode.IsSpace) + "…"
@@ -88,16 +92,23 @@ func Excerpt(body string, cut bool, seoDescription *string) string {
 }
 
 // plainText removes the markers of the ADR-0030 §9 markdown subset
-// (heading lines are left out; emphasis, inline and fenced code, lists, links, blockquotes)
+// (heading lines, also inside a quote, are left out unless headings is
+// set, then only their markers are; emphasis, inline and fenced code, lists, links, blockquotes)
 // and joins the text with single spaces.
-func plainText(md string) string {
+func plainText(md string, headings bool) string {
 	var words []string
 	for line := range strings.SplitSeq(md, "\n") {
 		line = strings.TrimSpace(line)
-		if fencePattern.MatchString(line) || rulePattern.MatchString(line) || headingPattern.MatchString(line) {
+		if fencePattern.MatchString(line) || rulePattern.MatchString(line) {
 			continue
 		}
-		line = quotePattern.ReplaceAllString(line, "")
+		line = strings.TrimSpace(quotePattern.ReplaceAllString(line, ""))
+		if headingPattern.MatchString(line) {
+			if !headings {
+				continue
+			}
+			line = headingPattern.ReplaceAllString(line, "")
+		}
 		line = bulletPattern.ReplaceAllString(line, "")
 		line = imagePattern.ReplaceAllString(line, "$1")
 		line = linkPattern.ReplaceAllString(line, "$1")
