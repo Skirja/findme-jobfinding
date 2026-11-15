@@ -595,7 +595,7 @@ Delivered note (2026-11-15): owner delegated the open decisions to the agent; re
 
 ## Q1 — Full end-to-end journeys and regression
 
-- [x] Playwright journeys (all roles, desktop + mobile viewport) against `pnpm dev:docker` with seeded data:
+- [ ] Playwright journeys (all roles, desktop + mobile viewport) against `pnpm dev:docker` with seeded data:
   - **Seeker:** register → verify → profile + resume → search → apply → track status → chat → notifications → ATS analysis → career guide → assessment → badge → campus affiliation.
   - **Employer:** register → organization → subscribe (stub) → post job → review applicants → status changes → talent pool invite → analytics → chat.
   - **Campus:** organization → verify students → campus-only internship → statistics.
@@ -603,7 +603,7 @@ Delivered note (2026-11-15): owner delegated the open decisions to the agent; re
 - [ ] A fresh database (`pnpm db:reset`) passes the full suite. Migrations run down then up for every service.
 - [x] Contract conformance: all API tests validate responses against the bundled OpenAPI spec.
 
-Delivered note (2026-11-16, [ADR-0033](adr/0033-e2e-journeys-and-contract-conformance.md), Proposed): the journeys are `tests/e2e/journeys/*.journey.e2e.ts` (projects `journeys` and `journeys-mobile`); conformance is `testkit.ConformResponses` around every Go transport test (26 operations gained their `422`); the down-then-up check is `services/*/migrations/roundtrip_integration_test.go` on a throw-away Postgres plus `pnpm db:roundtrip` for the compose database. The fresh-database item stays open until `pnpm db:reset && pnpm db:roundtrip && pnpm test:e2e` has run with exclusive access to a stack built from this branch.
+Delivered note (2026-11-16, [ADR-0033](adr/0033-e2e-journeys-and-contract-conformance.md), Proposed): the journeys are `tests/e2e/journeys/*.journey.e2e.ts` (projects `journeys` and `journeys-mobile`); conformance is `testkit.ConformResponses` around every Go transport test (26 operations gained their `422`); the down-then-up check is `services/*/migrations/roundtrip_integration_test.go` on a throw-away Postgres plus `pnpm db:roundtrip` for the compose database. The fresh-database item stays open until `pnpm db:reset && pnpm db:roundtrip && pnpm test:e2e` has run with exclusive access to a stack built from this branch. The journeys item is open too: the journeys passed on desktop and mobile before commit `efdc58b`, which reworked the admin journey (queue and job list on any page) and the campus and admin absence checks, and the shared stack stopped answering before the reworked journeys could run; they are unverified until that run.
 
 ## Q2 — Security gate
 

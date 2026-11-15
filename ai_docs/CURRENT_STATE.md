@@ -3,7 +3,7 @@
 **Diperbarui:** 2026-11-16 WIB (sesi 27, Q1 tahap 1–3 di branch, belum di-push)
 
 ## Sedang dikerjakan
-- Q1 — tahap 1–3 impl-todo selesai di branch `slice/Q1-e2e-journeys` (worktree `findme-wt/Q1`), belum di-push. Item "fresh database passes the full suite" menunggu akses eksklusif ke stack. Q2 dan Q3 dikerjakan paralel di worktree lain. PR S20 (#31) sudah di-merge.
+- Q1 — tahap 1–3 impl-todo selesai di branch `slice/Q1-e2e-journeys` (worktree `findme-wt/Q1`), belum di-push. Item "fresh database passes the full suite" menunggu akses eksklusif ke stack; item journey juga dibuka lagi karena journey versi `efdc58b` belum pernah dijalankan (gateway bersama timeout). Q2 dan Q3 dikerjakan paralel di worktree lain. PR S20 (#31) sudah di-merge.
 
 ## Terakhir selesai
 - **S20:** FR-1101..FR-1104 ✅ di TRACEABILITY (ADR-0032, Proposed).
@@ -600,7 +600,7 @@
   - Report `company_review` ditawarkan ke semua user yang login.
 
 ### Q1 — agent decided 2026-11-16 (ADR-0033, Proposed)
-- **Contract conformance:** `testkit.ConformResponses(t, gen.GetSpec, h)` membungkus handler di env tes transport setiap service. Status harus dideklarasikan operasi; 5xx yang tidak dideklarasikan harus `ErrorEnvelope`; `application/xml` harus well-formed. Operasi baru wajib mendeklarasikan semua status, termasuk `422` dari validator untuk parameter path/query/cookie yang dibatasi.
+- **Contract conformance:** `testkit.ConformResponses(t, gen.GetSpec, h)` membungkus handler di env tes transport setiap service. Status harus dideklarasikan operasi; 5xx yang tidak dideklarasikan harus `ErrorEnvelope`; `application/xml` harus well-formed. Prefix route = path `servers[0].url`; tes yang semua request-nya di bawah base path tidak cocok operasi apa pun gagal di cleanup. Operasi baru wajib mendeklarasikan semua status, termasuk `422` dari validator untuk parameter path/query/cookie yang dibatasi.
 - **Tes timing** (mis. TC-JOB-318) mengukur handler tanpa wrapper (`httpEnv.bare` di Job).
 - **Migrasi:** `<svc> migrate reset --confirm=<schema>` (semua Down, dev/CI saja; tanpa konfirmasi nama schema sendiri ditolak sebelum membuka database). `servicetest.MigrationRoundTrip` (build tag integration) dipakai `services/*/migrations/roundtrip_integration_test.go`. `pnpm db:roundtrip` = reset → up → seed untuk 8 service (docker lewat image `<svc>-migrate` lalu restart app dan tunggu healthcheck dengan `up --wait`, native lewat `go run`).
 - **E2E:** project `journeys` (Desktop Chrome) dan `journeys-mobile` (Pixel 7) di `tests/e2e/journeys`; data unik per run (`e2e-q1-*`). Register/login/forgot-password di semua tes stack lewat `tests/e2e/support/ratelimit.ts` (tunggu `Retry-After` pada 429, timeout tes ikut diperpanjang). 429 di operasi lain tetap gagal.

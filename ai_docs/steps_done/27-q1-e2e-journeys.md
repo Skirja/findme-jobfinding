@@ -29,7 +29,7 @@ ADR-0033 (Proposed, keputusan agen):
 - `golangci-lint run --build-tags=integration` di go-kit, job, auth, admin: 0 issues.
 - Integrasi transport HTTP 8 service dengan conformance: semua ok (job 230 s, ai 64 s, dst.).
 - `TC-Q1-MIGRATIONS` 8 service: semua ok; `servicetest` dan `TestMigrateReset` go-kit: ok.
-- Playwright `journeys` + `journeys-mobile` paralel (6 worker) terhadap stack bersama: 8/8 lulus.
+- Playwright `journeys` + `journeys-mobile` paralel (6 worker) terhadap stack bersama: 8/8 lulus, tetapi pada versi sebelum commit `efdc58b`. Versi journey yang di-commit (walker antrean verifikasi admin, daftar lowongan admin difilter `organization_id`, `expectSearchSettled` di campus/admin) belum pernah dijalankan; item journey di TODO Q1 dibuka lagi (`[ ]`) sampai dijalankan ulang di stack yang responsif.
 - Suite Playwright penuh (chromium, mobile, stack, journeys, journeys-mobile) terhadap stack bersama: 128/130 lulus; 2 yang gagal (`TC-AI-601`, `TC-UI-1201`) diperbaiki lalu lulus saat dijalankan ulang terpisah.
 - Integrasi penuh `go test -p 1 -race -tags=integration ./...` di 9 modul: go-kit, auth, user, chat, payment, ai, admin, notification lulus. Job: paket `transport/grpc` gagal sekali saat start container (17 tes 0.00s) lalu lulus saat diulang sendiri (137 s); `TC-JOB-318` (p95 pencarian < 100 ms) gagal di bawah `-race`, dan gagal juga di `main` (dicek di worktree `main` terpisah), jadi bukan regresi Q1 (overhead race detector; ranah Q3).
 - Run ulang suite penuh setelah perbaikan tidak bisa diselesaikan: gateway `:8080` dan `docker compose ps` berhenti merespons (timeout) di tengah sesi, sementara Q2/Q3 memakai stack yang sama. Hasil suite penuh terakhir yang valid adalah 128/130 di atas.
@@ -40,5 +40,13 @@ ADR-0033 (Proposed, keputusan agen):
 
 ## Isu terbuka
 - E2E hanya Chromium (Desktop Chrome, Pixel 7); Firefox/WebKit dicatat sebagai gap di ADR-0033 keputusan 7 (SRS C3 tetap berlaku).
-- `TC-AI-601` bergantung data: profil tanpa kota membuat lowongan e2e tanpa skill (skor 50, tanpa alasan) menduduki peringkat atas.
+- `TC-AI-601` dulu bergantung data (kartu teratas bisa lowongan e2e tanpa skill di kota lain, tanpa alasan). Setelah review putaran 2 profil tes memilih semua jenis pekerjaan, jadi setiap lowongan punya alasan "Jenis pekerjaan cocok" tanpa mengubah urutan; belum dijalankan ulang di stack.
 - Data dev: akun/organisasi/lowongan `e2e-q1-*` dari journey tertinggal di stack bersama.
+
+## Review putaran 2 (fix)
+- `TODO.md`: item journey dibuka lagi; journey hasil `efdc58b` belum pernah lulus (gateway `:8080` masih timeout saat fix ini).
+- `findInVerificationQueue` (admin journey): seluruh walk diulang dalam `expect(...).toPass()` (90 s), jadi baris yang hilang dari halaman sebelumnya (diverifikasi worker lain) tidak membuat walker melewatkan perusahaan.
+- `app.html`: `locale-choice.js` dimuat dengan `defer`, tidak lagi memblokir first paint (LCP, ranah Q3). Tidak di-inline karena CSP ketat `self` (TDD §5) akan memblokir script inline.
+- `ratelimit.ts`: timeout 0 (`--debug`, `--timeout=0`) tetap tak terbatas setelah 429.
+- `testkit.ConformResponses`: prefix diambil dari path `servers[0].url` (juga untuk URL absolut); tes gagal di cleanup kalau semua request di bawah base path tidak cocok operasi mana pun (cek conformance diam-diam mati).
+- `TC-AI-601`: komentar yang salah diperbaiki; profil memilih kelima jenis pekerjaan sehingga kartu teratas selalu punya alasan. Skor rule maks 65 (gabungan stub maks 58), filter 70 tetap kosong.
