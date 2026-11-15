@@ -31,10 +31,14 @@
 				{name}
 				value={n}
 				checked={value === n}
-				onchange={() => (value = n)}
+				onchange={() => {
+					value = n;
+					hover = 0;
+				}}
+				onkeydown={() => (hover = 0)}
+				aria-label={starsLabel(n)}
 				aria-describedby={describedby}
 			/>
-			<span class="sr-only">{starsLabel(n)}</span>
 			<StarIcon
 				aria-hidden="true"
 				class={[

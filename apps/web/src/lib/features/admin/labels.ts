@@ -181,6 +181,8 @@ export function logValueLabel(key: string, v: string | null, locale: string): st
 		// A report decision (ADR-0030 §3): its status and the chosen action.
 		if (key === 'status' && isKeyOf(REPORT_STATUS, v)) return reportStatusLabel(v);
 		if (key === 'action' && isKeyOf(REPORT_ACTION, v)) return reportActionLabel(v);
+		// A company review decision (ADR-0032 §5): pending, approved or rejected.
+		if (key === 'status' && isKeyOf(MODERATION, v)) return moderationLabel(v);
 		if (key === 'moderation_status' && isKeyOf(MODERATION, v)) return moderationLabel(v);
 		if (key === 'verification_status' && isKeyOf(VERIFICATION, v)) return verificationLabel(v);
 	}

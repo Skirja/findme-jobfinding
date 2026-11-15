@@ -62,7 +62,7 @@
 
 <svelte:head>
 	{#if !company}
-		<title>FINDME</title>
+		<title>{notFound ? `${m.review_not_found_title()} · FINDME` : 'FINDME'}</title>
 	{/if}
 	{#if notFound}
 		<meta name="robots" content="noindex" />
