@@ -3164,6 +3164,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/content/blog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published blog articles
+         * @description FR-1001. Published, live `blog` items, newest `published_at` first (then `id`), page-based. `category` keeps only articles of that category.
+         */
+        get: operations["listBlogPosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/blog/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a published blog article
+         * @description FR-1002. The article by slug. A draft, archived, deleted or non-blog item, or an unknown slug, is `404 NOT_FOUND`.
+         */
+        get: operations["getBlogPost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sitemaps/blog.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sitemap of blog articles
+         * @description FR-1002, NFR-803. Absolute `/blog/{slug}` URLs of the web origin for published, live `blog` items; `lastmod` is the item's `updated_at` (RFC 3339). At most 50,000 URLs, newest first. No envelope.
+         */
+        get: operations["getBlogSitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -6339,6 +6399,11 @@ export interface components {
         ContentType: "page" | "blog" | "faq" | "terms" | "privacy";
         /** @enum {string} */
         ContentStatus: "draft" | "published" | "archived";
+        /**
+         * @description Blog category (S19, ADR-0031 §2). Optional; used by blog items on the public blog index.
+         * @enum {string}
+         */
+        BlogCategory: "career_tips" | "cv_resume" | "interview" | "internship" | "workplace";
         /** @description SEO metadata; every field is optional. */
         ContentMetadata: {
             seo_title?: string;
@@ -6348,6 +6413,7 @@ export interface components {
              * @description Absolute https URL of the Open Graph image.
              */
             og_image?: string;
+            category?: components["schemas"]["BlogCategory"];
         };
         AdminContentSummary: {
             /** Format: uuid */
@@ -6438,6 +6504,44 @@ export interface components {
              */
             parent_id?: string | null;
             metadata?: components["schemas"]["ContentMetadata"];
+        };
+        BlogPostSummary: {
+            slug: string;
+            title: string;
+            /** @description `metadata.seo_description` when set, else the first 200 characters of the body without markdown markers (a cut ends with `…`). */
+            excerpt: string;
+            category: components["schemas"]["BlogCategory"] | null;
+            og_image: string | null;
+            /** Format: date-time */
+            published_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BlogPostListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["BlogPostSummary"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        BlogPost: {
+            slug: string;
+            title: string;
+            /** @description Markdown. */
+            body: string;
+            excerpt: string;
+            category: components["schemas"]["BlogCategory"] | null;
+            seo_title: string | null;
+            seo_description: string | null;
+            og_image: string | null;
+            /** Format: date-time */
+            published_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BlogPostEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["BlogPost"];
         };
         /**
          * @description Kind of in-app notification (FR-901, ERD §11.1).
@@ -12116,6 +12220,70 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listBlogPosts: {
+        parameters: {
+            query?: {
+                category?: components["schemas"]["BlogCategory"];
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of articles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogPostListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getBlogPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The article. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogPostEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getBlogSitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Xml"];
         };
     };
     listNotifications: {

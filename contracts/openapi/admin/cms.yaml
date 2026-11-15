@@ -277,6 +277,15 @@ components:
           maxLength: 500
           pattern: '^https://'
           description: Absolute https URL of the Open Graph image.
+        category:
+          $ref: '#/components/schemas/BlogCategory'
+
+    BlogCategory:
+      type: string
+      enum: [career_tips, cv_resume, interview, internship, workplace]
+      description: >-
+        Blog category (S19, ADR-0031 §2). Optional; used by blog items on the
+        public blog index.
 
     AdminContentSummary:
       type: object

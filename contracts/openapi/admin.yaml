@@ -62,6 +62,12 @@ paths:
     $ref: ./admin/cms.yaml#/paths/content
   /admin/content/{content_id}/publish:
     $ref: ./admin/cms.yaml#/paths/publishContent
+  /content/blog:
+    $ref: ./admin/blog.yaml#/paths/blogPosts
+  /content/blog/{slug}:
+    $ref: ./admin/blog.yaml#/paths/blogPost
+  /sitemaps/blog.xml:
+    $ref: ./admin/blog.yaml#/paths/blogSitemap
 components:
   securitySchemes:
     bearerAuth:
