@@ -12,6 +12,8 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/gorillamux"
+
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 )
 
 // Extension is the OpenAPI operation extension that declares a
@@ -30,8 +32,11 @@ type specLimit struct {
 // operation gets its own bucket (the rule is named after its operationId), so
 // limits declared on different endpoints never share a counter. `per: ip`
 // keys by ClientIP, `per: user` by UserOrIP; place it after the
-// authentication middleware so the claims are known. Operations without the
-// extension, and requests that match no operation, pass through.
+// authentication middleware so the claims are known. An authenticated
+// request to an operation without the extension counts against the Default
+// rule of its user (NFR-210, ADR-0034: one bucket per user per service);
+// anonymous requests to such operations, and requests that match no
+// operation, pass through (the gateway limits anonymous traffic per IP).
 func SpecMiddleware(spec *openapi3.T, l Limiter, logger *slog.Logger) (func(http.Handler) http.Handler, error) {
 	cp := *spec
 	if len(cp.Servers) == 0 || !strings.HasPrefix(cp.Servers[0].URL, "/") {
@@ -57,11 +62,13 @@ func SpecMiddleware(spec *openapi3.T, l Limiter, logger *slog.Logger) (func(http
 			limited[op] = mw
 		}
 	}
+	byUser := Middleware(l, Default, UserOrIP, logger)
 	return func(next http.Handler) http.Handler {
 		wrapped := make(map[*openapi3.Operation]http.Handler, len(limited))
 		for op, mw := range limited {
 			wrapped[op] = mw(next)
 		}
+		defaulted := byUser(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			route, _, err := router.FindRoute(r)
 			if err != nil {
@@ -73,6 +80,10 @@ func SpecMiddleware(spec *openapi3.T, l Limiter, logger *slog.Logger) (func(http
 			}
 			if h, ok := wrapped[route.Operation]; ok {
 				h.ServeHTTP(w, r)
+				return
+			}
+			if _, ok := authjwt.FromContext(r.Context()); ok {
+				defaulted.ServeHTTP(w, r)
 				return
 			}
 			next.ServeHTTP(w, r)

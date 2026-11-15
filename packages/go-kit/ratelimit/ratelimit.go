@@ -34,7 +34,8 @@ type Rule struct {
 
 // Presets from TDD §5.3.
 var (
-	// Default applies to every API request: 100 req/min.
+	// Default applies to every authenticated API request without its own
+	// limit: 100 req/min per user (NFR-210).
 	Default = Rule{Name: "default", Limit: 100, Window: time.Minute}
 	// Sensitive applies to login, register, apply and quick apply: 10 req/min.
 	Sensitive = Rule{Name: "sensitive", Limit: 10, Window: time.Minute}

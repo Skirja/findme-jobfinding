@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
+
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 )
 
 const specDoc = `
@@ -157,5 +159,57 @@ func TestSpecMiddlewareCode(t *testing.T) {
 	}
 	if rec.Header().Get("Retry-After") == "" {
 		t.Fatal("missing Retry-After")
+	}
+}
+
+// TC-SEC-210 (NFR-210): an authenticated request to an operation without
+// its own x-rate-limit counts against the default 100 requests/minute of
+// its user; the 101st is 429 RATE_LIMITED with Retry-After. Another user
+// keeps a full bucket, an operation with its own limit is not counted
+// twice, and anonymous callers are left to the gateway's per-IP limit.
+func TestTC_SEC_210_DefaultUserLimit(t *testing.T) {
+	l := &countLimiter{n: map[string]int{}, rules: map[string]Rule{}}
+	mw, err := SpecMiddleware(load(t, specDoc), l, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	post := func(path, sub string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, nil)
+		req.RemoteAddr = "203.0.113.9:1234"
+		if sub != "" {
+			c := &authjwt.Claims{Role: authjwt.RoleSeeker}
+			c.Subject = sub
+			req = req.WithContext(authjwt.WithClaims(req.Context(), c))
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	for i := range Default.Limit {
+		if c := post("/api/v1/free", "user-a").Code; c != http.StatusOK {
+			t.Fatalf("request %d = %d", i+1, c)
+		}
+	}
+	rec := post("/api/v1/free", "user-a")
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("request %d = %d, want 429", Default.Limit+1, rec.Code)
+	}
+	if rec.Header().Get("Retry-After") == "" || !strings.Contains(rec.Body.String(), `"RATE_LIMITED"`) {
+		t.Fatalf("429 without Retry-After or RATE_LIMITED: %v %s", rec.Header(), rec.Body.String())
+	}
+	if c := post("/api/v1/free", "user-b").Code; c != http.StatusOK {
+		t.Fatalf("another user = %d, want its own bucket", c)
+	}
+	if c := post("/api/v1/login", "user-a").Code; c != http.StatusOK {
+		t.Fatalf("operation with its own limit = %d, must not use the default bucket", c)
+	}
+	for i := range Default.Limit + 5 {
+		if c := post("/api/v1/free", "").Code; c != http.StatusOK {
+			t.Fatalf("anonymous request %d = %d, want the gateway to limit it", i+1, c)
+		}
+	}
+	if r := l.rules[Default.Name]; r.Limit != 100 || r.Window != time.Minute {
+		t.Fatalf("default rule = %+v", r)
 	}
 }
