@@ -23,6 +23,48 @@ function webOrigin(mode: string, command: string): string {
 	return DEV_ORIGIN;
 }
 
+/**
+ * Origin of the object storage browsers reach (`FINDME_S3_PUBLIC_ENDPOINT`): presigned uploads
+ * PUT to it and presigned images, resumes and videos load from it, so the CSP allows it. Like
+ * the web origin, it is fixed at build time.
+ */
+function storageOrigin(mode: string): string {
+	const raw =
+		process.env.FINDME_S3_PUBLIC_ENDPOINT ||
+		loadEnv(mode, '../..', 'FINDME_').FINDME_S3_PUBLIC_ENDPOINT ||
+		'http://localhost:3900';
+	return new URL(raw).origin;
+}
+
+/**
+ * Content Security Policy of every page (NFR-208, TDD §5.6, ADR-0034). SvelteKit adds the
+ * hashes of the inline scripts it generates and writes the policy as a `<meta>` tag into the
+ * prerendered pages and the SPA fallback; Traefik adds `frame-ancestors` as a header, which a
+ * `<meta>` policy cannot carry. Inline `style` attributes (component libraries) are allowed;
+ * scripts are not.
+ */
+function contentSecurityPolicy(mode: string) {
+	const storage = storageOrigin(mode);
+	return {
+		mode: 'hash' as const,
+		directives: {
+			'default-src': ['self' as const],
+			'script-src': ['self' as const],
+			'style-src': ['self' as const, 'unsafe-inline' as const],
+			// CMS covers and organization media may be any https URL an admin or owner entered.
+			'img-src': ['self' as const, 'data:' as const, 'blob:' as const, 'https:' as const, storage],
+			'media-src': ['self' as const, 'blob:' as const, storage],
+			'font-src': ['self' as const, 'data:' as const],
+			'connect-src': ['self' as const, storage],
+			'object-src': ['none' as const],
+			'base-uri': ['self' as const],
+			'form-action': ['self' as const],
+			'worker-src': ['self' as const, 'blob:' as const],
+			'manifest-src': ['self' as const]
+		}
+	};
+}
+
 export default defineConfig(({ mode, command }) => ({
 	// VITE_* variables (for example VITE_FINDME_OAUTH_PROVIDERS) come from the repository-root .env.
 	envDir: '../..',
@@ -35,7 +77,8 @@ export default defineConfig(({ mode, command }) => ({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter({ fallback: '200.html', strict: true }),
-			paths: { origin: webOrigin(mode, command) }
+			paths: { origin: webOrigin(mode, command) },
+			csp: contentSecurityPolicy(mode)
 		}),
 
 		paraglideVitePlugin({

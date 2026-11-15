@@ -664,6 +664,8 @@ services:
       args:
         FINDME_WEB_ORIGIN: ${FINDME_WEB_ORIGIN:-http://localhost:8080}
         VITE_FINDME_OAUTH_PROVIDERS: ${VITE_FINDME_OAUTH_PROVIDERS:-}
+        # Object storage origin allowed by the page CSP (uploads, images, videos; ADR-0034).
+        FINDME_S3_PUBLIC_ENDPOINT: ${FINDME_S3_PUBLIC_ENDPOINT:-http://localhost:3900}
     profiles: [web, all]
     # Reached through Traefik (:8080) like in production; no host port of its own.
     expose: ["8080"]
