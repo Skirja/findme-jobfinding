@@ -18,19 +18,22 @@ import (
 
 // Allowlist maps each implemented RPC to its allowed callers (TDD §4.2).
 // AI reads organization and job summaries for recommendations (S13,
-// ADR-0025 §9). Only Admin calls the admin RPCs (S17, ADR-0029 §1).
+// ADR-0025 §9). Only Admin calls the admin RPCs (S17, ADR-0029 §1) and the
+// company review moderation RPCs (S20, ADR-0032 §5).
 var Allowlist = grpcx.Allowlist{
-	jobv1.OrganizationService_GetOrganizationSummaries_FullMethodName:   {"chat", "user", "ai"},
-	jobv1.OrganizationService_GetOrganizationBillingInfo_FullMethodName: {"payment"},
-	jobv1.OrganizationService_GetMemberOrganization_FullMethodName:      {"payment", "user", "chat"},
-	jobv1.JobService_ListActiveJobs_FullMethodName:                      {"ai"},
-	jobv1.JobService_GetApplications_FullMethodName:                     {"ai"},
-	jobv1.JobService_GetJobSummaries_FullMethodName:                     {"chat", "ai"},
-	jobv1.OrganizationService_ListOrganizationsForAdmin_FullMethodName:  {"admin"},
-	jobv1.OrganizationService_ReviewOrganization_FullMethodName:         {"admin"},
-	jobv1.JobModerationService_GetAllJobs_FullMethodName:                {"admin"},
-	jobv1.JobModerationService_ModerateJob_FullMethodName:               {"admin"},
-	jobv1.JobModerationService_GetDailyStats_FullMethodName:             {"admin"},
+	jobv1.OrganizationService_GetOrganizationSummaries_FullMethodName:                   {"chat", "user", "ai"},
+	jobv1.OrganizationService_GetOrganizationBillingInfo_FullMethodName:                 {"payment"},
+	jobv1.OrganizationService_GetMemberOrganization_FullMethodName:                      {"payment", "user", "chat"},
+	jobv1.JobService_ListActiveJobs_FullMethodName:                                      {"ai"},
+	jobv1.JobService_GetApplications_FullMethodName:                                     {"ai"},
+	jobv1.JobService_GetJobSummaries_FullMethodName:                                     {"chat", "ai"},
+	jobv1.OrganizationService_ListOrganizationsForAdmin_FullMethodName:                  {"admin"},
+	jobv1.OrganizationService_ReviewOrganization_FullMethodName:                         {"admin"},
+	jobv1.JobModerationService_GetAllJobs_FullMethodName:                                {"admin"},
+	jobv1.JobModerationService_ModerateJob_FullMethodName:                               {"admin"},
+	jobv1.JobModerationService_GetDailyStats_FullMethodName:                             {"admin"},
+	jobv1.CompanyReviewModerationService_ListCompanyReviewsForModeration_FullMethodName: {"admin"},
+	jobv1.CompanyReviewModerationService_ModerateCompanyReview_FullMethodName:           {"admin"},
 }
 
 // OrganizationServer implements jobv1.OrganizationServiceServer.

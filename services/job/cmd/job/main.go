@@ -40,6 +40,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/campus"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/reviews"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/saved"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/talent"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/config"
@@ -118,6 +119,7 @@ func serve(ctx context.Context) error {
 		savedSv *saved.Service
 		campusS *campus.Service
 		talentS *talent.Service
+		reviewS *reviews.Service
 	)
 	audience := useradapter.CampusAudience{Client: userv1.NewProfileServiceClient(userConn)}
 	skills := useradapter.Skills{Client: userv1.NewProfileServiceClient(userConn)}
@@ -157,6 +159,7 @@ func serve(ctx context.Context) error {
 				Plans:  paymentadapter.TalentPlans{Client: paymentv1.NewEntitlementServiceClient(paymentConn)},
 				Campus: audience, Media: snapshots, Logger: d.Logger,
 			})
+			reviewS = reviews.New(reviews.Deps{Store: postgres.NewReviewStore(d.Pool)})
 			campusS = campus.New(campus.Deps{
 				Store: postgres.NewCampusStore(d.Pool), Students: audience, Logos: s3adapter.SearchLogos{Objects: objects}, Logger: d.Logger,
 			})
@@ -180,6 +183,7 @@ func serve(ctx context.Context) error {
 				Saved:        sv,
 				Campus:       campusS,
 				Talent:       talentS,
+				Reviews:      reviewS,
 				Verifier:     authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
 				Limiter:      ratelimit.NewRedis(d.Redis, "job"),
 				Logger:       d.Logger,
@@ -200,6 +204,7 @@ func serve(ctx context.Context) error {
 			jobv1.RegisterOrganizationServiceServer(d.GRPC, grpctransport.NewAdminOrganizationServer(org, adminSvc))
 			jobv1.RegisterJobModerationServiceServer(d.GRPC, grpctransport.NewJobModerationServer(adminSvc))
 			jobv1.RegisterJobServiceServer(d.GRPC, grpctransport.NewJobServer(js))
+			jobv1.RegisterCompanyReviewModerationServiceServer(d.GRPC, grpctransport.NewCompanyReviewModerationServer(reviewS))
 			consumer, err := natsx.NewConsumer(d.JS, eventstransport.PlanConsumer, pgtx.Pool{DB: d.Pool}, d.Events, eventstransport.PlanHandler(js), d.Logger)
 			if err != nil {
 				return err

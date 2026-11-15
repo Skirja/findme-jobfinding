@@ -67,6 +67,27 @@ type CandidateInvitation struct {
 	RespondedAt    *time.Time
 }
 
+// Company reviews by seekers with an offered application (FR-1101..FR-1104, ADR-0032)
+type CompanyReview struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	// Reviewer; logical ref auth.users.id
+	UserID                uuid.UUID
+	ApplicationID         *uuid.UUID
+	RatingOverall         int16
+	RatingCulture         *int16
+	RatingCompensation    *int16
+	RatingWorkLifeBalance *int16
+	Title                 *string
+	Body                  string
+	Status                string
+	// Admin of the last moderation decision; logical ref auth.users.id
+	ModeratedBy *uuid.UUID
+	ModeratedAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type Job struct {
 	ID                     uuid.UUID
 	OrganizationID         uuid.UUID
