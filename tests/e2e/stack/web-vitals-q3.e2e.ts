@@ -4,7 +4,8 @@ import { settle } from './a11y.js';
 // Q3 — Core Web Vitals (NFR-107, NFR-108, NFR-807) on the landing, search and job detail
 // pages, measured in the browser with the PerformanceObserver APIs the web-vitals library
 // uses, on a phone viewport with Lighthouse's 4× CPU slowdown. Thresholds: LCP < 2.5 s,
-// INP ≤ 200 ms, CLS < 0.1. `tests/perf/lighthouse` adds the simulated slow-4G network
+// INP < 200 ms (NFR-807; stricter than NFR-108's ≤ 200 ms, so both hold), CLS < 0.1.
+// `tests/perf/lighthouse` adds the simulated slow-4G network
 // (ADR-0035).
 
 const LCP_MS = 2500;
@@ -101,7 +102,7 @@ function check(label: string, v: Vitals) {
 	expect(v.lcp, `${label} LCP`).toBeLessThan(LCP_MS);
 	// INP is only measured if the interaction produced an event-timing entry.
 	expect(v.interactions, `${label} interactions observed`).toBeGreaterThan(0);
-	expect(v.inp, `${label} INP`).toBeLessThanOrEqual(INP_MS);
+	expect(v.inp, `${label} INP`).toBeLessThan(INP_MS);
 	expect(v.cls, `${label} CLS`).toBeLessThan(CLS);
 }
 

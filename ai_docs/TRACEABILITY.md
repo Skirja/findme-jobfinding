@@ -244,7 +244,7 @@ NFRs are verified in the quality gates instead of a single slice. Some NFRs are 
 
 | NFR group | Verified in |
 |---|---|
-| NFR-1xx Performance | Q3 (k6, Lighthouse, Playwright Core Web Vitals; ADR-0035) — `TC-NFR-101`, `TC-NFR-102`, `TC-NFR-105` (`tests/perf/k6/{read,write,search}.js`), `TC-NFR-106` (Job, User, Notification by `read.js`/`search.js`, Chat by `ws.js`; Auth, AI, Payment and Admin are not driven at 100 rps: partial), `TC-NFR-109` (job-search query on 10k jobs: `services/job/internal/adapter/postgres/search_perf_integration_test.go`), `TC-NFR-103` (`ai.js`), `TC-NFR-104` (`ws.js`), `TC-NFR-807` (NFR-107/108: `web-vitals-q3.e2e.ts`, `tests/perf/lighthouse`) |
+| NFR-1xx Performance | Q3 (k6, Lighthouse, Playwright Core Web Vitals; ADR-0035) — `TC-NFR-101`, `TC-NFR-102`, `TC-NFR-105` (`tests/perf/k6/{read,write,search}.js`), `TC-NFR-106` (Job, User, Notification by `read.js`/`search.js`, Chat by `ws.js`; Auth, AI, Payment and Admin are not driven at 100 rps: partial), `TC-NFR-109` (job-search query on 10k jobs: `services/job/internal/adapter/postgres/search_perf_integration_test.go`, build tags `integration,perf`), `TC-NFR-103` (`ai.js`), `TC-NFR-104` (`ws.js`), `TC-NFR-807` (NFR-107/108: `web-vitals-q3.e2e.ts`, `tests/perf/lighthouse`) |
 | NFR-2xx Security | Every slice's tests + Q2 |
 | NFR-3xx Usability / accessibility | Every slice's UI states + Q3 (axe, keyboard) — `TC-NFR-302` (`a11y-q3.e2e.ts`, `keyboard-q3.e2e.ts`), `TC-NFR-310` (`messages.test.ts`) |
 | NFR-4xx Reliability | S-slice integration tests (outbox/inbox, retries) + Q1; NFR-410 concurrent apply under load: Q3 `TC-NFR-410` (`tests/perf/k6/apply.js`) |

@@ -1,4 +1,4 @@
-//go:build integration
+//go:build integration && perf
 
 package postgres_test
 
@@ -26,6 +26,11 @@ import (
 // active public jobs, tests/perf/seed/perf-seed.sql) in a real Postgres with the real
 // migrations, and the search mix of search.js through the real SearchJobs/CountJobs.
 // The measured time includes the transaction and the round trip, so it is an upper bound.
+//
+// The `perf` tag keeps this wall-clock gate out of CI's `go test -race -tags=integration`
+// (race detector, parallel containers on a shared runner); run it on a quiet machine with
+// `go test -tags=integration,perf -run TestTC_NFR_109 ./internal/adapter/postgres/`
+// (ADR-0035 §7).
 
 const (
 	nfr109Budget  = 100 * time.Millisecond
