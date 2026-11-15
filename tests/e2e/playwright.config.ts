@@ -1,12 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// E2E_WEB_PORT lets parallel worktrees serve their own static build side by side.
+const webPort = Number(process.env.E2E_WEB_PORT ?? 4173);
+
 export default defineConfig({
 	webServer: {
-		command: 'pnpm --filter @findme/web build && pnpm --filter @findme/web preview',
-		port: 4173,
+		command: `pnpm --filter @findme/web build && pnpm --filter @findme/web preview --port ${webPort} --strictPort`,
+		port: webPort,
+		// The static build alone can take over a minute on a busy machine.
+		timeout: 180_000,
 		reuseExistingServer: !process.env.CI
 	},
-	use: { baseURL: 'http://localhost:4173' },
+	use: { baseURL: `http://localhost:${webPort}` },
 	testMatch: '**/*.e2e.{ts,js}',
 	projects: [
 		// UI tests against the static build (no backend).
