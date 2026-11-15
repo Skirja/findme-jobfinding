@@ -3,6 +3,7 @@
 // this directory mounted at /perf and the environment below.
 import { check, fail } from 'k6';
 import http from 'k6/http';
+import { SharedArray } from 'k6/data';
 
 /** The gateway as seen from the k6 container. */
 export const BASE = __ENV.PERF_BASE_URL || 'http://host.docker.internal:8080';
@@ -15,20 +16,42 @@ export const SMOKE = PROFILE === 'smoke';
 const S3_FROM = __ENV.PERF_S3_FROM || 'http://localhost:3900';
 const S3_TO = __ENV.PERF_S3_TO || 'http://host.docker.internal:3900';
 
-const tokens = __ENV.PERF_TOKENS ? JSON.parse(open(__ENV.PERF_TOKENS)) : null;
+/**
+ * The minted perf tokens (5 050 JWTs, a few MB). A SharedArray is parsed once and shared
+ * read-only by every VU; a plain open() in the init context would be parsed again in each
+ * VU, and returning the list from setup() would copy it into each VU too. So setup()
+ * returns only small data and the scripts read the accounts through seekerPool() and
+ * employerPool().
+ */
+export const PERF_TOKENS = Boolean(__ENV.PERF_TOKENS);
+const sharedSeekers = PERF_TOKENS
+	? new SharedArray('perf-seekers', () => JSON.parse(open(__ENV.PERF_TOKENS)).seekers)
+	: null;
+const sharedEmployers = PERF_TOKENS
+	? new SharedArray('perf-employers', () => JSON.parse(open(__ENV.PERF_TOKENS)).employers)
+	: null;
 
 /**
- * The perf seekers (perf-seed.sql), with tokens from mint-tokens.mjs. Smoke runs without
- * the perf dataset fall back to the S1 demo seeker through a real sign-in.
+ * For setup(): nothing with the perf tokens (the VUs read the SharedArray), otherwise the
+ * S1 demo seeker signed in for a smoke run without the perf dataset.
  */
-export function seekers() {
-	if (tokens) return tokens.seekers;
-	return [{ id: null, token: login('seeker@findme.local') }];
+export function setupSeekers() {
+	return PERF_TOKENS ? null : [{ id: null, token: login('seeker@findme.local') }];
 }
 
-export function employers() {
-	if (tokens) return tokens.employers;
-	return [{ id: null, organization_id: null, token: login('employer@findme.local') }];
+export function setupEmployers() {
+	return PERF_TOKENS
+		? null
+		: [{ id: null, organization_id: null, token: login('employer@findme.local') }];
+}
+
+/** The seekers a VU uses: the perf SharedArray, or the smoke list setup() returned. */
+export function seekerPool(data) {
+	return sharedSeekers || data.seekers;
+}
+
+export function employerPool(data) {
+	return sharedEmployers || data.employers;
 }
 
 /** Signs in through the API (10/min per IP: smoke only). */
@@ -116,6 +139,13 @@ export function uploadResume(token, label) {
 /** A random-enough idempotency key (k6 has no crypto.randomUUID in every version). */
 export function idempotencyKey(prefix) {
 	return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+}
+
+/** Copies a pool (a SharedArray has index access only) for the small lists setup() maps. */
+export function toList(pool) {
+	const out = [];
+	for (let i = 0; i < pool.length; i++) out.push(pool[i]);
+	return out;
 }
 
 export function pick(list, i) {

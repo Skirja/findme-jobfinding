@@ -8,11 +8,14 @@ import {
 	API,
 	SMOKE,
 	auth,
-	employers,
+	employerPool,
 	expectStatus,
 	jsonHeaders,
 	pick,
-	seekers
+	seekerPool,
+	setupEmployers,
+	setupSeekers,
+	toList
 } from './lib/common.js';
 
 export const options = {
@@ -43,7 +46,8 @@ const write = (name) => ({ tags: { kind: 'write', name } });
 const NEXT = { submitted: 'reviewed', reviewed: 'shortlisted', shortlisted: 'interview' };
 
 export function setup() {
-	const s = seekers();
+	const smokeSeekers = setupSeekers();
+	const s = seekerPool({ seekers: smokeSeekers });
 	// Only jobs the first seeker has not saved, so a smoke run never removes a real save.
 	const list = http.get(`${API}/jobs?per_page=100`, {
 		headers: auth(s[0].token),
@@ -54,7 +58,7 @@ export function setup() {
 		.json('data')
 		.filter((j) => !j.is_saved)
 		.map((j) => j.id);
-	const owned = employers().map((emp) => {
+	const owned = toList(employerPool({ employers: setupEmployers() })).map((emp) => {
 		const my = http.get(`${API}/jobs/my`, { headers: auth(emp.token), tags: { kind: 'setup' } });
 		expectStatus(my, 200, 'setup my jobs');
 		return { token: emp.token, jobs: my.json('data').map((j) => j.id) };
@@ -69,11 +73,11 @@ export function setup() {
 		expectStatus(me, 200, 'setup profile');
 		keep = me.json('data.headline');
 	}
-	return { seekers: s, employers: owned, jobs, keep };
+	return { seekers: smokeSeekers, employers: owned, jobs, keep };
 }
 
 function seekerWrites(data) {
-	const seeker = pick(data.seekers, __VU * 11 + __ITER);
+	const seeker = pick(seekerPool(data), __VU * 11 + __ITER);
 	const job = pick(data.jobs, __VU + __ITER);
 	const h = { headers: auth(seeker.token) };
 	const saved = http.post(`${API}/jobs/${job}/save`, null, { ...h, ...write('jobs/{id}/save') });

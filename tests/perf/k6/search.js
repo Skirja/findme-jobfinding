@@ -3,12 +3,12 @@
 // Keywords, typos (trigram), filters, sorts and deep pages are mixed; the search is
 // signed in, as most searches are, so the per-user limiter keys spread over the seekers.
 import http from 'k6/http';
-import { API, SMOKE, auth, expectStatus, pick, seekers } from './lib/common.js';
+import { API, SMOKE, auth, expectStatus, pick, seekerPool, setupSeekers } from './lib/common.js';
 
 const QUERIES = [
 	'q=intern',
 	'q=frontend%20developer',
-	'q=enginer', // typo: trigram similarity still finds "engineer" (FR-314)
+	'q=engneer', // typo: trigram similarity still finds "engineer" (FR-318)
 	'q=data%20analyst&sort=relevance',
 	'q=flutter&is_remote=true',
 	'location_city=Bandung&employment_type=internship',
@@ -43,12 +43,12 @@ export const options = {
 };
 
 export function setup() {
-	return { seekers: seekers() };
+	return { seekers: setupSeekers() };
 }
 
 export default function (data) {
 	const n = __ITER + __VU * 13;
-	const seeker = pick(data.seekers, n);
+	const seeker = pick(seekerPool(data), n);
 	const res = http.get(`${API}/jobs?${pick(QUERIES, n)}`, {
 		headers: auth(seeker.token),
 		tags: { kind: 'search', name: 'jobs' }

@@ -7,7 +7,7 @@
 import http from 'k6/http';
 import { fail, sleep } from 'k6';
 import exec from 'k6/execution';
-import { API, auth, expectStatus, jsonHeaders, seekers, uploadResume } from './lib/common.js';
+import { API, auth, expectStatus, jsonHeaders, seekerPool, uploadResume } from './lib/common.js';
 
 const USERS = Number(__ENV.PERF_AI_USERS || 20);
 
@@ -26,12 +26,17 @@ export const options = {
 export function setup() {
 	if (!__ENV.PERF_TOKENS) fail('ai.js needs the perf dataset and PERF_TOKENS (see ADR-0035)');
 	// Seekers 4001..4000+USERS: apart from apply.js (the last 200) and ws.js (the first 250).
-	const chosen = seekers().slice(4000, 4000 + USERS);
-	return { users: chosen.map((s) => ({ token: s.token, resume: uploadResume(s.token, s.id) })) };
+	const pool = seekerPool({});
+	if (pool.length < 4000 + USERS) fail(`ai.js needs ${4000 + USERS} perf seekers`);
+	const resumes = [];
+	for (let i = 0; i < USERS; i++)
+		resumes.push(uploadResume(pool[4000 + i].token, pool[4000 + i].id));
+	return { resumes };
 }
 
 export default function (data) {
-	const user = data.users[exec.vu.idInTest - 1];
+	const i = exec.vu.idInTest - 1;
+	const user = { token: seekerPool(data)[4000 + i].token, resume: data.resumes[i] };
 	expectStatus(
 		http.post(`${API}/ai/resume-analyze`, JSON.stringify({ resume_id: user.resume }), {
 			headers: jsonHeaders(user.token),

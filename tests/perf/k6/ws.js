@@ -3,14 +3,15 @@
 // sends a text message every 2 s for 2 minutes in its perf conversation (FR-404); the
 // latency is the time from the send to the sender's own `message` frame carrying its
 // request_id (stored and fanned out). Expected: p95 < 100 ms, every connection opens,
-// no error frame, and the employers receive the messages.
+// every sent message comes back (none lost), no error frame, and the employers receive
+// the messages.
 // Pacing stays under the chat limit of 60 frames/min per user.
 import http from 'k6/http';
 import ws from 'k6/ws';
 import { check, fail } from 'k6';
 import exec from 'k6/execution';
-import { Counter, Trend } from 'k6/metrics';
-import { API, BASE, auth, employers, expectStatus, seekers } from './lib/common.js';
+import { Counter, Rate, Trend } from 'k6/metrics';
+import { API, BASE, auth, employerPool, expectStatus, seekerPool } from './lib/common.js';
 
 const SEEKERS = Number(__ENV.PERF_WS_SEEKERS || 250);
 const DURATION_MS = Number(__ENV.PERF_WS_DURATION_MS || 120000);
@@ -20,6 +21,9 @@ const WS_BASE = BASE.replace(/^http/, 'ws');
 const latency = new Trend('ws_message_latency', true);
 const errors = new Counter('ws_error_frames');
 const received = new Counter('ws_employer_messages');
+// Messages whose own `message` frame never came back before the socket closed.
+const unanswered = new Counter('ws_unanswered_messages');
+const upgraded = new Rate('ws_upgrades');
 
 export const options = {
 	scenarios: {
@@ -42,6 +46,8 @@ export const options = {
 		ws_message_latency: ['p(95)<100'],
 		ws_error_frames: ['count<1'],
 		ws_employer_messages: ['count>0'],
+		ws_unanswered_messages: ['count<1'],
+		ws_upgrades: ['rate==1'],
 		checks: ['rate>0.99']
 	}
 };
@@ -50,7 +56,8 @@ const conversation = (i) => `0199ffff-0005-7000-8000-${String(i).padStart(12, '0
 
 export function setup() {
 	if (!__ENV.PERF_TOKENS) fail('ws.js needs the perf dataset and PERF_TOKENS (see ADR-0035)');
-	return { seekers: seekers().slice(0, SEEKERS), employers: employers() };
+	if (seekerPool({}).length < SEEKERS) fail(`ws.js needs ${SEEKERS} perf seekers`);
+	return {};
 }
 
 function ticket(token) {
@@ -69,16 +76,19 @@ function connect(token, onOpen) {
 		{ headers: { Origin: ORIGIN } },
 		onOpen
 	);
-	check(res, { 'ws upgrade 101': (r) => r && r.status === 101 });
+	const ok = Boolean(res && res.status === 101);
+	upgraded.add(ok);
+	check(res, { 'ws upgrade 101': () => ok });
 }
 
 export function seeker(data) {
 	// One iteration per VU: iterationInTest numbers the seekers 0..SEEKERS-1.
 	const i = exec.scenario.iterationInTest;
-	const me = data.seekers[i];
+	const me = seekerPool(data)[i];
 	const conv = conversation(i + 1);
 	const sentAt = {};
 	let seq = 0;
+	let sending = true;
 	connect(me.token, (socket) => {
 		socket.on('message', (raw) => {
 			const frame = JSON.parse(raw);
@@ -89,6 +99,7 @@ export function seeker(data) {
 			}
 		});
 		socket.setInterval(() => {
+			if (!sending) return;
 			seq += 1;
 			const id = `perf-${i}-${seq}`;
 			sentAt[id] = Date.now();
@@ -101,12 +112,17 @@ export function seeker(data) {
 			);
 		}, 2000);
 		socket.setInterval(() => socket.send(JSON.stringify({ type: 'ping', data: {} })), 15000);
+		// Stop sending 5 s before the close so the last echoes can arrive; what is still
+		// unanswered at the close was lost.
+		socket.setTimeout(() => (sending = false), DURATION_MS - 5000);
 		socket.setTimeout(() => socket.close(), DURATION_MS);
+		socket.on('close', () => unanswered.add(Object.keys(sentAt).length));
 	});
 }
 
 export function employer(data) {
-	const me = data.employers[exec.scenario.iterationInTest % data.employers.length];
+	const pool = employerPool(data);
+	const me = pool[exec.scenario.iterationInTest % pool.length];
 	connect(me.token, (socket) => {
 		socket.on('message', (raw) => {
 			const frame = JSON.parse(raw);

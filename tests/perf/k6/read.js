@@ -3,7 +3,18 @@
 // A virtual user is a seeker or, one in ten, an employer, browsing with a 3 s think time.
 import http from 'k6/http';
 import { group, sleep } from 'k6';
-import { API, SMOKE, auth, employers, expectStatus, pick, seekers } from './lib/common.js';
+import {
+	API,
+	SMOKE,
+	auth,
+	employerPool,
+	expectStatus,
+	pick,
+	seekerPool,
+	setupEmployers,
+	setupSeekers,
+	toList
+} from './lib/common.js';
 
 const KEYWORDS = [
 	'intern',
@@ -41,8 +52,7 @@ export const options = {
 };
 
 export function setup() {
-	const s = seekers();
-	const e = employers();
+	const e = toList(employerPool({ employers: setupEmployers() }));
 	const list = http.get(`${API}/jobs?per_page=50`, { tags: { kind: 'setup' } });
 	expectStatus(list, 200, 'setup search');
 	const jobs = list.json('data').map((j) => ({ id: j.id, slug: j.slug, org: j.organization.slug }));
@@ -56,7 +66,7 @@ export function setup() {
 		const first = my.json('data')[0];
 		return { token: emp.token, job: first ? first.id : null };
 	});
-	return { seekers: s, employers: owned, jobs };
+	return { seekers: setupSeekers(), employers: owned, jobs };
 }
 
 const read = (name) => ({ tags: { kind: 'read', name } });
@@ -92,7 +102,7 @@ export default function (data) {
 			);
 		});
 	} else {
-		const seeker = pick(data.seekers, vu * 7 + it);
+		const seeker = pick(seekerPool(data), vu * 7 + it);
 		const h = { headers: auth(seeker.token) };
 		const job = pick(data.jobs, vu + it);
 		group('seeker', () => {

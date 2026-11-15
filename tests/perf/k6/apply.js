@@ -13,10 +13,10 @@ import { Counter } from 'k6/metrics';
 import {
 	API,
 	auth,
-	employers,
+	employerPool,
 	expectStatus,
 	idempotencyKey,
-	seekers,
+	seekerPool,
 	uploadResume
 } from './lib/common.js';
 
@@ -43,15 +43,17 @@ export const options = {
 
 export function setup() {
 	if (!__ENV.PERF_TOKENS) fail('apply.js needs the perf dataset and PERF_TOKENS (see ADR-0035)');
-	const all = seekers();
 	// The last seekers of the dataset; each gets a primary resume for quick apply.
-	const chosen = all.slice(all.length - APPLICANTS);
-	for (const s of chosen) uploadResume(s.token, s.id);
-	return { seekers: chosen, owner: employers()[OWNER] };
+	const pool = seekerPool({});
+	if (pool.length < APPLICANTS) fail(`apply.js needs ${APPLICANTS} perf seekers`);
+	for (let i = pool.length - APPLICANTS; i < pool.length; i++)
+		uploadResume(pool[i].token, pool[i].id);
+	return {};
 }
 
 export default function (data) {
-	const seeker = data.seekers[__VU - 1];
+	const pool = seekerPool(data);
+	const seeker = pool[pool.length - APPLICANTS + __VU - 1];
 	const key = idempotencyKey(`perf-apply-${__VU}`);
 	const req = {
 		method: 'POST',
@@ -76,7 +78,7 @@ export default function (data) {
 }
 
 export function teardown(data) {
-	const h = { headers: auth(data.owner.token), tags: { kind: 'setup' } };
+	const h = { headers: auth(employerPool(data)[OWNER].token), tags: { kind: 'setup' } };
 	const list = http.get(`${API}/jobs/${JOB}/applicants?per_page=1`, h);
 	expectStatus(list, 200, 'applicants');
 	check(list, {
