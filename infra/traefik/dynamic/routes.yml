@@ -63,11 +63,13 @@ http:
   middlewares:
     # Coarse per-IP limit over the whole gateway (TDD §5.3 layer 1); the
     # per-user and sensitive-endpoint limits live in go-kit/ratelimit.
+    # FINDME_GATEWAY_RATELIMIT_AVERAGE/_BURST exist only so the Q3 load run
+    # (ADR-0035), which comes from one IP, can raise them on a dev stack.
     ratelimit-ip:
       rateLimit:
-        average: 300
+        average: {{ env "FINDME_GATEWAY_RATELIMIT_AVERAGE" | default "300" }}
         period: 1m
-        burst: 100
+        burst: {{ env "FINDME_GATEWAY_RATELIMIT_BURST" | default "100" }}
     headers:
       headers:
         contentTypeNosniff: true
