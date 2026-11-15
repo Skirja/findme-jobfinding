@@ -245,10 +245,28 @@ NFRs are verified in the quality gates instead of a single slice. Some NFRs are 
 | NFR group | Verified in |
 |---|---|
 | NFR-1xx Performance | Q3 (k6, Lighthouse) |
-| NFR-2xx Security | Every slice's tests + Q2 |
+| NFR-2xx Security | Every slice's tests + Q2 (`TC-SEC-<NFR>`, below) |
 | NFR-3xx Usability / accessibility | Every slice's UI states + Q3 (axe, keyboard) |
 | NFR-4xx Reliability | S-slice integration tests (outbox/inbox, retries) + Q1 |
 | NFR-5xx Scalability / architecture | F2 (cross-schema test), ADRs, Q3 |
 | NFR-6xx Maintainability | CI (lint, coverage, contract drift) from F0 |
 | NFR-7xx Portability / deployment | F2 Dockerfiles, D1, D2 |
 | NFR-8xx SEO | F3 (prerender), S7, S19 |
+
+### Q2 security gate tests
+
+Test IDs `TC-SEC-<NFR number>`; the review and its evidence for every control is [security-review.md](security-review.md) (ADR-0034).
+
+| NFR | Test ID | Where | Status |
+|---|---|---|---|
+| NFR-203 | `TC-SEC-203` | `tests/e2e/stack/security/replay.e2e.ts` | ✅ |
+| NFR-204 | `TC-SEC-204` | `authz-matrix.e2e.ts` (anonymous 401 on every protected operation), `replay.e2e.ts` (WebSocket ticket) | ✅ |
+| NFR-205 | `TC-SEC-205` | `authz-matrix.e2e.ts` (every operation × role), `idor.e2e.ts` | ✅ |
+| NFR-206 | `TC-SEC-206` | `hardening.e2e.ts` (body limit) | ✅ |
+| NFR-208 | `TC-SEC-208` | `tests/e2e/ui/security-csp.e2e.ts`, `hardening.e2e.ts` (headers) | ⬜ stack part waits for the rebuilt stack |
+| NFR-210 | `TC-SEC-210` | `packages/go-kit/ratelimit` (`TestTC_SEC_210_DefaultUserLimit`), `hardening.e2e.ts` | ⬜ default-limit e2e waits for the rebuilt stack |
+| NFR-211 | `TC-SEC-211` | `uploads.e2e.ts`, `packages/go-kit/s3x` integration | ⬜ relabelled-polyglot e2e waits for the rebuilt stack |
+| NFR-212 | `TC-SEC-212` | `hardening.e2e.ts` (no CORS) | ✅ |
+| NFR-214 | `TC-SEC-214` | `hardening.e2e.ts` (canary secrets in every container log), `scripts/security-scan.mjs logs` | ⬜ waits for Traefik and Garage recreated with this configuration |
+| NFR-215 | `TC-SEC-215` | `replay.e2e.ts` (webhook) | ✅ |
+| NFR-216 | — | `pnpm security:scan` (govulncheck, pnpm audit, Trivy, gitleaks) | ✅ |

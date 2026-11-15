@@ -605,11 +605,13 @@ Delivered note (2026-11-15): owner delegated the open decisions to the agent; re
 
 ## Q2 — Security gate
 
-- [ ] OWASP Top 10 (2025) review checklist filled in `ai_docs/security-review.md`.
-- [ ] ASVS 5.0 L2 controls for authentication, session, access control, validation, files and API, each verified with a test or evidence.
-- [ ] IDOR/authorization matrix test: every endpoint × every role × own/other resource.
+- [x] OWASP Top 10 (2025) review checklist filled in `ai_docs/security-review.md`.
+- [x] ASVS 5.0 L2 controls for authentication, session, access control, validation, files and API, each verified with a test or evidence.
+- [x] IDOR/authorization matrix test: every endpoint × every role × own/other resource.
 - [ ] Refresh-token replay, WS ticket replay, webhook replay, upload abuse (polyglot files, oversize, wrong MIME), rate limits.
-- [ ] Secrets/log leakage scan; `govulncheck`, `pnpm audit`, Trivy images: no high or critical findings unaddressed.
+- [x] Secrets/log leakage scan; `govulncheck`, `pnpm audit`, Trivy images: no high or critical findings unaddressed.
+
+Delivered note (2026-11-16): owner delegated the open decisions to the agent; recorded in ADR-0034 and `security-review.md`. Fixes: Go 1.27.4 (GO-2026-6859), default 100 req/min per user per service (NFR-210), page CSP via SvelteKit hash mode + Traefik security headers (NFR-208), Traefik access log without paths and Garage at `warn` (NFR-214), upload magic must match the declared type (NFR-211), reviewed Caddy exceptions in `.trivyignore`. Tests: `tests/e2e/stack/security/*` and `tests/e2e/ui/security-csp.e2e.ts` (`TC-SEC-<NFR>`), `pnpm security:scan`. The fourth box stays open until the stack is rebuilt from this branch and the default-limit, relabelled-upload, page-CSP and log-canary e2e assertions pass there (they pass where the fix is deployed or in Go tests; the shared stack still runs `main`). Additions outside a slice: compose (web build arg, Garage log level), Traefik static/dynamic config, `apps/web` CSP wiring, root `security:scan` script.
 
 ## Q3 — Performance and accessibility gate
 

@@ -297,7 +297,7 @@ sequenceDiagram
 
 Two layers:
 1. **Traefik** `ratelimit` middleware, coarse and per source IP, protects all of `/api` from floods.
-2. **Service level** (`go-kit/ratelimit`, Redis sliding window). The limit is 100 req/min per authenticated user and per IP when anonymous. Login, register and forgot-password (per IP, in Auth), resend-verification and change-password (per user), and apply and quick-apply are limited to 10 req/min each. Limits are declared in the contract with the operation extension `x-rate-limit: {per: ip|user, limit, window, code?}` (`code` sets the 429 error code, ADR-0020) and enforced by `go-kit/ratelimit.SpecMiddleware`, one counter per operation. Rejections return `429` with `Retry-After` (seconds).
+2. **Service level** (`go-kit/ratelimit`, Redis sliding window). Every authenticated request to an operation without its own limit counts against a default of 100 req/min per user in each service (one bucket per user per service, ADR-0034); anonymous requests are limited per IP by Traefik. Login, register and forgot-password (per IP, in Auth), resend-verification and change-password (per user), and apply and quick-apply are limited to 10 req/min each. Limits are declared in the contract with the operation extension `x-rate-limit: {per: ip|user, limit, window, code?}` (`code` sets the 429 error code, ADR-0020) and enforced by `go-kit/ratelimit.SpecMiddleware`, one counter per operation. Rejections return `429` with `Retry-After` (seconds).
 
 ### 5.4 WebSocket
 
@@ -309,7 +309,7 @@ Two layers:
 
 ### 5.5 Files
 
-- Uploads go to Garage through **presigned PUT URLs** issued by the owning service after validating type and size. The service confirms the upload with a `HEAD` request and checks the magic bytes before persisting metadata.
+- Uploads go to Garage through **presigned PUT URLs** issued by the owning service after validating type and size. The service confirms the upload with a `HEAD` request and checks the magic bytes before persisting metadata; the bytes must be of the declared type that the presigned PUT was bound to (ADR-0034).
   - The service records each issued upload as a single-use ticket in Redis keyed by user and object key (10 minutes, ADR-0011), so confirm accepts only keys issued to the caller (S2). Confirm reads the ticket, checks the object, moves it from the staging prefix `<svc>/upload/<kind>/` (`user/upload/`, S2; `job/upload/` for organization logos and photos, S3) to its final key `<svc>/<kind>/` (server-side copy), and only then consumes the ticket; a transient storage error keeps both, so the client can retry.
   - A bucket lifecycle rule (set by `garage-init`) expires objects under `user/upload/` and `job/upload/` after one day, so presigned uploads that are never confirmed, or are rejected, do not accumulate.
   - Presigned GET URLs handed to other services over gRPC (`GetApplicationResume`, `GetResumeForAnalysis`) are signed for `FINDME_S3_ENDPOINT`, the host services reach (`s3x.PresignGetInternal`); only browser URLs use the public endpoint.
@@ -320,7 +320,8 @@ Two layers:
 
 ### 5.6 Other controls
 
-- Security headers are set by a Traefik middleware: HSTS (prod), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and a strict `Content-Security-Policy` (self + Xendit checkout redirect).
+- Security headers are set by a Traefik middleware: HSTS (sent on HTTPS only), `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Content-Security-Policy` (ADR-0034). API, webhook and SEO responses get `default-src 'none'; frame-ancestors 'none'`. Pages get their policy from SvelteKit (`kit.csp`, hash mode) as a `<meta>` tag in every prerendered page and the SPA fallback: scripts only from `'self'` plus the hashes of SvelteKit's own inline scripts (no inline script, no eval), images/media/connections also from the object storage origin (`FINDME_S3_PUBLIC_ENDPOINT` at build time); Traefik adds `frame-ancestors 'none'`, which a `<meta>` policy cannot carry. The Xendit checkout is a top-level navigation and needs no allowance.
+- Access logs never contain request paths with their query strings (one-time tokens, tickets, OAuth codes): Traefik writes a JSON access log without `RequestPath`, and Garage runs at log level `warn` (presigned URLs carry signatures).
 - All SQL goes through sqlc-generated parameterized queries.
 - Secrets come only from env, never from the repo. `.env.example` documents every variable.
 - Logs never contain tokens, passwords, cookies or full PII. A redaction helper in `go-kit/log` enforces this.
@@ -513,7 +514,7 @@ Version policy: **use the latest stable version at init time and pin it**. Go mo
 
 The baseline below was verified against official release sources on **2026-11-06**. If a newer stable version exists at init time, use it, provided the major version matches. A new major version needs a check of its migration notes and a TDD update.
 
-**Developer machine (verified):** Go 1.27.3 · Node 26.12.1 · pnpm 12.15.0 · Docker 29.8.1. `buf` and `sqlc` are not installed globally because they run through `go tool` / `buf` (pnpm or Go tool).
+**Developer machine (verified):** Go 1.27.4 (1.27.3 has GO-2026-6859, ADR-0034) · Node 26.12.1 · pnpm 12.15.0 · Docker 29.8.1. `buf` and `sqlc` are not installed globally because they run through `go tool` / `buf` (pnpm or Go tool).
 
 | Area | Component | Baseline | Notes |
 |---|---|---|---|
@@ -693,7 +694,7 @@ This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authori
 | Event contract | JSON Schema validation of produced/consumed CloudEvents | each event producer + consumer | `services/*/test/events` |
 | Frontend unit | Vitest (+ `vitest-browser-svelte` for components) | components, stores, form schemas | `apps/web/src/**/*.test.ts`, `apps/web/src/**/*.svelte.test.ts` |
 | E2E | Playwright (Chromium, Firefox, WebKit, mobile viewport) | user journeys per slice | `tests/e2e` |
-| Security | targeted tests + `govulncheck`, `pnpm audit`, Trivy image scan | IDOR matrix, token replay, webhook replay, upload abuse | CI |
+| Security | targeted tests + `govulncheck`, `pnpm audit`, Trivy image scan, gitleaks, log search (`pnpm security:scan`) | authorization matrix (every operation × role), IDOR, token/ticket/webhook replay, upload abuse, rate limits, headers, log leakage ([security review](security-review.md), ADR-0034) | `tests/e2e/stack/security`, `tests/e2e/ui/security-csp.e2e.ts`, CI |
 | Performance | k6 scripts | p95 targets from SRS NFR | `tests/perf` (run before release) |
 
 Test IDs follow `TC-<DOMAIN>-<FR number>` (for example `TC-AUTH-101`) and appear in the test name, so `go test -run TC-AUTH-101` and `playwright test -g TC-AUTH-101` work. The [Traceability](TRACEABILITY.md) matrix maps every FR to its tests.
@@ -779,3 +780,4 @@ All configuration comes from env vars, parsed and validated at startup (the serv
 | [0017](adr/0017-github-actions-ci-cd.md) | GitHub Actions CI, GHCR release, manual deploy |
 | [0018](adr/0018-test-first-strategy.md) | Test-first with stable test IDs |
 | [0019](adr/0019-public-job-search-and-seo.md) | Public job search, detail and SEO rules (S7) |
+| [0034](adr/0034-security-gate.md) | Security gate (Q2): default user rate limit, CSP and headers, log redaction, upload type match, scans |
