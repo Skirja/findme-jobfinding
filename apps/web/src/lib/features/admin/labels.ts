@@ -133,6 +133,7 @@ export function entityLabel(e: ModerationEntityType): string {
 
 const LOG_FIELD: Record<string, () => string> = {
 	status: m.admin_logs_field_status,
+	action: m.admin_logs_field_action,
 	moderation_status: m.admin_logs_field_moderation_status,
 	verification_status: m.admin_logs_field_verification_status,
 	suspended_until: m.admin_logs_field_suspended_until,
@@ -176,6 +177,9 @@ const VERIFICATION: Record<VerificationStatus, true> = {
 export function logValueLabel(key: string, v: string | null, locale: string): string {
 	if (v !== null) {
 		if (key === 'status' && isKeyOf(USER_STATUS, v)) return userStatusLabel(v);
+		// A report decision (ADR-0030 §3): its status and the chosen action.
+		if (key === 'status' && isKeyOf(REPORT_STATUS, v)) return reportStatusLabel(v);
+		if (key === 'action' && isKeyOf(REPORT_ACTION, v)) return reportActionLabel(v);
 		if (key === 'moderation_status' && isKeyOf(MODERATION, v)) return moderationLabel(v);
 		if (key === 'verification_status' && isKeyOf(VERIFICATION, v)) return verificationLabel(v);
 	}

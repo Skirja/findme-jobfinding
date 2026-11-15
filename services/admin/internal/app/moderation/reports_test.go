@@ -520,7 +520,10 @@ func TestTC_ADMIN_701_DashboardS18(t *testing.T) {
 	f.stats.Put(domain.DailyStats{StatDate: day(2026, 10, 13), Counts: domain.DailyCounts{NewUsers: 4, JobsPosted: 0}})
 	// Before the earlier window: ignored.
 	f.stats.Put(domain.DailyStats{StatDate: day(2026, 9, 13), Counts: domain.DailyCounts{NewUsers: 500, ApplicationsSubmitted: 9}})
-	f.billing.Stat = domain.BillingStats{RevenueIDR: 25_000}
+	// Payment answers today (25 000) and the month's days without a row
+	// (2026-11-02 .. 2026-11-11, 1 000 each).
+	f.billing.Stat = domain.BillingStats{RevenueIDR: 1_000}
+	f.billing.ByDate = map[string]domain.BillingStats{"2026-11-13": {RevenueIDR: 25_000}}
 
 	d, err := f.svc.Dashboard(context.Background(), f.admin)
 	if err != nil {
@@ -529,19 +532,31 @@ func TestTC_ADMIN_701_DashboardS18(t *testing.T) {
 	if d.PendingReports == nil || *d.PendingReports != 2 {
 		t.Fatalf("pending_reports = %v, want 2", d.PendingReports)
 	}
-	if d.RevenueThisMonth == nil || *d.RevenueThisMonth != 175_000 {
-		t.Fatalf("revenue_this_month = %v, want 175000", d.RevenueThisMonth)
+	if d.RevenueThisMonth == nil || *d.RevenueThisMonth != 185_000 {
+		t.Fatalf("revenue_this_month = %v, want 185000", d.RevenueThisMonth)
 	}
-	if calls := f.billing.Calls(); len(calls) != 1 || calls[0].Reason != "2026-11-13" || calls[0].AdminID != f.admin.UserID {
-		t.Fatalf("payment calls = %+v", calls)
+	calls := f.billing.Calls()
+	if len(calls) != 11 {
+		t.Fatalf("payment calls = %+v, want today and the 10 missing days", calls)
+	}
+	asked := map[string]bool{}
+	for _, c := range calls {
+		if c.AdminID != f.admin.UserID {
+			t.Fatalf("payment call as %v", c.AdminID)
+		}
+		asked[c.Reason] = true
+	}
+	if !asked["2026-11-13"] || !asked["2026-11-02"] || !asked["2026-11-11"] || asked["2026-11-01"] || asked["2026-11-12"] {
+		t.Fatalf("payment dates = %v", asked)
 	}
 	g := d.Growth
 	if g == nil || g.Users == nil || g.Jobs == nil {
 		t.Fatalf("growth = %+v", g)
 	}
-	// users: (30+3+3) vs (20+4) = +50%; jobs: 15 vs 10 = +50%;
+	// Daily averages over the days with a row (ADR-0030 §6): users
+	// (30+3+3)/3 = 12 vs (20+4)/2 = 12 → 0%; jobs 15/3 = 5 vs 10/2 = 5 → 0%;
 	// applications: earlier window sums to 0 → null.
-	if *g.Users != 50 || *g.Jobs != 50 || g.Applications != nil {
+	if *g.Users != 0 || *g.Jobs != 0 || g.Applications != nil {
 		t.Fatalf("growth = users %v jobs %v applications %v", *g.Users, *g.Jobs, g.Applications)
 	}
 }
@@ -600,11 +615,16 @@ func (j barrierJobs) Stats(ctx context.Context, id uuid.UUID, date string) (doma
 type barrierBilling struct {
 	*moderationtest.Billing
 	b *barrier
+	// today is the one call that meets the barrier; the later calls for
+	// the month's days without a row come after the concurrent reads.
+	today string
 }
 
 func (p barrierBilling) DailyStats(ctx context.Context, id uuid.UUID, date string) (domain.BillingStats, error) {
-	if err := p.b.arrive(); err != nil {
-		return domain.BillingStats{}, err
+	if date == p.today {
+		if err := p.b.arrive(); err != nil {
+			return domain.BillingStats{}, err
+		}
 	}
 	return p.Billing.DailyStats(ctx, id, date)
 }
@@ -641,7 +661,7 @@ func TestTC_ADMIN_701_DashboardConcurrentReads(t *testing.T) {
 	b := newBarrier(5)
 	svc := moderation.New(moderation.Deps{
 		Users: barrierUsers{f.users, b}, Organizations: f.orgs, Jobs: barrierJobs{f.jobs, b}, Logs: f.logs,
-		Reports: barrierReports{f.reports, b}, Stats: barrierStats{f.stats, b}, Billing: barrierBilling{f.billing, b},
+		Reports: barrierReports{f.reports, b}, Stats: barrierStats{f.stats, b}, Billing: barrierBilling{f.billing, b, "2026-11-13"},
 		Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil)),
 	})
 	d, err := svc.Dashboard(context.Background(), f.admin)
@@ -702,15 +722,21 @@ func TestTC_ADMIN_701_DashboardS18Nulls(t *testing.T) {
 	}
 }
 
-// TestTC_ADMIN_701_GrowthRounding: one decimal, negative growth allowed.
+// TestTC_ADMIN_701_GrowthRounding: daily averages over the days with a
+// row, one decimal, negative growth allowed (ADR-0030 §6).
 func TestTC_ADMIN_701_GrowthRounding(t *testing.T) {
-	if g := domain.GrowthPercent(2, 3, 1); g == nil || *g != -33.3 {
+	if g := domain.GrowthRate(2, 1, 3, 1); g == nil || *g != -33.3 {
 		t.Fatalf("2 vs 3 = %v, want -33.3", g)
 	}
-	if g := domain.GrowthPercent(5, 3, 2); g == nil || *g != 66.7 {
+	if g := domain.GrowthRate(5, 1, 3, 1); g == nil || *g != 66.7 {
 		t.Fatalf("5 vs 3 = %v, want 66.7", g)
 	}
-	if domain.GrowthPercent(5, 0, 3) != nil || domain.GrowthPercent(5, 0, 0) != nil {
-		t.Fatal("an empty or zero earlier window must be null")
+	// A partly covered earlier window: 30 over 30 days vs 15 over 15 days
+	// is the same daily rate.
+	if g := domain.GrowthRate(30, 30, 15, 15); g == nil || *g != 0 {
+		t.Fatalf("30/30 vs 15/15 = %v, want 0", g)
+	}
+	if domain.GrowthRate(5, 1, 0, 3) != nil || domain.GrowthRate(5, 1, 0, 0) != nil || domain.GrowthRate(5, 0, 3, 1) != nil {
+		t.Fatal("an empty or zero window must be null")
 	}
 }

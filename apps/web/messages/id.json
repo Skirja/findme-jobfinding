@@ -1866,6 +1866,8 @@
 	"admin_logs_note": "Catatan",
 	"admin_logs_by": "Oleh admin {id}",
 	"admin_logs_field_status": "Status",
+	"admin_report_err_target_state": "Aksi ini tidak bisa dijalankan: akun atau lowongan yang dilaporkan sudah dalam keadaan yang menolaknya (misalnya lowongan sudah ditandai atau akun sudah diblokir), atau laporan ini sudah diputuskan. Muat ulang daftar, atau pilih aksi lain seperti Peringatkan atau Abaikan.",
+	"admin_logs_field_action": "Aksi",
 	"admin_logs_field_moderation_status": "Status moderasi",
 	"admin_logs_field_verification_status": "Status verifikasi",
 	"admin_logs_field_suspended_until": "Ditangguhkan sampai",

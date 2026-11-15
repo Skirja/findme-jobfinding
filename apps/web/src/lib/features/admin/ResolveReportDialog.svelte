@@ -10,7 +10,7 @@
 	import { selectClass } from '#lib/features/profile/form.js';
 	import { targetLabel } from '#lib/features/report/labels.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { s18SubmitError } from './errors';
+	import { resolveSideActionError, s18SubmitError } from './errors';
 	import { reportActionLabel } from './labels';
 	import { reportActions } from './params';
 	import { createResolveReport } from './queries';
@@ -59,7 +59,7 @@
 				toast.success(m.admin_report_done({ action: reportActionLabel(f.data.action) }));
 				close();
 			} catch (err) {
-				formError = s18SubmitError(f, err);
+				formError = resolveSideActionError(f.data.action, err) ?? s18SubmitError(f, err);
 			}
 		}
 	});

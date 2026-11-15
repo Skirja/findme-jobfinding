@@ -2,12 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '#lib/api/errors.js';
 import { formatIDR } from '#lib/features/billing/format.js';
 import { m } from '#lib/paraglide/messages.js';
-import { adminErrorMessage, contentDeleteError, s18FieldMessage } from './errors';
+import {
+	adminErrorMessage,
+	contentDeleteError,
+	resolveSideActionError,
+	s18FieldMessage
+} from './errors';
 import {
 	contentStatusLabel,
 	contentTypeLabel,
 	formatMetricValue,
 	growthFigures,
+	logFieldLabel,
+	logValueLabel,
 	metricLabel,
 	paymentMethodLabel,
 	reportActionLabel,
@@ -575,5 +582,33 @@ describe('TC-ADMIN-720 content form', () => {
 		expect(canPublish({ status: 'published' })).toBe(false);
 		expect(contentTypeLabel('privacy')).toBe(m.admin_content_type_privacy());
 		expect(contentStatusLabel('archived')).toBe(m.admin_content_status_archived());
+	});
+});
+
+describe('TC-ADMIN-721 report log values (ADR-0030 §3)', () => {
+	it('labels the status and action of a report decision', () => {
+		expect(logValueLabel('status', 'dismissed', 'id')).toBe(reportStatusLabel('dismissed'));
+		expect(logValueLabel('status', 'reviewed', 'id')).toBe(reportStatusLabel('reviewed'));
+		expect(logValueLabel('action', 'flag_job', 'id')).toBe(reportActionLabel('flag_job'));
+		expect(logFieldLabel('action')).toBe(m.admin_logs_field_action());
+		expect(logValueLabel('action', 'unknown', 'id')).toBe('unknown');
+	});
+});
+
+describe('TC-ADMIN-715 refused side action (ADR-0030 §3)', () => {
+	const conflict = new ApiError({ status: 409, code: 'INVALID_STATE', message: 'x' });
+	it('says the target state refuses a side action', () => {
+		for (const a of ['suspend_user', 'ban_user', 'remove_job', 'flag_job'] as const) {
+			expect(resolveSideActionError(a, conflict)).toBe(m.admin_report_err_target_state());
+		}
+	});
+	it('keeps the generic wording otherwise', () => {
+		expect(resolveSideActionError('dismiss', conflict)).toBeNull();
+		expect(
+			resolveSideActionError(
+				'flag_job',
+				new ApiError({ status: 404, code: 'NOT_FOUND', message: 'x' })
+			)
+		).toBeNull();
 	});
 });

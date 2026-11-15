@@ -3,6 +3,7 @@ import { isApiError } from '#lib/api/errors.js';
 import { applyValidationErrors } from '#lib/forms/validation.js';
 import { m } from '#lib/paraglide/messages.js';
 import { DURATION_MAX, DURATION_MIN, REASON_MAX } from './schemas';
+import type { ReportAction } from './types';
 
 /**
  * Whether an admin call was refused because the caller is not an admin (`403
@@ -106,6 +107,23 @@ export function contentDeleteError(err: unknown): string {
 		return m.admin_cms_delete_has_children();
 	}
 	return adminErrorMessage(err);
+}
+
+/**
+ * A refused report decision whose side action ran in Auth or Job: `409 INVALID_STATE` there
+ * usually means the account or job is already in a state that refuses it (ADR-0030 §3), so
+ * the message names that besides a report decided meanwhile. Null for any other case, which keeps the usual wording.
+ */
+export function resolveSideActionError(action: ReportAction, err: unknown): string | null {
+	const side =
+		action === 'suspend_user' ||
+		action === 'ban_user' ||
+		action === 'remove_job' ||
+		action === 'flag_job';
+	if (side && isApiError(err) && err.status === 409 && err.code === 'INVALID_STATE') {
+		return m.admin_report_err_target_state();
+	}
+	return null;
 }
 
 /** Shows a failed S18 admin save on a superform (see `#lib/forms/submit`). */

@@ -2,6 +2,7 @@ package moderation
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -123,13 +124,58 @@ func (s *Service) Dashboard(ctx context.Context, a domain.Actor) (domain.Dashboa
 		PendingReports:       &pending,
 		Growth:               growth(rows, today),
 	}
+	if payErr == nil {
+		var missing int64
+		missing, payErr = s.missingRevenue(ctx, a, rows, today)
+		if payErr == nil {
+			revenue := bill.RevenueIDR + monthRevenue(rows, today) + missing
+			d.RevenueThisMonth = &revenue
+		}
+	}
 	if payErr != nil {
 		s.d.Logger.WarnContext(ctx, "dashboard revenue unavailable", "error", payErr.Error())
-	} else {
-		revenue := bill.RevenueIDR + monthRevenue(rows, today)
-		d.RevenueThisMonth = &revenue
 	}
 	return d, nil
+}
+
+// missingRevenue asks Payment for the revenue of this month's days before
+// today that have no platform_stats row (the aggregator missed them), so
+// revenue_this_month is never silently short (ADR-0030 §6). The calls run
+// concurrently; any failure fails the figure.
+func (s *Service) missingRevenue(ctx context.Context, a domain.Actor, rows []domain.DailyStats, today time.Time) (int64, error) {
+	have := make(map[time.Time]bool, len(rows))
+	for _, r := range rows {
+		have[domain.UTCDay(r.StatDate)] = true
+	}
+	var days []string
+	for d := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC); d.Before(today); d = d.AddDate(0, 0, 1) {
+		if !have[d] {
+			days = append(days, d.Format(time.DateOnly))
+		}
+	}
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		sum  int64
+		errs []error
+	)
+	for _, day := range days {
+		wg.Go(func() {
+			st, err := s.d.Billing.DailyStats(ctx, a.UserID, day)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				errs = append(errs, err)
+				return
+			}
+			sum += st.RevenueIDR
+		})
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return 0, err
+	}
+	return sum, nil
 }
 
 // growthWindowDays is the length of one growth window (ADR-0030 §6).
@@ -154,21 +200,23 @@ func monthRevenue(rows []domain.DailyStats, today time.Time) int64 {
 func growth(rows []domain.DailyStats, today time.Time) *domain.Growth {
 	split := today.AddDate(0, 0, -growthWindowDays)
 	var cur, prev domain.DailyCounts
-	prevRows := 0
+	curRows, prevRows := 0, 0
 	for _, r := range rows {
 		c := &cur
 		if r.StatDate.Before(split) {
 			c = &prev
 			prevRows++
+		} else {
+			curRows++
 		}
 		c.NewUsers += r.Counts.NewUsers
 		c.JobsPosted += r.Counts.JobsPosted
 		c.ApplicationsSubmitted += r.Counts.ApplicationsSubmitted
 	}
 	return &domain.Growth{
-		Users:        domain.GrowthPercent(cur.NewUsers, prev.NewUsers, prevRows),
-		Jobs:         domain.GrowthPercent(cur.JobsPosted, prev.JobsPosted, prevRows),
-		Applications: domain.GrowthPercent(cur.ApplicationsSubmitted, prev.ApplicationsSubmitted, prevRows),
+		Users:        domain.GrowthRate(cur.NewUsers, curRows, prev.NewUsers, prevRows),
+		Jobs:         domain.GrowthRate(cur.JobsPosted, curRows, prev.JobsPosted, prevRows),
+		Applications: domain.GrowthRate(cur.ApplicationsSubmitted, curRows, prev.ApplicationsSubmitted, prevRows),
 	}
 }
 

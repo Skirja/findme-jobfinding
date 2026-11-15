@@ -2645,7 +2645,7 @@ export interface paths {
         };
         /**
          * Get the admin dashboard totals
-         * @description FR-701. Live platform totals read from Auth and Job `GetDailyStats` for today (UTC): platform users per role (live, not deleted; admin accounts are not counted), organizations, jobs, active jobs, applications and organizations waiting for verification. `pending_reports` counts Admin's own open reports, `revenue_this_month` adds this month's `admin.platform_stats` revenue before today to Payment `GetDailyStats` for today (null when Payment cannot answer), and `growth` compares the last 30 complete days of `admin.platform_stats` with the 30 days before them (ADR-0030 §6). `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer.
+         * @description FR-701. Live platform totals read from Auth and Job `GetDailyStats` for today (UTC): platform users per role (live, not deleted; admin accounts are not counted), organizations, jobs, active jobs, applications and organizations waiting for verification. `pending_reports` counts Admin's own open reports, `revenue_this_month` adds this month's `admin.platform_stats` revenue before today to Payment `GetDailyStats` for today and for each earlier day of the month without a stats row (null when Payment cannot answer), and `growth` compares the daily averages of the last 30 complete days and of the 30 days before them (ADR-0030 §6). `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer.
          */
         get: operations["adminGetDashboard"];
         put?: never;
@@ -5790,7 +5790,7 @@ export interface components {
             success: true;
             data: components["schemas"]["JobDescriptionDraft"];
         };
-        /** @description Growth in percent of the sum of the last 30 complete days (new users, jobs posted, applications submitted from `admin.platform_stats`) against the 30 days before them, rounded to one decimal. Each figure is null when the earlier window has no stats rows or sums to 0. */
+        /** @description Growth in percent of the daily average of the last 30 complete days (new users, jobs posted, applications submitted from `admin.platform_stats`) against the daily average of the 30 days before them, each over the days with a stats row, rounded to one decimal. Each figure is null when either window has no stats rows or the earlier one sums to 0. */
         AdminGrowth: {
             /** Format: double */
             users_growth: number | null;

@@ -98,12 +98,17 @@ func UTCDay(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
-// GrowthPercent is (current − previous) / previous in percent rounded to
-// one decimal; nil when the previous window has no rows or sums to 0.
-func GrowthPercent(current, previous int64, previousRows int) *float64 {
-	if previousRows == 0 || previous == 0 {
+// GrowthRate compares the daily average of the current window with the one
+// of the previous window, each over the days that have a row (ADR-0030 §6),
+// as a percentage rounded to one decimal. It is nil when either window has
+// no row or the previous one sums to 0, so a partly covered window does not
+// inflate the figure.
+func GrowthRate(current int64, currentRows int, previous int64, previousRows int) *float64 {
+	if currentRows == 0 || previousRows == 0 || previous == 0 {
 		return nil
 	}
-	v := math.Round(float64(current-previous)/float64(previous)*1000) / 10
+	cur := float64(current) / float64(currentRows)
+	prev := float64(previous) / float64(previousRows)
+	v := math.Round((cur-prev)/prev*1000) / 10
 	return &v
 }

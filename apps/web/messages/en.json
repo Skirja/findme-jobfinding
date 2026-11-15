@@ -1908,6 +1908,8 @@
 	"admin_logs_note": "Note",
 	"admin_logs_by": "By admin {id}",
 	"admin_logs_field_status": "Status",
+	"admin_report_err_target_state": "This action cannot run: the reported account or job is already in a state that refuses it (for example the job is already flagged or the account is banned), or the report was decided meanwhile. Reload the list, or choose another action such as Warn or Dismiss.",
+	"admin_logs_field_action": "Action",
 	"admin_logs_field_moderation_status": "Moderation status",
 	"admin_logs_field_verification_status": "Verification status",
 	"admin_logs_field_suspended_until": "Suspended until",

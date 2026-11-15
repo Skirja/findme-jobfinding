@@ -179,7 +179,9 @@ func TestTC_ADMIN_702_NonAdminIsForbidden(t *testing.T) {
 // and Payment, growth figures are null without an earlier window.
 func TestTC_ADMIN_701_DashboardFields(t *testing.T) {
 	e := newEnv(t)
-	e.billing.Stat = domain.BillingStats{RevenueIDR: 125_000}
+	// Today's revenue; the month's earlier days have no stats row and are
+	// asked for one by one (0 each here, ADR-0030 §6).
+	e.billing.ByDate = map[string]domain.BillingStats{time.Now().UTC().Format(time.DateOnly): {RevenueIDR: 125_000}}
 	if _, err := e.reports.Create(t.Context(), domain.NewReport{ReporterID: e.seeker, TargetType: "job", TargetID: e.job, Reason: "spam"}); err != nil {
 		t.Fatal(err)
 	}

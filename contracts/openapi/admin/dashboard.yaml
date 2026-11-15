@@ -14,9 +14,10 @@ paths:
         applications and organizations waiting for verification.
         `pending_reports` counts Admin's own open reports, `revenue_this_month`
         adds this month's `admin.platform_stats` revenue before today to
-        Payment `GetDailyStats` for today (null when Payment cannot answer),
-        and `growth` compares the last 30 complete days of
-        `admin.platform_stats` with the 30 days before them (ADR-0030 §6).
+        Payment `GetDailyStats` for today and for each earlier day of the
+        month without a stats row (null when Payment cannot answer), and
+        `growth` compares the daily averages of the last 30 complete days and
+        of the 30 days before them (ADR-0030 §6).
         `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer.
       responses:
         '200':
@@ -41,10 +42,12 @@ components:
       additionalProperties: false
       required: [users_growth, jobs_growth, applications_growth]
       description: >-
-        Growth in percent of the sum of the last 30 complete days (new users,
-        jobs posted, applications submitted from `admin.platform_stats`)
-        against the 30 days before them, rounded to one decimal. Each figure
-        is null when the earlier window has no stats rows or sums to 0.
+        Growth in percent of the daily average of the last 30 complete days
+        (new users, jobs posted, applications submitted from
+        `admin.platform_stats`) against the daily average of the 30 days
+        before them, each over the days with a stats row, rounded to one
+        decimal. Each figure is null when either window has no stats rows or
+        the earlier one sums to 0.
       properties:
         users_growth:
           type: [number, 'null']
