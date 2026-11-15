@@ -61,7 +61,7 @@ func TestPresignedUploadAndConfirm(t *testing.T) {
 
 	// TC-SEC-211: the bytes must be of the declared type, not just of an allowed one. A DOCX
 	// header declared as PDF would be stored, and later served, as a PDF.
-	docx := []byte("PK[Content_Types].xml word/document.xml")
+	docx := []byte("PK\x03\x04[Content_Types].xml word/document.xml")
 	relabelled := upload(docx, "application/pdf")
 	if _, err := c.Confirm(ctx, BucketResumes, relabelled, MaxResumeBytes, ResumeKinds); !errors.Is(err, ErrInvalidFile) {
 		t.Fatalf("declared PDF with DOCX bytes: want ErrInvalidFile, got %v", err)
