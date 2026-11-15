@@ -226,9 +226,9 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-907 | Should | notification preferences (user toggles per type: email_notifications, application_s… | S4 | `TC-NOTIF-907` | ✅ |
 | FR-908 | Must | store email_logs (recipient, subject, template, status, provider_message_id) | S4 | `TC-NOTIF-908` | ✅ |
 | FR-909 | Must | consume relevant domain events from NATS JetStream to dispatch notifications | S4 | `TC-NOTIF-909` | ✅ |
-| FR-1001 | Could | a blog page (public list of career tips articles) | S19 | `TC-BLOG-1001` | ⬜ |
-| FR-1002 | Could | a blog detail page (public, SEO-friendly) | S19 | `TC-BLOG-1002` | ⬜ |
-| FR-1003 | Could | CRUD for blog content (admin via CMS) | S19 | `TC-BLOG-1003` | ⬜ |
+| FR-1001 | Could | a blog page (public list of career tips articles) | S19 | `TC-BLOG-1001` | ✅ |
+| FR-1002 | Could | a blog detail page (public, SEO-friendly) | S19 | `TC-BLOG-1002` | ✅ |
+| FR-1003 | Could | CRUD for blog content (admin via CMS) | S19 | `TC-BLOG-1003` | ✅ |
 | FR-1101 | Could | write company review (seeker who has interned/worked at the company) | S20 | `TC-REVIEW-1101` | ⬜ |
 | FR-1102 | Could | list company reviews (public, on the company profile page) | S20 | `TC-REVIEW-1102` | ⬜ |
 | FR-1103 | Could | company rating (1–5 stars; categories: culture, salary, work-life balance) | S20 | `TC-REVIEW-1103` | ⬜ |
