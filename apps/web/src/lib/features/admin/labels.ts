@@ -124,7 +124,8 @@ const ENTITY: Record<ModerationEntityType, () => string> = {
 	user: m.admin_entity_user,
 	organization: m.admin_entity_organization,
 	job: m.admin_entity_job,
-	report: m.admin_entity_report
+	report: m.admin_entity_report,
+	company_review: m.admin_entity_company_review
 };
 
 export function entityLabel(e: ModerationEntityType): string {

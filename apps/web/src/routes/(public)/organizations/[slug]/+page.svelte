@@ -1,12 +1,16 @@
 <script lang="ts">
+	import StarIcon from '@lucide/svelte/icons/star';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { isApiError } from '#lib/api/index.js';
+	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import Meta from '#lib/components/seo/Meta.svelte';
 	import { organizationJsonLd } from '#lib/features/organization/jsonld.js';
 	import PublicOrganizationView from '#lib/features/organization/PublicOrganizationView.svelte';
 	import { createPublicOrganizationQuery } from '#lib/features/organization/queries.js';
 	import ReportButton from '#lib/features/report/ReportButton.svelte';
+	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 
@@ -59,7 +63,18 @@
 		<ErrorState error={org.error} retry={() => org.refetch()} />
 	{:else if org.data}
 		<PublicOrganizationView org={org.data} />
-		<div class="mx-auto flex w-full max-w-4xl justify-end">
+		<div class="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-end gap-2">
+			<!-- Company reviews (FR-1102, ADR-0032 §7) exist for companies only. -->
+			{#if org.data.type === 'company'}
+				<a
+					href={resolve(localized(`/organizations/${slug}/reviews`))}
+					class={buttonVariants({ variant: 'outline', size: 'sm' })}
+					data-testid="org-reviews-link"
+				>
+					<StarIcon aria-hidden="true" />
+					{m.review_link()}
+				</a>
+			{/if}
 			<ReportButton target={{ type: 'organization', id: org.data.id }} />
 		</div>
 	{/if}

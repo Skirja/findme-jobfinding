@@ -2168,5 +2168,82 @@
 	"blog_not_found_body": "This article does not exist or is not published.",
 	"admin_cms_category": "Blog category",
 	"admin_cms_category_none": "No category",
-	"admin_cms_category_hint": "Used to filter articles on the public blog."
+	"admin_cms_category_hint": "Used to filter articles on the public blog.",
+	"admin_nav_reviews": "Company reviews",
+	"admin_entity_company_review": "Company review",
+	"review_link": "Reviews",
+	"review_meta_title": "{name} reviews | FINDME",
+	"review_meta_description": "Ratings and reviews of {name} from verified former interns and employees.",
+	"review_title": "Reviews of {name}",
+	"review_back": "Back to {name}",
+	"review_not_found_title": "Company not found",
+	"review_not_found_body": "Reviews exist only for companies listed on FINDME.",
+	"review_summary_title": "Rating summary",
+	"review_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": { "countPlural=one": "{count} review", "countPlural=*": "{count} reviews" }
+		}
+	],
+	"review_distribution": "Overall rating distribution",
+	"review_stars": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": { "countPlural=one": "{count} of 5 stars", "countPlural=*": "{count} of 5 stars" }
+		}
+	],
+	"review_stars_short": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": { "countPlural=one": "{count} star", "countPlural=*": "{count} stars" }
+		}
+	],
+	"review_rating_overall": "Overall",
+	"review_rating_culture": "Culture",
+	"review_rating_compensation": "Salary & benefits",
+	"review_rating_work_life_balance": "Work-life balance",
+	"review_verified_author": "Verified former intern/employee",
+	"review_list_title": "Reviews",
+	"review_empty_title": "No reviews yet",
+	"review_empty_body": "Approved reviews of this company will appear here.",
+	"review_page_out_title": "This page has no reviews",
+	"review_pages": "Review pages",
+	"review_sign_in": "Sign in to write a review",
+	"review_sign_in_body": "Interned or worked here? Sign in as a job seeker to share your experience.",
+	"review_form_title": "Write a review",
+	"review_form_hint": "Your review is anonymous and appears after an admin approves it.",
+	"review_field_title": "Title (optional)",
+	"review_field_title_placeholder": "For example: A great place to learn",
+	"review_field_body": "Your experience",
+	"review_field_body_placeholder": "What was it like to intern or work here?",
+	"review_submit": "Submit review",
+	"review_sent": "Thank you! Your review was submitted and will appear after moderation.",
+	"review_blocked_not_eligible": "Only people who interned or worked at this company can review it.",
+	"review_blocked_duplicate": "You have already reviewed this company.",
+	"review_err_rate_limited": "Too many reviews. Try again in {seconds} seconds.",
+	"review_err_rate_limited_short": "Too many reviews. Try again later.",
+	"review_err_not_found": "This company is no longer available.",
+	"review_err_generic": "The review could not be sent. Try again.",
+	"review_v_rating": "Choose 1 to 5 stars.",
+	"review_v_title": "The title can be at most {max} characters.",
+	"review_v_body": "Write {min} to {max} characters.",
+	"review_status_pending": "Pending",
+	"review_status_approved": "Approved",
+	"review_status_rejected": "Rejected",
+	"review_admin_title": "Company reviews",
+	"review_admin_subtitle": "Approve or reject reviews before they appear on company pages.",
+	"review_admin_tabs": "Review status",
+	"review_admin_empty_title": "No reviews with status {status}",
+	"review_admin_public_page": "Public reviews page",
+	"review_admin_author": "Author account",
+	"review_admin_approve": "Approve",
+	"review_admin_approved": "Review approved.",
+	"review_admin_reject": "Reject",
+	"review_admin_rejected": "Review rejected.",
+	"review_admin_reject_title": "Reject this review?",
+	"review_admin_reject_body": "The review leaves the company page and its rating. The reason is kept in the moderation log; the author is not notified.",
+	"review_admin_reason_placeholder": "For example: contains personal attacks"
 }

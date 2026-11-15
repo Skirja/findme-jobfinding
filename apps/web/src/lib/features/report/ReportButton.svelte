@@ -28,7 +28,9 @@
 	const hasOrganization = $derived(
 		session.status === 'authenticated' && (session.role === 'employer' || session.role === 'campus')
 	);
-	const viewerOrg = createViewerOrganizationQuery(() => hasOrganization && target.type !== 'user');
+	// Only an organization or a job can belong to the viewer's organization.
+	const ownable = $derived(target.type === 'organization' || target.type === 'job');
+	const viewerOrg = createViewerOrganizationQuery(() => hasOrganization && ownable);
 	const visible = $derived(
 		canReport(
 			{
@@ -39,7 +41,7 @@
 			target
 		) &&
 			// Until an employer's organization is known, the action waits (it may be their own).
-			!(hasOrganization && target.type !== 'user' && viewerOrg.isPending)
+			!(hasOrganization && ownable && viewerOrg.isPending)
 	);
 
 	const send = createReport();
