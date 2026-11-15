@@ -6,9 +6,9 @@
 	 * character of the source before its rules add their fixed tags, so the HTML it returns is
 	 * safe to place; it is set as the element's content by an attachment.
 	 */
-	let { source }: { source: string } = $props();
+	let { source, headingShift = 0 }: { source: string; headingShift?: number } = $props();
 
-	const html = $derived(renderMarkdown(source));
+	const html = $derived(renderMarkdown(source, headingShift));
 
 	function content(value: string) {
 		return (el: HTMLElement) => {

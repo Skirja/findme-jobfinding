@@ -88,6 +88,7 @@ export type ContentType = S['ContentType'];
 export type ContentStatus = S['ContentStatus'];
 export type ContentMetadata = S['ContentMetadata'];
 export type CreateContentRequest = S['CreateContentRequest'];
+export type BlogCategory = S['BlogCategory'];
 
 /** The filters of the report queue (FR-714). */
 export interface ReportFilter {
@@ -155,4 +156,6 @@ export interface ContentForm {
 	seo_title: string;
 	seo_description: string;
 	og_image: string;
+	/** The blog category (ADR-0031 §2); "" for none. Sent only for blog items. */
+	category: BlogCategory | '';
 }

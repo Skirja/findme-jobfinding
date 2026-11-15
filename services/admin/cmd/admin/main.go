@@ -26,6 +26,7 @@ import (
 	paymentadapter "github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/payment"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/postgres"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/billing"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/blog"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/cms"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/stats"
@@ -89,6 +90,7 @@ func serve(ctx context.Context) error {
 		OpenAPI:     gen.GetSpec,
 		MountAPI: func(api chi.Router, d *service.Deps) error {
 			platform := postgres.NewStats(d.Pool)
+			content := postgres.NewContent(d.Pool)
 			svc := moderation.New(moderation.Deps{
 				Users: users, Organizations: jobs, Jobs: jobs, Logs: postgres.NewModerationLogs(d.Pool),
 				Reports: postgres.NewReports(d.Pool), Stats: platform, Billing: pay,
@@ -105,7 +107,9 @@ func serve(ctx context.Context) error {
 				Moderation: svc,
 				Stats:      aggregator,
 				Billing:    billing.New(pay),
-				CMS:        cms.New(postgres.NewContent(d.Pool), time.Now),
+				CMS:        cms.New(content, time.Now),
+				Blog:       blog.New(content),
+				WebOrigin:  cfg.WebOrigin,
 				Verifier:   authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
 				Limiter:    ratelimit.NewRedis(d.Redis, config.Name),
 				Logger:     d.Logger,

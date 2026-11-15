@@ -23,11 +23,13 @@ var ContentTypes = []string{"page", "blog", "faq", "terms", "privacy"}
 // ContentStatuses are the valid content statuses.
 var ContentStatuses = []string{ContentDraft, ContentPublished, ContentArchived}
 
-// ContentMetadata is the SEO metadata of a content item.
+// ContentMetadata is the SEO metadata of a content item, plus the blog
+// category of ADR-0031 §2 (one of BlogCategories).
 type ContentMetadata struct {
 	SEOTitle       *string
 	SEODescription *string
 	OGImage        *string
+	Category       *string
 }
 
 // Content is a CMS item (FR-720). Body is empty in list rows.

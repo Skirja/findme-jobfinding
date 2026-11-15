@@ -2006,7 +2006,7 @@ Append-only audit log of moderation actions.
 | `type` | VARCHAR(20) | NOT NULL, CHECK IN ('page','blog','faq','terms','privacy') | Type |
 | `status` | VARCHAR(20) | NOT NULL DEFAULT 'draft', CHECK IN ('draft','published','archived') | Status |
 | `parent_id` | UUID | NULL, FK → `admin.cms_content.id` | Parent (self reference). The app layer keeps the tree acyclic (a parent whose live ancestor chain contains the row is refused, walked up to 100 levels) and refuses to delete a row that still has live children (ADR-0030 §8) |
-| `metadata` | JSONB | NULL | `{seo_title ≤ 255, seo_description ≤ 500, og_image (https URL ≤ 500)}` (S18, ADR-0030 §8) |
+| `metadata` | JSONB | NULL | `{seo_title ≤ 255, seo_description ≤ 500, og_image (https URL ≤ 500), category?}` (S18, ADR-0030 §8; `category` in `career_tips|cv_resume|interview|internship|workplace`, S19, ADR-0031 §2). The public blog reads `type = 'blog'`, `status = 'published'`, live rows through `idx_cms_content_type_status` |
 | `author_id` | UUID | NOT NULL, logical ref → `auth.users.id` | Author |
 | `published_at` | TIMESTAMPTZ | NULL | First publish time; set the first time the row becomes `published` and kept afterwards |
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |

@@ -1,0 +1,199 @@
+# Public blog and career resources (API.md §10.9, FR-1001, FR-1002,
+# ADR-0031). Public: no token is needed. Only `blog` items that are
+# `published` and not deleted are visible; anything else is `404`.
+paths:
+  blogPosts:
+    get:
+      operationId: listBlogPosts
+      security: []
+      tags: [blog]
+      summary: List published blog articles
+      description: >-
+        FR-1001. Published, live `blog` items, newest `published_at` first
+        (then `id`), page-based. `category` keeps only articles of that
+        category.
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            $ref: './cms.yaml#/components/schemas/BlogCategory'
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of articles.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogPostListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  blogPost:
+    get:
+      operationId: getBlogPost
+      security: []
+      tags: [blog]
+      summary: Get a published blog article
+      description: >-
+        FR-1002. The article by slug. A draft, archived, deleted or non-blog
+        item, or an unknown slug, is `404 NOT_FOUND`.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        '200':
+          description: The article.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogPostEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+  blogSitemap:
+    servers:
+      - url: /
+    get:
+      operationId: getBlogSitemap
+      security: []
+      tags: [blog]
+      summary: Sitemap of blog articles
+      description: >-
+        FR-1002, NFR-803. Absolute `/blog/{slug}` URLs of the web origin for
+        published, live `blog` items; `lastmod` is the item's `updated_at`
+        (RFC 3339). At most 50,000 URLs, newest first. No envelope.
+      responses:
+        '200':
+          $ref: '#/components/responses/Xml'
+
+components:
+  responses:
+    Xml:
+      description: An XML sitemap (sitemaps.org 0.9). No envelope.
+      headers:
+        Cache-Control:
+          description: '`public, max-age=3600`.'
+          schema:
+            type: string
+      content:
+        application/xml:
+          schema:
+            type: string
+
+  schemas:
+    BlogPostSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - slug
+        - title
+        - excerpt
+        - category
+        - og_image
+        - published_at
+        - updated_at
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        excerpt:
+          type: string
+          description: >-
+            `metadata.seo_description` when set, else the first 200
+            characters of the body as plain text, heading lines left out (a
+            cut ends with `…`).
+        category:
+          oneOf:
+            - $ref: './cms.yaml#/components/schemas/BlogCategory'
+            - type: 'null'
+        og_image:
+          type: [string, 'null']
+        published_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    BlogPost:
+      type: object
+      additionalProperties: false
+      required:
+        - slug
+        - title
+        - body
+        - excerpt
+        - category
+        - seo_title
+        - seo_description
+        - og_image
+        - published_at
+        - updated_at
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+          description: Markdown.
+        excerpt:
+          type: string
+        category:
+          oneOf:
+            - $ref: './cms.yaml#/components/schemas/BlogCategory'
+            - type: 'null'
+        seo_title:
+          type: [string, 'null']
+        seo_description:
+          type: [string, 'null']
+        og_image:
+          type: [string, 'null']
+        published_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    BlogPostEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/BlogPost'
+
+    BlogPostListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogPostSummary'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'

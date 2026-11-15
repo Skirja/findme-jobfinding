@@ -574,9 +574,9 @@ Delivered note (2026-11-15): owner delegated the open decisions to the agent; re
 - **FRs:** FR-1001 → FR-1003 (3)
 - **Depends on:** S18
 - **Owns:** `services/admin/internal/**/blog*`, `contracts/openapi/admin/blog.yaml`, `apps/web/src/routes/(public)/blog/**`
-- [ ] Contract: the public blog list and detail by slug, plus `GET /sitemaps/blog.xml`. The CMS CRUD from S18 covers FR-1003.
-- [ ] Tests: only published posts are public; the sitemap lists only published posts.
-- [ ] Web: the blog index (categories, pagination) and the article page with JSON-LD `Article`, canonical URL and Open Graph tags.
+- [x] Contract: the public blog list and detail by slug, plus `GET /sitemaps/blog.xml`. The CMS CRUD from S18 covers FR-1003.
+- [x] Tests: only published posts are public; the sitemap lists only published posts.
+- [x] Web: the blog index (categories, pagination) and the article page with JSON-LD `Article`, canonical URL and Open Graph tags.
 
 ---
 

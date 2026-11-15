@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { m } from '#lib/paraglide/messages.js';
+import { BLOG_CATEGORIES } from '#lib/features/blog/params.js';
 import { isUuid } from './params';
 import type {
 	AdminContent,
 	AdminPlan,
 	ContentForm,
 	ContentMetadata,
+	ContentType,
 	CreateContentRequest,
 	CreatePlanRequest,
 	PlanForm,
@@ -310,8 +312,14 @@ export const contentSchema = z.object({
 		.refine((s) => s.trim() === '' || isHttpsUrl(s.trim()), { error: () => m.admin_v_https() })
 		.refine((s) => s.trim().length <= OG_IMAGE_MAX, {
 			error: () => m.admin_v_too_long({ max: OG_IMAGE_MAX })
-		})
+		}),
+	category: z.union([z.literal(''), z.enum(BLOG_CATEGORIES)]).default('')
 });
+
+/** Only blog items carry a category (ADR-0031 §2). */
+export function contentHasCategory(type: ContentType): boolean {
+	return type === 'blog';
+}
 
 /** The editor's start: a draft page, or the item as it is. */
 export function contentForm(c: AdminContent | null): ContentForm {
@@ -324,7 +332,8 @@ export function contentForm(c: AdminContent | null): ContentForm {
 		parent_id: c?.parent_id ?? '',
 		seo_title: c?.metadata.seo_title ?? '',
 		seo_description: c?.metadata.seo_description ?? '',
-		og_image: c?.metadata.og_image ?? ''
+		og_image: c?.metadata.og_image ?? '',
+		category: c?.metadata.category ?? ''
 	};
 }
 
@@ -342,6 +351,7 @@ export function contentBody(f: ContentForm): CreateContentRequest {
 	if (seoTitle) metadata.seo_title = seoTitle;
 	if (seoDescription) metadata.seo_description = seoDescription;
 	if (ogImage) metadata.og_image = ogImage;
+	if (f.category && contentHasCategory(f.type)) metadata.category = f.category;
 	return {
 		slug: f.slug.trim(),
 		title: f.title.trim(),

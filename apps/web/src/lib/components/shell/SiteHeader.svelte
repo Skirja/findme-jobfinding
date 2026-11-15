@@ -10,6 +10,7 @@
 
 	const links = [
 		{ path: '/jobs', label: m.shell_nav_jobs },
+		{ path: '/blog', label: m.shell_nav_blog },
 		{ path: '/about', label: m.shell_nav_about },
 		{ path: '/pricing', label: m.shell_nav_pricing },
 		{ path: '/help', label: m.shell_nav_help }

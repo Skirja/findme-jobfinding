@@ -14,6 +14,8 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { formatDateTime } from '#lib/features/billing/format.js';
+	import { blogCategoryLabel } from '#lib/features/blog/labels.js';
+	import { BLOG_CATEGORIES } from '#lib/features/blog/params.js';
 	import MarkdownPreview from '#lib/features/cms/MarkdownPreview.svelte';
 	import { selectClass } from '#lib/features/profile/form.js';
 	import { localized } from '#lib/nav.js';
@@ -28,6 +30,7 @@
 		CONTENT_BODY_MAX,
 		contentBody,
 		contentForm,
+		contentHasCategory,
 		contentSchema,
 		SEO_DESCRIPTION_MAX,
 		SEO_TITLE_MAX
@@ -202,6 +205,28 @@
 				</Form.Control>
 				<Form.FieldErrors />
 			</Form.Field>
+			{#if contentHasCategory($formData.type)}
+				<Form.Field {form} name="category" class="md:col-span-2">
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label>{m.admin_cms_category()}</Form.Label>
+							<select
+								{...props}
+								class={selectClass}
+								bind:value={$formData.category}
+								data-testid="cms-field-category"
+							>
+								<option value="">{m.admin_cms_category_none()}</option>
+								{#each BLOG_CATEGORIES as c (c)}
+									<option value={c}>{blogCategoryLabel(c)}</option>
+								{/each}
+							</select>
+						{/snippet}
+					</Form.Control>
+					<Form.Description>{m.admin_cms_category_hint()}</Form.Description>
+					<Form.FieldErrors />
+				</Form.Field>
+			{/if}
 			<Form.Field {form} name="parent_id" class="md:col-span-2">
 				<Form.Control>
 					{#snippet children({ props })}

@@ -343,14 +343,19 @@ func content(c domain.Content) gen.AdminContent {
 }
 
 func contentMetadata(m domain.ContentMetadata) gen.ContentMetadata {
-	return gen.ContentMetadata{SeoTitle: m.SEOTitle, SeoDescription: m.SEODescription, OgImage: m.OGImage}
+	return gen.ContentMetadata{SeoTitle: m.SEOTitle, SeoDescription: m.SEODescription, OgImage: m.OGImage, Category: category(m.Category)}
 }
 
 func metadataIn(m *gen.ContentMetadata) *domain.ContentMetadata {
 	if m == nil {
 		return nil
 	}
-	return &domain.ContentMetadata{SEOTitle: m.SeoTitle, SEODescription: m.SeoDescription, OGImage: m.OgImage}
+	var cat *string
+	if m.Category != nil {
+		c := string(*m.Category)
+		cat = &c
+	}
+	return &domain.ContentMetadata{SEOTitle: m.SeoTitle, SEODescription: m.SeoDescription, OGImage: m.OgImage, Category: cat}
 }
 
 func id(p *openapi_types.UUID) *uuid.UUID {

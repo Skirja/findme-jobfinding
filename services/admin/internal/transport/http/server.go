@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -17,6 +18,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/billing"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/blog"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/cms"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/stats"
@@ -37,12 +39,16 @@ type Options struct {
 	Moderation *moderation.Service
 	// Stats, Billing and CMS serve the S18 analytics, billing and content
 	// endpoints (ADR-0030).
-	Stats    *stats.Service
-	Billing  *billing.Service
-	CMS      *cms.Service
-	Verifier *authjwt.Verifier
-	Limiter  ratelimit.Limiter
-	Logger   *slog.Logger
+	Stats   *stats.Service
+	Billing *billing.Service
+	CMS     *cms.Service
+	// Blog serves the public blog of S19 (ADR-0031); WebOrigin is the
+	// public web origin of the blog sitemap URLs.
+	Blog      *blog.Service
+	WebOrigin string
+	Verifier  *authjwt.Verifier
+	Limiter   ratelimit.Limiter
+	Logger    *slog.Logger
 }
 
 // Server implements gen.StrictServerInterface.
@@ -51,13 +57,16 @@ type Server struct {
 	stats   *stats.Service
 	billing *billing.Service
 	cms     *cms.Service
+	blog    *blog.Service
+	origin  string
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
 
-// Mount registers the API under /api/v1. Every operation needs an access
-// token; the admin use cases allow only admins (ADR-0029 §1), POST /reports
-// any role (ADR-0030 §1).
+// Mount registers the API under /api/v1 and the blog sitemap at the origin
+// root. Operations need an access token unless the contract marks them
+// public (`security: []`: the S19 blog, ADR-0031); the admin use cases
+// allow only admins (ADR-0029 §1), POST /reports any role (ADR-0030 §1).
 func Mount(api chi.Router, o Options) error {
 	spec, err := gen.GetSpec()
 	if err != nil {
@@ -71,15 +80,23 @@ func Mount(api chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
-	strict := gen.NewStrictHandlerWithOptions(&Server{svc: o.Moderation, stats: o.Stats, billing: o.Billing, cms: o.CMS}, nil, gen.StrictHTTPServerOptions{
+	srv := &Server{
+		svc: o.Moderation, stats: o.Stats, billing: o.Billing, cms: o.CMS, blog: o.Blog,
+		origin: strings.TrimRight(o.WebOrigin, "/"),
+	}
+	strict := gen.NewStrictHandlerWithOptions(srv, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
 	})
+	r := api.With(authenticate, limit)
 	gen.HandlerWithOptions(strict, gen.ChiServerOptions{
 		BaseURL:          "/api/v1",
-		BaseRouter:       api.With(authenticate, limit),
+		BaseRouter:       r,
 		ErrorHandlerFunc: httpx.RequestErrorHandler,
 	})
+	// The blog sitemap lives at the origin root (ADR-0031 §5).
+	wrapper := gen.ServerInterfaceWrapper{Handler: strict, ErrorHandlerFunc: httpx.RequestErrorHandler}
+	r.Get("/sitemaps/blog.xml", wrapper.GetBlogSitemap)
 	return nil
 }
 
