@@ -62,9 +62,7 @@
 			{m.shell_skip_to_content()}
 		</a>
 		<SiteHeader />
-		<!-- min-h-dvh keeps the footer below the first viewport, so content that loads after
-		     the skeleton never shifts it (CLS, NFR-807). -->
-		<main id="main" class="mx-auto min-h-dvh w-full max-w-6xl flex-1 px-4 py-10">
+		<main id="main" class="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
 			{@render children()}
 		</main>
 		<SiteFooter />
