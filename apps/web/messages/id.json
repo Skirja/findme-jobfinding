@@ -1428,6 +1428,7 @@
 	"chat_sent": "Terkirim",
 	"chat_typing": "{name} sedang mengetik…",
 	"chat_attach": "Lampirkan file",
+	"chat_messages_label": "Pesan dalam percakapan",
 	"chat_input_label": "Tulis pesan",
 	"chat_input_placeholder": "Tulis pesan…",
 	"chat_input_hint": "Enter untuk kirim, Shift+Enter untuk baris baru.",

@@ -83,6 +83,12 @@
 	let confirmBlock = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let scroller = $state<HTMLDivElement | null>(null);
+	// WCAG 2.1.1: the message log scrolls, so keyboard users must be able to focus it to
+	// scroll (axe scrollable-region-focusable). Set at runtime: Svelte's static a11y check
+	// treats any tabindex on a role="log" region as a mistake.
+	$effect(() => {
+		if (scroller) scroller.tabIndex = 0;
+	});
 	const length = $derived([...text.trim()].length);
 	// The contract's text rule (contentSchema mirrors the OpenAPI constraint).
 	const valid = $derived(contentSchema.safeParse(text).success);
@@ -344,6 +350,8 @@
 			bind:this={scroller}
 			class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
 			data-testid="chat-messages"
+			role="log"
+			aria-label={m.chat_messages_label()}
 		>
 			{#if history.hasNextPage}
 				<Button

@@ -1464,6 +1464,7 @@
 	"chat_sent": "Sent",
 	"chat_typing": "{name} is typing…",
 	"chat_attach": "Attach a file",
+	"chat_messages_label": "Messages in the conversation",
 	"chat_input_label": "Write a message",
 	"chat_input_placeholder": "Write a message…",
 	"chat_input_hint": "Enter to send, Shift+Enter for a new line.",
