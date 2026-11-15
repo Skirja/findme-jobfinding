@@ -586,10 +586,10 @@ Delivered note (2026-11-15): owner delegated the open decisions to the agent; re
 - **Depends on:** S3, S17
 - **Owns:** `services/job/internal/**/review*`, `contracts/openapi/job/reviews.yaml`, the review moderation in `contracts/openapi/admin/reviews.yaml` + `apps/web/src/routes/admin/reviews/**`, the review section in `apps/web/src/routes/(public)/organizations/[slug]/reviews/**`
 - **Data:** `job.company_reviews`
-- [ ] Implement Job `ListCompanyReviewsForModeration` and `ModerateCompanyReview` (Admin → Job).
-- [ ] Contract: write a review (only seekers with an eligible application/work history per SRS, one per organization), list approved reviews (public), the rating aggregate by category, and admin approve/reject.
-- [ ] Tests: eligibility; one review per seeker per organization; pending reviews are not public; the aggregate is recomputed on approval.
-- [ ] Web: the review form, the reviews list with rating breakdown on the organization page, and the admin moderation queue.
+- [x] Implement Job `ListCompanyReviewsForModeration` and `ModerateCompanyReview` (Admin → Job).
+- [x] Contract: write a review (only seekers with an eligible application/work history per SRS, one per organization), list approved reviews (public), the rating aggregate by category, and admin approve/reject.
+- [x] Tests: eligibility; one review per seeker per organization; pending reviews are not public; the aggregate is recomputed on approval.
+- [x] Web: the review form, the reviews list with rating breakdown on the organization page, and the admin moderation queue.
 
 ---
 
