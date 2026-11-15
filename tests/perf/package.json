@@ -1,0 +1,13 @@
+{
+	"name": "@findme/perf",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"seed": "node scripts/seed.mjs",
+		"seed:cleanup": "node scripts/seed.mjs --cleanup",
+		"tokens": "node scripts/mint-tokens.mjs",
+		"k6": "node scripts/run-k6.mjs",
+		"lighthouse": "node lighthouse/run.mjs"
+	}
+}
