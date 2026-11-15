@@ -259,14 +259,14 @@ Test IDs `TC-SEC-<NFR number>`; the review and its evidence for every control is
 
 | NFR | Test ID | Where | Status |
 |---|---|---|---|
-| NFR-203 | `TC-SEC-203` | `tests/e2e/stack/security/replay.e2e.ts` | ✅ |
-| NFR-204 | `TC-SEC-204` | `authz-matrix.e2e.ts` (anonymous 401 on every protected operation), `replay.e2e.ts` (WebSocket ticket) | ✅ |
-| NFR-205 | `TC-SEC-205` | `authz-matrix.e2e.ts` (every operation × role), `idor.e2e.ts` | ✅ |
-| NFR-206 | `TC-SEC-206` | `hardening.e2e.ts` (body limit) | ✅ |
+| NFR-203 | `TC-SEC-203` | `tests/e2e/stack/security/replay.e2e.ts` | ⬜ current version not rerun yet (security-review.md §8) |
+| NFR-204 | `TC-SEC-204` | `authz-matrix.e2e.ts` (anonymous 401 on every protected operation), `replay.e2e.ts` (WebSocket ticket) | ⬜ current version not rerun yet (security-review.md §8) |
+| NFR-205 | `TC-SEC-205` | `authz-matrix.e2e.ts` (every operation × role), `idor.e2e.ts` | ⬜ current version not rerun yet (security-review.md §8) |
+| NFR-206 | `TC-SEC-206` | `hardening.e2e.ts` (body limit) | ⬜ current version not rerun yet (security-review.md §8) |
 | NFR-208 | `TC-SEC-208` | `tests/e2e/ui/security-csp.e2e.ts`, `hardening.e2e.ts` (headers; the page script policy is a `<meta>` tag, not a header: ADR-0034, Proposed) | ⬜ stack part waits for the rebuilt stack |
 | NFR-210 | `TC-SEC-210` | `packages/go-kit/ratelimit` (`TestTC_SEC_210_DefaultUserLimit`), `hardening.e2e.ts` | ⬜ default-limit e2e waits for the rebuilt stack |
 | NFR-211 | `TC-SEC-211` | `uploads.e2e.ts`, `packages/go-kit/s3x` integration | ⬜ relabelled-polyglot e2e waits for the rebuilt stack |
-| NFR-212 | `TC-SEC-212` | `hardening.e2e.ts` (no CORS) | ✅ |
+| NFR-212 | `TC-SEC-212` | `hardening.e2e.ts` (no CORS) | ⬜ current version not rerun yet (security-review.md §8) |
 | NFR-214 | `TC-SEC-214` | `hardening.e2e.ts` (canary secrets in every container log), `scripts/security-scan.mjs logs` | ⬜ waits for Traefik and Garage recreated with this configuration |
-| NFR-215 | `TC-SEC-215` | `replay.e2e.ts` (webhook) | ✅ |
+| NFR-215 | `TC-SEC-215` | `replay.e2e.ts` (webhook) | ⬜ current version not rerun yet (security-review.md §8) |
 | NFR-216 | — | `pnpm security:scan` (govulncheck, pnpm audit, Trivy, gitleaks) | ✅ |
