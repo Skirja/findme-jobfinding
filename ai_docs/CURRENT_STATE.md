@@ -1,15 +1,16 @@
 # Current State
 
-**Diperbarui:** 2026-11-15 WIB (sesi 25, S19 selesai di branch, PR dibuka)
+**Diperbarui:** 2026-11-16 WIB (sesi 26, S20 selesai di branch, PR dibuka)
 
 ## Sedang dikerjakan
-- S19 — completed di branch `slice/S19-blog`; PR terbuka ke `main`, belum di-merge (bagian owner). PR S18 (#29) sudah di-merge.
+- S20 — completed di branch `slice/S20-company-reviews`; PR terbuka ke `main`, belum di-merge (bagian owner). PR S19 (#30) sudah di-merge.
 
 ## Terakhir selesai
-- **S19:** FR-1001..FR-1003 ✅ di TRACEABILITY (ADR-0031, Proposed).
-  - Admin: `GET /content/blog`, `GET /content/blog/{slug}` (publik, `security: []`), `GET /sitemaps/blog.xml` (root, `FINDME_WEB_ORIGIN` wajib); `metadata.category` di CMS.
-  - Web: `/blog`, `/blog/[slug]` (juga `/en`), link Blog di header, select kategori di editor CMS (hanya tipe blog).
-- **Kode tersentuh:** `services/admin/**` (blog + sedikit CMS/config/main), `contracts/openapi/{admin.yaml,admin/{blog,cms}.yaml}`, `compose.yaml`, `apps/web/src/{lib/features/{blog,admin,cms},routes/(public)/blog,lib/components/shell/SiteHeader.svelte}`, `apps/web/messages/*`, `tests/e2e/stack/blog-s19.e2e.ts`, `ai_docs/*`, `adr/0031`.
+- **S20:** FR-1101..FR-1104 ✅ di TRACEABILITY (ADR-0032, Proposed).
+  - Job: tabel `company_reviews`, `GET`/`POST /organizations/{organization_id}/reviews`, gRPC `CompanyReviewModerationService`.
+  - Admin: `GET /admin/company-reviews`, `POST .../{review_id}/approve|reject`, log `company_review`.
+  - Web: `/organizations/[slug]/reviews` (juga `/en`), link Ulasan di profil perusahaan, `/admin/reviews`, tombol Laporkan di review.
+- **Kode tersentuh:** `services/job/**` (reviews), `services/admin/**` (reviews), `contracts/{openapi/{job,admin}/reviews.yaml,openapi/admin/logs.yaml,proto/findme/job/v1/reviews.proto}`, `apps/web/src/lib/features/{reviews,admin,report}`, routes `(public)/organizations/[slug]{,/reviews}` dan `admin/reviews`, `apps/web/messages/*`, `tests/e2e/stack/reviews-s20.e2e.ts`, `ai_docs/*`, `adr/0032`.
 
 ## Keputusan yang dikunci
 
@@ -579,10 +580,33 @@
 - Web: 12 per halaman; canonical per locale + hreflang (pola `Meta.svelte`); heading isi artikel diturunkan satu level (`renderMarkdown(src, headingShift)`) supaya hanya satu h1; JSON-LD `Article` lewat `textContent`.
 - Skema superforms: field union (mis. `'' | enum`) wajib punya `.default(...)`, kalau tidak editor crash ("Multi-type unions must have a default value").
 
+### Company reviews S20 — agent decided 2026-11-15 (ADR-0032, Proposed)
+- **Eligibility.** Hanya seeker. Bukti: aplikasi `offered` ke lowongan perusahaan yang tidak terhapus (lowongan closed/expired tetap dihitung).
+  - Tidak eligible → `403 FORBIDDEN`, role lain → `403 ROLE_NOT_ALLOWED`.
+  - Kampus, organisasi tidak dikenal atau terhapus → `404` di kedua endpoint.
+- **Satu review per (organization_id, user_id)** apa pun statusnya → `409 DUPLICATE_RESOURCE`. Cek duplikat dijalankan sebelum eligibility. Tidak ada edit atau hapus.
+- **Batas input.** Empat rating wajib 1–5 (lebih ketat dari ERD yang nullable), judul ≤120 setelah trim (kosong → null), body 20–5000 setelah trim, POST 10/jam per user.
+- **List publik.** Approved saja, `created_at DESC, id DESC`, `per_page` default 10 dan maks 50.
+  - `data` = `{summary, reviews}`; summary dihitung saat dibaca (rata-rata 1 desimal, `null` kalau 0, distribusi `"1".."5"`).
+  - Penulis tidak pernah ditampilkan.
+- **Moderasi.** gRPC `CompanyReviewModerationService` (proto `reviews.proto`, allowlist hanya `admin`).
+  - Antrean urut dari yang terlama, index `(status, created_at, id)`.
+  - Approve dari pending/rejected, reject dari pending/approved dengan alasan; perpindahan lain → `409 INVALID_STATE`.
+  - Alasan hanya disimpan di `admin.moderation_logs` (`entity_type=company_review`, action approve/reject); mutasi dibatasi 60/menit per admin.
+  - Tidak ada notifikasi ke seeker.
+- **Web.**
+  - Form review memakai `validationMethod: 'oninput'`: blur menggeser tombol submit sehingga klik pertama hilang.
+  - Label log `status` untuk review memakai `review_status_*` ("Ditolak"), bukan label moderasi lowongan ("Dihapus").
+  - Report `company_review` ditawarkan ke semua user yang login.
+
 ## Temuan / blocker terbuka
+- **S20:** ADR-0032 masih Proposed (keputusan agen); owner perlu menyetujui atau membatalkan di review PR.
+  - Fix putaran 2 (`7cd76a1`) dan fix label log setelah tes akhir (`2d831a6`) belum direview ulang.
+  - Temuan dilewati: penulis bisa melaporkan ulasannya sendiri, karena review anonim.
+  - Tidak perlu diubah: dialog tolak lambat tertutup di pane yang berjalan di latar belakang; polanya sama dengan S17.
 - **S19:** ADR-0031 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (`f349272`) dan perubahan seed (`d2039cc`) belum direview ulang. Temuan dilewati: count+list dua query, kategori diterima di konten non-blog, `ArticleHead` duplikat `Meta.svelte`, encoder sitemap duplikat Job, fallback heading pada prefix terpotong, sitemap juga di `/api/v1/sitemaps/blog.xml`. Dua `ERR_NAME_NOT_RESOLVED` di konsol (sumber belum diketahui).
 - **S18:** ADR-0030 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (`6292a6f`) dan perubahan e2e (`3391352`) belum direview ulang. Temuan tes akhir yang dibiarkan: format tanggal sumbu X analytics (gaya AS), pesan loop parent CMS generik, teks "Peringatkan" vs opsi "Beri peringatan", antrean laporan hanya menampilkan ID target.
-- **Tindak lanjut S18 (belum dikerjakan):** notifikasi peringatan ke user dilaporkan dan hasil ke pelapor (butuh event di katalog); tombol Laporkan di ulasan perusahaan (menunggu slice review) dan di chat; nama target di antrean laporan.
+- **Tindak lanjut S18 (belum dikerjakan):** notifikasi peringatan ke user dilaporkan dan hasil ke pelapor (butuh event di katalog); tombol Laporkan di chat (tombol di ulasan perusahaan sudah dikirim di S20); nama target di antrean laporan.
 - **S15:** ADR-0027 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 (`042dd65`) belum direview ulang. Temuan dilewati: mapper 403 bersama role-neutral, refactor helper hasControl/collapse/languageName lintas fitur AI, props editor per ketikan. Tes browser dijalankan sesi utama (tool Agent tidak tersedia).
 - **S16:** ADR-0028 berstatus Proposed (keputusan agen) — owner perlu menyetujui atau membatalkan di review PR. Fix review putaran 2 dan fix overflow mobile `152d03e` belum direview ulang. Temuan dilewati: writer proyeksi S8/S14 bisa mengisi baris tombstone, `meta.total` menghitung profil yang hilang, refactor reuse fan-out profil/cache plan, map → struct di User. Kode app/adapter ditulis sebelum file tes (merah dibuktikan dengan handler stub).
 - **Tindak lanjut S16 (belum dikerjakan):** notifikasi/email undangan; daftar undangan terkirim untuk employer; persempit `GET /users/{id}`; filter pendidikan bila SRS menambahkannya.
@@ -615,6 +639,13 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Company reviews (S20):**
+  - Seeker tidak diberi tahu hasil moderasi, dan alasan reject hanya ada di log admin.
+  - Hanya aplikasi `offered` di FINDME yang dihitung sebagai bukti; review yang ditolak tidak bisa ditulis ulang.
+  - Paginasi publik belum diuji di browser.
+  - Di tes akhir, error body baru hilang saat blur.
+  - Data dev: akun dan perusahaan e2e "E2E Ulasan …" serta satu laporan QA pending pada review `…2021` masih ada.
+  - Migrasi S20 sempat diedit setelah diterapkan di dev DB; DB dev sudah di-down/up dan di-seed ulang.
 - **Blog (S19):**
   - e2e UI `TC-UI-1201`/`TC-UI-1204` (localStorage bahasa/tema) flaky saat suite paralel berjalan bersama e2e stack/QA; lulus terpisah dan dengan `--workers=1`;
   - data dev: seed S19 di DB dev masih isi lama (heading judul) karena seed idempoten; artikel `e2e-*` lama di-soft-delete manual.
@@ -727,7 +758,7 @@
 
 
 ## Next action
-- Owner mereview dan me-merge PR S19, lalu jalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0031 (Proposed). Slice berikutnya: S20.
+- Owner mereview dan me-merge PR S20, lalu menjalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0032 (Proposed). Semua slice fitur sudah selesai; berikutnya Q1.
 
 ## Arsip terakhir
-- ai_docs/steps_done/25-s19-public-blog-and-career-resources.md
+- ai_docs/steps_done/26-s20-company-reviews.md
