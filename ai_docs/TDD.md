@@ -678,7 +678,7 @@ In dev, Traefik uses its **file provider** (`infra/traefik/dynamic/*.yml`). Upst
 | any other `PathPrefix(/api/)` or `PathPrefix(/webhooks/)` (priority 2, S5) | auth:8001, which answers the JSON `404 NOT_FOUND` envelope like every go-kit service | ratelimit-ip, headers |
 | everything else | web | headers, compress |
 
-This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authoritative. It is implemented in `infra/traefik/dynamic/routes.yml`, a Go template that targets `host.docker.internal` when `FINDME_UPSTREAM=host` (`pnpm dev`) and the service containers when `FINDME_UPSTREAM=docker` (`pnpm dev:docker`). Middleware values (assumption recorded in F2, no figure exists elsewhere): `ratelimit-ip` average 300 req/min per IP with burst 100; `body-limit` 1 MiB (JSON only, uploads use presigned URLs); `headers` sets `nosniff`, frame deny and `strict-origin-when-cross-origin` (HSTS comes with TLS in production); `compress` with defaults.
+This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authoritative. It is implemented in `infra/traefik/dynamic/routes.yml`, a Go template that targets `host.docker.internal` when `FINDME_UPSTREAM=host` (`pnpm dev`) and the service containers when `FINDME_UPSTREAM=docker` (`pnpm dev:docker`). Middleware values (assumption recorded in F2, no figure exists elsewhere): `ratelimit-ip` average 300 req/min per IP with burst 100 (env `FINDME_GATEWAY_RATELIMIT_AVERAGE`/`_BURST`, defaults unchanged, raised only for the Q3 load run, [ADR-0035](adr/0035-performance-and-accessibility-gate.md)); `body-limit` 1 MiB (JSON only, uploads use presigned URLs); `headers` sets `nosniff`, frame deny and `strict-origin-when-cross-origin` (HSTS comes with TLS in production); `compress` with defaults.
 
 ---
 
@@ -694,7 +694,8 @@ This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authori
 | Frontend unit | Vitest (+ `vitest-browser-svelte` for components) | components, stores, form schemas | `apps/web/src/**/*.test.ts`, `apps/web/src/**/*.svelte.test.ts` |
 | E2E | Playwright (Chromium, Firefox, WebKit, mobile viewport) | user journeys per slice | `tests/e2e` |
 | Security | targeted tests + `govulncheck`, `pnpm audit`, Trivy image scan | IDOR matrix, token replay, webhook replay, upload abuse | CI |
-| Performance | k6 scripts | p95 targets from SRS NFR | `tests/perf` (run before release) |
+| Performance | k6 (`grafana/k6` image), Lighthouse (`pnpm dlx`), Playwright Core Web Vitals | p95 targets from SRS NFR on the perf dataset (10k jobs, 50k applications), concurrent apply, WebSocket, AI latency; LCP/INP/CLS ([ADR-0035](adr/0035-performance-and-accessibility-gate.md)) | `tests/perf` (run before release, exclusive stack), `tests/e2e/stack/web-vitals-q3.e2e.ts` |
+| Accessibility | `@axe-core/playwright` (WCAG 2.2 A/AA rules, light + dark), keyboard walkthrough, `id`/`en` catalog test | every page per role (NFR-302, NFR-310) | `tests/e2e/stack/{a11y,keyboard}-q3.e2e.ts`, `apps/web/src/lib/messages.test.ts` |
 
 Test IDs follow `TC-<DOMAIN>-<FR number>` (for example `TC-AUTH-101`) and appear in the test name, so `go test -run TC-AUTH-101` and `playwright test -g TC-AUTH-101` work. The [Traceability](TRACEABILITY.md) matrix maps every FR to its tests.
 
