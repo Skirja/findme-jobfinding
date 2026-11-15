@@ -613,9 +613,9 @@ Delivered note (2026-11-15): owner delegated the open decisions to the agent; re
 
 ## Q3 — Performance and accessibility gate
 
-- [ ] k6: the critical read p95 and write p95 targets from the SRS NFRs on seeded data (10k jobs, 50k applications); search p95; concurrent apply; WebSocket basic concurrency; AI latency measured separately. Scripts, perf dataset and runner are in `tests/perf` (ADR-0035); the load run needs an exclusive stack window and has not run yet.
+- [ ] k6: the critical read p95 and write p95 targets from the SRS NFRs on seeded data (10k jobs, 50k applications); search p95; concurrent apply; WebSocket basic concurrency; AI latency measured separately. Scripts, perf dataset and runner are in `tests/perf` (ADR-0035); the load run needs an exclusive stack window and has not run yet (it starts with a one-user smoke of `apply.js`, `ws.js` and `ai.js`, which have never run). The job-search query bound (NFR-109) is a Go integration test on 10k jobs (`TC-NFR-109`).
 - [ ] Lighthouse/Core Web Vitals (LCP, INP, CLS) on the landing, search and job detail pages meet the NFRs. Playwright (`TC-NFR-807`) passes; Lighthouse's simulated slow 4G still puts the job detail LCP above 2.5 s on the dev stack (ADR-0035 follow-up).
-- [x] WCAG 2.2 AA: axe-core checks in Playwright on every page, keyboard-only walkthrough, contrast in light and dark modes, `id`/`en` completeness (no missing keys).
+- [ ] WCAG 2.2 AA: axe-core checks in Playwright on every page, keyboard-only walkthrough, contrast in light and dark modes, `id`/`en` completeness (no missing keys). The suites passed before the review round; after it they also audit the OAuth callback, the campus applicant detail and the invoice detail, fail on axe's undecided contrast results and compare focused with blurred styles for 2.4.7, and must pass again on the stack before this box is ticked.
 
 ## Q4 — Owner UAT
 
