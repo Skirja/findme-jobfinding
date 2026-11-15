@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { auditPath, firstLink, login, report, type Finding } from './a11y.js';
+import {
+	auditPath,
+	firstLink,
+	firstLinkAcross,
+	links,
+	login,
+	report,
+	type Finding
+} from './a11y.js';
 
 // Q3 — WCAG 2.2 AA (NFR-302): axe-core on every page of the app, in the light and the dark
 // color scheme (contrast in both themes), per role on the seeded stack. Dynamic routes take
@@ -43,6 +51,8 @@ test.describe('TC-NFR-302 axe WCAG 2.2 AA on every page', () => {
 			'/reset-password?token=q3-a11y',
 			'/verify-email?token=q3-a11y',
 			'/invitations/accept?token=q3-a11y',
+			// Signed out, the OAuth callback shows its failed state (API §4.10).
+			'/oauth/callback',
 			'/halaman-yang-tidak-ada'
 		]);
 		expect(report(findings)).toBe('');
@@ -117,7 +127,10 @@ test.describe('TC-NFR-302 axe WCAG 2.2 AA on every page', () => {
 	test('TC-NFR-302 campus area', async ({ page }) => {
 		await login(page, 'campus');
 		const job = await firstLink(page, '/campus/jobs', rx(`/campus/jobs/${UUID}`));
-		const applicants = await firstLink(page, '/campus/jobs', rx(`/campus/applicants/${UUID}`));
+		const lists = await links(page, '/campus/jobs', rx(`/campus/applicants/${UUID}`));
+		expect(lists.length, 'seeded data: no campus job with an applicants link').toBeGreaterThan(0);
+		const applicants = lists[0];
+		const applicant = await firstLinkAcross(page, lists, rx(`/campus/applicants/${UUID}/${UUID}`));
 		const findings = await auditAll(page, [
 			'/campus',
 			'/campus/organization',
@@ -125,6 +138,7 @@ test.describe('TC-NFR-302 axe WCAG 2.2 AA on every page', () => {
 			'/campus/jobs/new',
 			job,
 			applicants,
+			applicant,
 			'/campus/students'
 		]);
 		expect(report(findings)).toBe('');
@@ -133,7 +147,13 @@ test.describe('TC-NFR-302 axe WCAG 2.2 AA on every page', () => {
 	test('TC-NFR-302 talent pool (Pro employer)', async ({ page }) => {
 		await login(page, 'talent');
 		const candidate = await firstLink(page, '/employer/talent', rx(`/employer/talent/${UUID}`));
-		const findings = await auditAll(page, ['/employer/talent', candidate]);
+		// The Pro organization has a paid invoice (payment seed S18).
+		const invoice = await firstLink(
+			page,
+			'/employer/billing',
+			rx(`/employer/billing/invoices/${UUID}`)
+		);
+		const findings = await auditAll(page, ['/employer/talent', candidate, invoice]);
 		expect(report(findings)).toBe('');
 	});
 

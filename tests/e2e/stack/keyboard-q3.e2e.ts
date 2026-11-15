@@ -8,44 +8,112 @@ import { DEMO, DEMO_PASSWORD, settle, submitSignIn } from './a11y.js';
 const ACCOUNT_MENU = 'Menu akun';
 
 type Focused = {
+	/** Index of this stop in the page's stop list (see indicators()). */
+	stop: number;
 	tag: string;
 	name: string;
 	inMain: boolean;
 	visible: boolean;
-	indicator: boolean;
 	obscured: boolean;
 };
 
-/** Describes document.activeElement: where it is and whether its focus is visible. */
+/**
+ * Describes document.activeElement: where it is and whether it is visible, and records
+ * its computed outline, box-shadow, border and background while focused, so indicators()
+ * can compare them with the same element once focus has moved on.
+ */
 async function focused(page: Page): Promise<Focused> {
 	return page.evaluate(() => {
+		type Stop = { el: Element; style: string[] };
+		const w = window as unknown as { __q3stops?: Stop[] };
+		w.__q3stops ??= [];
 		const el = document.activeElement as HTMLElement | null;
 		if (!el || el === document.body) {
-			return {
-				tag: 'body',
-				name: '',
-				inMain: false,
-				visible: true,
-				indicator: true,
-				obscured: false
-			};
+			return { stop: -1, tag: 'body', name: '', inMain: false, visible: true, obscured: false };
 		}
 		const s = getComputedStyle(el);
+		w.__q3stops.push({
+			el,
+			style: [
+				s.outlineStyle,
+				s.outlineWidth,
+				s.outlineColor,
+				s.boxShadow,
+				s.borderColor,
+				s.backgroundColor
+			]
+		});
 		const r = el.getBoundingClientRect();
-		const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
-		const ring = s.boxShadow !== 'none' && s.boxShadow !== '';
 		// 2.4.11: nothing (such as the sticky header) covers the focused element: the topmost
 		// element at its center is the element itself or inside it.
 		const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
 		const obscured = r.width > 0 && !!top && top !== el && !el.contains(top);
 		return {
+			stop: w.__q3stops.length - 1,
 			tag: el.tagName.toLowerCase(),
 			name: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 60),
 			inMain: !!el.closest('main'),
 			visible: r.width > 0 && r.height > 0,
-			indicator: outline || ring,
 			obscured
 		};
+	});
+}
+
+/**
+ * WCAG 2.4.7: for each recorded stop that no longer has focus, whether focusing it made a
+ * visible change: a non-transparent outline or shadow that the blurred element does not
+ * have, or a different border or background color. A transparent outline (Tailwind
+ * `outline-hidden`) or a shadow the element also has without focus is not an indicator.
+ */
+async function indicators(page: Page): Promise<(boolean | null)[]> {
+	return page.evaluate(() => {
+		type Stop = { el: Element; style: string[] };
+		const stops = (window as unknown as { __q3stops?: Stop[] }).__q3stops ?? [];
+		const transparent = (c: string) =>
+			c === 'transparent' ||
+			/rgba\([^)]*,\s*0(\.0+)?\)$/.test(c) ||
+			/\/\s*0(\.0+)?\)$/.test(c) ||
+			/\/\s*0%\)$/.test(c);
+		const outline = (style: string, width: string, color: string) =>
+			style === 'none' || parseFloat(width) === 0 || transparent(color)
+				? 'none'
+				: `${style} ${width} ${color}`;
+		// The visible layers of a box-shadow: a layer with a transparent color or with every
+		// length zero draws nothing (Tailwind keeps such placeholder layers in its ring stack).
+		const shadow = (value: string) => {
+			if (value === 'none' || !value) return '';
+			const layers: string[] = [];
+			let depth = 0;
+			let cur = '';
+			for (const ch of value) {
+				if (ch === '(') depth++;
+				if (ch === ')') depth--;
+				if (ch === ',' && depth === 0) {
+					layers.push(cur.trim());
+					cur = '';
+				} else cur += ch;
+			}
+			layers.push(cur.trim());
+			return layers
+				.filter((l) => {
+					const color = /^(\w+\([^)]*\)|transparent)/.exec(l)?.[1] ?? '';
+					const lengths = l.replace(color, '').match(/-?[\d.]+px/g) ?? [];
+					return !transparent(color) && lengths.some((n) => parseFloat(n) !== 0);
+				})
+				.join(', ');
+		};
+		return stops.map(({ el, style }) => {
+			if (el === document.activeElement || !el.isConnected) return null;
+			const now = getComputedStyle(el);
+			const [os, ow, oc, bs, bc, bg] = style;
+			const focusedOutline = outline(os, ow, oc);
+			const focusedShadow = shadow(bs);
+			const newOutline =
+				focusedOutline !== 'none' &&
+				focusedOutline !== outline(now.outlineStyle, now.outlineWidth, now.outlineColor);
+			const newShadow = focusedShadow !== '' && focusedShadow !== shadow(now.boxShadow);
+			return newOutline || newShadow || bc !== now.borderColor || bg !== now.backgroundColor;
+		});
 	});
 }
 
@@ -88,7 +156,9 @@ test.describe('TC-NFR-302 keyboard-only walkthrough', () => {
 			}
 			expect(seen.length, `${path}: no focusable element`).toBeGreaterThan(3);
 			expect(seen.length, `${path}: focus never left the page (trap?)`).toBeLessThan(150);
-			const bad = seen.filter((f) => !f.visible || !f.indicator || f.obscured);
+			// Focus is on the body now, so every stop can be compared with its blurred self.
+			const shown = await indicators(page);
+			const bad = seen.filter((f) => !f.visible || shown[f.stop] !== true || f.obscured);
 			expect(
 				bad.map((f) => `${f.tag} "${f.name}"`),
 				`${path}: focus stops without a visible indicator, or obscured`
@@ -125,7 +195,11 @@ test.describe('TC-NFR-302 keyboard-only walkthrough', () => {
 		await settle(page);
 		// Into the results: the first job title link.
 		const job = await tabUntil(page, (f) => f.tag === 'a' && f.inMain && /intern/i.test(f.name));
-		expect(job.indicator).toBe(true);
+		// Step past the link and back, so its focused style can be compared with its blurred one.
+		await page.keyboard.press('Tab');
+		expect((await indicators(page))[job.stop], `"${job.name}" focus indicator`).toBe(true);
+		await page.keyboard.press('Shift+Tab');
+		expect((await focused(page)).name).toBe(job.name);
 		await page.keyboard.press('Enter');
 		await expect(page).toHaveURL(/\/jobs\/[a-z0-9-]+$/);
 		await settle(page);

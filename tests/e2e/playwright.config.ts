@@ -22,6 +22,21 @@ export default defineConfig({
 		{
 			name: 'stack',
 			testDir: 'stack',
+			testIgnore: '**/web-vitals-*.e2e.ts',
+			use: {
+				...devices['Desktop Chrome'],
+				baseURL: process.env.E2E_STACK_URL ?? 'http://localhost:8080'
+			}
+		},
+		// Core Web Vitals (Q3, ADR-0035) are timing assertions under a 4x CPU slowdown: they
+		// run after the stack journeys, one test at a time, so other workers do not compete
+		// for the CPU. Alone: `playwright test --project vitals --no-deps`.
+		{
+			name: 'vitals',
+			testDir: 'stack',
+			testMatch: '**/web-vitals-*.e2e.ts',
+			dependencies: ['stack'],
+			fullyParallel: false,
 			use: {
 				...devices['Desktop Chrome'],
 				baseURL: process.env.E2E_STACK_URL ?? 'http://localhost:8080'

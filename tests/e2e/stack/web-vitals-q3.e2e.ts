@@ -30,9 +30,14 @@ const collector = () => {
 	new PerformanceObserver((list) => {
 		for (const e of list.getEntries()) w.__cwv.events.push(e as EventEntry);
 	}).observe({ type: 'event', buffered: true, durationThreshold: 16 } as PerformanceObserverInit);
+	// Event entries start at 16 ms; the first input is always reported (as web-vitals does),
+	// so a fast interaction still counts as observed.
+	new PerformanceObserver((list) => {
+		for (const e of list.getEntries()) w.__cwv.events.push(e as EventEntry);
+	}).observe({ type: 'first-input', buffered: true });
 };
 
-type Vitals = { lcp: number; cls: number; inp: number };
+type Vitals = { lcp: number; cls: number; inp: number; interactions: number };
 
 /** Reads the metrics the way web-vitals reports them. */
 async function vitals(page: Page): Promise<Vitals> {
@@ -71,7 +76,7 @@ async function vitals(page: Page): Promise<Vitals> {
 			);
 		}
 		const inp = Math.max(0, ...byInteraction.values());
-		return { lcp: c.lcp, cls, inp };
+		return { lcp: c.lcp, cls, inp, interactions: byInteraction.size };
 	});
 }
 
@@ -94,12 +99,14 @@ function check(label: string, v: Vitals) {
 	});
 	expect(v.lcp, `${label} LCP`).toBeGreaterThan(0);
 	expect(v.lcp, `${label} LCP`).toBeLessThan(LCP_MS);
+	// INP is only measured if the interaction produced an event-timing entry.
+	expect(v.interactions, `${label} interactions observed`).toBeGreaterThan(0);
 	expect(v.inp, `${label} INP`).toBeLessThanOrEqual(INP_MS);
 	expect(v.cls, `${label} CLS`).toBeLessThan(CLS);
 }
 
 test.describe('TC-NFR-807 Core Web Vitals (mobile lab profile)', () => {
-	test.describe.configure({ timeout: 180_000 });
+	test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 	test.beforeEach(async ({ page }) => {
 		await page.addInitScript(collector);

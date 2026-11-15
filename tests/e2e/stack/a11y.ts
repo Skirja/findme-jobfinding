@@ -62,9 +62,17 @@ export type Finding = {
 	nodes: string[];
 };
 
+/**
+ * The violations, plus the color-contrast checks axe could not decide (`incomplete`: a
+ * translucent or layered background, a pseudo-element, an image). Those would otherwise
+ * pass silently, so a contrast that axe cannot prove in either theme fails the audit too.
+ */
 async function scan(page: Page, label: string, scheme: string): Promise<Finding[]> {
 	const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-	return result.violations.map((v) => ({
+	const undecided = result.incomplete
+		.filter((r) => r.id === 'color-contrast')
+		.map((r) => ({ ...r, id: 'color-contrast (needs review)' }));
+	return [...result.violations, ...undecided].map((v) => ({
 		page: label,
 		scheme,
 		rule: v.id,
@@ -104,14 +112,35 @@ export async function auditPath(page: Page, path: string): Promise<Finding[]> {
  * seeded stack (`pnpm db:reset`), where every list below has at least one row.
  */
 export async function firstLink(page: Page, listPath: string, pattern: RegExp): Promise<string> {
+	const href = (await links(page, listPath, pattern))[0];
+	expect(href, `seeded data: no link matching ${pattern} on ${listPath}`).toBeTruthy();
+	return href as string;
+}
+
+/** Every distinct link path on listPath that matches pattern, in page order. */
+export async function links(page: Page, listPath: string, pattern: RegExp): Promise<string[]> {
 	await page.goto(listPath);
 	await settle(page);
 	const hrefs = await page
 		.locator('main a[href]')
 		.evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
-	const href = hrefs.find((h) => pattern.test(h));
-	expect(href, `seeded data: no link matching ${pattern} on ${listPath}`).toBeTruthy();
-	return href as string;
+	return [...new Set(hrefs.filter((h) => pattern.test(h)))];
+}
+
+/**
+ * The first link matching pattern on any of the list pages, for a detail page whose list
+ * depends on a parent (the applicants of one of several jobs).
+ */
+export async function firstLinkAcross(
+	page: Page,
+	listPaths: string[],
+	pattern: RegExp
+): Promise<string> {
+	for (const listPath of listPaths) {
+		const href = (await links(page, listPath, pattern))[0];
+		if (href) return href;
+	}
+	throw new Error(`seeded data: no link matching ${pattern} on ${listPaths.join(', ')}`);
 }
 
 export function report(findings: Finding[]): string {
