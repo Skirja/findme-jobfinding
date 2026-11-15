@@ -114,3 +114,51 @@ func (q *Queries) UpsertPlatformStats(ctx context.Context, arg UpsertPlatformSta
 	)
 	return err
 }
+
+const upsertPlatformStatsDayCounts = `-- name: UpsertPlatformStatsDayCounts :exec
+INSERT INTO platform_stats (stat_date, total_users, total_seekers, total_employers, total_organizations,
+                            total_jobs, total_active_jobs, total_applications, revenue_idr, extra_stats)
+VALUES ($1, $2, $3, $4, $5,
+        $6, $7, $8, $9, $10)
+ON CONFLICT (stat_date) DO UPDATE
+SET revenue_idr = EXCLUDED.revenue_idr,
+    extra_stats = CASE
+        WHEN platform_stats.extra_stats -> 'active_subscriptions' IS NULL THEN EXCLUDED.extra_stats
+        ELSE EXCLUDED.extra_stats
+             || jsonb_build_object('active_subscriptions', platform_stats.extra_stats -> 'active_subscriptions')
+    END
+`
+
+type UpsertPlatformStatsDayCountsParams struct {
+	StatDate           time.Time
+	TotalUsers         int32
+	TotalSeekers       int32
+	TotalEmployers     int32
+	TotalOrganizations int32
+	TotalJobs          int32
+	TotalActiveJobs    int32
+	TotalApplications  int32
+	RevenueIdr         int64
+	ExtraStats         []byte
+}
+
+// The row of a day before today (ADR-0030 §4): a missing row is written in
+// full. An existing row keeps its total_* columns and the live
+// active_subscriptions of extra_stats, which the RPCs now report for a later
+// moment, and takes revenue_idr and the rest of extra_stats, the day's exact
+// figures.
+func (q *Queries) UpsertPlatformStatsDayCounts(ctx context.Context, arg UpsertPlatformStatsDayCountsParams) error {
+	_, err := q.db.Exec(ctx, upsertPlatformStatsDayCounts,
+		arg.StatDate,
+		arg.TotalUsers,
+		arg.TotalSeekers,
+		arg.TotalEmployers,
+		arg.TotalOrganizations,
+		arg.TotalJobs,
+		arg.TotalActiveJobs,
+		arg.TotalApplications,
+		arg.RevenueIdr,
+		arg.ExtraStats,
+	)
+	return err
+}

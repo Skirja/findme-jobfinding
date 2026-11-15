@@ -3130,14 +3130,14 @@ export interface paths {
         post?: never;
         /**
          * Delete content
-         * @description FR-720. Soft delete (`deleted_at`); the slug becomes free for new content. Unknown or already deleted is `404 NOT_FOUND`.
+         * @description FR-720. Soft delete (`deleted_at`); the slug becomes free for new content. Content that still has live children (items whose `parent_id` is this item) is `409 INVALID_STATE`; delete or move them first. Unknown or already deleted is `404 NOT_FOUND`.
          */
         delete: operations["adminDeleteContent"];
         options?: never;
         head?: never;
         /**
          * Update content
-         * @description FR-720. Changes only the fields sent, with the create rules; `parent_id: null` removes the parent and `metadata` replaces the whole object. A parent that is the item itself or not live content is `422` (`parent_id` code `invalid`). `published_at` is set the first time the item becomes `published` and kept afterwards. Unknown or deleted is `404 NOT_FOUND`; a `slug` used by other live content is `409 SLUG_TAKEN`.
+         * @description FR-720. Changes only the fields sent, with the create rules; `parent_id: null` removes the parent and `metadata` replaces the whole object. A parent that is the item itself, not live content, or has the item in its live ancestor chain (a cycle; up to 100 levels are checked) is `422` (`parent_id` code `invalid`). `published_at` is set the first time the item becomes `published` and kept afterwards. Unknown or deleted is `404 NOT_FOUND`; a `slug` used by other live content is `409 SLUG_TAKEN`.
          */
         patch: operations["adminUpdateContent"];
         trace?: never;
@@ -12053,6 +12053,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
         };
     };

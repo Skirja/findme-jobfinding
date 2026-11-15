@@ -6,7 +6,9 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -131,19 +133,41 @@ func (f *fakeTx) DailyStats(_ context.Context, from, to, _ time.Time) (admin.Sta
 	return f.stats, nil
 }
 
-// fakeOrgs counts BillingInfo calls per organization.
+// fakeOrgs counts BillingInfo calls per organization; it is safe for
+// concurrent calls and records the most calls in flight at once.
 type fakeOrgs struct {
+	mu    sync.Mutex
 	names map[uuid.UUID]string
 	fail  error
-	calls map[uuid.UUID]int
+	// failIDs fail only these organizations.
+	failIDs map[uuid.UUID]error
+	calls   map[uuid.UUID]int
+	// delay holds each call, so concurrent calls overlap.
+	delay       time.Duration
+	inFlight    int
+	maxInFlight int
 }
 
 func (o *fakeOrgs) BillingInfo(_ context.Context, id uuid.UUID) (domain.BillingInfo, error) {
+	o.mu.Lock()
 	o.calls[id]++
-	if o.fail != nil {
-		return domain.BillingInfo{}, o.fail
-	}
+	o.inFlight++
+	o.maxInFlight = max(o.maxInFlight, o.inFlight)
+	fail, failID := o.fail, o.failIDs[id]
 	n, ok := o.names[id]
+	o.mu.Unlock()
+	defer func() {
+		o.mu.Lock()
+		o.inFlight--
+		o.mu.Unlock()
+	}()
+	time.Sleep(o.delay)
+	if fail != nil {
+		return domain.BillingInfo{}, fail
+	}
+	if failID != nil {
+		return domain.BillingInfo{}, failID
+	}
 	if !ok {
 		return domain.BillingInfo{}, domain.ErrNotFound
 	}
@@ -296,6 +320,67 @@ func TestTC_ADMIN_717_ListSubscriptions(t *testing.T) {
 		if _, err := svc.ListSubscriptions(t.Context(), q); fields(err) == nil {
 			t.Errorf("%+v err = %v, want validation error", q, err)
 		}
+	}
+}
+
+// FR-717: a full page resolves its names concurrently, at most eight Job
+// calls at a time and each distinct organization once; a lookup that fails
+// is logged once and only leaves names empty.
+func TestTC_ADMIN_717_NamesConcurrent(t *testing.T) {
+	tx := &fakeTx{plans: map[uuid.UUID]domain.Plan{}}
+	orgs := &fakeOrgs{names: map[uuid.UUID]string{}, calls: map[uuid.UUID]int{}, failIDs: map[uuid.UUID]error{}, delay: 5 * time.Millisecond}
+	// slog handlers serialize their writes.
+	var logs strings.Builder
+	svc := admin.New(admin.Deps{
+		Store: tx, Organizations: orgs, Clock: func() time.Time { return now },
+		Logger: slog.New(slog.NewTextHandler(&logs, nil)),
+	})
+	pro := tx.addPlan("pro")
+	ids := make([]uuid.UUID, 50)
+	for i := range ids {
+		ids[i] = uuid.Must(uuid.NewV7())
+		orgs.names[ids[i]] = "Org " + strconv.Itoa(i)
+		tx.addSub(pro, ids[i], domain.SubActive)
+		tx.addSub(pro, ids[i], domain.SubExpired)
+	}
+	res, err := svc.ListSubscriptions(t.Context(), admin.SubscriptionQuery{PageSize: 100})
+	if err != nil || len(res.Items) != 100 {
+		t.Fatalf("page = %d items, %v", len(res.Items), err)
+	}
+	for _, it := range res.Items {
+		if want := orgs.names[it.Subscription.OrganizationID]; it.OrganizationName != want {
+			t.Fatalf("name = %q, want %q", it.OrganizationName, want)
+		}
+	}
+	for _, id := range ids {
+		if orgs.calls[id] != 1 {
+			t.Fatalf("calls of %s = %d, want 1", id, orgs.calls[id])
+		}
+	}
+	if orgs.maxInFlight < 2 || orgs.maxInFlight > 8 {
+		t.Fatalf("max calls in flight = %d, want 2..8", orgs.maxInFlight)
+	}
+
+	// Job fails for some organizations after the first lookup succeeded:
+	// the page still comes back and the failure is logged once.
+	for _, id := range ids[10:20] {
+		orgs.failIDs[id] = errors.New("unavailable")
+	}
+	orgs.calls = map[uuid.UUID]int{}
+	res, err = svc.ListSubscriptions(t.Context(), admin.SubscriptionQuery{PageSize: 100})
+	if err != nil || len(res.Items) != 100 {
+		t.Fatalf("partial failure page = %d items, %v", len(res.Items), err)
+	}
+	if res.Items[0].OrganizationName != orgs.names[ids[0]] {
+		t.Fatalf("first name = %q", res.Items[0].OrganizationName)
+	}
+	for _, it := range res.Items {
+		if _, failed := orgs.failIDs[it.Subscription.OrganizationID]; failed && it.OrganizationName != "" {
+			t.Fatalf("name of a failed lookup = %q", it.OrganizationName)
+		}
+	}
+	if n := strings.Count(logs.String(), "organization names unavailable"); n != 1 {
+		t.Fatalf("failure logged %d times, want 1", n)
 	}
 }
 

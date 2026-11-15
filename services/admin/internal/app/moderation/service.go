@@ -72,11 +72,12 @@ func authorize(a domain.Actor) error {
 }
 
 // Dashboard implements FR-701: live totals from Auth and Job for today
-// (UTC), read concurrently with Payment's revenue of today. total_users
-// counts the platform users (seekers, employers and campus users, not admin
-// accounts), so the role totals add up to it (API.md §10.1). Auth and Job
-// are required; revenue_this_month is nil when Payment cannot answer
-// (ADR-0030 §6).
+// (UTC), read concurrently with Payment's revenue of today and Admin's own
+// open reports and stats rows. total_users counts the platform users
+// (seekers, employers and campus users, not admin accounts), so the role
+// totals add up to it (API.md §10.1). Auth, Job and Admin's database are
+// required; revenue_this_month is nil when Payment cannot answer (ADR-0030
+// §6).
 func (s *Service) Dashboard(ctx context.Context, a domain.Actor) (domain.Dashboard, error) {
 	if err := authorize(a); err != nil {
 		return domain.Dashboard{}, err
@@ -88,27 +89,25 @@ func (s *Service) Dashboard(ctx context.Context, a domain.Actor) (domain.Dashboa
 		users                    domain.UserStats
 		jobs                     domain.JobStats
 		bill                     domain.BillingStats
+		pending                  int64
+		rows                     []domain.DailyStats
 		usersErr, jobErr, payErr error
+		countErr, rangeErr       error
 	)
 	wg.Go(func() { users, usersErr = s.d.Users.Stats(ctx, a.UserID, date) })
 	wg.Go(func() { jobs, jobErr = s.d.Jobs.Stats(ctx, a.UserID, date) })
 	wg.Go(func() { bill, payErr = s.d.Billing.DailyStats(ctx, a.UserID, date) })
-	wg.Wait()
-	if usersErr != nil {
-		return domain.Dashboard{}, usersErr
-	}
-	if jobErr != nil {
-		return domain.Dashboard{}, jobErr
-	}
-	pending, err := s.d.Reports.CountOpen(ctx)
-	if err != nil {
-		return domain.Dashboard{}, err
-	}
+	wg.Go(func() { pending, countErr = s.d.Reports.CountOpen(ctx) })
 	// The rows of the 60 complete days before today cover both growth
 	// windows and this month's days before today.
-	rows, err := s.d.Stats.Range(ctx, today.AddDate(0, 0, -2*growthWindowDays), today.AddDate(0, 0, -1))
-	if err != nil {
-		return domain.Dashboard{}, err
+	wg.Go(func() {
+		rows, rangeErr = s.d.Stats.Range(ctx, today.AddDate(0, 0, -2*growthWindowDays), today.AddDate(0, 0, -1))
+	})
+	wg.Wait()
+	for _, err := range []error{usersErr, jobErr, countErr, rangeErr} {
+		if err != nil {
+			return domain.Dashboard{}, err
+		}
 	}
 	seekers, employers, campus := users.ByRole["seeker"], users.ByRole["employer"], users.ByRole["campus"]
 	d := domain.Dashboard{

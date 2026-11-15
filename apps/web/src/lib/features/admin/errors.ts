@@ -97,6 +97,17 @@ export function s18FieldMessage(field: string, code: string, fallback: string): 
 	return fallback;
 }
 
+/**
+ * A failed content delete: `409 INVALID_STATE` means the item still has live children
+ * (ADR-0030 §8); anything else is worded like any admin call.
+ */
+export function contentDeleteError(err: unknown): string {
+	if (isApiError(err) && err.status === 409 && err.code === 'INVALID_STATE') {
+		return m.admin_cms_delete_has_children();
+	}
+	return adminErrorMessage(err);
+}
+
 /** Shows a failed S18 admin save on a superform (see `#lib/forms/submit`). */
 export function s18SubmitError<T extends Record<string, unknown>>(
 	form: SuperValidated<T>,

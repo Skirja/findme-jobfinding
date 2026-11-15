@@ -32,12 +32,16 @@ function unescapeHtml(s: string): string {
 /**
  * The URL a link may point to: an absolute `http:`/`https:` URL, or a relative URL without
  * any scheme. Anything with a colon that is not http(s) (`javascript:`, `data:`, `mailto:`,
- * ...) is refused, so a scheme hidden by case, whitespace or encoding never passes.
+ * ...) is refused, so a scheme hidden by case, whitespace or encoding never passes. A
+ * relative URL that starts with two slashes or backslashes (`//host`, `\\host`, `/\host`,
+ * `\/host`) is protocol-relative to a browser, which reads `\` as `/` and drops tabs and
+ * newlines, so it would leave the site: it is refused too.
  */
 export function safeHref(raw: string): string | null {
 	const url = raw.trim();
 	if (url === '') return null;
 	if (/^https?:\/\//i.test(url)) return url;
+	if (/^[/\\]{2}/.test(url.replace(/[\t\n\r]/g, ''))) return null;
 	return url.includes(':') ? null : url;
 }
 

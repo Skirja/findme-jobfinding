@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '#lib/api/errors.js';
 import { formatIDR } from '#lib/features/billing/format.js';
 import { m } from '#lib/paraglide/messages.js';
-import { adminErrorMessage, s18FieldMessage } from './errors';
+import { adminErrorMessage, contentDeleteError, s18FieldMessage } from './errors';
 import {
 	contentStatusLabel,
 	contentTypeLabel,
@@ -477,6 +477,16 @@ const ITEM: AdminContent = {
 
 // TC-ADMIN-720: the content form mirrors CreateContentRequest / UpdateContentRequest.
 describe('TC-ADMIN-720 content form', () => {
+	it('words a refused delete of content that still has children', () => {
+		expect(
+			contentDeleteError(new ApiError({ status: 409, code: 'INVALID_STATE', message: 'x' }))
+		).toBe(m.admin_cms_delete_has_children());
+		expect(contentDeleteError(new ApiError({ status: 404, code: 'NOT_FOUND', message: 'x' }))).toBe(
+			m.admin_err_not_found()
+		);
+		expect(contentDeleteError(new Error('network'))).toBe(m.admin_err_generic());
+	});
+
 	it('starts as a draft page and loads an item', () => {
 		expect(contentForm(null)).toMatchObject({
 			type: 'page',

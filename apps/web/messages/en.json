@@ -2108,6 +2108,7 @@
 	"admin_cms_delete_title": "Delete {title}?",
 	"admin_cms_delete_body": "The content is removed from the CMS and its slug becomes free.",
 	"admin_cms_deleted": "{title} deleted.",
+	"admin_cms_delete_has_children": "This content still has child items. Delete them or give them another parent first.",
 	"report_action": "Report",
 	"report_title": "Report this {target}",
 	"report_body": "Our team reviews every report. The reported party is not told who reported.",

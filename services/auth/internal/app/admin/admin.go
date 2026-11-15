@@ -477,8 +477,14 @@ type Stats struct {
 // roles is the order of the per-role counts.
 var roles = []domain.Role{domain.RoleSeeker, domain.RoleEmployer, domain.RoleCampus, domain.RoleAdmin}
 
+// ScheduledRunActor is the actor of the Admin service's own scheduled run:
+// its platform stats aggregator calls DailyStats with the nil UUID
+// (ADR-0030 §4). Only Admin can reach AdminUserService (caller allowlist,
+// TDD §4.2), so the nil actor needs no account.
+var ScheduledRunActor = uuid.Nil
+
 // DailyStats returns the live user totals and the counters of date, a UTC
-// day YYYY-MM-DD.
+// day YYYY-MM-DD. The actor is a live admin account or ScheduledRunActor.
 func (s *Service) DailyStats(ctx context.Context, actorID uuid.UUID, date string) (Stats, error) {
 	day, err := time.Parse(time.DateOnly, date)
 	if err != nil {
@@ -487,8 +493,10 @@ func (s *Service) DailyStats(ctx context.Context, actorID uuid.UUID, date string
 	now := s.now()
 	var c UserCounts
 	err = s.d.Store.InAdminTx(ctx, func(ctx context.Context, tx Tx) error {
-		if err := requireAdmin(ctx, tx, actorID); err != nil {
-			return err
+		if actorID != ScheduledRunActor {
+			if err := requireAdmin(ctx, tx, actorID); err != nil {
+				return err
+			}
 		}
 		var err error
 		c, err = tx.UserCounts(ctx, day, day.AddDate(0, 0, 1), now)

@@ -126,8 +126,9 @@ paths:
       description: >-
         FR-720. Changes only the fields sent, with the create rules;
         `parent_id: null` removes the parent and `metadata` replaces the
-        whole object. A parent that is the item itself or not live content is
-        `422` (`parent_id` code `invalid`). `published_at` is set the first
+        whole object. A parent that is the item itself, not live content, or
+        has the item in its live ancestor chain (a cycle; up to 100 levels are
+        checked) is `422` (`parent_id` code `invalid`). `published_at` is set the first
         time the item becomes `published` and kept afterwards. Unknown or
         deleted is `404 NOT_FOUND`; a `slug` used by other live content is
         `409 SLUG_TAKEN`.
@@ -168,7 +169,9 @@ paths:
       summary: Delete content
       description: >-
         FR-720. Soft delete (`deleted_at`); the slug becomes free for new
-        content. Unknown or already deleted is `404 NOT_FOUND`.
+        content. Content that still has live children (items whose
+        `parent_id` is this item) is `409 INVALID_STATE`; delete or move them
+        first. Unknown or already deleted is `404 NOT_FOUND`.
       responses:
         '204':
           description: Deleted.
@@ -180,6 +183,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/Forbidden'
         '404':
           $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
         '429':
           $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
 

@@ -2005,7 +2005,7 @@ Append-only audit log of moderation actions.
 | `body` | TEXT | NOT NULL | Content |
 | `type` | VARCHAR(20) | NOT NULL, CHECK IN ('page','blog','faq','terms','privacy') | Type |
 | `status` | VARCHAR(20) | NOT NULL DEFAULT 'draft', CHECK IN ('draft','published','archived') | Status |
-| `parent_id` | UUID | NULL, FK → `admin.cms_content.id` | Parent (self reference) |
+| `parent_id` | UUID | NULL, FK → `admin.cms_content.id` | Parent (self reference). The app layer keeps the tree acyclic (a parent whose live ancestor chain contains the row is refused, walked up to 100 levels) and refuses to delete a row that still has live children (ADR-0030 §8) |
 | `metadata` | JSONB | NULL | `{seo_title ≤ 255, seo_description ≤ 500, og_image (https URL ≤ 500)}` (S18, ADR-0030 §8) |
 | `author_id` | UUID | NOT NULL, logical ref → `auth.users.id` | Author |
 | `published_at` | TIMESTAMPTZ | NULL | First publish time; set the first time the row becomes `published` and kept afterwards |
@@ -2013,13 +2013,13 @@ Append-only audit log of moderation actions.
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 | `deleted_at` | TIMESTAMPTZ | NULL | Soft delete |
 
-**Indexes**: `idx_cms_content_slug` UNIQUE (`slug`) WHERE `deleted_at IS NULL` (S18, ADR-0030 §8: a soft-deleted row frees its slug; `409 SLUG_TAKEN`); `idx_cms_content_type_status` (`type`, `status`, `published_at DESC`) WHERE `deleted_at IS NULL`.
+**Indexes**: `idx_cms_content_slug` UNIQUE (`slug`) WHERE `deleted_at IS NULL` (S18, ADR-0030 §8: a soft-deleted row frees its slug; `409 SLUG_TAKEN`); `idx_cms_content_type_status` (`type`, `status`, `published_at DESC`) WHERE `deleted_at IS NULL`; `idx_cms_content_parent` (`parent_id`) WHERE `parent_id IS NOT NULL` (live-children check and ancestor walk).
 
 ### 10.4 `admin.platform_stats`
 
 One row per day. The daily aggregator inside Admin Service fills it by calling the `GetDailyStats` gRPC RPC of Auth Service (user counts), Job Service (organization, job and application counts) and Payment Service (revenue and subscription counts). The admin dashboard and platform analytics read only this table. Admin never reads other schemas.
 
-S18 (ADR-0030 §4): the aggregator runs every `FINDME_ADMIN_STATS_INTERVAL` (default `1h`, first run at start) for today and yesterday (UTC) and upserts by `stat_date` (`ON CONFLICT (stat_date) DO UPDATE`); a run where one RPC fails writes nothing for that date. The `total_*` columns take the live totals at the time of the run (`total_users` counts seekers, employers and campus users); `revenue_idr` and `extra_stats` take the day's counts. Days without a running Admin are not backfilled.
+S18 (ADR-0030 §4): the aggregator runs every `FINDME_ADMIN_STATS_INTERVAL` (default `1h`, first run at start) for today and yesterday (UTC) and upserts by `stat_date` (`ON CONFLICT (stat_date) DO UPDATE`); a run where one RPC fails writes nothing for that date. The `total_*` columns take the live totals at the time of the run (`total_users` counts seekers, employers and campus users); `revenue_idr` and `extra_stats` take the day's counts. Today's row is replaced in full. An existing row of yesterday keeps its `total_*` columns and `extra_stats.active_subscriptions` (live figures, which a run after midnight would read for today) and updates only `revenue_idr` and the other `extra_stats` keys (exact for a past day); a missing yesterday row is inserted in full. Days without a running Admin are not backfilled.
 
 | Column | Type | Constraints | Description |
 |--------|------|-------------|-------------|

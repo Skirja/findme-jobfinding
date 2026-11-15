@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strconv"
 	"testing"
 	"time"
 
@@ -239,6 +240,107 @@ func TestTC_ADMIN_720_ContentStore(t *testing.T) {
 	}
 }
 
+// TestTC_ADMIN_720_ContentTreeRules: the ancestor-chain query finds a cycle
+// over live rows only and stops at its bound; a delete is refused while the
+// item has live children (ADR-0030 §8).
+func TestTC_ADMIN_720_ContentTreeRules(t *testing.T) {
+	pool := migratedPool(t)
+	ctx := context.Background()
+	s := postgres.NewContent(pool)
+	author := uuid.Must(uuid.NewV7())
+	mk := func(slug string, parent *uuid.UUID) domain.Content {
+		t.Helper()
+		c, err := s.Create(ctx, domain.Content{Slug: slug, Title: slug, Body: "x", Type: "page", Status: domain.ContentDraft, AuthorID: author, ParentID: parent})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	// root <- mid <- leaf, and a separate other.
+	root := mk("root", nil)
+	mid := mk("mid", &root.ID)
+	leaf := mk("leaf", &mid.ID)
+	other := mk("other", nil)
+	chain := func(start, item uuid.UUID) bool {
+		t.Helper()
+		ok, err := s.InAncestorChain(ctx, start, item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	for name, c := range map[string]struct {
+		start, item uuid.UUID
+		want        bool
+	}{
+		"self":              {root.ID, root.ID, true},
+		"child under root":  {mid.ID, root.ID, true},
+		"grandchild":        {leaf.ID, root.ID, true},
+		"leaf under mid":    {leaf.ID, mid.ID, true},
+		"root above leaf":   {root.ID, leaf.ID, false},
+		"other tree":        {other.ID, root.ID, false},
+		"unknown start":     {uuid.Must(uuid.NewV7()), root.ID, false},
+		"root under other":  {root.ID, other.ID, false},
+		"mid not ancestors": {mid.ID, leaf.ID, false},
+	} {
+		if got := chain(c.start, c.item); got != c.want {
+			t.Errorf("%s: InAncestorChain = %v, want %v", name, got, c.want)
+		}
+	}
+
+	// Delete: refused while a live child exists, inside the transaction.
+	if err := s.Delete(ctx, mid.ID); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("delete mid with a live child = %v, want ErrInvalidState", err)
+	}
+	if ok, err := s.Exists(ctx, mid.ID); err != nil || !ok {
+		t.Fatalf("refused delete removed mid: %v %v", ok, err)
+	}
+	if err := s.Delete(ctx, leaf.ID); err != nil {
+		t.Fatal(err)
+	}
+	// A deleted child neither blocks the delete nor counts in the chain.
+	if chain(leaf.ID, root.ID) {
+		t.Fatal("deleted leaf still walks up to root")
+	}
+	if err := s.Delete(ctx, mid.ID); err != nil {
+		t.Fatalf("delete mid after its child = %v", err)
+	}
+	// mid is deleted: the chain from a live child of a deleted row stops.
+	if chain(mid.ID, root.ID) {
+		t.Fatal("deleted mid still walks up to root")
+	}
+
+	// An existing cycle in the data (not possible through the service) ends
+	// at the depth bound instead of looping.
+	a, b := mk("cycle-a", nil), mk("cycle-b", nil)
+	if _, err := pool.Exec(ctx, "UPDATE cms_content SET parent_id = $2 WHERE id = $1", a.ID, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE cms_content SET parent_id = $2 WHERE id = $1", b.ID, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if chain(a.ID, root.ID) {
+		t.Fatal("cycle a<->b reaches root")
+	}
+	if !chain(a.ID, b.ID) {
+		t.Fatal("cycle a<->b: b not found above a")
+	}
+
+	// The bound: a chain deeper than ContentAncestorDepth is not walked to
+	// its end.
+	prev := mk("deep-0", nil)
+	top := prev
+	for i := 1; i <= domain.ContentAncestorDepth; i++ {
+		prev = mk("deep-"+strconv.Itoa(i), &prev.ID)
+	}
+	if chain(prev.ID, top.ID) {
+		t.Fatalf("the walk passed %d levels", domain.ContentAncestorDepth)
+	}
+	if !chain(prev.ID, prev.ID) {
+		t.Fatal("start itself not found")
+	}
+}
+
 // TestTC_ADMIN_722_StatsStore: the upsert is idempotent per stat_date and
 // extra_stats round-trips (ERD §10.4, ADR-0030 §4).
 func TestTC_ADMIN_722_StatsStore(t *testing.T) {
@@ -278,6 +380,82 @@ func TestTC_ADMIN_722_StatsStore(t *testing.T) {
 	}
 	if only, err := s.Range(ctx, d2, d2); err != nil || len(only) != 1 || !only[0].StatDate.Equal(d2) {
 		t.Fatalf("one day = %+v %v", only, err)
+	}
+}
+
+// TestTC_ADMIN_722_StatsStoreDayCounts: the past-day upsert writes a
+// missing row in full; an existing row keeps its totals and the stored
+// active_subscriptions and takes revenue_idr and the day's counts (ERD
+// §10.4, ADR-0030 §4).
+func TestTC_ADMIN_722_StatsStoreDayCounts(t *testing.T) {
+	pool := migratedPool(t)
+	ctx := context.Background()
+	s := postgres.NewStats(pool)
+	d1, d2, d3 := time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
+	stored := domain.DailyStats{
+		StatDate: d1, TotalUsers: 10, TotalSeekers: 7, TotalEmployers: 2, TotalOrganizations: 4, TotalJobs: 18,
+		TotalActiveJobs: 14, TotalApplications: 55, RevenueIDR: 100,
+		Counts: domain.DailyCounts{NewUsers: 1, JobsPosted: 1, ActiveSubscriptions: 3, ActiveSubscriptionsByPlan: map[string]int64{"basic": 3}},
+	}
+	if err := s.Upsert(ctx, stored); err != nil {
+		t.Fatal(err)
+	}
+	later := domain.DailyStats{
+		StatDate: d1, TotalUsers: 12, TotalSeekers: 8, TotalEmployers: 3, TotalOrganizations: 5, TotalJobs: 20,
+		TotalActiveJobs: 15, TotalApplications: 60, RevenueIDR: 499_000,
+		Counts: domain.DailyCounts{NewUsers: 3, NewUsersByRole: map[string]int64{"seeker": 2}, JobsPosted: 3, ApplicationsSubmitted: 9,
+			OrganizationsCreated: 1, CompletedPayments: 2, NewSubscriptions: 1, ActiveSubscriptions: 4,
+			ActiveSubscriptionsByPlan: map[string]int64{"basic": 3, "pro": 1}, PostCreditsSold: 5},
+	}
+	if err := s.UpsertDayCounts(ctx, later); err != nil {
+		t.Fatal(err)
+	}
+	// A missing row is written in full.
+	missing := later
+	missing.StatDate = d2
+	if err := s.UpsertDayCounts(ctx, missing); err != nil {
+		t.Fatal(err)
+	}
+	// A row without active_subscriptions in extra_stats takes the new one.
+	if _, err := pool.Exec(ctx, "INSERT INTO platform_stats (stat_date, total_users, extra_stats) VALUES ($1, 9, NULL)", d3); err != nil {
+		t.Fatal(err)
+	}
+	bare := later
+	bare.StatDate = d3
+	if err := s.UpsertDayCounts(ctx, bare); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.Range(ctx, d1, d3)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("range = %+v %v", got, err)
+	}
+	g := got[0]
+	if g.TotalUsers != 10 || g.TotalSeekers != 7 || g.TotalEmployers != 2 || g.TotalOrganizations != 4 || g.TotalJobs != 18 ||
+		g.TotalActiveJobs != 14 || g.TotalApplications != 55 {
+		t.Fatalf("kept totals = %+v", g)
+	}
+	if g.RevenueIDR != 499_000 || g.Counts.NewUsers != 3 || g.Counts.NewUsersByRole["seeker"] != 2 || g.Counts.JobsPosted != 3 ||
+		g.Counts.ApplicationsSubmitted != 9 || g.Counts.OrganizationsCreated != 1 || g.Counts.CompletedPayments != 2 ||
+		g.Counts.NewSubscriptions != 1 || g.Counts.PostCreditsSold != 5 {
+		t.Fatalf("day counts = %+v", g)
+	}
+	if g.Counts.ActiveSubscriptions != 3 || len(g.Counts.ActiveSubscriptionsByPlan) != 1 || g.Counts.ActiveSubscriptionsByPlan["basic"] != 3 {
+		t.Fatalf("kept active subscriptions = %d %v", g.Counts.ActiveSubscriptions, g.Counts.ActiveSubscriptionsByPlan)
+	}
+	for _, r := range got[1:] {
+		if r.StatDate.Equal(d2) && r.TotalUsers != 12 {
+			t.Fatalf("missing row not written in full: %+v", r)
+		}
+		if r.StatDate.Equal(d3) && r.TotalUsers != 9 {
+			t.Fatalf("bare row totals changed: %+v", r)
+		}
+		if r.RevenueIDR != 499_000 || r.Counts.JobsPosted != 3 || r.Counts.ActiveSubscriptions != 4 || r.Counts.ActiveSubscriptionsByPlan["pro"] != 1 {
+			t.Fatalf("row %s = %+v", r.StatDate.Format(time.DateOnly), r)
+		}
+	}
+	if got[1].TotalJobs != 20 || got[1].TotalApplications != 60 {
+		t.Fatalf("missing row totals = %+v", got[1])
 	}
 }
 

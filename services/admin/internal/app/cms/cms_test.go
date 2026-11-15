@@ -185,6 +185,13 @@ func TestTC_ADMIN_720_ParentRules(t *testing.T) {
 	if err != nil || got.ParentID == nil || *got.ParentID != parent.ID || got.Title != "Applying" {
 		t.Fatalf("partial update = %+v %v", got, err)
 	}
+	// A parent with a live child cannot be deleted (TC-ADMIN-720 delete rule).
+	if err := f.svc.Delete(ctx, f.admin, parent.ID); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("delete parent with a child = %v, want ErrInvalidState", err)
+	}
+	if err := f.svc.Delete(ctx, f.admin, child.ID); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.svc.Delete(ctx, f.admin, parent.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -192,6 +199,80 @@ func TestTC_ADMIN_720_ParentRules(t *testing.T) {
 	in.ParentID = &parent.ID
 	_, err = f.svc.Create(ctx, f.admin, in)
 	wantField(t, err, "parent_id", domain.CodeInvalid)
+}
+
+// TestTC_ADMIN_720_ParentCycle: a parent whose live ancestor chain contains
+// the item itself is 422 parent_id invalid; nothing is written.
+func TestTC_ADMIN_720_ParentCycle(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	mk := func(slug string, parent *uuid.UUID) domain.Content {
+		t.Helper()
+		in := page(slug)
+		in.ParentID = parent
+		c, err := f.svc.Create(ctx, f.admin, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	// root <- mid <- leaf
+	root := mk("root", nil)
+	mid := mk("mid", &root.ID)
+	leaf := mk("leaf", &mid.ID)
+	for name, parent := range map[string]uuid.UUID{"child as parent": mid.ID, "grandchild as parent": leaf.ID} {
+		_, err := f.svc.Update(ctx, f.admin, root.ID, domain.ContentInput{ParentSet: true, ParentID: &parent})
+		wantField(t, err, "parent_id", domain.CodeInvalid)
+		if got, _ := f.store.Get(ctx, root.ID); got.ParentID != nil {
+			t.Fatalf("%s: root parent written = %v", name, got.ParentID)
+		}
+	}
+	_, err := f.svc.Update(ctx, f.admin, mid.ID, domain.ContentInput{ParentSet: true, ParentID: &leaf.ID})
+	wantField(t, err, "parent_id", domain.CodeInvalid)
+	// Moving an item under a node outside its own subtree is allowed.
+	other := mk("other", nil)
+	got, err := f.svc.Update(ctx, f.admin, mid.ID, domain.ContentInput{ParentSet: true, ParentID: &other.ID})
+	if err != nil || got.ParentID == nil || *got.ParentID != other.ID {
+		t.Fatalf("move mid = %+v %v", got.ParentID, err)
+	}
+	if _, err := f.svc.Update(ctx, f.admin, leaf.ID, domain.ContentInput{ParentSet: true, ParentID: &root.ID}); err != nil {
+		t.Fatalf("move leaf under root = %v", err)
+	}
+}
+
+// TestTC_ADMIN_720_DeleteWithChildren: an item with live children is 409
+// INVALID_STATE; deleted children do not block it.
+func TestTC_ADMIN_720_DeleteWithChildren(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	parent, err := f.svc.Create(ctx, f.admin, page("faq"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kids []domain.Content
+	for _, slug := range []string{"faq-apply", "faq-pay"} {
+		in := page(slug)
+		in.ParentID = &parent.ID
+		c, err := f.svc.Create(ctx, f.admin, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kids = append(kids, c)
+	}
+	for _, k := range kids {
+		if err := f.svc.Delete(ctx, f.admin, parent.ID); !errors.Is(err, domain.ErrInvalidState) {
+			t.Fatalf("delete with live children = %v, want ErrInvalidState", err)
+		}
+		if _, err := f.store.Get(ctx, parent.ID); err != nil {
+			t.Fatalf("refused delete removed the parent: %v", err)
+		}
+		if err := f.svc.Delete(ctx, f.admin, k.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.svc.Delete(ctx, f.admin, parent.ID); err != nil {
+		t.Fatalf("delete after the children = %v", err)
+	}
 }
 
 // TestTC_ADMIN_720_PublishedAt: published_at is set the first time the

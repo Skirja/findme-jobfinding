@@ -643,6 +643,12 @@ func TestTC_ADMIN_701_GetDailyStats(t *testing.T) {
 	if err != nil || res.GetJobsPosted() != 1 || res.GetApplicationsSubmitted() != 1 || res.GetOrganizationsCreated() != 0 || res.GetTotalJobs() != 3 {
 		t.Fatalf("yesterday = %v, %v", res, err)
 	}
+	// TC-ADMIN-722: the Admin aggregator's scheduled run sends the nil UUID
+	// with the admin role (ADR-0030 §4).
+	res, err = s.mod["admin"].GetDailyStats(ctx, statsReq(actor(uuid.Nil, "admin"), today))
+	if err != nil || res.GetTotalJobs() != 3 || res.GetJobsPosted() != 2 {
+		t.Fatalf("scheduled run = %v, %v", res, err)
+	}
 	for _, d := range []string{"", "13-11-2026", "2026-02-30"} {
 		if _, err := s.mod["admin"].GetDailyStats(ctx, statsReq(s.admin, d)); code(err) != codes.InvalidArgument {
 			t.Fatalf("date %q = %v", d, err)

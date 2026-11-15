@@ -139,21 +139,47 @@ func (s *Content) Update(ctx context.Context, id uuid.UUID, fn func(cur domain.C
 	return out, err
 }
 
-// Delete implements cms.Store.
+// Delete implements cms.Store: the row is locked, then the live children
+// are checked and the row soft-deleted in the same transaction.
 func (s *Content) Delete(ctx context.Context, id uuid.UUID) error {
-	n, err := sqlc.New(s.db).SoftDeleteContent(ctx, id)
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return domain.ErrNotFound
-	}
-	return nil
+	return s.tx.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		q := sqlc.New(tx)
+		_, err := q.GetLiveContentForUpdate(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		children, err := q.LiveContentHasChildren(ctx, id)
+		if err != nil {
+			return err
+		}
+		if children {
+			return domain.ErrInvalidState
+		}
+		n, err := q.SoftDeleteContent(ctx, id)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return domain.ErrNotFound
+		}
+		return nil
+	})
 }
 
 // Exists implements cms.Store.
 func (s *Content) Exists(ctx context.Context, id uuid.UUID) (bool, error) {
 	return sqlc.New(s.db).LiveContentExists(ctx, id)
+}
+
+// InAncestorChain implements cms.Store with a bounded recursive query over
+// the live rows.
+func (s *Content) InAncestorChain(ctx context.Context, start, item uuid.UUID) (bool, error) {
+	return sqlc.New(s.db).ContentInAncestorChain(ctx, sqlc.ContentInAncestorChainParams{
+		StartID: start, ItemID: item, MaxDepth: domain.ContentAncestorDepth,
+	})
 }
 
 func encodeMetadata(m domain.ContentMetadata) ([]byte, error) {

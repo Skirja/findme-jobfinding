@@ -61,6 +61,25 @@ describe('TC-ADMIN-720 markdown links', () => {
 		expect(renderMarkdown('[d](http://a.test)')).toContain('href="http://a.test"');
 	});
 
+	it('refuses protocol-relative and backslash URLs that leave the site', () => {
+		for (const url of [
+			'//evil.test/x',
+			'\\\\evil.test/x',
+			'/\\evil.test/x',
+			'\\/evil.test/x',
+			' //evil.test',
+			'/\t/evil.test',
+			'/\n/evil.test'
+		]) {
+			expect(safeHref(url), JSON.stringify(url)).toBeNull();
+		}
+		expect(renderMarkdown('[x](//evil.test/x)')).toBe('<p>x</p>');
+		expect(renderMarkdown('[x](/\\evil.test)')).not.toContain('href');
+		expect(safeHref('/blog/tips')).toBe('/blog/tips');
+		expect(safeHref('blog/tips')).toBe('blog/tips');
+		expect(safeHref('./a//b')).toBe('./a//b');
+	});
+
 	it('cannot break out of the href with a quote', () => {
 		const out = renderMarkdown('[x](https://a.test/"onmouseover="alert(1))');
 		expect(out).not.toContain('" onmouseover');

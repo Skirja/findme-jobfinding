@@ -71,7 +71,8 @@ func (s *Service) ListReports(ctx context.Context, a domain.Actor, f domain.Repo
 // report must allow the action, the side action runs in the owning service
 // on a mutation context, then the report update and its log rows are
 // written in one transaction. A failed side action leaves the report as it
-// was.
+// was; when the report update fails after a successful side action, the
+// side action's log row is still written on its own.
 func (s *Service) ResolveReport(ctx context.Context, a domain.Actor, id uuid.UUID, in ResolveInput) (domain.Report, error) {
 	if err := authorize(a); err != nil {
 		return domain.Report{}, err
@@ -125,6 +126,10 @@ func (s *Service) ResolveReport(ctx context.Context, a domain.Actor, id uuid.UUI
 		if side != nil {
 			s.d.Logger.ErrorContext(ctx, "report decision not stored after its side action succeeded",
 				"report_id", r.ID.String(), "action", string(in.Action), "admin_id", a.UserID.String(), "error", err.Error())
+			// The side action happened in the owning service, so its log row
+			// is written on its own like an S17 action (ADR-0030 §3). A failed
+			// write is logged by s.log; the decision's error is the answer.
+			_ = s.log(ctx, *side)
 		}
 		return domain.Report{}, err
 	}

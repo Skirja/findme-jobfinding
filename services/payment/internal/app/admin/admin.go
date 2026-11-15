@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -125,27 +127,64 @@ func optionalDay(c *domain.Checker, field, s string) *time.Time {
 	return &d
 }
 
+// maxNameLookups bounds the Job calls of one page that run at the same
+// time, so a page of 100 organizations stays inside Admin's deadline.
+const maxNameLookups = 8
+
 // names resolves the organization names of a page through Job, once per
 // distinct organization and best effort: an unknown organization has no
-// name, and after a failure of Job the remaining ones are not asked for.
+// name, and after a failure of Job (logged once) the remaining ones are not
+// asked for and stay unnamed. The first lookup runs alone, so a Job that is
+// down is asked once; the others run concurrently, at most maxNameLookups
+// at a time.
 func (s *Service) names(ctx context.Context, ids []uuid.UUID) map[uuid.UUID]string {
-	out := make(map[uuid.UUID]string, len(ids))
+	distinct := make([]uuid.UUID, 0, len(ids))
 	seen := make(map[uuid.UUID]bool, len(ids))
 	for _, id := range ids {
-		if seen[id] {
-			continue
+		if !seen[id] {
+			seen[id] = true
+			distinct = append(distinct, id)
 		}
-		seen[id] = true
+	}
+	out := make(map[uuid.UUID]string, len(distinct))
+	if len(distinct) == 0 {
+		return out
+	}
+	var (
+		mu     sync.Mutex
+		failed atomic.Bool
+		once   sync.Once
+	)
+	lookup := func(id uuid.UUID) {
+		if failed.Load() {
+			return
+		}
 		bi, err := s.d.Organizations.BillingInfo(ctx, id)
 		switch {
 		case err == nil:
+			mu.Lock()
 			out[id] = bi.Name
+			mu.Unlock()
 		case errors.Is(err, domain.ErrNotFound):
 		default:
-			s.d.Logger.WarnContext(ctx, "organization names unavailable", "error", err.Error())
-			return out
+			failed.Store(true)
+			once.Do(func() { s.d.Logger.WarnContext(ctx, "organization names unavailable", "error", err.Error()) })
 		}
 	}
+	lookup(distinct[0])
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, maxNameLookups)
+	for _, id := range distinct[1:] {
+		if failed.Load() {
+			break
+		}
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			lookup(id)
+		})
+	}
+	wg.Wait()
 	return out
 }
 

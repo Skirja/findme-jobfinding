@@ -696,6 +696,13 @@ func TestTC_ADMIN_722_GetDailyStats(t *testing.T) {
 		res.GetPostCreditsSold() != 0 || res.GetActiveSubscriptions() != 2 {
 		t.Fatalf("day before = %v %v", res, err)
 	}
+	// The Admin aggregator's scheduled run sends the nil UUID (ADR-0030 §4).
+	sched := &paymentv1.GetDailyStatsRequest{}
+	sched.SetAdminUserId(uuid.Nil.String())
+	sched.SetDate("2026-11-10")
+	if res, err := e.admin.GetDailyStats(ctx, sched); err != nil || res.GetRevenueIdr() != 1_098_000 {
+		t.Fatalf("scheduled run = %v %v", res, err)
+	}
 	req.SetDate("10-11-2026")
 	if _, err := e.admin.GetDailyStats(ctx, req); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("bad date = %v", err)

@@ -3,13 +3,17 @@ package moderation_test
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation/moderationtest"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/domain"
 )
 
@@ -363,6 +367,66 @@ func TestTC_ADMIN_715_RaceOnDecision(t *testing.T) {
 	}
 }
 
+// TestTC_ADMIN_715_DecideFailsAfterSideAction: when the report update fails
+// after a successful side action (a concurrent decision made it
+// ErrInvalidState), the side action's own log row is still written and the
+// decision's error is returned; the report rows are not written.
+func TestTC_ADMIN_715_DecideFailsAfterSideAction(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name       string
+		target     string
+		in         moderation.ResolveInput
+		sideAction string
+		sideEntity string
+	}{
+		{"ban", domain.TargetUser, moderation.ResolveInput{Action: domain.ReportBanUser, Note: ptr("Fraud")}, domain.ActionBan, domain.EntityUser},
+		{"remove job", domain.TargetJob, moderation.ResolveInput{Action: domain.ReportRemoveJob}, domain.ActionReject, domain.EntityJob},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			target := f.seeker
+			if c.target == domain.TargetJob {
+				target = f.job
+			}
+			r := pendingReport(f, c.target, target, domain.ReportPending)
+			f.reports.Err["Decide"] = domain.ErrInvalidState
+			if _, err := f.svc.ResolveReport(ctx, f.admin, r.ID, c.in); !errors.Is(err, domain.ErrInvalidState) {
+				t.Fatalf("err = %v, want ErrInvalidState", err)
+			}
+			if len(f.reports.Decided) != 0 {
+				t.Fatalf("report rows written despite the failed decision: %+v", f.reports.Decided)
+			}
+			if len(f.logs.Entries) != 1 {
+				t.Fatalf("log rows = %+v, want the side action's row only", f.logs.Entries)
+			}
+			l := f.logs.Entries[0]
+			if l.Action != c.sideAction || l.EntityType != c.sideEntity || l.EntityID != target || l.AdminID != f.admin.UserID {
+				t.Fatalf("side log row = %+v, want %s on %s %s", l, c.sideAction, c.sideEntity, target)
+			}
+		})
+	}
+	// Without a side action a failed decision writes nothing.
+	f := newFixture(t)
+	r := pendingReport(f, domain.TargetJob, f.job, domain.ReportPending)
+	f.reports.Err["Decide"] = domain.ErrInvalidState
+	if _, err := f.svc.ResolveReport(ctx, f.admin, r.ID, moderation.ResolveInput{Action: domain.ReportWarn}); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("warn err = %v, want ErrInvalidState", err)
+	}
+	if len(f.logs.Entries) != 0 || len(f.reports.Decided) != 0 {
+		t.Fatalf("warn wrote rows: logs %+v, decided %+v", f.logs.Entries, f.reports.Decided)
+	}
+	// A failed side-log write keeps the decision's error.
+	f = newFixture(t)
+	r = pendingReport(f, domain.TargetUser, f.seeker, domain.ReportPending)
+	f.reports.Err["Decide"] = domain.ErrInvalidState
+	f.logs.Err = errors.New("db down")
+	if _, err := f.svc.ResolveReport(ctx, f.admin, r.ID, moderation.ResolveInput{Action: domain.ReportBanUser, Note: ptr("Fraud")}); !errors.Is(err, domain.ErrInvalidState) {
+		t.Fatalf("err with failed log = %v, want ErrInvalidState", err)
+	}
+}
+
 // TestTC_ADMIN_715_SideActionFails: the side action runs first; when it
 // fails its error is returned (404, 409, 503) and the report is unchanged.
 func TestTC_ADMIN_715_SideActionFails(t *testing.T) {
@@ -485,6 +549,140 @@ func TestTC_ADMIN_701_DashboardS18(t *testing.T) {
 // TestTC_ADMIN_701_DashboardS18Nulls: revenue_this_month is null when
 // Payment cannot answer (the dashboard still answers) and growth figures
 // are null without earlier rows.
+// barrier releases its callers once n of them arrived; a caller that waits
+// longer than a second gets an error, so a sequential caller fails.
+type barrier struct {
+	wg   sync.WaitGroup
+	done chan struct{}
+}
+
+func newBarrier(n int) *barrier {
+	b := &barrier{done: make(chan struct{})}
+	b.wg.Add(n)
+	go func() { b.wg.Wait(); close(b.done) }()
+	return b
+}
+
+func (b *barrier) arrive() error {
+	b.wg.Done()
+	select {
+	case <-b.done:
+		return nil
+	case <-time.After(time.Second):
+		return errors.New("the dashboard reads did not run concurrently")
+	}
+}
+
+type barrierUsers struct {
+	*moderationtest.Users
+	b *barrier
+}
+
+func (u barrierUsers) Stats(ctx context.Context, id uuid.UUID, date string) (domain.UserStats, error) {
+	if err := u.b.arrive(); err != nil {
+		return domain.UserStats{}, err
+	}
+	return u.Users.Stats(ctx, id, date)
+}
+
+type barrierJobs struct {
+	*moderationtest.Jobs
+	b *barrier
+}
+
+func (j barrierJobs) Stats(ctx context.Context, id uuid.UUID, date string) (domain.JobStats, error) {
+	if err := j.b.arrive(); err != nil {
+		return domain.JobStats{}, err
+	}
+	return j.Jobs.Stats(ctx, id, date)
+}
+
+type barrierBilling struct {
+	*moderationtest.Billing
+	b *barrier
+}
+
+func (p barrierBilling) DailyStats(ctx context.Context, id uuid.UUID, date string) (domain.BillingStats, error) {
+	if err := p.b.arrive(); err != nil {
+		return domain.BillingStats{}, err
+	}
+	return p.Billing.DailyStats(ctx, id, date)
+}
+
+type barrierReports struct {
+	*moderationtest.Reports
+	b *barrier
+}
+
+func (r barrierReports) CountOpen(ctx context.Context) (int64, error) {
+	if err := r.b.arrive(); err != nil {
+		return 0, err
+	}
+	return r.Reports.CountOpen(ctx)
+}
+
+type barrierStats struct {
+	*moderationtest.Stats
+	b *barrier
+}
+
+func (s barrierStats) Range(ctx context.Context, from, to time.Time) ([]domain.DailyStats, error) {
+	if err := s.b.arrive(); err != nil {
+		return nil, err
+	}
+	return s.Stats.Range(ctx, from, to)
+}
+
+// TestTC_ADMIN_701_DashboardConcurrentReads: the three RPCs, the open
+// report count and the stats rows are read at the same time.
+func TestTC_ADMIN_701_DashboardConcurrentReads(t *testing.T) {
+	f := newFixture(t)
+	pendingReport(f, domain.TargetJob, f.job, domain.ReportPending)
+	b := newBarrier(5)
+	svc := moderation.New(moderation.Deps{
+		Users: barrierUsers{f.users, b}, Organizations: f.orgs, Jobs: barrierJobs{f.jobs, b}, Logs: f.logs,
+		Reports: barrierReports{f.reports, b}, Stats: barrierStats{f.stats, b}, Billing: barrierBilling{f.billing, b},
+		Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil)),
+	})
+	d, err := svc.Dashboard(context.Background(), f.admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.PendingReports == nil || *d.PendingReports != 1 || d.RevenueThisMonth == nil {
+		t.Fatalf("dashboard = %+v", d)
+	}
+}
+
+// TestTC_ADMIN_701_DashboardReadErrors: an Auth, Job or Admin database
+// error fails the dashboard; a Payment error only nulls the revenue.
+func TestTC_ADMIN_701_DashboardReadErrors(t *testing.T) {
+	ctx := context.Background()
+	db := errors.New("db down")
+	for name, set := range map[string]func(f *fixture){
+		"auth":       func(f *fixture) { f.users.Err["Stats"] = domain.ErrUnavailable },
+		"job":        func(f *fixture) { f.jobs.Err["Stats"] = domain.ErrUnavailable },
+		"count open": func(f *fixture) { f.reports.Err["CountOpen"] = db },
+		"stats rows": func(f *fixture) { f.stats.Err = db },
+	} {
+		f := newFixture(t)
+		set(f)
+		if _, err := f.svc.Dashboard(ctx, f.admin); err == nil {
+			t.Fatalf("%s error: dashboard succeeded", name)
+		}
+	}
+	f := newFixture(t)
+	f.users.Err["Stats"] = domain.ErrUnavailable
+	f.reports.Err["CountOpen"] = db
+	if _, err := f.svc.Dashboard(ctx, f.admin); !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("auth and db errors = %v, want the Auth error first", err)
+	}
+	f = newFixture(t)
+	f.billing.Err = domain.ErrUnavailable
+	if d, err := f.svc.Dashboard(ctx, f.admin); err != nil || d.RevenueThisMonth != nil {
+		t.Fatalf("payment down = %+v %v, want a dashboard with null revenue", d, err)
+	}
+}
+
 func TestTC_ADMIN_701_DashboardS18Nulls(t *testing.T) {
 	f := newFixture(t)
 	f.billing.Err = domain.ErrUnavailable

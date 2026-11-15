@@ -127,7 +127,8 @@ func (s *Service) Update(ctx context.Context, a domain.Actor, id uuid.UUID, in d
 	})
 }
 
-// Delete soft-deletes live content; its slug becomes free.
+// Delete soft-deletes live content; its slug becomes free. Content that
+// still has live children is domain.ErrInvalidState (409).
 func (s *Service) Delete(ctx context.Context, a domain.Actor, id uuid.UUID) error {
 	if err := authorize(a); err != nil {
 		return err
@@ -160,17 +161,30 @@ func (s *Service) stampPublished(c *domain.Content) {
 	}
 }
 
-// checkParent requires live content other than the item itself.
+// checkParent requires live content other than the item itself whose live
+// ancestor chain does not contain the item (no cycle). self is uuid.Nil on
+// create, where no cycle is possible.
 func (s *Service) checkParent(ctx context.Context, self, parent uuid.UUID) error {
+	invalid := &domain.FieldError{Field: "parent_id", Code: domain.CodeInvalid}
 	if parent == self {
-		return &domain.FieldError{Field: "parent_id", Code: domain.CodeInvalid}
+		return invalid
 	}
 	ok, err := s.store.Exists(ctx, parent)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return &domain.FieldError{Field: "parent_id", Code: domain.CodeInvalid}
+		return invalid
+	}
+	if self == uuid.Nil {
+		return nil
+	}
+	cycle, err := s.store.InAncestorChain(ctx, parent, self)
+	if err != nil {
+		return err
+	}
+	if cycle {
+		return invalid
 	}
 	return nil
 }

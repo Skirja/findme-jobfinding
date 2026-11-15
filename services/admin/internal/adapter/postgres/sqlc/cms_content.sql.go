@@ -13,6 +13,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const contentInAncestorChain = `-- name: ContentInAncestorChain :one
+WITH RECURSIVE chain (id, parent_id, depth) AS (
+    SELECT c.id, c.parent_id, 1
+    FROM cms_content c
+    WHERE c.id = $2::uuid AND c.deleted_at IS NULL
+    UNION ALL
+    SELECT c.id, c.parent_id, chain.depth + 1
+    FROM cms_content c
+    JOIN chain ON c.id = chain.parent_id
+    WHERE c.deleted_at IS NULL
+      AND chain.id <> $1::uuid
+      AND chain.depth < $3::int
+)
+SELECT EXISTS (SELECT 1 FROM chain WHERE chain.id = $1::uuid)
+`
+
+type ContentInAncestorChainParams struct {
+	ItemID   uuid.UUID
+	StartID  uuid.UUID
+	MaxDepth int32
+}
+
+// Whether item_id is start_id or one of its live ancestors, walking at most
+// max_depth levels up (ADR-0030 §8): making start_id the parent of item_id
+// would close a cycle. The walk stops at the item, a root or a deleted row.
+func (q *Queries) ContentInAncestorChain(ctx context.Context, arg ContentInAncestorChainParams) (bool, error) {
+	row := q.db.QueryRow(ctx, contentInAncestorChain, arg.ItemID, arg.StartID, arg.MaxDepth)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const countContent = `-- name: CountContent :one
 SELECT count(*)
 FROM cms_content
@@ -259,6 +291,17 @@ SELECT EXISTS (SELECT 1 FROM cms_content WHERE id = $1 AND deleted_at IS NULL)
 
 func (q *Queries) LiveContentExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, liveContentExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const liveContentHasChildren = `-- name: LiveContentHasChildren :one
+SELECT EXISTS (SELECT 1 FROM cms_content WHERE parent_id = $1::uuid AND deleted_at IS NULL)
+`
+
+func (q *Queries) LiveContentHasChildren(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, liveContentHasChildren, id)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

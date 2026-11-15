@@ -13,6 +13,10 @@ const (
 	ContentArchived  = "archived"
 )
 
+// ContentAncestorDepth bounds the walk up a content item's parents when a
+// new parent is checked for a cycle (ADR-0030 §8).
+const ContentAncestorDepth = 100
+
 // ContentTypes are the valid content types.
 var ContentTypes = []string{"page", "blog", "faq", "terms", "privacy"}
 

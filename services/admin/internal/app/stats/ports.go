@@ -21,6 +21,10 @@ type Store interface {
 	Range(ctx context.Context, from, to time.Time) ([]domain.DailyStats, error)
 	// Upsert writes the row of s.StatDate, replacing an earlier one.
 	Upsert(ctx context.Context, s domain.DailyStats) error
+	// UpsertDayCounts writes the row of a day before today: a missing row
+	// in full; an existing one keeps its total_* columns and the live active
+	// subscriptions of its counts, and takes s's revenue and day's counts.
+	UpsertDayCounts(ctx context.Context, s domain.DailyStats) error
 }
 
 // Users is Auth AdminUserService GetDailyStats.

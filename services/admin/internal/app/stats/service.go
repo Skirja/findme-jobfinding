@@ -18,7 +18,9 @@ import (
 const DefaultInterval = time.Hour
 
 // systemActor is the admin_user_id of the aggregator's RPCs: the run is
-// started by Admin itself, not by an admin account.
+// started by Admin itself, not by an admin account. Auth, Job and Payment
+// accept the nil UUID for GetDailyStats as Admin's scheduled run
+// (ADR-0030 §4).
 var systemActor = uuid.Nil
 
 // Deps wires the Service.
@@ -101,8 +103,8 @@ func (s *Service) Analytics(ctx context.Context, a domain.Actor, metric domain.M
 }
 
 // Aggregate implements FR-722 for today and yesterday (UTC): each date is
-// written from the three GetDailyStats RPCs, or skipped when one of them
-// fails. The error joins the dates that were skipped.
+// written from the three GetDailyStats RPCs (see AggregateDate), or skipped
+// when one of them fails. The error joins the dates that were skipped.
 func (s *Service) Aggregate(ctx context.Context) error {
 	today := domain.UTCDay(s.d.Now())
 	var errs []error
@@ -115,7 +117,10 @@ func (s *Service) Aggregate(ctx context.Context) error {
 }
 
 // AggregateDate upserts the platform_stats row of one UTC day. Nothing is
-// written when one of the RPCs fails (ADR-0030 §4).
+// written when one of the RPCs fails (ADR-0030 §4). The RPCs report live
+// totals, so for a day before today an existing row keeps its totals (and
+// live active subscriptions) and takes only the revenue and the day's
+// counts, which are exact; today's row takes everything.
 func (s *Service) AggregateDate(ctx context.Context, day time.Time) error {
 	day = domain.UTCDay(day)
 	date := day.Format(time.DateOnly)
@@ -133,7 +138,11 @@ func (s *Service) AggregateDate(ctx context.Context, day time.Time) error {
 	if err := errors.Join(usersErr, jobErr, payErr); err != nil {
 		return err
 	}
-	return s.d.Store.Upsert(ctx, Row(day, users, jobs, bill))
+	row := Row(day, users, jobs, bill)
+	if day.Before(domain.UTCDay(s.d.Now())) {
+		return s.d.Store.UpsertDayCounts(ctx, row)
+	}
+	return s.d.Store.Upsert(ctx, row)
 }
 
 // platformRoles are the roles total_users and new_users count (S17 rule,

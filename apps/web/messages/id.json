@@ -2066,6 +2066,7 @@
 	"admin_cms_delete_title": "Hapus {title}?",
 	"admin_cms_delete_body": "Konten dihapus dari CMS dan slug-nya bisa dipakai lagi.",
 	"admin_cms_deleted": "{title} dihapus.",
+	"admin_cms_delete_has_children": "Konten ini masih punya konten turunan. Hapus atau pindahkan ke induk lain terlebih dahulu.",
 	"report_action": "Laporkan",
 	"report_title": "Laporkan {target} ini",
 	"report_body": "Tim kami meninjau setiap laporan. Pihak yang dilaporkan tidak diberi tahu siapa pelapornya.",

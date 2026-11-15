@@ -18,6 +18,27 @@ FOR UPDATE;
 -- name: LiveContentExists :one
 SELECT EXISTS (SELECT 1 FROM cms_content WHERE id = @id AND deleted_at IS NULL);
 
+-- name: LiveContentHasChildren :one
+SELECT EXISTS (SELECT 1 FROM cms_content WHERE parent_id = sqlc.arg(id)::uuid AND deleted_at IS NULL);
+
+-- name: ContentInAncestorChain :one
+-- Whether item_id is start_id or one of its live ancestors, walking at most
+-- max_depth levels up (ADR-0030 §8): making start_id the parent of item_id
+-- would close a cycle. The walk stops at the item, a root or a deleted row.
+WITH RECURSIVE chain (id, parent_id, depth) AS (
+    SELECT c.id, c.parent_id, 1
+    FROM cms_content c
+    WHERE c.id = sqlc.arg(start_id)::uuid AND c.deleted_at IS NULL
+    UNION ALL
+    SELECT c.id, c.parent_id, chain.depth + 1
+    FROM cms_content c
+    JOIN chain ON c.id = chain.parent_id
+    WHERE c.deleted_at IS NULL
+      AND chain.id <> sqlc.arg(item_id)::uuid
+      AND chain.depth < sqlc.arg(max_depth)::int
+)
+SELECT EXISTS (SELECT 1 FROM chain WHERE chain.id = sqlc.arg(item_id)::uuid);
+
 -- name: ListContent :many
 SELECT id, slug, title, type, status, parent_id, metadata, author_id, published_at, created_at, updated_at
 FROM cms_content

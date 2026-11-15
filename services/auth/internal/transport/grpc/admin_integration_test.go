@@ -543,6 +543,17 @@ func TestTC_ADMIN_701_DailyStats(t *testing.T) {
 	if res.GetSuspendedUsers() != 1 || res.GetBannedUsers() != 1 {
 		t.Fatalf("moderated = %v", res)
 	}
+	// TC-ADMIN-722: the Admin aggregator's scheduled run sends the nil UUID
+	// (ADR-0030 §4); a non-admin account is still refused.
+	sched := &authv1.GetDailyStatsRequest{}
+	sched.SetAdminUserId(uuid.Nil.String())
+	sched.SetDate(r.GetDate())
+	if res, err := e.clients["admin"].GetDailyStats(ctx, sched); err != nil || res.GetTotalUsers() != 4 {
+		t.Fatalf("scheduled run = %v, %v", res, err)
+	}
+	sched.SetAdminUserId(s2.ID.String())
+	_, err = e.clients["admin"].GetDailyStats(ctx, sched)
+	wantCode(t, "seeker actor", err, codes.PermissionDenied)
 	r.SetDate("13/11/2026")
 	_, err = e.clients["admin"].GetDailyStats(ctx, r)
 	wantCode(t, "bad date", err, codes.InvalidArgument)

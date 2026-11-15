@@ -19,7 +19,7 @@
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { adminErrorMessage, s18SubmitError } from './errors';
+	import { adminErrorMessage, contentDeleteError, s18SubmitError } from './errors';
 	import { contentStatusLabel, contentStatusVariant, contentTypeLabel } from './labels';
 	import { canPublish, CONTENT_STATUSES, CONTENT_TYPES } from './params';
 	import { createContentDelete, createContentSave } from './queries';
@@ -107,7 +107,7 @@
 			await goto(resolve(localized('/admin/cms')));
 		} catch (err) {
 			confirmDelete = false;
-			actionError = adminErrorMessage(err);
+			actionError = contentDeleteError(err);
 		}
 	}
 </script>

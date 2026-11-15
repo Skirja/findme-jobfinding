@@ -46,6 +46,24 @@ type activeSubs struct {
 
 // Upsert implements stats.Store.
 func (s *Stats) Upsert(ctx context.Context, d domain.DailyStats) error {
+	p, err := upsertParams(d)
+	if err != nil {
+		return err
+	}
+	return s.q.UpsertPlatformStats(ctx, p)
+}
+
+// UpsertDayCounts implements stats.Store.
+func (s *Stats) UpsertDayCounts(ctx context.Context, d domain.DailyStats) error {
+	p, err := upsertParams(d)
+	if err != nil {
+		return err
+	}
+	return s.q.UpsertPlatformStatsDayCounts(ctx, sqlc.UpsertPlatformStatsDayCountsParams(p))
+}
+
+// upsertParams are the columns of a platform_stats row.
+func upsertParams(d domain.DailyStats) (sqlc.UpsertPlatformStatsParams, error) {
 	c := d.Counts
 	extra, err := json.Marshal(extraStats{
 		NewUsers: c.NewUsers, NewUsersByRole: nonNilCounts(c.NewUsersByRole), JobsPosted: c.JobsPosted,
@@ -55,14 +73,14 @@ func (s *Stats) Upsert(ctx context.Context, d domain.DailyStats) error {
 		PostCreditsSold:     c.PostCreditsSold,
 	})
 	if err != nil {
-		return fmt.Errorf("platform stats extra: %w", err)
+		return sqlc.UpsertPlatformStatsParams{}, fmt.Errorf("platform stats extra: %w", err)
 	}
-	return s.q.UpsertPlatformStats(ctx, sqlc.UpsertPlatformStatsParams{
+	return sqlc.UpsertPlatformStatsParams{
 		StatDate: domain.UTCDay(d.StatDate), TotalUsers: int32Of(d.TotalUsers), TotalSeekers: int32Of(d.TotalSeekers),
 		TotalEmployers: int32Of(d.TotalEmployers), TotalOrganizations: int32Of(d.TotalOrganizations),
 		TotalJobs: int32Of(d.TotalJobs), TotalActiveJobs: int32Of(d.TotalActiveJobs),
 		TotalApplications: int32Of(d.TotalApplications), RevenueIdr: d.RevenueIDR, ExtraStats: extra,
-	})
+	}, nil
 }
 
 // Range implements stats.Store and moderation.Stats.

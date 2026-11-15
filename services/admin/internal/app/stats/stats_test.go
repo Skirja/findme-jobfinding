@@ -223,6 +223,42 @@ func TestTC_ADMIN_722_Idempotent(t *testing.T) {
 	}
 }
 
+// TestTC_ADMIN_722_YesterdayKeepsTotals: the RPCs report live totals, so a
+// run after midnight keeps the total_* columns and the live active
+// subscriptions of yesterday's existing row and only updates its revenue and
+// the day's counts; today takes everything (ADR-0030 §4).
+func TestTC_ADMIN_722_YesterdayKeepsTotals(t *testing.T) {
+	f := newFixture(t)
+	liveStats(f)
+	yesterday, today := day(2026, 11, 13), day(2026, 11, 14)
+	old := domain.DailyStats{
+		StatDate: yesterday, TotalUsers: 10, TotalSeekers: 7, TotalEmployers: 2, TotalOrganizations: 4,
+		TotalJobs: 18, TotalActiveJobs: 14, TotalApplications: 55, RevenueIDR: 100,
+		Counts: domain.DailyCounts{NewUsers: 1, JobsPosted: 1, ActiveSubscriptions: 3, ActiveSubscriptionsByPlan: map[string]int64{"basic": 3}},
+	}
+	f.store.Put(old)
+	f.store.Put(domain.DailyStats{StatDate: today, TotalUsers: 11, RevenueIDR: 1})
+	if err := f.svc.Aggregate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	y := f.store.Rows[yesterday]
+	if y.TotalUsers != 10 || y.TotalSeekers != 7 || y.TotalEmployers != 2 || y.TotalOrganizations != 4 ||
+		y.TotalJobs != 18 || y.TotalActiveJobs != 14 || y.TotalApplications != 55 {
+		t.Fatalf("yesterday totals = %+v, want the stored ones", y)
+	}
+	if y.RevenueIDR != 499_000 || y.Counts.NewUsers != 3 || y.Counts.JobsPosted != 3 || y.Counts.ApplicationsSubmitted != 9 ||
+		y.Counts.CompletedPayments != 2 || y.Counts.PostCreditsSold != 5 {
+		t.Fatalf("yesterday counts = %+v, want the RPC figures", y)
+	}
+	if y.Counts.ActiveSubscriptions != 3 || !reflect.DeepEqual(y.Counts.ActiveSubscriptionsByPlan, map[string]int64{"basic": 3}) {
+		t.Fatalf("yesterday active subscriptions = %d %v, want the stored ones", y.Counts.ActiveSubscriptions, y.Counts.ActiveSubscriptionsByPlan)
+	}
+	d := f.store.Rows[today]
+	if d.TotalUsers != 12 || d.TotalJobs != 20 || d.RevenueIDR != 499_000 || d.Counts.ActiveSubscriptions != 4 {
+		t.Fatalf("today = %+v, want the full live row", d)
+	}
+}
+
 // TestTC_ADMIN_722_SkipOnRPCFailure: when one RPC fails for a date nothing
 // is written for that date; the other date is still written.
 func TestTC_ADMIN_722_SkipOnRPCFailure(t *testing.T) {

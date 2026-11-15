@@ -24,8 +24,13 @@ type Store interface {
 	// Update locks the live item, applies fn and stores its result in one
 	// transaction; an error of fn is returned and nothing is written.
 	Update(ctx context.Context, id uuid.UUID, fn func(cur domain.Content) (domain.Content, error)) (domain.Content, error)
-	// Delete soft-deletes a live item.
+	// Delete soft-deletes a live item. An item that still has live children
+	// is domain.ErrInvalidState, checked in the delete's transaction.
 	Delete(ctx context.Context, id uuid.UUID) error
 	// Exists reports whether id is live content.
 	Exists(ctx context.Context, id uuid.UUID) (bool, error)
+	// InAncestorChain reports whether item is start or one of start's live
+	// ancestors, at most domain.ContentAncestorDepth levels up: making start
+	// the parent of item would close a cycle.
+	InAncestorChain(ctx context.Context, start, item uuid.UUID) (bool, error)
 }

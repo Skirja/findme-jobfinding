@@ -201,6 +201,27 @@ func (f *Stats) Upsert(_ context.Context, s domain.DailyStats) error {
 	return nil
 }
 
+// UpsertDayCounts implements stats.Store like the SQL: an existing row
+// keeps its totals and active subscriptions.
+func (f *Stats) UpsertDayCounts(_ context.Context, s domain.DailyStats) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Err != nil {
+		return f.Err
+	}
+	f.Upserts++
+	cur, ok := f.Rows[s.StatDate]
+	if !ok {
+		f.Rows[s.StatDate] = s
+		return nil
+	}
+	active, byPlan := cur.Counts.ActiveSubscriptions, cur.Counts.ActiveSubscriptionsByPlan
+	cur.RevenueIDR, cur.Counts = s.RevenueIDR, s.Counts
+	cur.Counts.ActiveSubscriptions, cur.Counts.ActiveSubscriptionsByPlan = active, byPlan
+	f.Rows[s.StatDate] = cur
+	return nil
+}
+
 // Billing is a fake Payment GetDailyStats. ByDate overrides Stat for a date.
 type Billing struct {
 	Recorder
@@ -449,12 +470,18 @@ func (f *Content) Update(_ context.Context, id uuid.UUID, fn func(domain.Content
 	return next, nil
 }
 
-// Delete implements cms.Store.
+// Delete implements cms.Store: an item with live children is
+// domain.ErrInvalidState.
 func (f *Content) Delete(_ context.Context, id uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.Items[id]; !ok || f.Deleted[id] {
 		return domain.ErrNotFound
+	}
+	for cid, c := range f.Items {
+		if !f.Deleted[cid] && c.ParentID != nil && *c.ParentID == id {
+			return domain.ErrInvalidState
+		}
 	}
 	f.Deleted[id] = true
 	return nil
@@ -466,4 +493,25 @@ func (f *Content) Exists(_ context.Context, id uuid.UUID) (bool, error) {
 	defer f.mu.Unlock()
 	_, ok := f.Items[id]
 	return ok && !f.Deleted[id], nil
+}
+
+// InAncestorChain implements cms.Store over the live items.
+func (f *Content) InAncestorChain(_ context.Context, start, item uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cur := start
+	for range domain.ContentAncestorDepth {
+		c, ok := f.Items[cur]
+		if !ok || f.Deleted[cur] {
+			return false, nil
+		}
+		if cur == item {
+			return true, nil
+		}
+		if c.ParentID == nil {
+			return false, nil
+		}
+		cur = *c.ParentID
+	}
+	return false, nil
 }
