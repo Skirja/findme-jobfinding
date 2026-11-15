@@ -1,0 +1,156 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { expect, test } from '@playwright/test';
+import { bearer, errorCode, registerSeeker, stamp } from './api';
+
+// Q2 security gate (ADR-0034): rate limits (NFR-210), response headers and same-origin only
+// (NFR-208, NFR-212), the body limit, and no secret in any log (NFR-214, LOG-03).
+
+test('TC-SEC-210 a per-user operation limit answers 429 with Retry-After and spares others', async ({
+	request
+}) => {
+	test.setTimeout(120_000);
+	const a = await registerSeeker(request, 'limit-a');
+	const b = await registerSeeker(request, 'limit-b');
+	const ticket = (token: string) =>
+		request.post('/api/v1/users/student-affiliations/evidence/uploads', {
+			headers: bearer(token),
+			data: { content_type: 'application/pdf', content_length: 1000, file_name: 'ktm.pdf' }
+		});
+	// x-rate-limit {per: user, limit: 20, window: 60}
+	for (let i = 0; i < 20; i++) {
+		const res = await ticket(a.token);
+		expect(res.status(), `request ${i + 1}`).toBe(201);
+	}
+	const limited = await ticket(a.token);
+	expect(limited.status()).toBe(429);
+	expect(Number(limited.headers()['retry-after'])).toBeGreaterThan(0);
+	expect(await errorCode(limited)).toBe('RATE_LIMITED');
+	expect((await ticket(b.token)).status(), 'another user keeps its own bucket').toBe(201);
+});
+
+test('TC-SEC-210 every authenticated user has a default limit of 100 requests per minute', async ({
+	request
+}) => {
+	test.setTimeout(120_000);
+	const s = await registerSeeker(request, 'limit-default');
+	let first429 = 0;
+	for (let i = 1; i <= 101 && first429 === 0; i++) {
+		let res = await request.get('/api/v1/users/profile/educations', { headers: bearer(s) });
+		// The gateway's coarse per-IP limit (burst 100) answers without the envelope and never
+		// reaches the service: wait it out and repeat the same request.
+		while (res.status() === 429 && (await errorCode(res)) === '') {
+			await new Promise((r) => setTimeout(r, 1000));
+			res = await request.get('/api/v1/users/profile/educations', { headers: bearer(s) });
+		}
+		if (res.status() === 429) {
+			first429 = i;
+			expect(Number(res.headers()['retry-after'])).toBeGreaterThan(0);
+			expect(await errorCode(res)).toBe('RATE_LIMITED');
+			break;
+		}
+		expect(res.status(), `request ${i}`).toBe(200);
+	}
+	// registerSeeker already read the profile from this service at least once.
+	expect(first429).toBeGreaterThan(0);
+	expect(first429).toBeLessThanOrEqual(101);
+});
+
+test('TC-SEC-208 API and page responses carry the security headers', async ({ request }) => {
+	const api = await request.get('/api/v1/payment/plans');
+	expect(api.status()).toBe(200);
+	const h = api.headers();
+	expect(h['content-security-policy']).toContain("default-src 'none'");
+	expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+	expect(h['x-content-type-options']).toBe('nosniff');
+	expect(h['x-frame-options']).toBe('DENY');
+	expect(h['referrer-policy']).toBe('strict-origin-when-cross-origin');
+	expect(h['permissions-policy']).toContain('geolocation=()');
+	expect(h['server'] ?? '').toBe('');
+	expect(h['x-powered-by'] ?? '').toBe('');
+
+	const page = await request.get('/about');
+	expect(page.status()).toBe(200);
+	const p = page.headers();
+	expect(p['content-security-policy']).toContain("frame-ancestors 'none'");
+	expect(p['x-frame-options']).toBe('DENY');
+	expect(p['x-content-type-options']).toBe('nosniff');
+	expect(p['permissions-policy']).toContain('camera=(self)');
+	const html = await page.text();
+	expect(html).toMatch(
+		/<meta http-equiv="content-security-policy" content="[^"]*script-src 'self'/
+	);
+});
+
+test('TC-SEC-212 no cross-origin access is granted to the API', async ({ request }) => {
+	const evil = 'https://evil.example';
+	const preflight = await request.fetch('/api/v1/auth/me', {
+		method: 'OPTIONS',
+		headers: {
+			Origin: evil,
+			'Access-Control-Request-Method': 'GET',
+			'Access-Control-Request-Headers': 'authorization'
+		}
+	});
+	expect(preflight.headers()['access-control-allow-origin']).toBeUndefined();
+	const refresh = await request.post('/api/v1/auth/refresh', { headers: { Origin: evil } });
+	expect(refresh.headers()['access-control-allow-origin']).toBeUndefined();
+	expect(refresh.headers()['access-control-allow-credentials']).toBeUndefined();
+});
+
+test('TC-SEC-206 a JSON body over 1 MiB is refused before it is parsed', async ({ request }) => {
+	const s = await registerSeeker(request, 'body');
+	const res = await request.patch('/api/v1/users/profile', {
+		headers: { ...bearer(s), 'Content-Type': 'application/json' },
+		data: JSON.stringify({ headline: 'x'.repeat(1024 * 1024 + 10) })
+	});
+	expect(res.status()).toBe(413);
+});
+
+/** Names of the running FINDME containers (compose project `findme`). */
+function containers(): string[] {
+	const out = execFileSync('docker', ['ps', '--format', '{{.Names}}'], { encoding: 'utf8' });
+	return out
+		.split(/\r?\n/)
+		.filter((n) => n.startsWith(process.env.E2E_CONTAINER_PREFIX ?? 'findme-'));
+}
+
+test('TC-SEC-214 secrets sent to the stack never reach a log', async ({ request }) => {
+	test.setTimeout(120_000);
+	const since = new Date(Date.now() - 2000).toISOString();
+	const canary = `Q2canary${stamp()}`;
+	// A password, a bearer token, a refresh cookie, one-time tokens in query strings, an OAuth
+	// code and state, a webhook token and a WebSocket ticket.
+	await request.post('/api/v1/auth/login', {
+		data: { email: `${canary}@example.test`, password: `Pw-${canary}-9!` }
+	});
+	await request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${canary}` } });
+	await request.post('/api/v1/auth/refresh', {
+		headers: { Cookie: `__Host-findme_rt=${canary}` }
+	});
+	await request.get(`/verify-email?token=${canary}`);
+	await request.get(`/reset-password?token=${canary}`);
+	await request.get(`/api/v1/auth/oauth/google/callback?code=${canary}&state=${canary}`, {
+		maxRedirects: 0
+	});
+	await request.post('/webhooks/xendit', {
+		headers: { 'x-callback-token': canary, 'webhook-id': canary },
+		data: {}
+	});
+	await request.get(`/ws?ticket=${canary}`);
+	await new Promise((r) => setTimeout(r, 2000));
+
+	const names = containers();
+	expect(names.length, 'running FINDME containers').toBeGreaterThan(0);
+	const leaks: string[] = [];
+	for (const name of names) {
+		// docker logs replays the container's stdout and stderr on its own two streams.
+		const out = spawnSync('docker', ['logs', '--since', since, name], {
+			encoding: 'utf8',
+			maxBuffer: 64 * 1024 * 1024
+		});
+		expect(out.status, `docker logs ${name}`).toBe(0);
+		const all = `${out.stdout}${out.stderr}`;
+		if (all.includes(canary)) leaks.push(name);
+	}
+	expect(leaks).toEqual([]);
+});
