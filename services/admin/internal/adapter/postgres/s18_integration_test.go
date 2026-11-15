@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -507,9 +508,19 @@ func TestTC_ADMIN_716_SeedS18(t *testing.T) {
 	if n, err := postgres.NewReports(pool).CountOpen(ctx); err != nil || n != 3 {
 		t.Fatalf("open reports = %d %v, want 3", n, err)
 	}
-	// Six S18 items; the S19 seed adds eight blog articles (S19.sql).
-	items, total, err := postgres.NewContent(pool).List(ctx, domain.ContentFilter{}, 0, 20)
-	if err != nil || total != 14 || len(items) != 14 {
-		t.Fatalf("content = %d %v", total, err)
+	// Six S18 items (pages, terms, privacy, FAQ); later seeds add their own
+	// rows (S19: blog articles), so only the S18 ids are counted.
+	items, _, err := postgres.NewContent(pool).List(ctx, domain.ContentFilter{}, 0, 100)
+	if err != nil {
+		t.Fatalf("content: %v", err)
+	}
+	s18 := 0
+	for _, c := range items {
+		if strings.HasPrefix(c.ID.String(), "01990000-0000-7000-8000-0000000018") {
+			s18++
+		}
+	}
+	if s18 != 6 {
+		t.Fatalf("S18 content = %d, want 6", s18)
 	}
 }

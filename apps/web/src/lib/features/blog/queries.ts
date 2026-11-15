@@ -27,14 +27,16 @@ export function createBlogListQuery(params: () => BlogParams) {
 
 /** `GET /content/blog/{slug}` (FR-1002). */
 export function createBlogPostQuery(slug: () => string) {
-	return createQuery(() => ({
-		queryKey: blogKeys.detail(slug()),
-		queryFn: async (): Promise<BlogPost> => {
-			const res = await api.GET('/content/blog/{slug}', {
-				params: { path: { slug: slug() } }
-			});
-			if (!res.data) throw new Error('empty blog article response');
-			return res.data.data;
-		}
-	}));
+	return createQuery(() => {
+		// The slug of this key, so a refetch of an older key never reads a newer slug.
+		const s = slug();
+		return {
+			queryKey: blogKeys.detail(s),
+			queryFn: async (): Promise<BlogPost> => {
+				const res = await api.GET('/content/blog/{slug}', { params: { path: { slug: s } } });
+				if (!res.data) throw new Error('empty blog article response');
+				return res.data.data;
+			}
+		};
+	});
 }
