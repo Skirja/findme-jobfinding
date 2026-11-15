@@ -24,7 +24,11 @@ type fixture struct {
 	orgs  *moderationtest.Organizations
 	jobs  *moderationtest.Jobs
 	logs  *moderationtest.Logs
-	admin domain.Actor
+	// S18 stores and Payment.
+	reports *moderationtest.Reports
+	stats   *moderationtest.Stats
+	billing *moderationtest.Billing
+	admin   domain.Actor
 	// seeker, banned and otherAdmin are known accounts.
 	seeker, banned, otherAdmin uuid.UUID
 	org, job                   uuid.UUID
@@ -55,8 +59,12 @@ func newFixture(t *testing.T) *fixture {
 		f.job: {ID: f.job, OrganizationID: f.org, Title: "Intern", Status: "active", ModerationStatus: "pending", CreatedAt: created},
 	}, Total: 1, Err: map[string]error{}}
 	f.logs = &moderationtest.Logs{}
+	f.reports = moderationtest.NewReports()
+	f.stats = moderationtest.NewStats()
+	f.billing = &moderationtest.Billing{}
 	f.svc = moderation.New(moderation.Deps{
 		Users: f.users, Organizations: f.orgs, Jobs: f.jobs, Logs: f.logs,
+		Reports: f.reports, Stats: f.stats, Billing: f.billing,
 		Now:    func() time.Time { return now },
 		Logger: slog.New(slog.NewJSONHandler(io.Discard, nil)),
 	})
@@ -141,7 +149,9 @@ func TestTC_ADMIN_701_RoleNotAllowed(t *testing.T) {
 }
 
 // TestTC_ADMIN_701_DashboardTotals: live totals from Auth and Job for today
-// (UTC); the S18 figures stay null (ADR-0029 §8).
+// (UTC). The S18 figures (pending_reports, revenue_this_month, growth) are
+// covered by TestTC_ADMIN_701_DashboardS18*: ADR-0030 §6 replaced the
+// "null until S18" rule of ADR-0029 §8.
 func TestTC_ADMIN_701_DashboardTotals(t *testing.T) {
 	f := newFixture(t)
 	f.users.Stat = domain.UserStats{TotalUsers: 10, ByRole: map[string]int64{"seeker": 6, "employer": 3, "campus": 1}}
@@ -154,11 +164,10 @@ func TestTC_ADMIN_701_DashboardTotals(t *testing.T) {
 		TotalUsers: 10, TotalSeekers: 6, TotalEmployers: 3, TotalCampusUsers: 1,
 		TotalOrganizations: 4, TotalJobs: 7, TotalActiveJobs: 5, TotalApplications: 40, PendingVerifications: 2,
 	}
-	if d != want {
-		t.Fatalf("dashboard = %+v, want %+v", d, want)
-	}
-	if d.PendingReports != nil || d.RevenueThisMonth != nil || d.Growth != nil {
-		t.Fatal("pending_reports, revenue_this_month and growth must be null until S18")
+	got := d
+	got.PendingReports, got.RevenueThisMonth, got.Growth = nil, nil, nil
+	if got != want {
+		t.Fatalf("dashboard = %+v, want %+v", got, want)
 	}
 	// 23:30 WIB on 13 Nov is 16:30 UTC on 13 Nov.
 	for _, calls := range [][]moderationtest.Call{f.users.Calls(), f.jobs.Calls()} {

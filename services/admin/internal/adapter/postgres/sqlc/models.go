@@ -8,7 +8,28 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+// Pages, blog articles, FAQs, terms and privacy policy in markdown (ERD 10.3).
+type CmsContent struct {
+	ID       uuid.UUID
+	Slug     string
+	Title    string
+	Body     string
+	Type     string
+	Status   string
+	ParentID pgtype.UUID
+	// seo_title, seo_description, og_image.
+	Metadata []byte
+	// Logical ref to auth.users.id (the creating admin); no cross-schema FK.
+	AuthorID uuid.UUID
+	// First time the row became published; kept afterwards.
+	PublishedAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+}
 
 // Append-only audit log of admin moderation actions (ERD 10.2).
 type ModerationLog struct {
@@ -41,9 +62,48 @@ type OutboxEvent struct {
 	CreatedAt     time.Time
 }
 
+// One row per UTC day, filled by the Admin stats aggregator (ERD 10.4).
+type PlatformStat struct {
+	ID                 uuid.UUID
+	StatDate           time.Time
+	TotalUsers         int32
+	TotalSeekers       int32
+	TotalEmployers     int32
+	TotalOrganizations int32
+	TotalJobs          int32
+	TotalActiveJobs    int32
+	TotalApplications  int32
+	// IDR of the invoices paid on stat_date.
+	RevenueIdr int64
+	// The day's counts of the GetDailyStats RPCs (ADR-0030 4).
+	ExtraStats []byte
+	CreatedAt  time.Time
+}
+
 type ProcessedEvent struct {
 	Consumer    string
 	EventID     uuid.UUID
 	Subject     string
 	ProcessedAt time.Time
+}
+
+// User reports of users, organizations, jobs, messages and company reviews (ERD 10.1).
+type Report struct {
+	ID uuid.UUID
+	// Logical ref to auth.users.id; no cross-schema FK.
+	ReporterID uuid.UUID
+	TargetType string
+	// Polymorphic logical ref by target_type; not checked by Admin.
+	TargetID    uuid.UUID
+	Reason      string
+	Description *string
+	Status      string
+	// Logical ref to auth.users.id: the admin of the last decision.
+	ResolvedBy pgtype.UUID
+	// Note of the last decision; null when none.
+	ResolutionNote *string
+	// Set when the report is dismissed or resolved.
+	ResolvedAt *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }

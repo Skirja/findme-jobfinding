@@ -1,12 +1,14 @@
-// Package moderation holds the admin use cases of S17: the dashboard
+// Package moderation holds the admin moderation use cases: the dashboard
 // (FR-701), user management (FR-702–FR-707), organization verification
 // (FR-708–FR-710), job moderation (FR-711–FR-713) and the moderation log
-// (FR-721), per ADR-0029. Reads and changes of other services' data go
+// (FR-721), per ADR-0029, and the user reports of S18 (create, FR-714,
+// FR-715), per ADR-0030. Reads and changes of other services' data go
 // through their gRPC APIs; Admin records each change in its own log.
 package moderation
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -51,4 +53,35 @@ type Jobs interface {
 type Logs interface {
 	Insert(ctx context.Context, l domain.NewLog) error
 	List(ctx context.Context, f domain.LogFilter, offset int64, limit int32) ([]domain.LogEntry, int64, error)
+}
+
+// Reports is the admin.reports store (ERD §10.1, ADR-0030 §1-§3).
+type Reports interface {
+	// Create stores a pending report; a second open report by the same
+	// reporter on the same target is domain.ErrAlreadyReported.
+	Create(ctx context.Context, r domain.NewReport) (domain.Report, error)
+	// Get returns a report or domain.ErrNotFound.
+	Get(ctx context.Context, id uuid.UUID) (domain.Report, error)
+	// List lists reports newest first, with the matching total.
+	List(ctx context.Context, f domain.ReportFilter, offset int64, limit int32) ([]domain.Report, int64, error)
+	// Decide applies the decision and inserts the log rows in one
+	// transaction. A report no longer in one of d.From is
+	// domain.ErrInvalidState and nothing is written.
+	Decide(ctx context.Context, d domain.ReportDecision, logs []domain.NewLog) (domain.Report, error)
+	// CountOpen counts the pending and reviewed reports.
+	CountOpen(ctx context.Context) (int64, error)
+}
+
+// Stats reads admin.platform_stats (ERD §10.4).
+type Stats interface {
+	// Range returns the rows with stat_date in [from, to] (UTC days),
+	// ordered by date.
+	Range(ctx context.Context, from, to time.Time) ([]domain.DailyStats, error)
+}
+
+// Billing is Payment GetDailyStats (ADR-0030 §6, §7).
+type Billing interface {
+	// DailyStats returns the billing counters of the UTC day date
+	// (YYYY-MM-DD).
+	DailyStats(ctx context.Context, adminID uuid.UUID, date string) (domain.BillingStats, error)
 }

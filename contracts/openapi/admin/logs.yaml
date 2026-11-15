@@ -58,8 +58,10 @@ components:
       type: string
       description: >-
         `suspend`, `ban`, `restore`, `delete` (user); `verify`, `reject`
-        (organization); `approve`, `flag`, `reject` (job).
-      enum: [approve, reject, suspend, ban, verify, delete, restore, flag]
+        (organization); `approve`, `flag`, `reject` (job; a report's
+        `remove_job` logs `reject` like S17); `review`, `dismiss`, `resolve`
+        (report, ADR-0030 §3).
+      enum: [approve, reject, suspend, ban, verify, delete, restore, flag, review, dismiss, resolve]
 
     ModerationEntityType:
       type: string

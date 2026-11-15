@@ -203,15 +203,15 @@ Each FR maps to exactly one implementation slice and one stable test ID. Every t
 | FR-711 | Must | list jobs for moderation (admin, filter by status) | S17 | `TC-ADMIN-711` | ✅ |
 | FR-712 | Must | approve job (admin) | S17 | `TC-ADMIN-712` | ✅ |
 | FR-713 | Must | remove/flag job (admin, with reason, notify employer) | S17 | `TC-ADMIN-713` | ✅ |
-| FR-714 | Must | list reports (admin, filter by status, target_type) | S18 | `TC-ADMIN-714` | ⬜ |
-| FR-715 | Must | resolve report (admin, with action + note) | S18 | `TC-ADMIN-715` | ⬜ |
-| FR-716 | Must | platform analytics (admin, chart data per date range, metric filter) | S18 | `TC-ADMIN-716` | ⬜ |
-| FR-717 | Must | list all subscriptions (admin) | S18 | `TC-ADMIN-717` | ⬜ |
-| FR-718 | Must | list all transactions (admin) | S18 | `TC-ADMIN-718` | ⬜ |
-| FR-719 | Must | CRUD plans (admin creates/updates/deletes subscription plans) | S18 | `TC-ADMIN-719` | ⬜ |
-| FR-720 | Must | a CMS (admin CRUD for content: page, blog, faq, terms, privacy) | S18 | `TC-ADMIN-720` | ⬜ |
+| FR-714 | Must | list reports (admin, filter by status, target_type) | S18 | `TC-ADMIN-714` | ✅ |
+| FR-715 | Must | resolve report (admin, with action + note) | S18 | `TC-ADMIN-715` | ✅ |
+| FR-716 | Must | platform analytics (admin, chart data per date range, metric filter) | S18 | `TC-ADMIN-716` | ✅ |
+| FR-717 | Must | list all subscriptions (admin) | S18 | `TC-ADMIN-717` | ✅ |
+| FR-718 | Must | list all transactions (admin) | S18 | `TC-ADMIN-718` | ✅ |
+| FR-719 | Must | CRUD plans (admin creates/updates/deletes subscription plans) | S18 | `TC-ADMIN-719` | ✅ |
+| FR-720 | Must | a CMS (admin CRUD for content: page, blog, faq, terms, privacy) | S18 | `TC-ADMIN-720` | ✅ |
 | FR-721 | Should | list moderation logs (admin; audit trail of all admin actions) | S17 | `TC-ADMIN-721` | ✅ |
-| FR-722 | Should | daily platform stats (scheduled job aggregates data into platform_stats) | S18 | `TC-ADMIN-722` | ⬜ |
+| FR-722 | Should | daily platform stats (scheduled job aggregates data into platform_stats) | S18 | `TC-ADMIN-722` | ✅ |
 | FR-801 | Should | a campus dashboard for organizations of type=campus (monitor students: list, statis… | S10 | `TC-CAMPUS-801` | ✅ |
 | FR-802 | Should | exclusive internship postings with visibility=campus_only and audience_organization_id | S10 | `TC-CAMPUS-802` | ✅ |
 | FR-803 | Should | verification of a student's affiliation with a campus organization (academic email,… | S10 | `TC-CAMPUS-803` | ✅ |

@@ -73,7 +73,7 @@ Traefik routing table. This table is the authoritative prefix-to-service mapping
 | `/api/v1/payment` | Payment |
 | `/webhooks/xendit` (absolute) | Payment |
 | `/api/v1/ai` | AI |
-| `/api/v1/admin`, `/api/v1/content` | Admin |
+| `/api/v1/admin`, `/api/v1/content`, `/api/v1/reports` | Admin |
 | `/sitemaps/blog.xml` (absolute) | Admin |
 | `/api/v1/notifications` | Notification |
 | any other `/api/…` or `/webhooks/…` path | JSON `404 NOT_FOUND` envelope (served by Auth; owner decision 2026-11-10, S5) |
@@ -427,7 +427,8 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | POST | `/ai/assessments/{assessment_id}/submit` | AI | Bearer (seeker) | FR-635, FR-638 |
 | GET | `/ai/badges` | AI | Bearer (seeker) | FR-638 |
 | POST | `/ai/generate-job-description` | AI | Bearer (employer) | FR-641 |
-| GET | `/admin/dashboard` | Admin | Bearer (admin) | |
+| POST | `/reports` | Admin | Bearer (any role) | |
+| GET | `/admin/dashboard` | Admin | Bearer (admin) | FR-701 |
 | GET | `/admin/users` | Admin | Bearer (admin) | FR-702 |
 | GET | `/admin/users/{user_id}` | Admin | Bearer (admin) | FR-703 |
 | POST | `/admin/users/{user_id}/suspend` | Admin | Bearer (admin) | FR-704 |
@@ -440,20 +441,22 @@ FR IDs are listed where the requirement link is established; the full mapping li
 | GET | `/admin/jobs` | Admin | Bearer (admin) | FR-711 |
 | POST | `/admin/jobs/{job_id}/approve` | Admin | Bearer (admin) | FR-712 |
 | POST | `/admin/jobs/{job_id}/remove` | Admin | Bearer (admin) | FR-713 |
-| GET | `/admin/reports` | Admin | Bearer (admin) | |
-| POST | `/admin/reports/{report_id}/resolve` | Admin | Bearer (admin) | |
-| GET | `/admin/analytics` | Admin | Bearer (admin) | |
+| GET | `/admin/reports` | Admin | Bearer (admin) | FR-714 |
+| POST | `/admin/reports/{report_id}/resolve` | Admin | Bearer (admin) | FR-715 |
+| GET | `/admin/analytics` | Admin | Bearer (admin) | FR-716 |
 | GET | `/admin/subscriptions` | Admin | Bearer (admin) | FR-717 |
 | GET | `/admin/transactions` | Admin | Bearer (admin) | FR-718 |
+| GET | `/admin/plans` | Admin | Bearer (admin) | FR-719 |
 | POST | `/admin/plans` | Admin | Bearer (admin) | FR-719 |
 | PATCH | `/admin/plans/{plan_id}` | Admin | Bearer (admin) | FR-719 |
 | DELETE | `/admin/plans/{plan_id}` | Admin | Bearer (admin) | FR-719 |
-| GET | `/admin/content` | Admin | Bearer (admin) | |
-| POST | `/admin/content` | Admin | Bearer (admin) | |
-| PATCH | `/admin/content/{content_id}` | Admin | Bearer (admin) | |
-| DELETE | `/admin/content/{content_id}` | Admin | Bearer (admin) | |
-| POST | `/admin/content/{content_id}/publish` | Admin | Bearer (admin) | |
-| GET | `/admin/moderation-logs` | Admin | Bearer (admin) | |
+| GET | `/admin/content` | Admin | Bearer (admin) | FR-720 |
+| POST | `/admin/content` | Admin | Bearer (admin) | FR-720 |
+| GET | `/admin/content/{content_id}` | Admin | Bearer (admin) | FR-720 |
+| PATCH | `/admin/content/{content_id}` | Admin | Bearer (admin) | FR-720 |
+| DELETE | `/admin/content/{content_id}` | Admin | Bearer (admin) | FR-720 |
+| POST | `/admin/content/{content_id}/publish` | Admin | Bearer (admin) | FR-720 |
+| GET | `/admin/moderation-logs` | Admin | Bearer (admin) | FR-721 |
 | GET | `/admin/company-reviews` | Admin | Bearer (admin) | FR-1104 |
 | POST | `/admin/company-reviews/{review_id}/approve` | Admin | Bearer (admin) | FR-1104 |
 | POST | `/admin/company-reviews/{review_id}/reject` | Admin | Bearer (admin) | FR-1104 |
@@ -2620,13 +2623,13 @@ Machine contract: `contracts/openapi/ai/jobdesc.yaml`. Decisions: [ADR-0027](adr
 
 ## 10. Admin Service
 
-All `/admin/*` endpoints require Bearer with role `admin`. Reads and mutations on resources owned by other services go through their gRPC APIs (section 13); Admin never reads other schemas.
+All `/admin/*` endpoints require Bearer with role `admin` (any other role is `403 ROLE_NOT_ALLOWED`); `POST /reports` (10.5) is open to every authenticated role. Reads and mutations on resources owned by other services go through their gRPC APIs (section 13); Admin never reads other schemas.
 
 ### 10.1 Dashboard overview
 
 `GET /admin/dashboard`
 
-Live totals come from the Auth and Job `GetDailyStats` RPCs for today (UTC): live accounts per role, organizations, jobs (not drafts, not deleted), active jobs (not rejected by moderation), applications and pending verifications (S17, ADR-0029 §8). `pending_reports` (Admin's own reports, FR-714), `revenue_this_month` (Payment `GetDailyStats`) and `growth` (`admin.platform_stats`, FR-722) are `null` until S18; the web shows "—" for them. `total_users` counts the platform users only (seekers, employers and campus users, not admin accounts), so `total_seekers + total_employers + total_campus_users = total_users`. `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer. Response `200` (after S18):
+Live totals come from the Auth and Job `GetDailyStats` RPCs for today (UTC): live accounts per role, organizations, jobs (not drafts, not deleted), active jobs (not rejected by moderation), applications and pending verifications (S17, ADR-0029 §8). S18 fills the other figures (ADR-0030 §6): `pending_reports` counts Admin's own reports with status `pending` or `reviewed`; `revenue_this_month` is the sum of `revenue_idr` of this month's `admin.platform_stats` rows before today, plus Payment `GetDailyStats` for today and for every day of this month before today without a row, and `null` when Payment cannot answer one of them (Auth and Job stay required); `growth` compares the daily average of the last 30 complete days with the daily average of the 30 days before them, each over the days that have a `platform_stats` row, so a partly covered window does not inflate the figure (`platform_stats.extra_stats` `new_users`, `jobs_posted`, `applications_submitted`) as a percentage rounded to one decimal, each figure `null` when either window has no rows or the earlier one sums to 0. The web shows "—" for a `null` figure. `total_users` counts the platform users only (seekers, employers and campus users, not admin accounts), so `total_seekers + total_employers + total_campus_users = total_users`. `503 SERVICE_UNAVAILABLE` when Auth or Job cannot answer. Response `200` (after S18):
 
 ```json
 {
@@ -2701,14 +2704,30 @@ S17 rules (ADR-0029 §5–§6): the list is newest first and leaves out drafts a
 
 ### 10.5 Reports
 
-`GET /admin/reports`
+`POST /reports` (Bearer, any role; ADR-0030 §1) creates a report:
+
+```json
+{
+  "target_type": "job",
+  "target_id": "0193a0f0-0000-7000-8000-000000000001",
+  "reason": "spam",
+  "description": "Asks applicants for a registration fee"
+}
+```
+
+`target_type` is `user`, `organization`, `job`, `message` or `company_review`; `reason` is `spam`, `inappropriate`, `fraud` or `other`; `description` is optional (≤ 1000). Response `201` with `{id, target_type, target_id, reason, description, status, created_at}` (`status` `pending`). A `user` report on the caller itself is `422` (`target_id` code `invalid`); a second `pending` or `reviewed` report by the same reporter on the same target is `409 ALREADY_REPORTED`. Admin does not check that the target exists (polymorphic logical reference). Limit 10 per hour per user (`429` with `Retry-After`).
+
+`GET /admin/reports` (FR-714)
 
 | Param | Type | Description |
 |---|---|---|
 | `status` | string | `pending`, `reviewed`, `resolved`, `dismissed` |
 | `target_type` | string | `user`, `organization`, `job`, `message`, `company_review` |
+| `page`, `per_page` | int | Page-based (`per_page` ≤ 100), newest first |
 
-`POST /admin/reports/{report_id}/resolve`:
+A row is `{id, reporter_id, target_type, target_id, reason, description, status, resolved_by, resolution_note, resolved_at, created_at, updated_at}`.
+
+`POST /admin/reports/{report_id}/resolve` (FR-715):
 
 ```json
 {
@@ -2716,6 +2735,20 @@ S17 rules (ADR-0029 §5–§6): the list is newest first and leaves out drafts a
   "note": "User warned about behavior"
 }
 ```
+
+`action` is one of (ADR-0030 §3):
+
+| Action | Target types | Effect |
+|---|---|---|
+| `review` | any | `pending` → `reviewed` |
+| `dismiss` | any | `pending`/`reviewed` → `dismissed` |
+| `warn` | any | → `resolved`; the warning is recorded in the report and the log only (no notification) |
+| `suspend_user` | `user` | Auth `SuspendUser` (`duration_days` 1–365 and `note` required, the note is the reason), then → `resolved` |
+| `ban_user` | `user` | Auth `BanUser` (`note` required, the note is the reason), then → `resolved` |
+| `remove_job` | `job` | Job `ModerateJob` action `remove`, `notify_employer = true`, then → `resolved` |
+| `flag_job` | `job` | Job `ModerateJob` action `flag`, then → `resolved` |
+
+`note` is ≤ 500 and optional except for `suspend_user` and `ban_user`. An action not allowed for the target type is `422` (`action` code `invalid`). Only `pending` or `reviewed` reports can be resolved or dismissed, and only `pending` ones reviewed (`409 INVALID_STATE` otherwise). The side action runs first (S17 detached 15 s timeout); its errors map like S17 (`404`, `409`, `503`) and the report is not changed when it fails. The report update and its log rows are written in one transaction: one `report` row (action `resolve`, `dismiss` or `review`; `old_value` `{status}`, `new_value` `{status, action}`) plus, for a side action, the row S17 writes for it (`suspend`/`ban` on `user`, `reject`/`flag` on `job`). When that transaction fails after a successful side action (for example a concurrent decision makes it `409 INVALID_STATE`), the side action's own log row is still written on its own, like an S17 action, and the decision's error is returned. Response `200` with the report row.
 
 ### 10.6 Platform analytics
 
@@ -2727,7 +2760,9 @@ S17 rules (ADR-0029 §5–§6): the list is newest first and leaves out drafts a
 | `end_date` | date | To |
 | `metric` | string | `users`, `jobs`, `applications`, `revenue` |
 
-Series are read from `admin.platform_stats` (daily aggregates from the `GetDailyStats` RPCs; see 10.1).
+Series are read from `admin.platform_stats` (daily aggregates from the `GetDailyStats` RPCs; see 10.1). Rules (FR-716, ADR-0030 §5): defaults `metric=users`, `end_date` = today (UTC), `start_date` = `end_date − 29 days`; `start_date > end_date`, a range over 366 days or a date after today is `422`. `series` has one point per date of the range, in order; `value` is the day's new count (`users`: `extra_stats.new_users`, `jobs`: `jobs_posted`, `applications`: `applications_submitted`, `revenue`: `revenue_idr`) and `null` for a date without a `platform_stats` row; `total` is the sum of the non-null values.
+
+Daily aggregator (FR-722, ADR-0030 §4): Admin runs a scheduler every `FINDME_ADMIN_STATS_INTERVAL` (default `1h`, first run at start). For today and yesterday (UTC) it calls Auth, Job and Payment `GetDailyStats` with `admin_user_id` / `actor.user_id` set to the nil UUID (the scheduled run, see §13.2) and upserts one `platform_stats` row per `stat_date` (`ON CONFLICT (stat_date) DO UPDATE`). Today's row takes every figure. The RPCs report live totals, so an existing row of yesterday keeps its `total_*` columns and `extra_stats.active_subscriptions` and takes only `revenue_idr` and the day's counts of `extra_stats`; a missing yesterday row is written in full. When one RPC fails, that date is skipped and logged; nothing partial is written. Days the service was down are not backfilled.
 
 Response `200` (fields defined by the OpenAPI `PlatformAnalytics` schema; chart data per date in range):
 
@@ -2753,6 +2788,7 @@ Response `200` (fields defined by the OpenAPI `PlatformAnalytics` schema; chart 
 |---|---|---|
 | GET | `/admin/subscriptions` | `GetAllSubscriptions` |
 | GET | `/admin/transactions` | `GetAllTransactions` |
+| GET | `/admin/plans` | `GetAllPlans` |
 | POST | `/admin/plans` | `CreatePlan` |
 | PATCH | `/admin/plans/{plan_id}` | `UpdatePlan` |
 | DELETE | `/admin/plans/{plan_id}` | `DeletePlan` |
@@ -2774,6 +2810,16 @@ Create plan request:
 }
 ```
 
+S18 rules (ADR-0030 §7); every endpoint is `503 SERVICE_UNAVAILABLE` when Payment cannot answer:
+
+- `GET /admin/subscriptions` (FR-717): filters `status` (`pending`, `active`, `suspended`, `expired`, `cancelled`), `plan_id`, `organization_id`; newest first; page-based. A row is `{id, organization_id, organization_name, plan_id, plan_name, plan_slug, status, start_date, end_date, posts_used, posts_limit, activated_at, cancelled_at, created_at}`; `organization_name` comes from Job `GetOrganizationBillingInfo` (once per distinct organization of the page, at most 8 lookups at a time after a first lone one; best effort, `null` when Job fails).
+- `GET /admin/transactions` (FR-718): filters `status` (`pending`, `success`, `failed`), `payment_method` (`qris`, `va`, `card`, `ewallet`), `organization_id`, `from`, `to` (inclusive UTC days on `created_at`; `from` after `to` is `422`); newest first; page-based. A row is `{id, invoice_id, invoice_number, organization_id, organization_name, purpose (subscription|post_purchase), plan_name (subscription only, else null), amount_idr, payment_method, status, processed_at, created_at}`. Provider responses are never returned.
+- `GET /admin/plans` (FR-719): every plan, active or not, by `price_idr` then `name`; a plan is `{id, name, slug, price_idr, duration_days, post_limit, is_featured_allowed, is_sponsored_allowed, has_analytics, has_talent_pool, features, is_active, active_subscriptions}`. Not paginated.
+- `POST /admin/plans`: `name` 1–50, `slug` `^[a-z0-9]+(-[a-z0-9]+)*$` ≤ 50 and unique (`409 SLUG_TAKEN`), `price_idr` 0–1 000 000 000, `duration_days` 1–3650, `post_limit` 1–100 000, `features` ≤ 20 items of 1–100 characters; the feature flags default to `false` and `is_active` to `true`. `201` with the plan.
+- `PATCH /admin/plans/{plan_id}`: any of the create fields plus `is_active`, same rules; only the fields sent change. A price or limit change applies to new checkouts only (running subscriptions keep their `posts_limit`). The campus partnership plan (`campus-partnership`) cannot be changed or deleted (`409 INVALID_STATE`).
+- `DELETE /admin/plans/{plan_id}`: `409 PLAN_IN_USE` while any subscription of the plan is `pending`, `active` or `suspended`. Otherwise the plan is deleted when no subscription references it, else deactivated (`is_active = false`, hidden from pricing and checkout). Response `200` `{id, deleted, is_active}`.
+- Unknown plan is `404`. Plan mutations write no `moderation_logs` row (billing changes keep `updated_at` only). Mutations are limited to 60/min per admin.
+
 ### 10.8 Content management (CMS)
 
 Pages, blog articles, and career resources.
@@ -2782,6 +2828,7 @@ Pages, blog articles, and career resources.
 |---|---|---|
 | GET | `/admin/content` | List content (all statuses) |
 | POST | `/admin/content` | Create content |
+| GET | `/admin/content/{content_id}` | Get one item (editor) |
 | PATCH | `/admin/content/{content_id}` | Update content |
 | DELETE | `/admin/content/{content_id}` | Delete content |
 | POST | `/admin/content/{content_id}/publish` | Publish content |
@@ -2802,6 +2849,15 @@ Create request:
   }
 }
 ```
+
+S18 rules (FR-720, ADR-0030 §8):
+
+- `GET /admin/content`: filters `type`, `status`, `q` (title substring, 1–100); live content only, newest `updated_at` first; page-based. List rows leave out `body`; `GET /admin/content/{content_id}` returns the full item.
+- Fields: `slug` (`^[a-z0-9]+(-[a-z0-9]+)*$`, ≤ 255, unique among live content: `409 SLUG_TAKEN`), `title` 1–255, `body` markdown 1–100 000 characters, `type` `page|blog|faq|terms|privacy`, `status` `draft|published|archived` (default `draft`), `parent_id` (optional, a live content item, not itself and not one of its own descendants: a parent whose live ancestor chain contains the item is a cycle, checked up to 100 levels; otherwise `422` `parent_id` code `invalid`), `metadata` `{seo_title ≤ 255, seo_description ≤ 500, og_image (https URL ≤ 500)}`. An item is `{id, slug, title, body, type, status, parent_id, metadata, author_id, published_at, created_at, updated_at}`; `author_id` is the creating admin.
+- `PATCH` changes only the fields sent; `parent_id: null` removes the parent and `metadata` replaces the whole object.
+- `published_at` is set the first time the item becomes `published` (create, update or publish) and kept afterwards. Publishing a published item is `409 INVALID_STATE`.
+- `DELETE` is a soft delete (`204`); the slug becomes free again. An item that still has live children (`parent_id` pointing at it) is `409 INVALID_STATE`, checked in the delete's transaction. Deleted or unknown items are `404`.
+- Mutations are limited to 60/min per admin. The editor previews a markdown subset with an in-house renderer that escapes all HTML first (ADR-0030 §9).
 
 ### 10.9 Public blog and career resources
 
@@ -2826,7 +2882,7 @@ Create request:
 | Param | Type | Description |
 |---|---|---|
 | `admin_id` | uuid | Admin |
-| `action` | string | `approve`, `reject`, `suspend`, `ban`, `verify`, `delete`, `restore`, `flag` |
+| `action` | string | `approve`, `reject`, `suspend`, `ban`, `verify`, `delete`, `restore`, `flag`, `review`, `dismiss`, `resolve` (the last three on `report`, S18) |
 | `entity_type` | string | `user`, `organization`, `job`, `report` |
 | `entity_id` | uuid | Entity |
 | `page`, `per_page` | int | Page-based, newest first |
@@ -3034,7 +3090,7 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | Auth | `BanUser` | Admin | `admin_user_id`, `user_id`, `reason`; revokes sessions | FR-705 |
 | Auth | `RestoreUser` | Admin | `admin_user_id`, `user_id` | FR-706 |
 | Auth | `DeleteUser` | Admin | `admin_user_id`, `user_id`; soft delete, publishes `findme.user.deleted.v1` | FR-707 |
-| Auth | `GetDailyStats` | Admin | Request: `admin_user_id`, `date`. Response: total users, live users by role (`users_by_role`, S17 dashboard), new users by role, suspended/banned counts for that day | FR-701, FR-722 |
+| Auth | `GetDailyStats` | Admin | Request: `admin_user_id`, `date`. `admin_user_id` is a live admin account, or the nil UUID for Admin's own scheduled run (the stats aggregator, ADR-0030 §4; only Admin can call the RPC); any other account is `PERMISSION_DENIED`. Response: total users, live users by role (`users_by_role`, S17 dashboard), new users by role, suspended/banned counts for that day | FR-701, FR-722 |
 | User (`findme.user.v1`) | `GetUserProfile` | Job, AI | `user_id`; profile, skills, education, experience, preferences for apply and recommendations | |
 | User | `GetApplicationResume` | Job | `user_id`, `resume_id` or `use_primary`; owner-checked immutable resume snapshot metadata (name, type, size, SHA-256, download URL signed for the services' storage endpoint) for apply/quick apply. Another user's or an unknown resume is `PermissionDenied`; `use_primary` for a user with no resume is `FailedPrecondition` | FR-209, FR-331, FR-332, FR-341 |
 | User | `GetSkills` | Job, AI | Request: `skill_ids` (at most 100). Response: per known skill `skill_id`, `name`, `category`; unknown ids are omitted (S6; AI names the gap skills of recommendations, S13, ADR-0025 §9) | FR-301, FR-604 |
@@ -3055,17 +3111,18 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | Job | `ReviewOrganization` | Admin | `admin_user_id`, `organization_id`, decision, note/reason; publishes `findme.organization.verification_updated.v1` | FR-709, FR-710 |
 | Job | `ListCompanyReviewsForModeration` | Admin | Request: `admin_user_id`, `status`, `organization_id`, page. Response: page of reviews (organization, ratings, text, author, `status`, `created_at`) | FR-1104 |
 | Job | `ModerateCompanyReview` | Admin | Request: `admin_user_id`, `review_id`, decision (`approve` or `reject`), `reason`. Response: review `id`, new `status`, `moderated_at` | FR-1104 |
-| Job | `GetDailyStats` | Admin | Request: `actor` (admin), `date`. Response: live totals `total_jobs`, `active_jobs`, `total_applications`, `total_organizations`, `pending_verifications`, and the day's `jobs_posted`, `applications_submitted`, `organizations_created` (`JobModerationService`, S17) | FR-701, FR-722 |
+| Job | `GetDailyStats` | Admin | Request: `actor` (role `admin`; `user_id` the acting admin, or the nil UUID for Admin's scheduled run, ADR-0030 §4), `date`. Response: live totals `total_jobs`, `active_jobs`, `total_applications`, `total_organizations`, `pending_verifications`, and the day's `jobs_posted`, `applications_submitted`, `organizations_created` (`JobModerationService`, S17) | FR-701, FR-722 |
 | Payment (`findme.payment.v1`) | `ReserveJobPublishEntitlement` | Job | `organization_id`, `job_id`, request key; holds subscription quota, else purchased credit; returns `generation` | FR-522 |
 | Payment | `CommitJobPublishEntitlement` | Job | `organization_id`, `job_id`, `generation`; commit after Job persists the publish | FR-522 |
 | Payment | `ReleaseJobPublishEntitlement` | Job | `organization_id`, `job_id`, `generation`; release on publish failure | FR-522 |
 | Payment | `GetOrganizationEntitlements` | Job | Request: `organization_id`. Response: active plan and feature flags `featured`, `sponsored`, `talent_pool`, `analytics`, valid-until time; Job may cache results for at most 60 s (the job-posting checks of S6 read it fresh) | FR-307, FR-308, FR-363, FR-514 |
-| Payment | `GetAllSubscriptions` | Admin | `admin_user_id`, filters | FR-717 |
-| Payment | `GetAllTransactions` | Admin | `admin_user_id`, filters | FR-718 |
-| Payment | `CreatePlan` | Admin | `admin_user_id`, plan fields | FR-719 |
-| Payment | `UpdatePlan` | Admin | `admin_user_id`, `plan_id`, fields | FR-719 |
-| Payment | `DeletePlan` | Admin | `admin_user_id`, `plan_id` | FR-719 |
-| Payment | `GetDailyStats` | Admin | Request: `admin_user_id`, `date`. Response: revenue (IDR), completed payments, new and active subscriptions, post credits sold for that day | FR-722 |
+| Payment | `GetAllSubscriptions` | Admin | `admin_user_id`, filters (`status`, `plan_id`, `organization_id`), page (token = decimal offset); subscription rows with `organization_name` (Job `GetOrganizationBillingInfo`, best effort) and `total` (`PaymentAdminService`, S18) | FR-717 |
+| Payment | `GetAllTransactions` | Admin | `admin_user_id`, filters (`status`, `payment_method`, `organization_id`, `from_date`, `to_date`), page (token = decimal offset); transaction rows without provider responses, with `total` | FR-718 |
+| Payment | `GetAllPlans` | Admin | `admin_user_id`; every plan (active or not) by `price_idr` then `name`, each with `active_subscriptions` (S18, ADR-0030 §7) | FR-719 |
+| Payment | `CreatePlan` | Admin | `admin_user_id`, plan fields; a slug taken is `AlreadyExists` | FR-719 |
+| Payment | `UpdatePlan` | Admin | `admin_user_id`, `plan_id`, the fields to change (explicit presence; `features` wrapped in `PlanFeatures`) | FR-719 |
+| Payment | `DeletePlan` | Admin | `admin_user_id`, `plan_id`; response `plan_id`, `deleted`, `is_active`. In use is `FailedPrecondition` with a `google.rpc.ErrorInfo` reason `PLAN_IN_USE`; the campus partnership plan is `FailedPrecondition` with reason `PLAN_PROTECTED` (also for `UpdatePlan`) | FR-719 |
+| Payment | `GetDailyStats` | Admin | Request: `admin_user_id` (any UUID; the nil UUID for Admin's scheduled run, ADR-0030 §4), `date`. Response: `revenue_idr` (invoices paid that UTC day), `completed_payments` (successful transactions processed that day), `new_subscriptions` (activated that day), live `active_subscriptions` and `active_subscriptions_by_plan` (per plan slug), `post_credits_sold` (quantity of post purchases activated that day) | FR-701, FR-722 |
 | Notification (`findme.notification.v1`) | `SendTransactionalEmail` | Auth, Job | Request: `template`, recipient `user_id` or email, template variables (including the one-time link), `idempotency_key`. Response: accepted message ID. Auth sends verification and password reset links; Job sends organization member invitations (`TEMPLATE_MEMBER_INVITE`, variables `link`, `organization_name`). One-time tokens never travel through NATS | FR-103, FR-111, FR-226 |
 
 Allowlist summary: Auth accepts only Admin; User accepts only Job, AI, and Chat (per method); Job accepts only AI, Chat, Payment, and Admin (per method); Payment accepts only Job and Admin (per method); Notification accepts only Auth and Job.
@@ -3157,6 +3214,9 @@ These 16 subjects are the complete catalog; no other events are published.
 | 409 | `PARSE_NOT_RETRYABLE` | Only a resume whose parse failed can be parsed again |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | Same `Idempotency-Key` sent with a different request body (same key and same body replays the original response) |
 | 409 | `WEBHOOK_REPLAY_CONFLICT` | Same `webhook-id` delivered with a different payload hash |
+| 409 | `ALREADY_REPORTED` | The caller already has an open (`pending` or `reviewed`) report on this target (S18) |
+| 409 | `PLAN_IN_USE` | The plan still has a `pending`, `active` or `suspended` subscription (S18) |
+| 409 | `SLUG_TAKEN` | The slug is used by another plan or by other live content (S18) |
 | 422 | `VALIDATION_FAILED` | Well-formed request failed semantic validation |
 | 422 | `INVALID_FILE` | Invalid file type, content, or size |
 | 422 | `UPLOAD_NOT_FOUND` | Upload ticket unknown, expired, used or issued to another user |

@@ -1,0 +1,110 @@
+# Platform analytics (API.md §10.6, FR-716, ADR-0030 §5). For the `admin`
+# role only (any other role is `403 ROLE_NOT_ALLOWED`). Read from
+# `admin.platform_stats`, which the daily aggregator fills (FR-722).
+paths:
+  analytics:
+    get:
+      operationId: adminGetAnalytics
+      tags: [admin]
+      summary: Get the daily series of one platform metric
+      description: >-
+        FR-716. One point per date of the range, in order. `value` is the
+        day's new count (`users`: new users, `jobs`: jobs posted,
+        `applications`: applications submitted, `revenue`: IDR of invoices
+        paid that day) and null for a date without a `platform_stats` row;
+        `total` is the sum of the non-null values. Defaults: `metric=users`,
+        `end_date` today (UTC), `start_date` 29 days before `end_date`.
+        `start_date` after `end_date`, a range over 366 days or a date after
+        today is `422`.
+      parameters:
+        - name: metric
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AnalyticsMetric'
+        - name: start_date
+          in: query
+          required: false
+          description: First day (inclusive, UTC).
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          required: false
+          description: Last day (inclusive, UTC); not after today.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The series.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAnalyticsEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    AnalyticsMetric:
+      type: string
+      enum: [users, jobs, applications, revenue]
+      default: users
+
+    AnalyticsPoint:
+      type: object
+      additionalProperties: false
+      required: [date, value]
+      properties:
+        date:
+          type: string
+          format: date
+        value:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: The day's count (IDR for `revenue`); null when the day has no stats row.
+
+    PlatformAnalytics:
+      type: object
+      additionalProperties: false
+      required: [metric, start_date, end_date, total, series]
+      properties:
+        metric:
+          $ref: '#/components/schemas/AnalyticsMetric'
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Sum of the non-null values of `series`.
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsPoint'
+
+    PlatformAnalyticsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/PlatformAnalytics'

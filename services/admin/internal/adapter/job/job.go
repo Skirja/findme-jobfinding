@@ -153,6 +153,8 @@ func (c Client) Stats(ctx context.Context, adminID uuid.UUID, date string) (doma
 	return domain.JobStats{
 		TotalJobs: res.GetTotalJobs(), ActiveJobs: res.GetActiveJobs(), TotalApplications: res.GetTotalApplications(),
 		TotalOrganizations: res.GetTotalOrganizations(), PendingVerifications: res.GetPendingVerifications(),
+		JobsPosted: res.GetJobsPosted(), ApplicationsSubmitted: res.GetApplicationsSubmitted(),
+		OrganizationsCreated: res.GetOrganizationsCreated(),
 	}, nil
 }
 

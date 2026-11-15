@@ -18,8 +18,11 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/service"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/testkit"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/billing"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/cms"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation/moderationtest"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/stats"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/domain"
 	httptransport "github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http/gen"
@@ -32,16 +35,22 @@ func (allowAll) Allow(context.Context, ratelimit.Rule, string) (ratelimit.Decisi
 }
 
 type env struct {
-	h      http.Handler
-	users  *moderationtest.Users
-	orgs   *moderationtest.Organizations
-	jobs   *moderationtest.Jobs
-	logs   *moderationtest.Logs
-	admin  uuid.UUID
-	seeker uuid.UUID
-	org    uuid.UUID
-	job    uuid.UUID
-	token  func(role string, sub uuid.UUID) string
+	h     http.Handler
+	users *moderationtest.Users
+	orgs  *moderationtest.Organizations
+	jobs  *moderationtest.Jobs
+	logs  *moderationtest.Logs
+	// S18 stores and Payment.
+	reports *moderationtest.Reports
+	stats   *moderationtest.Stats
+	billing *moderationtest.Billing
+	payment *moderationtest.Payment
+	content *moderationtest.Content
+	admin   uuid.UUID
+	seeker  uuid.UUID
+	org     uuid.UUID
+	job     uuid.UUID
+	token   func(role string, sub uuid.UUID) string
 }
 
 func newEnv(t *testing.T) *env {
@@ -64,12 +73,22 @@ func newEnv(t *testing.T) *env {
 		e.job: {ID: e.job, OrganizationID: e.org, OrganizationName: "Acme", Title: "Intern", Slug: "intern-acme", Status: "active", ModerationStatus: "pending", EmploymentType: "internship", CreatedAt: created},
 	}, Total: 1, Err: map[string]error{}}
 	e.logs = &moderationtest.Logs{}
+	e.reports = moderationtest.NewReports()
+	e.stats = moderationtest.NewStats()
+	e.billing = &moderationtest.Billing{}
+	e.payment = &moderationtest.Payment{Err: map[string]error{}, Plans: map[uuid.UUID]domain.Plan{}}
+	e.content = moderationtest.NewContent()
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	svc := moderation.New(moderation.Deps{Users: e.users, Organizations: e.orgs, Jobs: e.jobs, Logs: e.logs, Now: time.Now, Logger: logger})
+	svc := moderation.New(moderation.Deps{
+		Users: e.users, Organizations: e.orgs, Jobs: e.jobs, Logs: e.logs,
+		Reports: e.reports, Stats: e.stats, Billing: e.billing, Now: time.Now, Logger: logger,
+	})
+	st := stats.New(stats.Deps{Store: e.stats, Users: e.users, Jobs: e.jobs, Billing: e.billing, Now: time.Now, Logger: logger})
 	var mountErr error
 	h, err := service.NewHTTPHandler(logger, gen.GetSpec, nil, func(api chi.Router) {
 		mountErr = httptransport.Mount(api, httptransport.Options{
-			Moderation: svc, Verifier: authjwt.NewVerifier(authjwt.NewJWKS(jwks)), Limiter: allowAll{}, Logger: logger,
+			Moderation: svc, Stats: st, Billing: billing.New(e.payment), CMS: cms.New(e.content, time.Now),
+			Verifier: authjwt.NewVerifier(authjwt.NewJWKS(jwks)), Limiter: allowAll{}, Logger: logger,
 		})
 	})
 	if err != nil || mountErr != nil {
@@ -154,8 +173,18 @@ func TestTC_ADMIN_702_NonAdminIsForbidden(t *testing.T) {
 	}
 }
 
-func TestTC_ADMIN_701_DashboardNulls(t *testing.T) {
+// TestTC_ADMIN_701_DashboardFields: the S17 totals plus the S18 figures of
+// ADR-0030 §6, which replaced the "null until S18" rule of ADR-0029 §8:
+// pending_reports is a count, revenue_this_month comes from the stats rows
+// and Payment, growth figures are null without an earlier window.
+func TestTC_ADMIN_701_DashboardFields(t *testing.T) {
 	e := newEnv(t)
+	// Today's revenue; the month's earlier days have no stats row and are
+	// asked for one by one (0 each here, ADR-0030 §6).
+	e.billing.ByDate = map[string]domain.BillingStats{time.Now().UTC().Format(time.DateOnly): {RevenueIDR: 125_000}}
+	if _, err := e.reports.Create(t.Context(), domain.NewReport{ReporterID: e.seeker, TargetType: "job", TargetID: e.job, Reason: "spam"}); err != nil {
+		t.Fatal(err)
+	}
 	e.users.Stat = domain.UserStats{TotalUsers: 3, ByRole: map[string]int64{"seeker": 2, "admin": 1}}
 	e.jobs.Stat = domain.JobStats{TotalJobs: 4, ActiveJobs: 2, TotalApplications: 9, TotalOrganizations: 1, PendingVerifications: 1}
 	code, r := e.do(t, http.MethodGet, "/admin/dashboard", e.adminToken(), "")
@@ -166,9 +195,16 @@ func TestTC_ADMIN_701_DashboardNulls(t *testing.T) {
 	if err := json.Unmarshal(r.Data, &d); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"pending_reports", "revenue_this_month", "growth"} {
-		if v, ok := d[k]; !ok || v != nil {
-			t.Errorf("%s = %v (present %v), want null", k, v, ok)
+	if d["pending_reports"] != float64(1) || d["revenue_this_month"] != float64(125_000) {
+		t.Errorf("pending_reports = %v, revenue_this_month = %v; want 1 and 125000", d["pending_reports"], d["revenue_this_month"])
+	}
+	g, ok := d["growth"].(map[string]any)
+	if !ok {
+		t.Fatalf("growth = %v, want an object", d["growth"])
+	}
+	for _, k := range []string{"users_growth", "jobs_growth", "applications_growth"} {
+		if v, ok := g[k]; !ok || v != nil {
+			t.Errorf("growth.%s = %v (present %v), want null without earlier rows", k, v, ok)
 		}
 	}
 	// total_users counts seekers, employers and campus users, not the admin

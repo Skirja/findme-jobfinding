@@ -30,6 +30,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/payment/internal/adapter/postgres"
 	"github.com/Skirja/findme-jobfinding/services/payment/internal/adapter/stub"
 	"github.com/Skirja/findme-jobfinding/services/payment/internal/adapter/xendit"
+	"github.com/Skirja/findme-jobfinding/services/payment/internal/app/admin"
 	"github.com/Skirja/findme-jobfinding/services/payment/internal/app/billing"
 	"github.com/Skirja/findme-jobfinding/services/payment/internal/config"
 	grpctransport "github.com/Skirja/findme-jobfinding/services/payment/internal/transport/grpc"
@@ -146,6 +147,9 @@ func serve(ctx context.Context) error {
 		Setup: func(_ context.Context, d *service.Deps) error {
 			s := build(d)
 			paymentv1.RegisterEntitlementServiceServer(d.GRPC, grpctransport.NewEntitlementServer(s))
+			paymentv1.RegisterPaymentAdminServiceServer(d.GRPC, grpctransport.NewAdminServer(admin.New(admin.Deps{
+				Store: postgres.NewAdminStore(d.Pool), Organizations: orgs, Clock: time.Now, Logger: d.Logger,
+			})))
 			d.Group.Go(service.Every(reservationInterval, d.Logger, "reservation-expiry", func(ctx context.Context) error {
 				_, err := s.ExpireReservations(ctx)
 				return err

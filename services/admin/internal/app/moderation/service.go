@@ -2,6 +2,7 @@ package moderation
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -40,8 +41,13 @@ type Deps struct {
 	Organizations Organizations
 	Jobs          Jobs
 	Logs          Logs
-	Now           func() time.Time
-	Logger        *slog.Logger
+	// Reports, Stats and Billing serve the S18 reports and dashboard
+	// figures (ADR-0030 §1-§3, §6).
+	Reports Reports
+	Stats   Stats
+	Billing Billing
+	Now     func() time.Time
+	Logger  *slog.Logger
 }
 
 // Service runs the admin use cases.
@@ -67,32 +73,45 @@ func authorize(a domain.Actor) error {
 }
 
 // Dashboard implements FR-701: live totals from Auth and Job for today
-// (UTC), read concurrently. total_users counts the platform users
+// (UTC), read concurrently with Payment's revenue of today and Admin's own
+// open reports and stats rows. total_users counts the platform users
 // (seekers, employers and campus users, not admin accounts), so the role
-// totals add up to it (API.md §10.1). Pending reports, revenue and growth
-// stay nil until S18 (ADR-0029 §8).
+// totals add up to it (API.md §10.1). Auth, Job and Admin's database are
+// required; revenue_this_month is nil when Payment cannot answer (ADR-0030
+// §6).
 func (s *Service) Dashboard(ctx context.Context, a domain.Actor) (domain.Dashboard, error) {
 	if err := authorize(a); err != nil {
 		return domain.Dashboard{}, err
 	}
-	date := s.d.Now().UTC().Format(time.DateOnly)
+	today := domain.UTCDay(s.d.Now())
+	date := today.Format(time.DateOnly)
 	var (
-		wg               sync.WaitGroup
-		users            domain.UserStats
-		jobs             domain.JobStats
-		usersErr, jobErr error
+		wg                       sync.WaitGroup
+		users                    domain.UserStats
+		jobs                     domain.JobStats
+		bill                     domain.BillingStats
+		pending                  int64
+		rows                     []domain.DailyStats
+		usersErr, jobErr, payErr error
+		countErr, rangeErr       error
 	)
 	wg.Go(func() { users, usersErr = s.d.Users.Stats(ctx, a.UserID, date) })
 	wg.Go(func() { jobs, jobErr = s.d.Jobs.Stats(ctx, a.UserID, date) })
+	wg.Go(func() { bill, payErr = s.d.Billing.DailyStats(ctx, a.UserID, date) })
+	wg.Go(func() { pending, countErr = s.d.Reports.CountOpen(ctx) })
+	// The rows of the 60 complete days before today cover both growth
+	// windows and this month's days before today.
+	wg.Go(func() {
+		rows, rangeErr = s.d.Stats.Range(ctx, today.AddDate(0, 0, -2*growthWindowDays), today.AddDate(0, 0, -1))
+	})
 	wg.Wait()
-	if usersErr != nil {
-		return domain.Dashboard{}, usersErr
-	}
-	if jobErr != nil {
-		return domain.Dashboard{}, jobErr
+	for _, err := range []error{usersErr, jobErr, countErr, rangeErr} {
+		if err != nil {
+			return domain.Dashboard{}, err
+		}
 	}
 	seekers, employers, campus := users.ByRole["seeker"], users.ByRole["employer"], users.ByRole["campus"]
-	return domain.Dashboard{
+	d := domain.Dashboard{
 		TotalUsers:           seekers + employers + campus,
 		TotalSeekers:         seekers,
 		TotalEmployers:       employers,
@@ -102,7 +121,103 @@ func (s *Service) Dashboard(ctx context.Context, a domain.Actor) (domain.Dashboa
 		TotalActiveJobs:      jobs.ActiveJobs,
 		TotalApplications:    jobs.TotalApplications,
 		PendingVerifications: jobs.PendingVerifications,
-	}, nil
+		PendingReports:       &pending,
+		Growth:               growth(rows, today),
+	}
+	if payErr == nil {
+		var missing int64
+		missing, payErr = s.missingRevenue(ctx, a, rows, today)
+		if payErr == nil {
+			revenue := bill.RevenueIDR + monthRevenue(rows, today) + missing
+			d.RevenueThisMonth = &revenue
+		}
+	}
+	if payErr != nil {
+		s.d.Logger.WarnContext(ctx, "dashboard revenue unavailable", "error", payErr.Error())
+	}
+	return d, nil
+}
+
+// missingRevenue asks Payment for the revenue of this month's days before
+// today that have no platform_stats row (the aggregator missed them), so
+// revenue_this_month is never silently short (ADR-0030 §6). The calls run
+// concurrently; any failure fails the figure.
+func (s *Service) missingRevenue(ctx context.Context, a domain.Actor, rows []domain.DailyStats, today time.Time) (int64, error) {
+	have := make(map[time.Time]bool, len(rows))
+	for _, r := range rows {
+		have[domain.UTCDay(r.StatDate)] = true
+	}
+	var days []string
+	for d := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC); d.Before(today); d = d.AddDate(0, 0, 1) {
+		if !have[d] {
+			days = append(days, d.Format(time.DateOnly))
+		}
+	}
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		sum  int64
+		errs []error
+	)
+	for _, day := range days {
+		wg.Go(func() {
+			st, err := s.d.Billing.DailyStats(ctx, a.UserID, day)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				errs = append(errs, err)
+				return
+			}
+			sum += st.RevenueIDR
+		})
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return 0, err
+	}
+	return sum, nil
+}
+
+// growthWindowDays is the length of one growth window (ADR-0030 §6).
+const growthWindowDays = 30
+
+// monthRevenue sums revenue_idr of this month's rows before today. rows
+// cover the 60 days before today; a month is at most 31 days, so every day
+// of the month before today is inside them.
+func monthRevenue(rows []domain.DailyStats, today time.Time) int64 {
+	first := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
+	var sum int64
+	for _, r := range rows {
+		if !r.StatDate.Before(first) && r.StatDate.Before(today) {
+			sum += r.RevenueIDR
+		}
+	}
+	return sum
+}
+
+// growth compares the last 30 complete days with the 30 days before them
+// (ADR-0030 §6).
+func growth(rows []domain.DailyStats, today time.Time) *domain.Growth {
+	split := today.AddDate(0, 0, -growthWindowDays)
+	var cur, prev domain.DailyCounts
+	curRows, prevRows := 0, 0
+	for _, r := range rows {
+		c := &cur
+		if r.StatDate.Before(split) {
+			c = &prev
+			prevRows++
+		} else {
+			curRows++
+		}
+		c.NewUsers += r.Counts.NewUsers
+		c.JobsPosted += r.Counts.JobsPosted
+		c.ApplicationsSubmitted += r.Counts.ApplicationsSubmitted
+	}
+	return &domain.Growth{
+		Users:        domain.GrowthRate(cur.NewUsers, curRows, prev.NewUsers, prevRows),
+		Jobs:         domain.GrowthRate(cur.JobsPosted, curRows, prev.JobsPosted, prevRows),
+		Applications: domain.GrowthRate(cur.ApplicationsSubmitted, curRows, prev.ApplicationsSubmitted, prevRows),
+	}
 }
 
 // ListUsers implements FR-702.

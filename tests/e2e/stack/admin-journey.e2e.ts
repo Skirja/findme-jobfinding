@@ -50,7 +50,7 @@ async function adminPage(browser: Browser): Promise<Page> {
 }
 
 // TC-ADMIN-701, TC-ADMIN-702: a non-admin gets the forbidden state; the admin lands on the
-// dashboard, whose S18 figures show a dash.
+// dashboard, whose revenue (S18, ADR-0030 §6) is in rupiah while Payment answers.
 test("TC-ADMIN-701 admin area is for admins only", async ({
   page,
   browser,
@@ -66,7 +66,7 @@ test("TC-ADMIN-701 admin area is for admins only", async ({
   await expect(admin.getByTestId("kpi-total_users")).toBeVisible({
     timeout: 15_000,
   });
-  await expect(admin.getByTestId("kpi-revenue_this_month")).toContainText("—");
+  await expect(admin.getByTestId("kpi-revenue_this_month")).toContainText("Rp");
   await admin.context().close();
 });
 

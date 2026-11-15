@@ -215,6 +215,11 @@ func TestTC_ADMIN_708_ActorMustBeAdmin(t *testing.T) {
 		if _, _, err := svc.ModerateJob(ctx, a, job.ID, admin.ModerateInput{Action: admin.ActionApprove}); !errors.Is(err, domain.ErrRoleNotAllowed) {
 			t.Errorf("moderate as %v = %v", a, err)
 		}
+		// The nil admin actor is the Admin aggregator's scheduled run for
+		// DailyStats only (TC-ADMIN-722).
+		if a.Role == domain.RoleAdmin {
+			continue
+		}
 		if _, err := svc.DailyStats(ctx, a, "2026-11-13"); !errors.Is(err, domain.ErrRoleNotAllowed) {
 			t.Errorf("stats as %v = %v", a, err)
 		}
@@ -483,6 +488,28 @@ func TestTC_ADMIN_701_DailyStats(t *testing.T) {
 	for _, d := range []string{"", "2026-13-01", "12-11-2026", "2026-11-12T00:00:00Z"} {
 		if _, err := svc.DailyStats(t.Context(), adminAct, d); !isValidation(err, "date") {
 			t.Fatalf("date %q = %v", d, err)
+		}
+	}
+}
+
+// TC-ADMIN-722: the nil admin actor is the Admin service's own scheduled
+// run (the platform stats aggregator, ADR-0030 §4) and reads the stats; a
+// non-admin role is still refused, nil ID or not.
+func TestTC_ADMIN_722_DailyStatsScheduledRun(t *testing.T) {
+	m := newMem()
+	m.stats = admin.Stats{TotalJobs: 2, JobsPosted: 1}
+	svc := newSvc(m)
+	got, err := svc.DailyStats(t.Context(), admin.Actor{UserID: uuid.Nil, Role: domain.RoleAdmin}, "2026-11-12")
+	if err != nil || got != m.stats {
+		t.Fatalf("scheduled run = %+v, %v", got, err)
+	}
+	for _, a := range []admin.Actor{
+		{UserID: uuid.Nil, Role: domain.RoleEmployer},
+		{UserID: uuid.Nil},
+		{UserID: uuid.Must(uuid.NewV7()), Role: domain.RoleSeeker},
+	} {
+		if _, err := svc.DailyStats(t.Context(), a, "2026-11-12"); !errors.Is(err, domain.ErrRoleNotAllowed) {
+			t.Fatalf("stats as %v = %v", a, err)
 		}
 	}
 }

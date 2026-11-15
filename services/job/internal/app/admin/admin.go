@@ -456,10 +456,13 @@ type Stats struct {
 }
 
 // DailyStats returns the totals and the counters of the UTC day date
-// (YYYY-MM-DD).
+// (YYYY-MM-DD). The actor is an identified admin or, with the nil user ID,
+// the Admin service's own scheduled run (its platform stats aggregator,
+// ADR-0030 §4); only Admin can reach JobModerationService (caller
+// allowlist, TDD §4.2).
 func (s *Service) DailyStats(ctx context.Context, a Actor, date string) (Stats, error) {
-	if err := authorize(a); err != nil {
-		return Stats{}, err
+	if a.Role != domain.RoleAdmin {
+		return Stats{}, domain.ErrRoleNotAllowed
 	}
 	day, err := time.Parse(time.DateOnly, date)
 	if err != nil {

@@ -16,31 +16,48 @@ import (
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/httpx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/billing"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/cms"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/stats"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/domain"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http/gen"
 )
 
-// codeInvalidState is the 409 code of API.md §15.
-const codeInvalidState = "INVALID_STATE"
+// 409 codes of API.md §15.
+const (
+	codeInvalidState    = "INVALID_STATE"
+	codeAlreadyReported = "ALREADY_REPORTED"
+	codeSlugTaken       = "SLUG_TAKEN"
+	codePlanInUse       = "PLAN_IN_USE"
+)
 
 // Options wires the transport.
 type Options struct {
 	Moderation *moderation.Service
-	Verifier   *authjwt.Verifier
-	Limiter    ratelimit.Limiter
-	Logger     *slog.Logger
+	// Stats, Billing and CMS serve the S18 analytics, billing and content
+	// endpoints (ADR-0030).
+	Stats    *stats.Service
+	Billing  *billing.Service
+	CMS      *cms.Service
+	Verifier *authjwt.Verifier
+	Limiter  ratelimit.Limiter
+	Logger   *slog.Logger
 }
 
 // Server implements gen.StrictServerInterface.
 type Server struct {
-	svc *moderation.Service
+	svc     *moderation.Service
+	stats   *stats.Service
+	billing *billing.Service
+	cms     *cms.Service
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
 
 // Mount registers the API under /api/v1. Every operation needs an access
-// token; the use cases allow only admins (ADR-0029 §1).
+// token; the admin use cases allow only admins (ADR-0029 §1), POST /reports
+// any role (ADR-0030 §1).
 func Mount(api chi.Router, o Options) error {
 	spec, err := gen.GetSpec()
 	if err != nil {
@@ -54,7 +71,7 @@ func Mount(api chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
-	strict := gen.NewStrictHandlerWithOptions(&Server{svc: o.Moderation}, nil, gen.StrictHTTPServerOptions{
+	strict := gen.NewStrictHandlerWithOptions(&Server{svc: o.Moderation, stats: o.Stats, billing: o.Billing, cms: o.CMS}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,
 	})
@@ -97,6 +114,12 @@ func mapErr(err error) error {
 		return httpx.NewError(http.StatusNotFound, httpx.CodeNotFound, "resource not found")
 	case errors.Is(err, domain.ErrInvalidState):
 		return httpx.NewError(http.StatusConflict, codeInvalidState, "the action is not allowed in the current state")
+	case errors.Is(err, domain.ErrAlreadyReported):
+		return httpx.NewError(http.StatusConflict, codeAlreadyReported, "you already reported this")
+	case errors.Is(err, domain.ErrSlugTaken):
+		return httpx.NewError(http.StatusConflict, codeSlugTaken, "the slug is already in use")
+	case errors.Is(err, domain.ErrPlanInUse):
+		return httpx.NewError(http.StatusConflict, codePlanInUse, "the plan has open subscriptions")
 	case errors.Is(err, domain.ErrInvalidArgument):
 		return httpx.NewError(http.StatusUnprocessableEntity, httpx.CodeValidationFailed, "validation failed")
 	case errors.Is(err, domain.ErrUnavailable):

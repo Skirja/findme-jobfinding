@@ -471,3 +471,33 @@ func TestTC_ADMIN_701_DailyStats(t *testing.T) {
 		}
 	}
 }
+
+// TC-ADMIN-722: the nil actor is the Admin service's own scheduled run
+// (the platform stats aggregator, ADR-0030 §4) and reads the stats; any
+// other actor must still be a live admin account.
+func TestTC_ADMIN_722_DailyStatsScheduledRun(t *testing.T) {
+	h := newHarness(t)
+	ctx := t.Context()
+	h.store.counts = admin.UserCounts{
+		Live: map[domain.Role]int64{domain.RoleSeeker: 3, domain.RoleEmployer: 1},
+		New:  map[domain.Role]int64{domain.RoleSeeker: 2},
+	}
+	st, err := h.svc.DailyStats(ctx, uuid.Nil, "2026-11-12")
+	if err != nil {
+		t.Fatalf("scheduled run: err = %v", err)
+	}
+	if st.TotalUsers != 4 || st.NewUsersByRole[0].Count != 2 {
+		t.Fatalf("scheduled run stats = %+v", st)
+	}
+	seeker, _ := h.register(t, "seeker@findme.test", domain.RoleSeeker)
+	if _, err := h.svc.DailyStats(ctx, seeker.ID, "2026-11-12"); !errors.Is(err, admin.ErrPermissionDenied) {
+		t.Fatalf("seeker actor: err = %v", err)
+	}
+	if _, err := h.svc.DailyStats(ctx, uuid.Nil, "2026-13-01"); !errors.Is(err, admin.ErrInvalidArgument) {
+		t.Fatalf("scheduled run bad date: err = %v", err)
+	}
+	// The nil actor opens no other admin use case.
+	if _, err := h.svc.GetUser(ctx, uuid.Nil, seeker.ID); !errors.Is(err, admin.ErrPermissionDenied) {
+		t.Fatalf("nil actor get user: err = %v", err)
+	}
+}

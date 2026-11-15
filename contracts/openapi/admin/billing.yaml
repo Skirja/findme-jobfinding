@@ -1,0 +1,641 @@
+# Billing administration through Payment `PaymentAdminService` (API.md
+# §10.7, FR-717..FR-719, ADR-0030 §7). For the `admin` role only (any other
+# role is `403 ROLE_NOT_ALLOWED`). Plan changes write no
+# `admin.moderation_logs` row. `503 SERVICE_UNAVAILABLE` when Payment cannot
+# answer.
+paths:
+  subscriptions:
+    get:
+      operationId: adminListSubscriptions
+      tags: [admin]
+      summary: List every subscription
+      description: >-
+        FR-717. Subscriptions of every organization, newest first
+        (`created_at` descending), page-based. `organization_name` is filled
+        through Job best effort and is null when Job cannot answer.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AdminSubscriptionStatus'
+        - name: plan_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: organization_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of subscriptions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSubscriptionListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  transactions:
+    get:
+      operationId: adminListTransactions
+      tags: [admin]
+      summary: List every payment transaction
+      description: >-
+        FR-718. Transactions newest first (`created_at` descending),
+        page-based. `from` and `to` are inclusive UTC days on `created_at`;
+        `from` after `to` is `422`. Provider responses are never returned.
+        `organization_name` is null when Job cannot answer.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AdminTransactionStatus'
+        - name: payment_method
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AdminPaymentMethod'
+        - name: organization_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          description: First day (inclusive, UTC) of `created_at`.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Last day (inclusive, UTC) of `created_at`.
+          schema:
+            type: string
+            format: date
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of transactions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTransactionListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  plans:
+    get:
+      operationId: adminListPlans
+      tags: [admin]
+      summary: List every plan
+      description: >-
+        FR-719. Every plan, offered or not, ordered by `price_idr` then
+        `name`, each with its number of `active` subscriptions. Not
+        paginated.
+      responses:
+        '200':
+          description: Every plan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPlanListEnvelope'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+    post:
+      operationId: adminCreatePlan
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Create a plan
+      description: >-
+        FR-719. A `slug` already used by another plan is `409 SLUG_TAKEN`.
+        `is_active` defaults to true and the feature flags to false.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlanRequest'
+      responses:
+        '201':
+          description: Created; the new plan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPlanEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  plan:
+    parameters:
+      - $ref: '#/components/parameters/PlanId'
+    patch:
+      operationId: adminUpdatePlan
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Update a plan
+      description: >-
+        FR-719. Changes only the fields sent, with the create rules. A price
+        or limit change applies to new checkouts only (running subscriptions
+        keep their `posts_limit`). Unknown plan is `404 NOT_FOUND`; a `slug`
+        used by another plan is `409 SLUG_TAKEN`; the campus partnership
+        plan (`campus-partnership`) is `409 INVALID_STATE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlanRequest'
+      responses:
+        '200':
+          description: The plan after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPlanEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+    delete:
+      operationId: adminDeletePlan
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Delete or deactivate a plan
+      description: >-
+        FR-719. `409 PLAN_IN_USE` while any subscription of the plan is
+        `pending`, `active` or `suspended`. Otherwise the plan is deleted
+        when no subscription references it (`deleted: true`), else
+        deactivated (`deleted: false`, `is_active: false`; hidden from
+        pricing and checkout). Unknown plan is `404 NOT_FOUND`; the campus
+        partnership plan is `409 INVALID_STATE`.
+      responses:
+        '200':
+          description: Deleted or deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletePlanEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+components:
+  parameters:
+    PlanId:
+      name: plan_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    AdminSubscriptionStatus:
+      type: string
+      enum: [pending, active, suspended, expired, cancelled]
+
+    AdminTransactionStatus:
+      type: string
+      enum: [pending, success, failed]
+
+    AdminPaymentMethod:
+      type: string
+      enum: [qris, va, card, ewallet]
+
+    AdminTransactionPurpose:
+      type: string
+      enum: [subscription, post_purchase]
+
+    AdminSubscription:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - organization_name
+        - plan_id
+        - plan_name
+        - plan_slug
+        - status
+        - start_date
+        - end_date
+        - posts_used
+        - posts_limit
+        - activated_at
+        - cancelled_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        organization_name:
+          type: [string, 'null']
+          description: Null when Job could not answer.
+        plan_id:
+          type: string
+          format: uuid
+        plan_name:
+          type: string
+        plan_slug:
+          type: string
+        status:
+          $ref: '#/components/schemas/AdminSubscriptionStatus'
+        start_date:
+          type: [string, 'null']
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+          description: Exclusive end day; null when the subscription does not end (campus partnership).
+        posts_used:
+          type: integer
+          format: int32
+          minimum: 0
+        posts_limit:
+          type: integer
+          format: int32
+          minimum: 0
+        activated_at:
+          type: [string, 'null']
+          format: date-time
+        cancelled_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    AdminSubscriptionListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminSubscription'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    AdminTransaction:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - invoice_id
+        - invoice_number
+        - organization_id
+        - organization_name
+        - purpose
+        - plan_name
+        - amount_idr
+        - payment_method
+        - status
+        - processed_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoice_id:
+          type: string
+          format: uuid
+        invoice_number:
+          type: string
+        organization_id:
+          type: string
+          format: uuid
+        organization_name:
+          type: [string, 'null']
+          description: Null when Job could not answer.
+        purpose:
+          $ref: '#/components/schemas/AdminTransactionPurpose'
+        plan_name:
+          type: [string, 'null']
+          description: Plan of a subscription invoice; null for a post purchase.
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 0
+        payment_method:
+          $ref: '#/components/schemas/AdminPaymentMethod'
+        status:
+          $ref: '#/components/schemas/AdminTransactionStatus'
+        processed_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    AdminTransactionListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTransaction'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    PlanName:
+      type: string
+      minLength: 1
+      maxLength: 50
+      description: At most 50 characters as sent, then trimmed; a blank name is `422` code `required`.
+
+    PlanSlug:
+      type: string
+      minLength: 1
+      maxLength: 50
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+
+    PlanPrice:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 1000000000
+      description: Price in whole rupiah.
+
+    PlanDurationDays:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 3650
+
+    PlanPostLimit:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 100000
+
+    PlanFeatures:
+      type: array
+      maxItems: 20
+      description: Display lines of the plan.
+      items:
+        type: string
+        minLength: 1
+        maxLength: 100
+
+    AdminPlan:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - slug
+        - price_idr
+        - duration_days
+        - post_limit
+        - is_featured_allowed
+        - is_sponsored_allowed
+        - has_analytics
+        - has_talent_pool
+        - features
+        - is_active
+        - active_subscriptions
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        price_idr:
+          type: integer
+          format: int64
+          minimum: 0
+        duration_days:
+          type: integer
+          format: int32
+          minimum: 0
+        post_limit:
+          type: integer
+          format: int32
+          minimum: 0
+        is_featured_allowed:
+          type: boolean
+        is_sponsored_allowed:
+          type: boolean
+        has_analytics:
+          type: boolean
+        has_talent_pool:
+          type: boolean
+        features:
+          type: array
+          items:
+            type: string
+        is_active:
+          type: boolean
+          description: False when the plan is not offered on pricing and checkout.
+        active_subscriptions:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Number of `active` subscriptions of the plan.
+
+    AdminPlanEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/AdminPlan'
+
+    AdminPlanListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminPlan'
+
+    CreatePlanRequest:
+      type: object
+      additionalProperties: false
+      required: [name, slug, price_idr, duration_days, post_limit]
+      properties:
+        name:
+          $ref: '#/components/schemas/PlanName'
+        slug:
+          $ref: '#/components/schemas/PlanSlug'
+        price_idr:
+          $ref: '#/components/schemas/PlanPrice'
+        duration_days:
+          $ref: '#/components/schemas/PlanDurationDays'
+        post_limit:
+          $ref: '#/components/schemas/PlanPostLimit'
+        is_featured_allowed:
+          type: boolean
+          default: false
+        is_sponsored_allowed:
+          type: boolean
+          default: false
+        has_analytics:
+          type: boolean
+          default: false
+        has_talent_pool:
+          type: boolean
+          default: false
+        features:
+          $ref: '#/components/schemas/PlanFeatures'
+        is_active:
+          type: boolean
+          default: true
+
+    UpdatePlanRequest:
+      type: object
+      additionalProperties: false
+      description: Only the fields sent are changed.
+      properties:
+        name:
+          $ref: '#/components/schemas/PlanName'
+        slug:
+          $ref: '#/components/schemas/PlanSlug'
+        price_idr:
+          $ref: '#/components/schemas/PlanPrice'
+        duration_days:
+          $ref: '#/components/schemas/PlanDurationDays'
+        post_limit:
+          $ref: '#/components/schemas/PlanPostLimit'
+        is_featured_allowed:
+          type: boolean
+        is_sponsored_allowed:
+          type: boolean
+        has_analytics:
+          type: boolean
+        has_talent_pool:
+          type: boolean
+        features:
+          $ref: '#/components/schemas/PlanFeatures'
+        is_active:
+          type: boolean
+
+    DeletePlanResult:
+      type: object
+      additionalProperties: false
+      required: [id, deleted, is_active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          description: True when the plan was removed; false when it was deactivated.
+        is_active:
+          type: boolean
+
+    DeletePlanEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/DeletePlanResult'

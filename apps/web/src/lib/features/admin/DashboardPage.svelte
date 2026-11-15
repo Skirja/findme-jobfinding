@@ -7,13 +7,14 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { isRoleRefused } from './errors';
-	import { formatCount, formatGrowth } from './labels';
+	import { formatCount, formatGrowth, growthFigures } from './labels';
 	import { createDashboardQuery } from './queries';
 	import type { AdminDashboard } from './types';
 
 	/**
-	 * The admin dashboard (FR-701): live totals from Auth and Job. Reports, revenue and growth
-	 * come with S18 and show "—" with a hint until then (ADR-0029 §8).
+	 * The admin dashboard (FR-701): live totals from Auth and Job, open reports, this month's
+	 * revenue and 30-day growth (ADR-0030 §6). Revenue is "—" while Payment cannot answer; a
+	 * growth figure is "—" while the earlier 30 days have no stats.
 	 */
 	type Key = Exclude<keyof AdminDashboard, 'growth'>;
 	interface Kpi {
@@ -37,22 +38,14 @@
 		{ key: 'total_jobs', label: m.admin_kpi_jobs, href: '/admin/jobs' },
 		{ key: 'total_active_jobs', label: m.admin_kpi_active_jobs },
 		{ key: 'total_applications', label: m.admin_kpi_applications },
-		{ key: 'pending_reports', label: m.admin_kpi_pending_reports },
-		{ key: 'revenue_this_month', label: m.admin_kpi_revenue }
+		{ key: 'pending_reports', label: m.admin_kpi_pending_reports, href: '/admin/reports' },
+		{ key: 'revenue_this_month', label: m.admin_kpi_revenue, href: '/admin/billing/transactions' }
 	];
 
 	const dashboard = createDashboardQuery();
 	const locale = $derived(getLocale());
 
-	const growth = $derived([
-		{ key: 'users', label: m.admin_growth_users, v: dashboard.data?.growth?.users_growth },
-		{ key: 'jobs', label: m.admin_growth_jobs, v: dashboard.data?.growth?.jobs_growth },
-		{
-			key: 'applications',
-			label: m.admin_growth_applications,
-			v: dashboard.data?.growth?.applications_growth
-		}
-	]);
+	const growth = $derived(growthFigures(dashboard.data?.growth ?? null));
 
 	function value(d: AdminDashboard, key: Key): string {
 		const v = d[key];
@@ -99,7 +92,9 @@
 					<span class="text-sm text-muted-foreground">{k.label()}</span>
 					<span class="text-2xl font-bold tabular-nums">{value(d, k.key)}</span>
 					{#if missing}
-						<span class="text-xs text-muted-foreground">{m.admin_kpi_later()}</span>
+						<span class="text-xs text-muted-foreground">
+							{k.key === 'revenue_this_month' ? m.admin_kpi_unavailable() : m.admin_kpi_later()}
+						</span>
 					{:else if k.href}
 						<a href={resolve(localized(k.href))} class="text-sm text-primary hover:underline">
 							{m.admin_kpi_open()}
@@ -113,15 +108,16 @@
 			<h2 id="growth-title" class="text-lg font-semibold">{m.admin_growth_title()}</h2>
 			<ul class="grid grid-cols-1 gap-4 sm:grid-cols-3" data-testid="kpi-growth">
 				{#each growth as g (g.key)}
-					<li class="flex flex-col gap-1 rounded-xl border p-4">
+					<li class="flex flex-col gap-1 rounded-xl border p-4" data-testid="growth-{g.key}">
 						<span class="text-sm text-muted-foreground">{g.label()}</span>
-						<span class="text-2xl font-bold tabular-nums">{formatGrowth(g.v, locale)}</span>
+						<span class="text-2xl font-bold tabular-nums">{formatGrowth(g.value, locale)}</span>
+						{#if g.value === null}
+							<span class="text-xs text-muted-foreground">{m.admin_growth_no_data()}</span>
+						{/if}
 					</li>
 				{/each}
 			</ul>
-			{#if d.growth === null}
-				<p class="text-xs text-muted-foreground">{m.admin_kpi_later()}</p>
-			{/if}
+			<p class="text-xs text-muted-foreground">{m.admin_growth_hint()}</p>
 		</section>
 	{/if}
 </div>

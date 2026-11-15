@@ -40,6 +40,28 @@ paths:
     $ref: ./admin/jobs.yaml#/paths/removeJob
   /admin/moderation-logs:
     $ref: ./admin/logs.yaml#/paths/moderationLogs
+  /reports:
+    $ref: ./admin/reports.yaml#/paths/reports
+  /admin/reports:
+    $ref: ./admin/reports.yaml#/paths/adminReports
+  /admin/reports/{report_id}/resolve:
+    $ref: ./admin/reports.yaml#/paths/resolveReport
+  /admin/analytics:
+    $ref: ./admin/analytics.yaml#/paths/analytics
+  /admin/subscriptions:
+    $ref: ./admin/billing.yaml#/paths/subscriptions
+  /admin/transactions:
+    $ref: ./admin/billing.yaml#/paths/transactions
+  /admin/plans:
+    $ref: ./admin/billing.yaml#/paths/plans
+  /admin/plans/{plan_id}:
+    $ref: ./admin/billing.yaml#/paths/plan
+  /admin/content:
+    $ref: ./admin/cms.yaml#/paths/contents
+  /admin/content/{content_id}:
+    $ref: ./admin/cms.yaml#/paths/content
+  /admin/content/{content_id}/publish:
+    $ref: ./admin/cms.yaml#/paths/publishContent
 components:
   securitySchemes:
     bearerAuth:
