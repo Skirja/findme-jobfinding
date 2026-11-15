@@ -644,7 +644,14 @@ func TestTC_ORG_221_MigrationDownUp(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	var n int
-	// S17: the job moderation columns go first.
+	// S20: the company reviews go first.
+	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'job' AND table_name = 'company_reviews'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("company_reviews after down = %d %v", n, err)
+	}
+	// S17: the job moderation columns go next.
 	if err := service.Migrate(ctx, e.dsn, config.Schema, migrations.FS, "down", io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -724,12 +731,13 @@ func TestS3SeedIdempotent(t *testing.T) {
 	// Every active public job of the demo company is on its public profile;
 	// campus_only jobs never are. S17 adds three active jobs to moderate:
 	// two of the demo company (pending and flagged, both still public) and
-	// one of a pending company.
+	// one of a pending company. S20 adds one closed job of the talent
+	// company.
 	var jobs, active int
 	if err := e.pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE status = 'active') FROM job.jobs`).Scan(&jobs, &active); err != nil {
 		t.Fatal(err)
 	}
-	if jobs != 15 || active != 13 || len(p.ActiveJobs) != 9 {
+	if jobs != 16 || active != 13 || len(p.ActiveJobs) != 9 {
 		t.Fatalf("seeded jobs = %d active = %d public = %v", jobs, active, p.ActiveJobs)
 	}
 	// S13: the demo jobs list skills with the User seed's stable ids.
@@ -772,6 +780,27 @@ func TestS3SeedIdempotent(t *testing.T) {
 	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM job.organization_members
 		WHERE organization_id = '01990000-0000-7000-8000-000000001611' AND role = 'owner'`).Scan(&owners); err != nil || owners != 1 {
 		t.Fatalf("talent company owners = %d %v", owners, err)
+	}
+	// S20 (TC-REVIEW-1102, TC-REVIEW-1104): the talent company has one
+	// approved, one pending and one rejected review, each backed by an
+	// offered application of its author, and the demo seeker is eligible
+	// but has not reviewed it yet; seeded once.
+	var approved, pending, rejected, backed, offered, demoReviews int
+	if err := e.pool.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE r.status = 'approved'), count(*) FILTER (WHERE r.status = 'pending'),
+		count(*) FILTER (WHERE r.status = 'rejected'),
+		count(*) FILTER (WHERE a.status = 'offered' AND a.user_id = r.user_id),
+		(SELECT count(*) FROM job.applications WHERE user_id = '01990000-0000-7000-8000-000000000001'
+		   AND job_id = '01990000-0000-7000-8000-000000002001' AND status = 'offered'),
+		count(*) FILTER (WHERE r.user_id = '01990000-0000-7000-8000-000000000001')
+		FROM job.company_reviews r LEFT JOIN job.applications a ON a.id = r.application_id
+		WHERE r.organization_id = '01990000-0000-7000-8000-000000001611'`).
+		Scan(&approved, &pending, &rejected, &backed, &offered, &demoReviews); err != nil {
+		t.Fatal(err)
+	}
+	if approved != 1 || pending != 1 || rejected != 1 || backed != 3 || offered != 1 || demoReviews != 0 {
+		t.Fatalf("seeded reviews = %d approved, %d pending, %d rejected, %d backed; demo seeker offered %d reviewed %d",
+			approved, pending, rejected, backed, offered, demoReviews)
 	}
 }
 

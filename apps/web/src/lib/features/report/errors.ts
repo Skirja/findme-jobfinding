@@ -14,8 +14,10 @@ export function canReport(viewer: ReportViewer, target: ReportTarget): boolean {
 			return viewer.userId !== target.id;
 		case 'organization':
 			return viewer.organizationId !== target.id;
-		default:
+		case 'job':
 			return viewer.organizationId !== target.organizationId;
+		default:
+			return true;
 	}
 }
 

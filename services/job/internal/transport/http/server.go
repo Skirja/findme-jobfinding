@@ -22,6 +22,7 @@ import (
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/campus"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/jobs"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/organization"
+	"github.com/Skirja/findme-jobfinding/services/job/internal/app/reviews"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/saved"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/app/talent"
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
@@ -39,7 +40,9 @@ type Options struct {
 	// Campus serves the campus directory and statistics (S10).
 	Campus *campus.Service
 	// Talent serves the talent pool and candidate invitations (S16).
-	Talent   *talent.Service
+	Talent *talent.Service
+	// Reviews serves company reviews (S20).
+	Reviews  *reviews.Service
 	Verifier *authjwt.Verifier
 	Limiter  ratelimit.Limiter
 	Logger   *slog.Logger
@@ -50,14 +53,15 @@ type Options struct {
 
 // Server implements gen.StrictServerInterface.
 type Server struct {
-	org    *organization.Service
-	jobs   *jobs.Service
-	apps   *applications.Service
-	saved  *saved.Service
-	campus *campus.Service
-	talent *talent.Service
-	log    *slog.Logger
-	origin string
+	org     *organization.Service
+	jobs    *jobs.Service
+	apps    *applications.Service
+	saved   *saved.Service
+	campus  *campus.Service
+	talent  *talent.Service
+	reviews *reviews.Service
+	log     *slog.Logger
+	origin  string
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
@@ -83,7 +87,7 @@ func Mount(api chi.Router, o Options) error {
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
-	srv := &Server{org: o.Service, jobs: o.Jobs, apps: o.Applications, saved: o.Saved, campus: o.Campus, talent: o.Talent, log: logger, origin: strings.TrimRight(o.WebOrigin, "/")}
+	srv := &Server{org: o.Service, jobs: o.Jobs, apps: o.Applications, saved: o.Saved, campus: o.Campus, talent: o.Talent, reviews: o.Reviews, log: logger, origin: strings.TrimRight(o.WebOrigin, "/")}
 	strict := gen.NewStrictHandlerWithOptions(srv, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler,

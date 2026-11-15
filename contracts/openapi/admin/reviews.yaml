@@ -1,0 +1,256 @@
+# Admin company review moderation through Job
+# `CompanyReviewModerationService` (API.md §10.10, FR-1104, ADR-0032 §5).
+# For the `admin` role only (any other role is `403 ROLE_NOT_ALLOWED`).
+# Every decision writes `admin.moderation_logs` (FR-721) with
+# `entity_type=company_review`; the reject reason is kept only there.
+paths:
+  companyReviews:
+    get:
+      operationId: adminListCompanyReviews
+      tags: [admin]
+      summary: List company reviews for moderation
+      description: >-
+        FR-1104. Reviews oldest first (`created_at` ascending, then `id`),
+        page-based. `status` filters the moderation status (default
+        `pending`); `organization_id` keeps one company. `503
+        SERVICE_UNAVAILABLE` when Job cannot answer.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AdminCompanyReviewStatus'
+        - name: organization_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '../shared/components.yaml#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of reviews.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCompanyReviewListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  approveCompanyReview:
+    parameters:
+      - $ref: '#/components/parameters/ReviewId'
+    post:
+      operationId: adminApproveCompanyReview
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Approve a company review
+      description: >-
+        FR-1104. Sets `status=approved` from `pending` or `rejected` (`409
+        INVALID_STATE` otherwise). An unknown review is `404 NOT_FOUND`.
+        Nothing is sent to the seeker. No body.
+      responses:
+        '200':
+          description: Approved; the review after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCompanyReviewEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+  rejectCompanyReview:
+    parameters:
+      - $ref: '#/components/parameters/ReviewId'
+    post:
+      operationId: adminRejectCompanyReview
+      x-rate-limit:
+        per: user
+        limit: 60
+        window: 60
+      tags: [admin]
+      summary: Reject a company review
+      description: >-
+        FR-1104. Sets `status=rejected` from `pending` or `approved` (`409
+        INVALID_STATE` otherwise), which hides the review from the public
+        list and the rating summary. An unknown review is `404 NOT_FOUND`.
+        The reason is written only to the moderation log. Nothing is sent to
+        the seeker.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectCompanyReviewRequest'
+      responses:
+        '200':
+          description: Rejected; the review after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCompanyReviewEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
+
+components:
+  parameters:
+    ReviewId:
+      name: review_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    AdminCompanyReviewStatus:
+      type: string
+      enum: [pending, approved, rejected]
+      default: pending
+
+    AdminCompanyReview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organization_id
+        - organization_name
+        - organization_slug
+        - user_id
+        - application_id
+        - rating_overall
+        - rating_culture
+        - rating_compensation
+        - rating_work_life_balance
+        - title
+        - body
+        - status
+        - moderated_by
+        - moderated_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        organization_name:
+          type: string
+        organization_slug:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+          description: The author (seeker).
+        application_id:
+          type: [string, 'null']
+          format: uuid
+          description: >-
+            The offered application kept as evidence; null when retention
+            removed it.
+        rating_overall:
+          $ref: '#/components/schemas/AdminReviewRating'
+        rating_culture:
+          $ref: '#/components/schemas/AdminReviewRating'
+        rating_compensation:
+          $ref: '#/components/schemas/AdminReviewRating'
+        rating_work_life_balance:
+          $ref: '#/components/schemas/AdminReviewRating'
+        title:
+          type: [string, 'null']
+        body:
+          type: string
+        status:
+          $ref: '#/components/schemas/AdminCompanyReviewStatus'
+        moderated_by:
+          type: [string, 'null']
+          format: uuid
+          description: Admin of the last decision; null before the first one.
+        moderated_at:
+          type: [string, 'null']
+          format: date-time
+          description: Time of the last decision; null before the first one.
+        created_at:
+          type: string
+          format: date-time
+
+    AdminReviewRating:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 5
+
+    AdminCompanyReviewEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/AdminCompanyReview'
+
+    AdminCompanyReviewListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminCompanyReview'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    RejectCompanyReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          $ref: './schemas.yaml#/components/schemas/ModerationReason'

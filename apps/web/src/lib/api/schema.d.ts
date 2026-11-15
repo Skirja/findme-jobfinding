@@ -1240,6 +1240,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organizations/{organization_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List approved reviews of a company
+         * @description FR-1102, FR-1103. Public. Approved reviews only, newest first (`created_at` descending, then `id` descending), page-based. `data.summary` is computed over every approved review of the company (not only the page): averages rounded to one decimal, `null` when `count` is 0; `distribution` counts each `rating_overall` value 1-5.
+         */
+        get: operations["listOrganizationReviews"];
+        put?: never;
+        /**
+         * Submit a review of a company
+         * @description FR-1101. Seeker only. The seeker must have at least one application with status `offered` to a job of this company (the job may be closed or expired, not deleted); otherwise `403 FORBIDDEN` ("Only people who interned or worked at this company can review it"). One review per seeker per company whatever its status: a second one, also after a rejection, is `409 DUPLICATE_RESOURCE`. The review is stored as `pending` and is public only after an admin approves it (FR-1104). The seeker is not notified of the decision.
+         */
+        post: operations["createOrganizationReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs": {
         parameters: {
             query?: never;
@@ -2896,6 +2922,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/company-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List company reviews for moderation
+         * @description FR-1104. Reviews oldest first (`created_at` ascending, then `id`), page-based. `status` filters the moderation status (default `pending`); `organization_id` keeps one company. `503 SERVICE_UNAVAILABLE` when Job cannot answer.
+         */
+        get: operations["adminListCompanyReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/company-reviews/{review_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a company review
+         * @description FR-1104. Sets `status=approved` from `pending` or `rejected` (`409 INVALID_STATE` otherwise). An unknown review is `404 NOT_FOUND`. Nothing is sent to the seeker. No body.
+         */
+        post: operations["adminApproveCompanyReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/company-reviews/{review_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a company review
+         * @description FR-1104. Sets `status=rejected` from `pending` or `approved` (`409 INVALID_STATE` otherwise), which hides the review from the public list and the rating summary. An unknown review is `404 NOT_FOUND`. The reason is written only to the moderation log. Nothing is sent to the seeker.
+         */
+        post: operations["adminRejectCompanyReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/moderation-logs": {
         parameters: {
             query?: never;
@@ -4104,6 +4194,96 @@ export interface components {
             /** @description True only when verification_status is verified (FR-228). */
             verified: boolean;
             active_jobs: components["schemas"]["PublicJobSummary"][];
+        };
+        /** @description Number of approved reviews per `rating_overall` value. */
+        ReviewRatingDistribution: {
+            /** Format: int64 */
+            1: number;
+            /** Format: int64 */
+            2: number;
+            /** Format: int64 */
+            3: number;
+            /** Format: int64 */
+            4: number;
+            /** Format: int64 */
+            5: number;
+        };
+        CompanyReviewSummary: {
+            /**
+             * Format: int64
+             * @description Number of approved reviews.
+             */
+            count: number;
+            /**
+             * Format: double
+             * @description Rounded to one decimal; null when `count` is 0.
+             */
+            average_overall: number | null;
+            /** Format: double */
+            average_culture: number | null;
+            /** Format: double */
+            average_compensation: number | null;
+            /** Format: double */
+            average_work_life_balance: number | null;
+            distribution: components["schemas"]["ReviewRatingDistribution"];
+        };
+        /** Format: int32 */
+        ReviewRating: number;
+        /** @description An approved review; the author is never exposed. */
+        PublicCompanyReview: {
+            /** Format: uuid */
+            id: string;
+            title: string | null;
+            body: string;
+            rating_overall: components["schemas"]["ReviewRating"];
+            rating_culture: components["schemas"]["ReviewRating"];
+            rating_compensation: components["schemas"]["ReviewRating"];
+            rating_work_life_balance: components["schemas"]["ReviewRating"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        OrganizationReviews: {
+            summary: components["schemas"]["CompanyReviewSummary"];
+            reviews: components["schemas"]["PublicCompanyReview"][];
+        };
+        OrganizationReviewListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["OrganizationReviews"];
+            meta: components["schemas"]["PageMeta"];
+        };
+        CompanyReviewCreate: {
+            rating_overall: components["schemas"]["ReviewRating"];
+            rating_culture: components["schemas"]["ReviewRating"];
+            rating_compensation: components["schemas"]["ReviewRating"];
+            rating_work_life_balance: components["schemas"]["ReviewRating"];
+            /** @description Optional; at most 120 characters as sent, then trimmed. A blank title is stored as null. */
+            title?: string | null;
+            /** @description At most 5000 characters as sent, then trimmed; fewer than 20 characters after trim is `422` code `too_short`. */
+            body: string;
+        };
+        /** @enum {string} */
+        CompanyReviewStatus: "pending" | "approved" | "rejected";
+        /** @description The review just written by the caller. */
+        MyCompanyReview: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organization_id: string;
+            title: string | null;
+            body: string;
+            rating_overall: components["schemas"]["ReviewRating"];
+            rating_culture: components["schemas"]["ReviewRating"];
+            rating_compensation: components["schemas"]["ReviewRating"];
+            rating_work_life_balance: components["schemas"]["ReviewRating"];
+            status: components["schemas"]["CompanyReviewStatus"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        MyCompanyReviewEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["MyCompanyReview"];
         };
         /** @enum {string} */
         JobEmploymentType: "internship" | "full_time" | "part_time" | "contract" | "freelance";
@@ -6080,12 +6260,70 @@ export interface components {
             notify_employer: boolean;
         };
         /**
-         * @description `suspend`, `ban`, `restore`, `delete` (user); `verify`, `reject` (organization); `approve`, `flag`, `reject` (job; a report's `remove_job` logs `reject` like S17); `review`, `dismiss`, `resolve` (report, ADR-0030 §3).
+         * @default pending
+         * @enum {string}
+         */
+        AdminCompanyReviewStatus: "pending" | "approved" | "rejected";
+        /** Format: int32 */
+        AdminReviewRating: number;
+        AdminCompanyReview: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organization_id: string;
+            organization_name: string;
+            organization_slug: string;
+            /**
+             * Format: uuid
+             * @description The author (seeker).
+             */
+            user_id: string;
+            /**
+             * Format: uuid
+             * @description The offered application kept as evidence; null when retention removed it.
+             */
+            application_id: string | null;
+            rating_overall: components["schemas"]["AdminReviewRating"];
+            rating_culture: components["schemas"]["AdminReviewRating"];
+            rating_compensation: components["schemas"]["AdminReviewRating"];
+            rating_work_life_balance: components["schemas"]["AdminReviewRating"];
+            title: string | null;
+            body: string;
+            status: components["schemas"]["AdminCompanyReviewStatus"];
+            /**
+             * Format: uuid
+             * @description Admin of the last decision; null before the first one.
+             */
+            moderated_by: string | null;
+            /**
+             * Format: date-time
+             * @description Time of the last decision; null before the first one.
+             */
+            moderated_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AdminCompanyReviewListEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminCompanyReview"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        AdminCompanyReviewEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AdminCompanyReview"];
+        };
+        RejectCompanyReviewRequest: {
+            reason: components["schemas"]["ModerationReason"];
+        };
+        /**
+         * @description `suspend`, `ban`, `restore`, `delete` (user); `verify`, `reject` (organization); `approve`, `flag`, `reject` (job; a report's `remove_job` logs `reject` like S17); `review`, `dismiss`, `resolve` (report, ADR-0030 §3); `approve`, `reject` (company review, ADR-0032 §5).
          * @enum {string}
          */
         ModerationAction: "approve" | "reject" | "suspend" | "ban" | "verify" | "delete" | "restore" | "flag" | "review" | "dismiss" | "resolve";
         /** @enum {string} */
-        ModerationEntityType: "user" | "organization" | "job" | "report";
+        ModerationEntityType: "user" | "organization" | "job" | "report" | "company_review";
         ModerationLog: {
             /** Format: uuid */
             id: string;
@@ -6831,6 +7069,8 @@ export interface components {
         MemberId: string;
         InvitationId: string;
         Slug: string;
+        OrganizationId: string;
+        ReviewPerPage: number;
         /** @description FR-311, FR-318. Keywords over the title, requirements (skills and keywords) and description (`websearch_to_tsquery`, `simple` config: quotes, `or` and `-word` work), plus typo-tolerant trigram matching on the title and the organization name. Blank is ignored. */
         SearchQ: string;
         /** @description FR-312, multi-select (repeat the parameter); any of the values matches. */
@@ -6889,7 +7129,7 @@ export interface components {
         HistoryPerPage: number;
         AssessmentId: string;
         UserId: string;
-        OrganizationId: string;
+        ReviewId: string;
         ReportId: string;
         PlanId: string;
         ContentId: string;
@@ -9148,6 +9388,68 @@ export interface operations {
             };
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableEntity"];
+        };
+    };
+    listOrganizationReviews: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["ReviewPerPage"];
+            };
+            header?: never;
+            path: {
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rating summary and a page of approved reviews. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationReviewListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createOrganizationReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyReviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Stored, pending moderation. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCompanyReviewEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     searchJobs: {
@@ -11692,6 +11994,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminJobEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminListCompanyReviews: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AdminCompanyReviewStatus"];
+                organization_id?: string;
+                page?: components["parameters"]["Page"];
+                per_page?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of reviews. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCompanyReviewListEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminApproveCompanyReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved; the review after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCompanyReviewEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
+        };
+    };
+    adminRejectCompanyReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectCompanyReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Rejected; the review after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCompanyReviewEnvelope"];
                 };
             };
             400: components["responses"]["BadRequest"];

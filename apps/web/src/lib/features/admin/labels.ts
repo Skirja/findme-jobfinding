@@ -124,7 +124,8 @@ const ENTITY: Record<ModerationEntityType, () => string> = {
 	user: m.admin_entity_user,
 	organization: m.admin_entity_organization,
 	job: m.admin_entity_job,
-	report: m.admin_entity_report
+	report: m.admin_entity_report,
+	company_review: m.admin_entity_company_review
 };
 
 export function entityLabel(e: ModerationEntityType): string {
@@ -162,6 +163,13 @@ function isKeyOf<K extends string>(map: Record<K, unknown>, v: string): v is K {
 	return Object.hasOwn(map, v);
 }
 
+// A company review's status is a log `status` too; `rejected` reads "Ditolak" here, not the
+// "Dihapus" of a rejected job (pending is the report's "Menunggu", checked first).
+const REVIEW_STATUS: Record<'approved' | 'rejected', () => string> = {
+	approved: m.review_status_approved,
+	rejected: m.review_status_rejected
+};
+
 const VERIFICATION: Record<VerificationStatus, true> = {
 	unverified: true,
 	pending: true,
@@ -180,6 +188,8 @@ export function logValueLabel(key: string, v: string | null, locale: string): st
 		// A report decision (ADR-0030 §3): its status and the chosen action.
 		if (key === 'status' && isKeyOf(REPORT_STATUS, v)) return reportStatusLabel(v);
 		if (key === 'action' && isKeyOf(REPORT_ACTION, v)) return reportActionLabel(v);
+		// A company review decision (ADR-0032 §5): pending, approved or rejected.
+		if (key === 'status' && isKeyOf(REVIEW_STATUS, v)) return REVIEW_STATUS[v]();
 		if (key === 'moderation_status' && isKeyOf(MODERATION, v)) return moderationLabel(v);
 		if (key === 'verification_status' && isKeyOf(VERIFICATION, v)) return verificationLabel(v);
 	}

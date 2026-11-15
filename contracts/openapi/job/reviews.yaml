@@ -1,0 +1,314 @@
+# Company reviews (API.md §6.2, ERD §6.11, FR-1101..FR-1103; decisions in
+# ADR-0032). Reviews apply only to organizations with `type=company`; a
+# campus, unknown or deleted organization is `404 NOT_FOUND` on both
+# operations. Writing is for the `seeker` role only (any other role is
+# `403 ROLE_NOT_ALLOWED`); reading approved reviews needs no token. The
+# author of a review is never exposed.
+paths:
+  organizationReviews:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listOrganizationReviews
+      security: []
+      tags: [reviews]
+      summary: List approved reviews of a company
+      description: >-
+        FR-1102, FR-1103. Public. Approved reviews only, newest first
+        (`created_at` descending, then `id` descending), page-based.
+        `data.summary` is computed over every approved review of the company
+        (not only the page): averages rounded to one decimal, `null` when
+        `count` is 0; `distribution` counts each `rating_overall` value 1-5.
+      parameters:
+        - $ref: '../shared/components.yaml#/components/parameters/Page'
+        - $ref: '#/components/parameters/ReviewPerPage'
+      responses:
+        '200':
+          description: The rating summary and a page of approved reviews.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationReviewListEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+    post:
+      operationId: createOrganizationReview
+      x-rate-limit:
+        per: user
+        limit: 10
+        window: 3600
+      tags: [reviews]
+      summary: Submit a review of a company
+      description: >-
+        FR-1101. Seeker only. The seeker must have at least one application
+        with status `offered` to a job of this company (the job may be closed
+        or expired, not deleted); otherwise `403 FORBIDDEN` ("Only people who
+        interned or worked at this company can review it"). One review per
+        seeker per company whatever its status: a second one, also after a
+        rejection, is `409 DUPLICATE_RESOURCE`. The review is stored as
+        `pending` and is public only after an admin approves it (FR-1104).
+        The seeker is not notified of the decision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyReviewCreate'
+      responses:
+        '201':
+          description: Stored, pending moderation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyCompanyReviewEnvelope'
+        '400':
+          $ref: '../shared/components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '../shared/components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../shared/components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+
+components:
+  parameters:
+    OrganizationId:
+      name: organization_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ReviewPerPage:
+      name: per_page
+      in: query
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 50
+        default: 10
+
+  schemas:
+    ReviewRating:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 5
+
+    CompanyReviewStatus:
+      type: string
+      enum: [pending, approved, rejected]
+
+    CompanyReviewCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - rating_overall
+        - rating_culture
+        - rating_compensation
+        - rating_work_life_balance
+        - body
+      properties:
+        rating_overall:
+          $ref: '#/components/schemas/ReviewRating'
+        rating_culture:
+          $ref: '#/components/schemas/ReviewRating'
+        rating_compensation:
+          $ref: '#/components/schemas/ReviewRating'
+        rating_work_life_balance:
+          $ref: '#/components/schemas/ReviewRating'
+        title:
+          type: [string, 'null']
+          maxLength: 120
+          description: >-
+            Optional; at most 120 characters as sent, then trimmed. A blank
+            title is stored as null.
+        body:
+          type: string
+          minLength: 20
+          maxLength: 5000
+          description: >-
+            At most 5000 characters as sent, then trimmed; fewer than 20
+            characters after trim is `422` code `too_short`.
+
+    PublicCompanyReview:
+      type: object
+      additionalProperties: false
+      description: An approved review; the author is never exposed.
+      required:
+        - id
+        - title
+        - body
+        - rating_overall
+        - rating_culture
+        - rating_compensation
+        - rating_work_life_balance
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: [string, 'null']
+        body:
+          type: string
+        rating_overall:
+          $ref: '#/components/schemas/ReviewRating'
+        rating_culture:
+          $ref: '#/components/schemas/ReviewRating'
+        rating_compensation:
+          $ref: '#/components/schemas/ReviewRating'
+        rating_work_life_balance:
+          $ref: '#/components/schemas/ReviewRating'
+        created_at:
+          type: string
+          format: date-time
+
+    MyCompanyReview:
+      type: object
+      additionalProperties: false
+      description: The review just written by the caller.
+      required:
+        - id
+        - organization_id
+        - title
+        - body
+        - rating_overall
+        - rating_culture
+        - rating_compensation
+        - rating_work_life_balance
+        - status
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        title:
+          type: [string, 'null']
+        body:
+          type: string
+        rating_overall:
+          $ref: '#/components/schemas/ReviewRating'
+        rating_culture:
+          $ref: '#/components/schemas/ReviewRating'
+        rating_compensation:
+          $ref: '#/components/schemas/ReviewRating'
+        rating_work_life_balance:
+          $ref: '#/components/schemas/ReviewRating'
+        status:
+          $ref: '#/components/schemas/CompanyReviewStatus'
+        created_at:
+          type: string
+          format: date-time
+
+    ReviewRatingDistribution:
+      type: object
+      additionalProperties: false
+      description: Number of approved reviews per `rating_overall` value.
+      required: ['1', '2', '3', '4', '5']
+      properties:
+        '1':
+          type: integer
+          format: int64
+          minimum: 0
+        '2':
+          type: integer
+          format: int64
+          minimum: 0
+        '3':
+          type: integer
+          format: int64
+          minimum: 0
+        '4':
+          type: integer
+          format: int64
+          minimum: 0
+        '5':
+          type: integer
+          format: int64
+          minimum: 0
+
+    CompanyReviewSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - count
+        - average_overall
+        - average_culture
+        - average_compensation
+        - average_work_life_balance
+        - distribution
+      properties:
+        count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Number of approved reviews.
+        average_overall:
+          type: [number, 'null']
+          format: double
+          description: Rounded to one decimal; null when `count` is 0.
+        average_culture:
+          type: [number, 'null']
+          format: double
+        average_compensation:
+          type: [number, 'null']
+          format: double
+        average_work_life_balance:
+          type: [number, 'null']
+          format: double
+        distribution:
+          $ref: '#/components/schemas/ReviewRatingDistribution'
+
+    OrganizationReviews:
+      type: object
+      additionalProperties: false
+      required: [summary, reviews]
+      properties:
+        summary:
+          $ref: '#/components/schemas/CompanyReviewSummary'
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicCompanyReview'
+
+    OrganizationReviewListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/OrganizationReviews'
+        meta:
+          $ref: '../shared/components.yaml#/components/schemas/PageMeta'
+
+    MyCompanyReviewEnvelope:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          $ref: '#/components/schemas/MyCompanyReview'

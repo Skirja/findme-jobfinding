@@ -48,6 +48,8 @@ paths:
     $ref: ./job/campus.yaml#/paths/campusStats
   /organizations/by-slug/{slug}:
     $ref: ./job/organizations.yaml#/paths/publicOrganization
+  /organizations/{organization_id}/reviews:
+    $ref: ./job/reviews.yaml#/paths/organizationReviews
   /jobs:
     $ref: ./job/jobs.yaml#/paths/jobs
   /jobs/my:

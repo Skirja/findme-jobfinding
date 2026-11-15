@@ -1,0 +1,102 @@
+// Job gRPC API: admin moderation of company reviews (API.md §13.2,
+// TDD §4.2, ADR-0032 §5). Defined and implemented in S20; the only caller is
+// Admin.
+//
+// Pagination: PageRequest.page_token is the decimal offset of the first row
+// ("" or "0" for the first page) and PageRequest.page_size is capped at 100;
+// PageResponse.next_page_token is the decimal offset of the next page, empty
+// on the last page.
+edition = "2024";
+
+package findme.job.v1;
+
+import "findme/common/v1/context.proto";
+import "google/protobuf/timestamp.proto";
+
+// CompanyReviewModerationService lets Admin moderate company reviews
+// (FR-1104).
+service CompanyReviewModerationService {
+  // ListCompanyReviewsForModeration lists company reviews for the admin
+  // moderation queue, oldest first (created_at ascending, then review_id
+  // ascending).
+  rpc ListCompanyReviewsForModeration(ListCompanyReviewsForModerationRequest) returns (ListCompanyReviewsForModerationResponse);
+  // ModerateCompanyReview approves or rejects a review. Approve applies to a
+  // pending or rejected review, reject to a pending or approved review
+  // (FailedPrecondition otherwise); an unknown review is NotFound. Job sets
+  // status, moderated_by and moderated_at; the reason is not stored in Job
+  // (Admin logs it).
+  rpc ModerateCompanyReview(ModerateCompanyReviewRequest) returns (ModerateCompanyReviewResponse);
+}
+
+// AdminCompanyReview is one row of the admin review moderation queue. Empty
+// strings mean the field is not set.
+message AdminCompanyReview {
+  string review_id = 1;
+  string organization_id = 2;
+  string organization_name = 3;
+  string organization_slug = 4;
+  // The author (seeker).
+  string user_id = 5;
+  // The offered application kept as evidence; empty when retention removed
+  // it.
+  string application_id = 6;
+  // Ratings 1-5.
+  int32 rating_overall = 7;
+  int32 rating_culture = 8;
+  int32 rating_compensation = 9;
+  int32 rating_work_life_balance = 10;
+  // Empty when the review has no title.
+  string title = 11;
+  string body = 12;
+  // pending, approved or rejected.
+  string status = 13;
+  // Admin of the last decision; empty before the first one.
+  string moderated_by = 14;
+  // Time of the last decision; unset before the first one.
+  google.protobuf.Timestamp moderated_at = 15;
+  google.protobuf.Timestamp created_at = 16;
+}
+
+message ListCompanyReviewsForModerationRequest {
+  // actor.user_id is the acting admin, actor.role is admin.
+  findme.common.v1.ActorContext actor = 1;
+  // pending, approved or rejected; empty means pending.
+  string status = 2;
+  // Empty means every organization.
+  string organization_id = 3;
+  findme.common.v1.PageRequest page = 4;
+}
+
+message ListCompanyReviewsForModerationResponse {
+  repeated AdminCompanyReview reviews = 1;
+  findme.common.v1.PageResponse page = 2;
+  // Number of reviews matching the filters.
+  int64 total = 3;
+}
+
+// CompanyReviewDecision is the admin decision on a company review.
+enum CompanyReviewDecision {
+  COMPANY_REVIEW_DECISION_UNSPECIFIED = 0;
+  // Sets status approved; the review becomes public.
+  COMPANY_REVIEW_DECISION_APPROVE = 1;
+  // Sets status rejected; the review is hidden from the public list and the
+  // rating summary.
+  COMPANY_REVIEW_DECISION_REJECT = 2;
+}
+
+message ModerateCompanyReviewRequest {
+  // actor.user_id is the acting admin, actor.role is admin.
+  findme.common.v1.ActorContext actor = 1;
+  string review_id = 2;
+  CompanyReviewDecision decision = 3;
+  // Required for reject (1-500 characters); ignored for approve. Job does
+  // not store it.
+  string reason = 4;
+}
+
+message ModerateCompanyReviewResponse {
+  AdminCompanyReview review = 1;
+  // status of the review before this decision, read in the same transaction
+  // as the update (Admin logs it as the old value).
+  string previous_status = 2;
+}

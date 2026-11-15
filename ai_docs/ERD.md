@@ -1223,7 +1223,9 @@ A review is valid only for an organization with `type = 'company'` (validated by
 | `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Created |
 | `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Updated |
 
-**Indexes**: `idx_company_reviews_org_status_created` (`organization_id`, `status`, `created_at DESC`).
+**Indexes**: `idx_company_reviews_org_status_created` (`organization_id`, `status`, `created_at DESC`); `idx_company_reviews_status_created` (`status`, `created_at`, `id`) for the admin moderation queue (ADR-0032 §5); unique `uq_company_reviews_org_user` (`organization_id`, `user_id`) over every status, one review per seeker per company ([ADR-0032](adr/0032-company-reviews.md) §2).
+
+The three category ratings are nullable in the table, but the write contract requires all four ratings (ADR-0032 §3). `application_id` holds the newest `offered` application of the seeker to the company at write time (ADR-0032 §1). The reject reason is not stored here; Admin keeps it in `admin.moderation_logs` (ADR-0032 §5).
 
 Plus `job.outbox_events` and `job.processed_events` (Section 13).
 
@@ -1914,7 +1916,7 @@ erDiagram
         uuid id PK
         uuid admin_id "logical ref auth.users.id"
         varchar action "approve | reject | suspend | ban | verify | delete | restore | flag | review | dismiss | resolve"
-        varchar entity_type "user | organization | job | report"
+        varchar entity_type "user | organization | job | report | company_review"
         uuid entity_id "polymorphic logical ref"
         jsonb old_value
         jsonb new_value
@@ -1986,7 +1988,7 @@ Append-only audit log of moderation actions.
 | `id` | UUID | PK, DEFAULT uuidv7() | ID |
 | `admin_id` | UUID | NOT NULL, logical ref → `auth.users.id` | Acting admin |
 | `action` | VARCHAR(20) | NOT NULL, CHECK IN ('approve','reject','suspend','ban','verify','delete','restore','flag','review','dismiss','resolve') | Action (`restore` and `flag` added in S17, ADR-0029 §7; `review`, `dismiss` and `resolve` on `report` added in S18, ADR-0030 §3) |
-| `entity_type` | VARCHAR(20) | NOT NULL | Entity type: `user`, `organization`, `job`, `report` (validated by Admin Service) |
+| `entity_type` | VARCHAR(20) | NOT NULL | Entity type: `user`, `organization`, `job`, `report`, `company_review` (validated by Admin Service) |
 | `entity_id` | UUID | NOT NULL | Entity ID (polymorphic logical ref by `entity_type`) |
 | `old_value` | JSONB | NULL | State before, with personal data minimized |
 | `new_value` | JSONB | NULL | State after, with personal data minimized |

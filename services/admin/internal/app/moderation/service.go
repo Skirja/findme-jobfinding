@@ -46,8 +46,10 @@ type Deps struct {
 	Reports Reports
 	Stats   Stats
 	Billing Billing
-	Now     func() time.Time
-	Logger  *slog.Logger
+	// CompanyReviews serves the S20 review moderation (ADR-0032 §5).
+	CompanyReviews CompanyReviews
+	Now            func() time.Time
+	Logger         *slog.Logger
 }
 
 // Service runs the admin use cases.
