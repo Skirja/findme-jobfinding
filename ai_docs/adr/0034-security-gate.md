@@ -40,7 +40,7 @@ Q2 (TODO.md) asks for an OWASP Top 10 (2025) review, ASVS 5.0 L2 evidence for au
 ## Consequences
 - Positive: NFR-208, NFR-210, NFR-211 and NFR-214 are now delivered as written; every endpoint has an executable authorization expectation; a new endpoint cannot ship without a matrix row.
 - Negative / costs: a user making more than 100 requests a minute to one service is refused (no real page does that; the e2e suites stay below it); the Traefik access log no longer shows paths; the web build needs the storage origin, and a policy change needs a rebuild; images from an `https:` origin are allowed.
-- Follow-ups: the shared stack must be rebuilt (all services, web) and Traefik and Garage recreated before the stack e2e of this gate pass there (see the Q2 steps-done note); drop the Caddy `.trivyignore` entries when Caddy ships x/net ≥ 0.62.0 or go-jose is fixed; owner decision on a per-account login throttle next to the per-IP limit (security-review.md, residual risks).
+- Follow-ups: the shared stack must be rebuilt (all services, web) and Traefik and Garage recreated before the stack e2e of this gate pass there (security-review.md §8); drop the Caddy `.trivyignore` entries when Caddy ships x/net ≥ 0.62.0 or go-jose is fixed; owner decision on a per-account login throttle next to the per-IP limit (security-review.md, residual risks).
 
 ## Alternatives considered
 | Option | Why not chosen |

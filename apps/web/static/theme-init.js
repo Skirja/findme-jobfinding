@@ -7,8 +7,8 @@
 	var mode = 'system';
 	try {
 		mode = localStorage.getItem('mode-watcher-mode') || 'system';
-	} catch (e) {
-		mode = 'system';
+	} catch {
+		// Storage blocked (private mode, policy): keep the system mode.
 	}
 	var light =
 		mode === 'light' ||

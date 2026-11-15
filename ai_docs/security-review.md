@@ -88,7 +88,7 @@ No broken access control, IDOR, replay, injection or token-handling defect was f
 | `hardening.e2e.ts` | Per-user limit with `Retry-After` and separate buckets; default 100/min; headers; no CORS; 1 MiB body limit; canary secrets absent from every container log | passes for the parts already deployed; the default limit (Q2-02), page CSP `<meta>` (Q2-03) and Traefik log (Q2-04) need the rebuilt stack |
 | `tests/e2e/ui/security-csp.e2e.ts` | Page policy on 9 pages (prerendered and SPA), no violation while the app runs, theme applied without inline script | 10/10 passed (static build of this branch) |
 
-The shared dev stack still runs images built from `main`; the stack tests were run against it and against a private gateway (`findme-q2-gateway`, this branch's Traefik configuration, port 18080). The steps to rebuild and rerun with exclusive access are in the Q2 entry of `steps_done/`.
+The shared dev stack still runs images built from `main`; the stack tests were run against it and against a private gateway (`findme-q2-gateway`, this branch's Traefik configuration, port 18080). The steps to rebuild and rerun with exclusive access are in section 8.
 
 ## 6. Scans
 
@@ -113,3 +113,12 @@ Run with `pnpm security:scan` (or one of `govulncheck audit trivy gitleaks logs`
 | R4 | Caddy findings accepted until 2027-02-28 (Q2-07) | Re-scan when a Caddy release ships x/net ≥ 0.62.0 |
 | R5 | The LLM validation warning logs up to 300 characters of the provider's invalid answer, which may quote resume text | Logged only on provider misbehaviour; consider dropping the excerpt |
 | R6 | Firefox and WebKit not covered by the CSP check | Chromium only in the UI suite (known limit of the e2e setup) |
+
+## 8. Re-verification on the rebuilt stack
+
+The shared dev stack must be rebuilt from this branch once, with exclusive access (it restarts every container):
+
+1. `FINDME_UPSTREAM=docker docker compose --profile all up -d --build --wait` (all eight services for Go 1.27.4 and the go-kit fixes, the web image for the CSP, Traefik for the headers and access log, Garage for `RUST_LOG=warn`). Recreate Traefik and Garage explicitly if compose keeps them: `docker compose --profile all up -d --force-recreate --no-deps traefik garage`.
+2. `pnpm security:scan` — every scan passes (Trivy then scans the rebuilt images).
+3. `pnpm --filter @findme/e2e exec playwright test --project stack stack/security --workers=1` — all of section 5 passes, including the default limit, the relabelled polyglot, the page `<meta>` policy and the log canaries. One worker: the suite signs in seven seeded accounts and registers a few seekers, within the 10/min per IP limits.
+4. Rerun the full stack suite once (`pnpm test:e2e`) to confirm no journey crosses the default per-user limit or the page policy.

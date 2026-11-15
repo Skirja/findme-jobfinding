@@ -43,8 +43,11 @@ function storageOrigin(mode: string): string {
  * `<meta>` policy cannot carry. Inline `style` attributes (component libraries) are allowed;
  * scripts are not.
  */
-function contentSecurityPolicy(mode: string) {
-	const storage = storageOrigin(mode);
+type CspConfig = NonNullable<NonNullable<Parameters<typeof sveltekit>[0]>['csp']>;
+
+function contentSecurityPolicy(mode: string): CspConfig {
+	// The storage origin is a build-time value, not a literal: typed as one source like 'self'.
+	const storage = storageOrigin(mode) as 'self';
 	return {
 		mode: 'hash' as const,
 		directives: {
