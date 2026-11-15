@@ -92,6 +92,9 @@ services:
     profiles: [infra, all]
     environment:
       <<: *garage-secrets
+      # Garage logs every request URL at info, and a presigned URL carries its signature:
+      # warnings and errors only (NFR-214, ADR-0034).
+      RUST_LOG: warn
     ports:
       - "3900:3900"
       - "3903:3903"
