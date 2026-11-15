@@ -31,6 +31,10 @@ async function focused(page: Page): Promise<Focused> {
 		if (!el || el === document.body) {
 			return { stop: -1, tag: 'body', name: '', inMain: false, visible: true, obscured: false };
 		}
+		// A focus style that is transitioned (shadcn Button: `transition-all` with a ring and
+		// border on :focus-visible) reads as its start value right after Tab. Finishing the
+		// running transitions makes getComputedStyle return the style the user ends up seeing.
+		for (const a of el.getAnimations()) if (a instanceof CSSTransition) a.finish();
 		const s = getComputedStyle(el);
 		w.__q3stops.push({
 			el,
@@ -104,6 +108,9 @@ async function indicators(page: Page): Promise<(boolean | null)[]> {
 		};
 		return stops.map(({ el, style }) => {
 			if (el === document.activeElement || !el.isConnected) return null;
+			// The element that just lost focus may still be transitioning back to its blurred
+			// style; compare with where that transition ends, not with a midpoint.
+			for (const a of el.getAnimations()) if (a instanceof CSSTransition) a.finish();
 			const now = getComputedStyle(el);
 			const [os, ow, oc, bs, bc, bg] = style;
 			const focusedOutline = outline(os, ow, oc);

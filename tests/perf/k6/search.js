@@ -1,4 +1,4 @@
-// TC-NFR-101, TC-NFR-106, TC-NFR-109: job search (FR-311..FR-314) at a constant 100
+// TC-NFR-101, TC-NFR-106: job search (FR-311..FR-314) at a constant 100
 // requests/second (load profile) over the 10k-job perf dataset, p95 < 200 ms end to end.
 // Keywords, typos (trigram), filters, sorts and deep pages are mixed; the search is
 // signed in, as most searches are, so the per-user limiter keys spread over the seekers.

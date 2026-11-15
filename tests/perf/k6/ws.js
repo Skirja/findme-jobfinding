@@ -62,7 +62,9 @@ export function setup() {
 
 function ticket(token) {
 	const res = http.post(`${API}/chat/ws-ticket`, null, {
-		headers: auth(token),
+		// Chat binds the ticket to the request Origin and refuses an empty or unlisted one
+		// (FR-415, API §7.1 "Bearer + allowed Origin"); the upgrade must then use the same Origin.
+		headers: auth(token, { Origin: ORIGIN }),
 		tags: { kind: 'ws-ticket' }
 	});
 	expectStatus(res, 200, 'ws ticket');
