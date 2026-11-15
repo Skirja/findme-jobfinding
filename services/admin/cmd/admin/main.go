@@ -15,6 +15,7 @@ import (
 
 	authv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/auth/v1"
 	jobv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/job/v1"
+	paymentv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/payment/v1"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/grpcx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
@@ -22,8 +23,12 @@ import (
 
 	authadapter "github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/auth"
 	jobadapter "github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/job"
+	paymentadapter "github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/payment"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/postgres"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/billing"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/cms"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
+	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/stats"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/config"
 	httptransport "github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/transport/http/gen"
@@ -66,8 +71,15 @@ func serve(ctx context.Context) error {
 	}
 	defer func() { _ = jobConn.Close() }()
 	jobConn.Connect()
+	payConn, err := grpcx.Dial(cfg.PaymentGRPCAddr, cfg.ServiceToken)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = payConn.Close() }()
+	payConn.Connect()
 	users := authadapter.Client{Users: authv1.NewAdminUserServiceClient(authConn)}
 	jobs := jobadapter.Client{Orgs: jobv1.NewOrganizationServiceClient(jobConn), Jobs: jobv1.NewJobModerationServiceClient(jobConn)}
+	pay := paymentadapter.Client{Admin: paymentv1.NewPaymentAdminServiceClient(payConn)}
 	return service.Run(ctx, service.Spec{
 		Name:        config.Name,
 		LogLevel:    cfg.LogLevel,
@@ -76,13 +88,24 @@ func serve(ctx context.Context) error {
 		RedisURL:    cfg.RedisURL,
 		OpenAPI:     gen.GetSpec,
 		MountAPI: func(api chi.Router, d *service.Deps) error {
+			platform := postgres.NewStats(d.Pool)
 			svc := moderation.New(moderation.Deps{
 				Users: users, Organizations: jobs, Jobs: jobs, Logs: postgres.NewModerationLogs(d.Pool),
+				Reports: postgres.NewReports(d.Pool), Stats: platform, Billing: pay,
 				Now: time.Now, Logger: d.Logger,
 			})
+			aggregator := stats.New(stats.Deps{
+				Store: platform, Users: users, Jobs: jobs, Billing: pay,
+				Now: time.Now, Logger: d.Logger, Interval: cfg.StatsInterval,
+			})
+			// The daily aggregator runs in the Admin process (ADR-0030 §4).
+			d.Group.Go(aggregator.Run)
 			marks := authjwt.RedisRevocations{Client: d.Redis}
 			return httptransport.Mount(api, httptransport.Options{
 				Moderation: svc,
+				Stats:      aggregator,
+				Billing:    billing.New(pay),
+				CMS:        cms.New(postgres.NewContent(d.Pool), time.Now),
 				Verifier:   authjwt.NewVerifier(authjwt.NewJWKS(cfg.JWKSURL), authjwt.WithRevocation(marks)),
 				Limiter:    ratelimit.NewRedis(d.Redis, config.Name),
 				Logger:     d.Logger,

@@ -123,9 +123,12 @@ func (c Client) Stats(ctx context.Context, adminID uuid.UUID, date string) (doma
 	if err != nil {
 		return domain.UserStats{}, rpcerr.Map(err)
 	}
-	s := domain.UserStats{TotalUsers: res.GetTotalUsers(), ByRole: map[string]int64{}}
+	s := domain.UserStats{TotalUsers: res.GetTotalUsers(), ByRole: map[string]int64{}, NewByRole: map[string]int64{}}
 	for _, r := range res.GetUsersByRole() {
 		s.ByRole[r.GetRole()] += r.GetCount()
+	}
+	for _, r := range res.GetNewUsersByRole() {
+		s.NewByRole[r.GetRole()] += r.GetCount()
 	}
 	return s, nil
 }

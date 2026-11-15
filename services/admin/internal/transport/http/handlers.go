@@ -26,8 +26,8 @@ func (s *Server) AdminGetDashboard(ctx context.Context, _ gen.AdminGetDashboardR
 		TotalActiveJobs: d.TotalActiveJobs, TotalApplications: d.TotalApplications,
 		PendingVerifications: d.PendingVerifications, PendingReports: d.PendingReports, RevenueThisMonth: d.RevenueThisMonth,
 	}
-	if d.Growth != nil {
-		out.Growth = &gen.AdminGrowth{UsersGrowth: d.Growth.Users, JobsGrowth: d.Growth.Jobs, ApplicationsGrowth: d.Growth.Applications}
+	if g := d.Growth; g != nil {
+		out.Growth = &gen.AdminGrowth{UsersGrowth: g.Users, JobsGrowth: g.Jobs, ApplicationsGrowth: g.Applications}
 	}
 	return gen.AdminGetDashboard200JSONResponse{Success: true, Data: out}, nil
 }

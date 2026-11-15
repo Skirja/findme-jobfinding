@@ -1,7 +1,9 @@
 // Package domain holds the entities, value objects and errors of the Admin
 // service for user management, organization verification, job moderation,
 // the dashboard and the moderation log (SRS FR-701–FR-713, FR-721;
-// ADR-0029). It imports nothing from app, transport or adapter.
+// ADR-0029), and for reports, platform statistics, billing administration
+// and the CMS (FR-714–FR-720, FR-722; ADR-0030). It imports nothing from
+// app, transport or adapter.
 package domain
 
 import (
@@ -29,6 +31,15 @@ var (
 	ErrInvalidArgument = errors.New("invalid argument")
 	// ErrUnavailable is an owning service that cannot answer (503).
 	ErrUnavailable = errors.New("service unavailable")
+	// ErrAlreadyReported is a second open report by the same reporter on
+	// the same target (409 ALREADY_REPORTED, ADR-0030 §1).
+	ErrAlreadyReported = errors.New("already reported")
+	// ErrSlugTaken is a plan or content slug already in use (409
+	// SLUG_TAKEN, ADR-0030 §7, §8).
+	ErrSlugTaken = errors.New("slug taken")
+	// ErrPlanInUse is a plan delete while a subscription of the plan is
+	// pending, active or suspended (409 PLAN_IN_USE, ADR-0030 §7).
+	ErrPlanInUse = errors.New("plan in use")
 )
 
 // FieldError is a semantic validation failure of one request field (422).
@@ -200,10 +211,13 @@ const (
 	JobRemove  JobAction = "remove"
 )
 
-// UserStats are the live user totals of Auth GetDailyStats.
+// UserStats are the live user totals and the day's new accounts of Auth
+// GetDailyStats.
 type UserStats struct {
 	TotalUsers int64
 	ByRole     map[string]int64
+	// NewByRole are the accounts created on the requested day, per role.
+	NewByRole map[string]int64
 }
 
 // JobStats are the live totals of Job GetDailyStats.
@@ -213,17 +227,23 @@ type JobStats struct {
 	TotalApplications    int64
 	TotalOrganizations   int64
 	PendingVerifications int64
+	// Counters of the requested day (S18 aggregator, ADR-0030 §4).
+	JobsPosted            int64
+	ApplicationsSubmitted int64
+	OrganizationsCreated  int64
 }
 
-// Growth is the month-over-month growth in percent (S18).
+// Growth compares the last 30 complete days with the 30 days before them,
+// in percent rounded to one decimal; a figure is nil when the earlier
+// window has no rows or sums to 0 (ADR-0030 §6).
 type Growth struct {
-	Users        float64
-	Jobs         float64
-	Applications float64
+	Users        *float64
+	Jobs         *float64
+	Applications *float64
 }
 
-// Dashboard is the admin overview (FR-701, ADR-0029 §8). The S18 figures
-// stay nil until S18.
+// Dashboard is the admin overview (FR-701, ADR-0029 §8, ADR-0030 §6).
+// RevenueThisMonth is nil when Payment cannot answer.
 type Dashboard struct {
 	TotalUsers           int64
 	TotalSeekers         int64
@@ -249,6 +269,10 @@ const (
 	ActionDelete  = "delete"
 	ActionRestore = "restore"
 	ActionFlag    = "flag"
+	// Report decisions (S18, ADR-0030 §3).
+	ActionReview  = "review"
+	ActionDismiss = "dismiss"
+	ActionResolve = "resolve"
 )
 
 // Moderation log entity types.
