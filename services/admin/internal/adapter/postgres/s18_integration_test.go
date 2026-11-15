@@ -507,8 +507,9 @@ func TestTC_ADMIN_716_SeedS18(t *testing.T) {
 	if n, err := postgres.NewReports(pool).CountOpen(ctx); err != nil || n != 3 {
 		t.Fatalf("open reports = %d %v, want 3", n, err)
 	}
+	// Six S18 items; the S19 seed adds eight blog articles (S19.sql).
 	items, total, err := postgres.NewContent(pool).List(ctx, domain.ContentFilter{}, 0, 20)
-	if err != nil || total != 6 || len(items) != 6 {
+	if err != nil || total != 14 || len(items) != 14 {
 		t.Fatalf("content = %d %v", total, err)
 	}
 }
