@@ -38,6 +38,10 @@ test.describe('language memory', () => {
 		page
 	}) => {
 		await page.goto('/');
+		// The switcher remembers the choice in its click handler, which exists once the
+		// prerendered page is hydrated; under a loaded parallel run the click could come first
+		// and follow the plain link (Q1, ADR-0033).
+		await page.waitForLoadState('networkidle');
 		await page.getByRole('link', { name: 'English' }).click();
 		await expect(page).toHaveURL(/\/en$/);
 		expect(await page.evaluate(() => localStorage.getItem('findme-locale'))).toBe('en');

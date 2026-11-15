@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { submitLogin } from "../support/ratelimit";
 
 // The S1 demo accounts (services/auth/seeds/S1.sql); the seeker applied to the S7 job
 // "Data Analyst Intern" of FINDME Demo Tech (S8 seed), which the S11 seed already discusses.
@@ -9,7 +10,7 @@ async function login(page: Page, email: string, home: RegExp) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Kata sandi").fill(PASSWORD);
-  await page.getByRole("button", { name: "Masuk" }).last().click();
+  await submitLogin(page, () => page.getByRole("button", { name: "Masuk" }).last().click());
   await expect(page).toHaveURL(home);
 }
 

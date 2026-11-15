@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { submitLogin, submitRegister } from "../support/ratelimit";
 
 // S13 (ADR-0025): recommendations are generated on read from the active seed jobs; the stack
 // runs AI_PROVIDER=stub, so the semantic assist is deterministic.
@@ -16,7 +17,7 @@ async function registerSeeker(page: Page, email: string) {
   await page.getByLabel("Kata sandi", { exact: true }).fill(PASSWORD);
   await page.getByLabel(/17 tahun/).check();
   await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-  await page.getByRole("button", { name: "Buat akun" }).click();
+  await submitRegister(page, () => page.getByRole("button", { name: "Buat akun" }).click());
   await expect(page).toHaveURL(/\/seeker$/);
 }
 
@@ -30,6 +31,17 @@ test("TC-AI-601 recommendations: list, explain, filter and dismiss", async ({
   await registerSeeker(page, uniqueEmail("rec"));
 
   await expect(page.getByTestId("rec-widget")).toBeVisible();
+
+  // Q1 (ADR-0033): a city makes the first card independent of the other jobs on the stack.
+  // Every active job of the city outranks the jobs elsewhere and carries the location reason,
+  // whereas the e2e jobs without skills of any other test outrank the seed jobs for a profile
+  // without a city and have no reason to show. Saving the profile also waits for the profile
+  // the registration event creates (an earlier read finds no profile and lists nothing).
+  await page.goto("/seeker/profile");
+  await page.getByLabel("Kota").fill("Jakarta");
+  await page.getByLabel("Provinsi").fill("DKI Jakarta");
+  await page.getByRole("button", { name: "Simpan" }).first().click();
+  await expect(page.getByText("Perubahan tersimpan.").first()).toBeVisible();
 
   await page.goto("/seeker/recommendations?min_score=0");
   const cards = page.getByTestId("rec-card");
@@ -82,7 +94,7 @@ test("TC-AI-601 the recommendations page is refused to an employer", async ({
   await page.goto("/login");
   await page.getByLabel("Email").fill("employer@findme.local");
   await page.getByLabel("Kata sandi").fill("DemoPass123!");
-  await page.getByRole("button", { name: "Masuk" }).last().click();
+  await submitLogin(page, () => page.getByRole("button", { name: "Masuk" }).last().click());
   await expect(page).toHaveURL(/\/employer/);
   await page.goto("/seeker/recommendations");
   await expect(page.getByText("Akses ditolak")).toBeVisible();

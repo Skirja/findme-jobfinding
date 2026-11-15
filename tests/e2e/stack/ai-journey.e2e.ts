@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { submitLogin, submitRegister } from "../support/ratelimit";
 
 // S12 (ADR-0024): the stack runs AI_PROVIDER=stub, so the answers are deterministic.
 const PASSWORD = "SecurePass123!";
@@ -41,7 +42,7 @@ async function registerSeeker(page: Page, email: string) {
   await page.getByLabel("Kata sandi", { exact: true }).fill(PASSWORD);
   await page.getByLabel(/17 tahun/).check();
   await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-  await page.getByRole("button", { name: "Buat akun" }).click();
+  await submitRegister(page, () => page.getByRole("button", { name: "Buat akun" }).click());
   await expect(page).toHaveURL(/\/seeker$/);
 }
 
@@ -133,7 +134,7 @@ test("TC-AI-611 the AI pages are refused to an employer", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("employer@findme.local");
   await page.getByLabel("Kata sandi").fill("DemoPass123!");
-  await page.getByRole("button", { name: "Masuk" }).last().click();
+  await submitLogin(page, () => page.getByRole("button", { name: "Masuk" }).last().click());
   await expect(page).toHaveURL(/\/employer/);
   await page.goto("/seeker/ai/career");
   await expect(page.getByText("Akses ditolak")).toBeVisible();
