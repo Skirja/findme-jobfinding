@@ -1,13 +1,16 @@
 # Current State
 
-**Diperbarui:** 2026-11-16 WIB (sesi 28, PR Q1 di-merge; Q2 di-merge ke main)
+**Diperbarui:** 2026-11-16 WIB (sesi 29, PR Q1, Q2 dan Q3 di-merge ke main)
 
 ## Sedang dikerjakan
-- Q1 — completed with deviations di branch `slice/Q1-e2e-journeys`; PR dibuka, belum di-merge. Gate run eksklusif `db:reset` + `db:roundtrip` + `pnpm test:e2e` 134/134 (dua kali); ketiga item TODO Q1 dicentang. Demo browser dan tes browser akhir (satu putaran, keputusan owner) BLOCKED oleh lingkungan. Fix review putaran 2 dan fix gate run tidak direview ulang.
-- Q2 Security gate — completed (dengan deviasi) di branch `slice/Q2-security-gate`; PR terbuka ke `main`, belum di-merge. Q1 dan Q3 dikerjakan **paralel** di worktree sendiri (`findme-wt/Q1`, `findme-wt/Q3`); ketiga branch bisa konflik di CURRENT_STATE/TODO/TRACEABILITY saat merge. Urutan merge yang disarankan: Q1 → Q2 → Q3 (rebase branch berikutnya setelah tiap merge).
-- **Paralel:** Q1, Q2, Q3 dikembangkan paralel di worktree terpisah; `CURRENT_STATE.md`, `TODO.md` dan `TRACEABILITY.md` kemungkinan konflik saat merge. Urutan merge yang disarankan Q1 → Q2 → Q3.
+- Tidak ada. Q1, Q2 dan Q3 sudah di-merge (Q3 berstatus partial). Berikutnya Q4 (UAT owner).
 
 ## Terakhir selesai
+- **Q3 (gate performa dan aksesibilitas, ADR-0035 Proposed):**
+  - k6 di `tests/perf/k6` (read/search/write/apply/ws/ai) lewat image `grafana/k6:2.3.0`, dataset perf (10k jobs, 50k applications), mint token, Lighthouse runner. Hasil di ADR-0035 *Results*.
+  - Playwright `a11y-q3`, `keyboard-q3` (TC-NFR-302), project `vitals` `web-vitals-q3` (TC-NFR-807), Vitest `messages.test.ts` (TC-NFR-310), Go `TC-NFR-109` (tag `integration,perf`), `TC-NFR-410`, `TC-NFR-503`.
+  - Fix produk: kontras token/komponen web, label-in-name language switcher, CLS, chat scroller fokus; Job: cache Valkey pencarian 10 s, lock baris job terakhir saat apply, singleflight apply.
+- **Kode tersentuh:** `tests/perf/**`, `tests/e2e/stack/{a11y,a11y-q3,keyboard-q3,web-vitals-q3}*`, `tests/e2e/playwright.config.ts`, `apps/web/src/**` (kontras, layout, chat), `services/job/**` (search cache, apply), `infra/traefik/dynamic/routes.yml`, `compose.yaml`, `.env.example`.
 - **Q2:** NFR-203/204/205/206/208/210/211/212/214/215 ✅ di tabel TC-SEC TRACEABILITY (ADR-0034, Proposed). Defect diperbaiki: Go 1.27.4 (GO-2026-6859), default 100 req/menit per user, CSP + header keamanan, access log Traefik tanpa path, Garage `RUST_LOG=warn`, magic bytes `s3x.Confirm`, build arg storage web wajib.
 - **Kode tersentuh:** `packages/go-kit/{ratelimit,s3x}`, semua `go.mod`/Dockerfile (toolchain), `apps/web/{vite.config.ts,Dockerfile,src/app.html,src/hooks.client.ts,static/theme-init.js}`, Traefik, `compose.yaml`, `.github/workflows/ci.yml`, `.trivyignore`, `scripts/security-scan.mjs`, `tests/e2e/{stack/security,ui/security-csp.e2e.ts,playwright.config.ts}`, `ai_docs/{security-review.md,adr/0034-security-gate.md}`.
 
@@ -598,6 +601,14 @@
   - Label log `status` untuk review memakai `review_status_*` ("Ditolak"), bukan label moderasi lowongan ("Dihapus").
   - Report `company_review` ditawarkan ke semua user yang login.
 
+### Gate performa dan aksesibilitas Q3 — agent decided 2026-11-16 (ADR-0035, Proposed)
+- Test ID NFR: `TC-NFR-<n>`. k6 lewat image Docker, Lighthouse lewat `pnpm dlx`; keduanya bukan dependency proyek. Dev dependency baru hanya `@axe-core/playwright` 4.14.0.
+- Load run: token RS256 di-mint dengan dev key (`tests/perf/scripts/mint-tokens.mjs`); limit per-IP Traefik lewat `FINDME_GATEWAY_RATELIMIT_AVERAGE/_BURST` (default tetap 300/100, kembalikan setelah load run).
+- Dataset perf satu file SQL lintas schema (id `0199ffff-`), dijalankan sebagai superuser seperti tooling `db:reset`; hapus dengan `seed.mjs --cleanup` atau `pnpm db:reset`.
+- Timing gate tidak masuk CI: `TC-NFR-109` pakai tag `integration && perf`; `web-vitals-q3` di project Playwright `vitals` sendiri, serial.
+- CWV di Playwright: throttling CPU 4x tanpa network shaping; Lighthouse slow 4G hanya untuk gate LCP/CLS; TBT dilaporkan, tidak di-gate. INP `< 200 ms` (NFR-807 menang atas NFR-108 `≤`).
+- Job: cache Valkey read-through pencarian publik TTL 10 s; apply mengambil lock baris job sebagai statement terakhir; salinan apply konkuren berbagi satu eksekusi lewat singleflight (`golang.org/x/sync`).
+- Chat scroller: region bernama non-live dengan `tabIndex=0` di-set saat runtime (keputusan owner tertunda: tetap atau `svelte-ignore` eksplisit).
 
 ### Security gate (Q2) — agent decided 2026-11-16 (ADR-0034, Proposed)
 - Default limit 100 req/menit per user yang login, satu bucket per user per service, untuk operasi tanpa `x-rate-limit` sendiri; anonim tetap limit per IP Traefik.
@@ -617,6 +628,14 @@
 - **Web:** tombol tema disabled sampai hidrasi (klik sebelum hidrasi tidak hilang diam-diam); daftar profil di-refresh juga saat resume baru muncul sudah ter-parse.
 
 ## Temuan / blocker terbuka
+- **Q3:** status partial; tidak ada checkbox Q3 di TODO yang dicentang.
+  - NFR-102: burst 200 pelamar apply p95 517–596 ms (> 500 ms, dibatasi Garage dev); ukur ulang di D1.
+  - NFR-103 belum terverifikasi: `ai.js` hanya dengan `AI_PROVIDER=stub`.
+  - Lighthouse LCP job detail 4,79 s (> 2,5 s) di slow 4G pada gateway HTTP/1.1 dev.
+  - NFR-106 parsial: Auth, AI, Payment, Admin tidak didorong 100 rps.
+  - Suite axe/keyboard/web-vitals belum dijalankan ulang setelah review putaran 1–2 dan fix kontras terakhir (`d7761b8`); fix putaran 2 dan perubahan sesudahnya belum direview ulang.
+  - Tes browser akhir 1 putaran: semua skenario BLOCKED (gateway `:8080/` 502 karena Traefik masih memakai routing web `host.docker.internal:5173`, sedangkan web jalan di container). Demo browser sebelumnya juga BLOCKED (Docker engine 500).
+  - Stack bersama sekarang menjalankan image job dan Traefik dari worktree Q3 sampai Q3 di-merge atau image main di-rebuild; recreate Traefik dengan `FINDME_UPSTREAM=docker` supaya web lewat gateway jalan lagi.
 - **Q2:** ADR-0034 Proposed. Tes browser akhir hanya satu putaran tanpa retest (keputusan owner): halaman `:8080` 502 karena Traefik stack bersama saat itu memakai config native-dev, dan config Traefik branch ini tidak terdeploy; 7 skenario UI BLOCKED. Ulangi di stack yang di-rebuild dari `main` setelah merge. Fix review putaran 2 tidak direview ulang. Residual risk R1 (tanpa throttle login per akun) dan R5 (AI log ≤300 karakter jawaban LLM) menunggu owner.
 - **S20:** ADR-0032 masih Proposed (keputusan agen); owner perlu menyetujui atau membatalkan di review PR.
   - Fix putaran 2 (`7cd76a1`) dan fix label log setelah tes akhir (`2d831a6`) belum direview ulang.
@@ -781,8 +800,9 @@
 
 
 ## Next action
-- Merge PR Q3, recreate traefik dengan `FINDME_UPSTREAM=docker`, jalankan CI manual dengan e2e, dan ulang tes browser Q1/Q2/Q3. Owner masih perlu memutuskan ADR-0020..0035 (Proposed).
+- Recreate traefik dengan `FINDME_UPSTREAM=docker`, jalankan CI manual dengan e2e, dan ulang tes browser Q1/Q2/Q3 di stack dari `main`. Target Q3 yang belum tercapai (NFR-102 apply burst, LCP job detail, NFR-103 AI asli) dicatat sebagai batasan. Owner masih perlu memutuskan ADR-0020..0035 (Proposed). Berikutnya Q4.
 
 ## Arsip terakhir
 - ai_docs/steps_done/27-q1-e2e-journeys.md
 - ai_docs/steps_done/28-q2-security-gate.md
+- ai_docs/steps_done/29-q3-perf-a11y-gate.md

@@ -1,0 +1,3 @@
+# k6 summaries, Lighthouse reports and minted tokens (ADR-0035)
+results/
+.tokens.json

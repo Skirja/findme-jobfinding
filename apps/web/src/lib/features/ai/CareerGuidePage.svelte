@@ -100,7 +100,7 @@
 					{m.ai_career_profile_hint()}
 					<a
 						href={resolve(localized('/seeker/profile'))}
-						class="text-primary underline-offset-4 hover:underline"
+						class="text-primary underline underline-offset-4"
 					>
 						{m.ai_career_edit_skills()}
 					</a>

@@ -617,9 +617,9 @@ Delivered note (2026-11-16): owner delegated the open decisions to the agent; re
 
 ## Q3 — Performance and accessibility gate
 
-- [ ] k6: the critical read p95 and write p95 targets from the SRS NFRs on seeded data (10k jobs, 50k applications); search p95; concurrent apply; WebSocket basic concurrency; AI latency measured separately.
-- [ ] Lighthouse/Core Web Vitals (LCP, INP, CLS) on the landing, search and job detail pages meet the NFRs.
-- [ ] WCAG 2.2 AA: axe-core checks in Playwright on every page, keyboard-only walkthrough, contrast in light and dark modes, `id`/`en` completeness (no missing keys).
+- [ ] k6: the critical read p95 and write p95 targets from the SRS NFRs on seeded data (10k jobs, 50k applications); search p95; concurrent apply; WebSocket basic concurrency; AI latency measured separately. Scripts, perf dataset and runner are in `tests/perf` (ADR-0035); the job-search query bound (NFR-109) is a Go integration test on 10k jobs (`TC-NFR-109`, build tags `integration,perf`, not run by CI). Ran in the exclusive window of 2026-11-16 (numbers in ADR-0035 *Results*): read at 1 000 users, search, write and WebSocket pass, and concurrent apply is correct, after three fixes the run found (search hot-data cache, apply row lock taken last, concurrent copies of one apply share one execution). Still open: the 200-applicant apply burst is p95 517–596 ms against 500 ms (bound by the dev Garage's resume copies; measure again on D1), and AI latency ran only with the stub provider (no OpenAI key here).
+- [ ] Lighthouse/Core Web Vitals (LCP, INP, CLS) on the landing, search and job detail pages meet the NFRs. Playwright (`TC-NFR-807`) passes; Lighthouse's simulated slow 4G still puts the job detail LCP above 2.5 s on the dev stack (ADR-0035 follow-up).
+- [ ] WCAG 2.2 AA: axe-core checks in Playwright on every page, keyboard-only walkthrough, contrast in light and dark modes, `id`/`en` completeness (no missing keys). The suites passed before the review round; after it they also audit the OAuth callback, the campus applicant detail and the invoice detail, fail on axe's undecided contrast results and compare focused with blurred styles for 2.4.7, and must pass again on the stack before this box is ticked.
 
 ## Q4 — Owner UAT
 

@@ -83,6 +83,13 @@
 	let confirmBlock = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let scroller = $state<HTMLDivElement | null>(null);
+	// WCAG 2.1.1: the message list scrolls, so keyboard users must be able to focus it to
+	// scroll (axe scrollable-region-focusable). Svelte's static a11y_no_noninteractive_tabindex
+	// check rejects any tabindex on a non-interactive region, so it is set at runtime
+	// (ADR-0035 §9). The region itself is not live: only the message list announces.
+	$effect(() => {
+		if (scroller) scroller.tabIndex = 0;
+	});
 	const length = $derived([...text.trim()].length);
 	// The contract's text rule (contentSchema mirrors the OpenAPI constraint).
 	const valid = $derived(contentSchema.safeParse(text).success);
@@ -344,6 +351,8 @@
 			bind:this={scroller}
 			class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
 			data-testid="chat-messages"
+			role="region"
+			aria-label={m.chat_messages_label()}
 		>
 			{#if history.hasNextPage}
 				<Button
@@ -404,7 +413,7 @@
 								<span
 									class={[
 										'mt-1 flex items-center justify-end gap-1 text-[11px]',
-										mine ? 'text-primary-foreground/80' : 'text-muted-foreground'
+										mine ? 'text-primary-foreground/90' : 'text-muted-foreground'
 									]}
 								>
 									<time datetime={msg.sent_at}>{clock(msg.sent_at, getLocale())}</time>

@@ -64,7 +64,7 @@ http:
     # Coarse per-IP limit over the whole gateway (TDD §5.3 layer 1); the
     # per-user and sensitive-endpoint limits live in go-kit/ratelimit.
     # FINDME_GATEWAY_RATELIMIT_AVERAGE/_BURST (default 300/100) are raised only
-    # for a full e2e run, which plays many users from one IP (ADR-0033).
+    # for a full e2e run (ADR-0033) or the Q3 load run (ADR-0035), which come from one IP.
     ratelimit-ip:
       rateLimit:
         average: {{ env "FINDME_GATEWAY_RATELIMIT_AVERAGE" | default "300" }}

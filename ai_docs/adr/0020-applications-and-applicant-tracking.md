@@ -34,7 +34,7 @@ S8 (FR-331–FR-339, FR-341) ships apply, quick apply, the seeker tracker, the e
   - Only a `seeker` may apply, to a job that is active, `public`, live and not past its deadline. Anything else is `404 NOT_FOUND`. `campus_only` jobs join in S10.
   - `cover_letter` is at most 5,000 characters.
   - `answers` is an optional string map of at most 20 keys (key ≤ 64, value ≤ 2,000). Jobs have no custom questions yet, so the web form does not send it.
-  - The apply increments `jobs.application_count` in the same transaction.
+  - The apply increments `jobs.application_count` in the same transaction, as its last statement, which also re-checks under the row lock that the job still takes applications (Q3, [ADR-0035](0035-performance-and-accessibility-gate.md) decision 12).
 - **Idempotency.**
   - `Idempotency-Key` is optional on apply and quick apply (1–255 chars). `applications` gains `idempotency_key` and `idempotency_request_hash`.
   - A second apply to the same job with the same key and body replays the original `201`. The same key with a different body is `409 IDEMPOTENCY_KEY_REUSED`. Anything else is `409 ALREADY_APPLIED`.

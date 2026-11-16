@@ -75,3 +75,22 @@ SELECT '01990000-0000-7000-8000-000000001631', j.organization_id, '01990000-0000
 FROM jobs j
 WHERE j.id = '01990000-0000-7000-8000-000000001621' AND j.deleted_at IS NULL
 ON CONFLICT DO NOTHING;
+
+-- Q3: Siti (a verified student of the demo campus, user seed S16.sql) applied
+-- to the campus's own campus-only job of S10, so the campus applicant list
+-- and detail have seeded data for the accessibility audit (ADR-0035). Like
+-- S8, the resume snapshot object does not exist in Garage. Idempotent.
+INSERT INTO applications (id, job_id, user_id, status, resume_id, resume_object_key, resume_file_name,
+                          resume_content_type, resume_checksum_sha256, resume_url, applied_at, status_updated_at,
+                          created_at, updated_at)
+SELECT '01990000-0000-7000-8000-000000001622'::uuid, j.id, '01990000-0000-7000-8000-000000001602'::uuid, 'submitted',
+       '01990000-0000-7000-8000-000000001623'::uuid,
+       'job/applications/01990000-0000-7000-8000-000000001622', 'cv-siti-rahma.pdf', 'application/pdf',
+       repeat('0', 64), '/api/v1/applications/01990000-0000-7000-8000-000000001622/resume',
+       now() - interval '1 day', now() - interval '1 day', now() - interval '1 day', now() - interval '1 day'
+FROM jobs j
+WHERE j.id = '01990000-0000-7000-8000-000000001011'::uuid
+ON CONFLICT DO NOTHING;
+
+UPDATE jobs j SET application_count = (SELECT count(*) FROM applications a WHERE a.job_id = j.id)
+WHERE j.id = '01990000-0000-7000-8000-000000001011'::uuid;

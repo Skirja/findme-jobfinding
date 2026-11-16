@@ -15,7 +15,7 @@
 		band === 'good'
 			? 'text-emerald-600 dark:text-emerald-400'
 			: band === 'fair'
-				? 'text-amber-500 dark:text-amber-400'
+				? 'text-amber-600 dark:text-amber-400'
 				: 'text-destructive'
 	);
 </script>

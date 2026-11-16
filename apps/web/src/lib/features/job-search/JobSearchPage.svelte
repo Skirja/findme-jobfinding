@@ -128,7 +128,9 @@
 
 		<section class="flex min-w-0 flex-col gap-4" aria-label={m.search_results()}>
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				<div class="flex flex-wrap items-center gap-3">
+				<!-- min-h-11 (full width on phones) reserves the row for the save-search button, which appears once the
+				     session is known (CLS, NFR-807). -->
+				<div class="flex min-h-11 w-full flex-wrap items-center gap-3 sm:w-auto">
 					<p class="text-sm text-muted-foreground" aria-live="polite">
 						{#if meta}{m.search_count({ count: meta.total })}{/if}
 					</p>

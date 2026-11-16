@@ -1367,6 +1367,7 @@ S7 additions to the example (OpenAPI `JobDetail` is authoritative): `is_sponsore
 - **View count (FR-316):** a read of an active job counts once per viewer per day (Asia/Jakarta): the viewer is the token's user, else the client IP. The marker `job:view:<job_id>:<yyyymmdd>:<sha256(viewer) prefix>` lives in Redis for 25 hours (ADR-0011 ephemeral data; the IP is never stored in clear); the count itself is `job.jobs.view_count`. A Redis failure skips the count, never the read. Views do not touch `updated_at`.
 - **Similar jobs:** up to 4 searchable jobs, same category first, then the same employment type, newest first. A failed similar-jobs read leaves the list empty instead of failing the detail.
 - **Logos:** presigned (5 minutes) once per distinct organization of a page; a signing failure leaves `logo_url` null.
+- **Cache (NFR-503, Q3, ADR-0035):** the page and the total of a search are cached in Redis for 10 seconds (`job:search:page:*` and `job:search:count:*`, keyed by a hash of the whole validated query including the caller's verified campuses), so a change to a job shows in search results after at most 10 seconds. `is_saved`, logo URLs, the detail and the view count are never cached; a Redis failure only skips the cache.
 - **Performance (NFR-109):** p95 of `GET /jobs`, measured around the handler over 10,000 seeded jobs, stays under 100 ms (`TC-JOB-318` perf test).
 
 ### 6.5 Get job for management

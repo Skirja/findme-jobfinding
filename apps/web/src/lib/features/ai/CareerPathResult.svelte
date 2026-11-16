@@ -18,7 +18,7 @@
 	const locale = getLocale();
 	const priorityTone = {
 		high: 'border-destructive/40 text-destructive',
-		medium: 'border-amber-500/40 text-amber-600 dark:text-amber-400',
+		medium: 'border-amber-500/40 text-amber-700 dark:text-amber-400',
 		low: 'text-muted-foreground'
 	} as const;
 </script>

@@ -41,7 +41,7 @@
 					step.state === 'done' && 'border-primary bg-primary text-primary-foreground',
 					step.state === 'current' &&
 						(step.status === 'rejected'
-							? 'border-destructive bg-destructive text-white'
+							? 'border-destructive bg-destructive text-white dark:text-background'
 							: 'border-primary bg-background text-primary ring-3 ring-primary/30'),
 					step.state === 'upcoming' && 'border-border bg-background text-muted-foreground'
 				]}

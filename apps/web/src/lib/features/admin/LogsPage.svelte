@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -236,7 +237,7 @@
 										<li class="break-words">
 											<span class="text-muted-foreground">{logFieldLabel(c.key)}:</span>
 											<span class="font-medium">{logValueLabel(c.key, c.from, locale)}</span>
-											<span aria-hidden="true">→</span>
+											<ArrowRightIcon class="inline size-3.5 align-[-0.125em]" aria-hidden="true" />
 											<span class="sr-only">{m.admin_logs_to()}</span>
 											<span class="font-medium">{logValueLabel(c.key, c.to, locale)}</span>
 										</li>

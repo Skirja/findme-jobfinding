@@ -73,9 +73,29 @@ func (s *Service) Apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyI
 	if err != nil {
 		return domain.Application{}, err
 	}
+	if in.IdempotencyKey == nil {
+		return s.apply(ctx, a, jobID, in, hash)
+	}
+	// Copies of one request in flight at the same time (a client retrying a
+	// slow apply) share one execution, so the resume is copied once (NFR-410,
+	// ADR-0035). A copy that arrives after it finished is a replay through
+	// the stored key; across instances the unique index still decides.
+	v, err, _ := s.inflight.Do(jobID.String()+"|"+a.UserID.String()+"|"+hash+"|"+*in.IdempotencyKey, func() (any, error) {
+		return s.apply(ctx, a, jobID, in, hash)
+	})
+	if err != nil {
+		return domain.Application{}, err
+	}
+	app, _ := v.(domain.Application)
+	return app, nil
+}
+
+// apply is Apply for one validated request whose body hashes to hash.
+func (s *Service) apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyInput, hash string) (domain.Application, error) {
 	// Refuse early, before the resume is copied: a second application (or
 	// its replay, also after the job closed), then a job that takes no
 	// applications.
+	var err error
 	var (
 		replay *domain.Application
 		target Target
@@ -127,24 +147,24 @@ func (s *Service) Apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyI
 
 	app.AppliedAt = s.now()
 	app.StatusUpdatedAt = app.AppliedAt
+	// The job row is locked last (CountApplication re-checks that the job
+	// still takes applications), so concurrent applies to one job wait on
+	// each other only for that update and the commit, and a second copy of
+	// an apply stops at the unique index before it (NFR-410, ADR-0035).
 	err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-		t, err := tx.ApplyTarget(ctx, jobID, domain.JobToday(app.AppliedAt))
-		if err != nil {
-			return err
-		}
 		if err := tx.InsertApplication(ctx, app); err != nil {
 			return err
 		}
-		if err := tx.CountApplication(ctx, jobID); err != nil {
-			return err
-		}
-		return tx.AddEvent(ctx, outbox.Event{
+		if err := tx.AddEvent(ctx, outbox.Event{
 			Subject: SubjectApplicationSubmitted, AggregateType: "application", AggregateID: app.ID,
 			Data: submittedEvent{
-				ApplicationID: app.ID, JobID: jobID, OrganizationID: t.OrganizationID, UserID: a.UserID, AppliedAt: app.AppliedAt,
-				JobTitle: t.JobTitle, OrganizationName: t.OrganizationName, OrganizationOwnerUserID: t.OwnerUserID,
+				ApplicationID: app.ID, JobID: jobID, OrganizationID: target.OrganizationID, UserID: a.UserID, AppliedAt: app.AppliedAt,
+				JobTitle: target.JobTitle, OrganizationName: target.OrganizationName, OrganizationOwnerUserID: target.OwnerUserID,
 			},
-		})
+		}); err != nil {
+			return err
+		}
+		return tx.CountApplication(ctx, jobID, domain.JobToday(app.AppliedAt))
 	})
 	if err == nil {
 		return app, nil
