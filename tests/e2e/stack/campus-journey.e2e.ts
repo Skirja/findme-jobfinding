@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitRegister } from '../support/ratelimit';
 
 const PASSWORD = 'SecurePass123!';
 const PNG = Buffer.from(
@@ -19,7 +20,7 @@ async function register(page: Page, role: RegExp, name: string, email: string, h
 	await page.getByLabel('Kata sandi', { exact: true }).fill(PASSWORD);
 	await page.getByLabel(/17 tahun/).check();
 	await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-	await page.getByRole('button', { name: 'Buat akun' }).click();
+	await submitRegister(page, () => page.getByRole('button', { name: 'Buat akun' }).click());
 	await expect(page).toHaveURL(home);
 }
 

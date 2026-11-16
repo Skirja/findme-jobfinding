@@ -133,8 +133,8 @@ jobs:
     needs: ci
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    # The serial Q2 security project (ADR-0034) waits out rate-limit windows
-    # after the journeys; 20 min no longer covered both.
+    # The Q1 journeys (desktop + mobile) and the serial Q2 security project
+    # (ADR-0033, ADR-0034) wait out the per-IP rate-limit windows.
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -155,12 +155,21 @@ jobs:
       - name: Bundle the OpenAPI contract
         working-directory: contracts
         run: pnpm exec node scripts/openapi.mjs
+      # The whole suite plays many users from one IP: raise the coarse gateway limit
+      # for this run only (ADR-0033 decision 9; the default stays 300/100).
       - name: Start stack
         run: docker compose --profile all up -d --build --wait
         env:
           FINDME_UPSTREAM: docker
+          FINDME_GATEWAY_RATELIMIT_AVERAGE: "3000"
+          FINDME_GATEWAY_RATELIMIT_BURST: "1000"
       - name: Reset databases
         run: pnpm db:reset
+        env:
+          FINDME_UPSTREAM: docker
+      # Q1 (ADR-0033): every service's migrations down then up, then the seeds.
+      - name: Migrations down then up
+        run: pnpm db:roundtrip
         env:
           FINDME_UPSTREAM: docker
       - name: Playwright

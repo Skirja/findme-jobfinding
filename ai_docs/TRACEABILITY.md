@@ -247,7 +247,7 @@ NFRs are verified in the quality gates instead of a single slice. Some NFRs are 
 | NFR-1xx Performance | Q3 (k6, Lighthouse) |
 | NFR-2xx Security | Every slice's tests + Q2 (`TC-SEC-<NFR>`, below) |
 | NFR-3xx Usability / accessibility | Every slice's UI states + Q3 (axe, keyboard) |
-| NFR-4xx Reliability | S-slice integration tests (outbox/inbox, retries) + Q1 |
+| NFR-4xx Reliability | S-slice integration tests (outbox/inbox, retries) + Q1 (✅ 2026-11-16: fresh-DB full e2e 134/134, migrations down/up for all 8 services, contract conformance; `TC-Q1-*`) |
 | NFR-5xx Scalability / architecture | F2 (cross-schema test), ADRs, Q3 |
 | NFR-6xx Maintainability | CI (lint, coverage, contract drift) from F0 |
 | NFR-7xx Portability / deployment | F2 Dockerfiles, D1, D2 |

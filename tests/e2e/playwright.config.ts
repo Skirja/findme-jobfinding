@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const stackURL = process.env.E2E_STACK_URL ?? 'http://localhost:8080';
+
 export default defineConfig({
 	webServer: {
 		command: 'pnpm --filter @findme/web build && pnpm --filter @findme/web preview',
@@ -18,10 +20,19 @@ export default defineConfig({
 			name: 'stack',
 			testDir: 'stack',
 			testIgnore: 'security/**',
-			use: {
-				...devices['Desktop Chrome'],
-				baseURL: process.env.E2E_STACK_URL ?? 'http://localhost:8080'
-			}
+			use: { ...devices['Desktop Chrome'], baseURL: stackURL }
+		},
+		// Q1 full role journeys (ADR-0033) against the stack, on a desktop and a mobile
+		// viewport. Each journey creates its own uniquely named data.
+		{
+			name: 'journeys',
+			testDir: 'journeys',
+			use: { ...devices['Desktop Chrome'], baseURL: stackURL }
+		},
+		{
+			name: 'journeys-mobile',
+			testDir: 'journeys',
+			use: { ...devices['Pixel 7'], baseURL: stackURL }
 		},
 		// Q2 security gate (ADR-0034) against the same stack: one worker, after the journeys, so
 		// its hundreds of calls from one IP and its seeded sign-ins never race them for the rate
@@ -30,11 +41,8 @@ export default defineConfig({
 			name: 'security',
 			testDir: 'stack/security',
 			workers: 1,
-			dependencies: ['stack'],
-			use: {
-				...devices['Desktop Chrome'],
-				baseURL: process.env.E2E_STACK_URL ?? 'http://localhost:8080'
-			}
+			dependencies: ['stack', 'journeys', 'journeys-mobile'],
+			use: { ...devices['Desktop Chrome'], baseURL: stackURL }
 		}
 	],
 	reporter: process.env.CI ? [['html', { open: 'never' }], ['github']] : 'list'

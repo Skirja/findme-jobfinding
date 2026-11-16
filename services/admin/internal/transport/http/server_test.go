@@ -104,6 +104,8 @@ func newEnvWithLimiter(t *testing.T, limiter ratelimit.Limiter) *env {
 	if err != nil || mountErr != nil {
 		t.Fatal(err, mountErr)
 	}
+	// Contract conformance (ADR-0033): every response is validated against the spec.
+	h = testkit.ConformResponses(t, gen.GetSpec, h)
 	e.h = h
 	return e
 }

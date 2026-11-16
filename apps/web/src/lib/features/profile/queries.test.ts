@@ -16,4 +16,11 @@ describe('parseFinished', () => {
 		expect(parseFinished([resume('a', 'pending')], [resume('a', 'pending')])).toBe(false);
 		expect(parseFinished([resume('a', 'parsed')], [resume('a', 'parsed')])).toBe(false);
 	});
+	it('detects a new resume whose parse finished before the list showed it pending', () => {
+		expect(parseFinished([], [resume('a', 'parsed')])).toBe(true);
+		expect(
+			parseFinished([resume('a', 'parsed')], [resume('a', 'parsed'), resume('b', 'parsed')])
+		).toBe(true);
+		expect(parseFinished([], [resume('a', 'pending')])).toBe(false);
+	});
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { submitLogin, submitRegister } from '../support/ratelimit';
 
 // S18 (ADR-0030): reports, analytics, billing administration, plans and CMS. The S1 seed has
 // admin@findme.local; every seeded password is DemoPass123!. The S16 seed has the active job
@@ -17,7 +18,7 @@ async function login(page: Page, email: string, password: string, home: RegExp) 
 	await page.goto('/login');
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Kata sandi').fill(password);
-	await page.getByRole('button', { name: 'Masuk' }).last().click();
+	await submitLogin(page, () => page.getByRole('button', { name: 'Masuk' }).last().click());
 	await expect(page).toHaveURL(home);
 }
 
@@ -29,7 +30,7 @@ async function registerSeeker(page: Page, email: string) {
 	await page.getByLabel('Kata sandi', { exact: true }).fill(PASSWORD);
 	await page.getByLabel(/17 tahun/).check();
 	await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-	await page.getByRole('button', { name: 'Buat akun' }).click();
+	await submitRegister(page, () => page.getByRole('button', { name: 'Buat akun' }).click());
 	await expect(page).toHaveURL(/\/seeker$/);
 }
 
@@ -39,7 +40,14 @@ let sharedAdmin: Page | null = null;
 
 async function adminPage(browser: Browser): Promise<Page> {
 	if (sharedAdmin && !sharedAdmin.isClosed()) {
+		// A full page load signs in again through the refresh cookie. Let that rotation finish
+		// before the test navigates on: a refresh aborted by the next `goto` can lose the new
+		// cookie after the server has rotated the old one, which signs the page out.
+		const refreshed = sharedAdmin.waitForResponse(
+			(r) => new URL(r.url()).pathname === '/api/v1/auth/refresh'
+		);
 		await sharedAdmin.goto('/admin/dashboard');
+		expect((await refreshed).status()).toBe(200);
 		await expect(sharedAdmin).toHaveURL(/\/admin\/dashboard$/);
 		return sharedAdmin;
 	}

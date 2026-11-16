@@ -1,9 +1,11 @@
 # Current State
 
-**Diperbarui:** 2026-11-16 WIB (sesi 28, gate Q2 selesai di branch, PR dibuka)
+**Diperbarui:** 2026-11-16 WIB (sesi 28, PR Q1 di-merge; Q2 di-merge ke main)
 
 ## Sedang dikerjakan
+- Q1 — completed with deviations di branch `slice/Q1-e2e-journeys`; PR dibuka, belum di-merge. Gate run eksklusif `db:reset` + `db:roundtrip` + `pnpm test:e2e` 134/134 (dua kali); ketiga item TODO Q1 dicentang. Demo browser dan tes browser akhir (satu putaran, keputusan owner) BLOCKED oleh lingkungan. Fix review putaran 2 dan fix gate run tidak direview ulang.
 - Q2 Security gate — completed (dengan deviasi) di branch `slice/Q2-security-gate`; PR terbuka ke `main`, belum di-merge. Q1 dan Q3 dikerjakan **paralel** di worktree sendiri (`findme-wt/Q1`, `findme-wt/Q3`); ketiga branch bisa konflik di CURRENT_STATE/TODO/TRACEABILITY saat merge. Urutan merge yang disarankan: Q1 → Q2 → Q3 (rebase branch berikutnya setelah tiap merge).
+- **Paralel:** Q1, Q2, Q3 dikembangkan paralel di worktree terpisah; `CURRENT_STATE.md`, `TODO.md` dan `TRACEABILITY.md` kemungkinan konflik saat merge. Urutan merge yang disarankan Q1 → Q2 → Q3.
 
 ## Terakhir selesai
 - **Q2:** NFR-203/204/205/206/208/210/211/212/214/215 ✅ di tabel TC-SEC TRACEABILITY (ADR-0034, Proposed). Defect diperbaiki: Go 1.27.4 (GO-2026-6859), default 100 req/menit per user, CSP + header keamanan, access log Traefik tanpa path, Garage `RUST_LOG=warn`, magic bytes `s3x.Confirm`, build arg storage web wajib.
@@ -606,6 +608,14 @@
 - Scan via `pnpm security:scan` (docker/`go run`, versi di-pin). Pengecualian Trivy di `.trivyignore` wajib punya alasan dan expiry.
 - Tes security e2e di project Playwright `security` (`workers: 1`, bergantung pada `stack`); butuh `contracts/openapi/dist/findme.yaml` (`pnpm gen`). Role yang ditolak wajib `403 ROLE_NOT_ALLOWED`; operasi kontrak baru wajib masuk tabel matrix.
 
+### Q1 — agent decided 2026-11-16 (ADR-0033, Proposed)
+- **Contract conformance:** `testkit.ConformResponses(t, gen.GetSpec, h)` membungkus handler di env tes transport setiap service. Status harus dideklarasikan operasi; 5xx yang tidak dideklarasikan harus `ErrorEnvelope`; `application/xml` harus well-formed. Prefix route = path `servers[0].url`; tes yang semua request-nya di bawah base path tidak cocok operasi apa pun gagal di cleanup. Operasi baru wajib mendeklarasikan semua status, termasuk `422` dari validator untuk parameter path/query/cookie yang dibatasi.
+- **Tes timing** (mis. TC-JOB-318) mengukur handler tanpa wrapper (`httpEnv.bare` di Job).
+- **Migrasi:** `<svc> migrate reset --confirm=<schema>` (semua Down, dev/CI saja; tanpa konfirmasi nama schema sendiri ditolak sebelum membuka database). `servicetest.MigrationRoundTrip` (build tag integration) dipakai `services/*/migrations/roundtrip_integration_test.go`. `pnpm db:roundtrip` = reset → up → seed untuk 8 service (docker lewat image `<svc>-migrate` lalu restart app dan tunggu healthcheck dengan `up --wait`, native lewat `go run`).
+- **E2E:** project `journeys` (Desktop Chrome) dan `journeys-mobile` (Pixel 7) di `tests/e2e/journeys`; data unik per run (`e2e-q1-*`). Register/login/forgot-password di semua tes stack lewat `tests/e2e/support/ratelimit.ts` (tunggu `Retry-After` pada 429, timeout tes ikut diperpanjang). 429 di operasi lain tetap gagal.
+- **Limit per-IP gateway:** `ratelimit-ip` Traefik dibaca dari `FINDME_GATEWAY_RATELIMIT_AVERAGE`/`_BURST` (default 300/100). Suite e2e penuh butuh 3000/1000 (job CI `e2e`; lokal: recreate `traefik` dengan env itu, lalu kembalikan ke default). Default untuk dev dan deploy tetap 300/100.
+- **Web:** tombol tema disabled sampai hidrasi (klik sebelum hidrasi tidak hilang diam-diam); daftar profil di-refresh juga saat resume baru muncul sudah ter-parse.
+
 ## Temuan / blocker terbuka
 - **Q2:** ADR-0034 Proposed. Tes browser akhir hanya satu putaran tanpa retest (keputusan owner): halaman `:8080` 502 karena Traefik stack bersama saat itu memakai config native-dev, dan config Traefik branch ini tidak terdeploy; 7 skenario UI BLOCKED. Ulangi di stack yang di-rebuild dari `main` setelah merge. Fix review putaran 2 tidak direview ulang. Residual risk R1 (tanpa throttle login per akun) dan R5 (AI log ≤300 karakter jawaban LLM) menunggu owner.
 - **S20:** ADR-0032 masih Proposed (keputusan agen); owner perlu menyetujui atau membatalkan di review PR.
@@ -765,11 +775,14 @@
 - **Web S3:** saran autofixer (attachment ganti `use:enhance`/`bind:this`) tidak diterapkan demi konsistensi pola S2.
 - **S9 digest:** pencarian due tanpa match di-query ulang tiap 15 menit (biaya linear); >20 match baru per window bisa membuat match lama tidak terkirim; off→daily/weekly mengirim backfill maks 20.
 - **Tombol 32px:** tombol shadcn di seluruh proyek berukuran 32px; hanya kontrol simpan S9 yang dinaikkan ke 44px di mobile.
+- **Refresh terputus (S1, untuk owner):** refresh yang dibatalkan klien (navigasi penuh saat `POST /auth/refresh` belum selesai) bisa sudah me-rotasi token di DB (`pgtx: commit: context canceled`, 499) tanpa cookie baru sampai ke browser; load berikutnya dapat `409 REFRESH_IN_PROGRESS` 4× lalu dianggap logout, dan setelah 10 detik token lama = reuse (family dicabut). Terlihat di e2e TC-ADMIN-720 (tes diperbaiki: tunggu refresh selesai). Perbaikan produk (mis. mengembalikan penerus dalam grace) mengubah keputusan S1 dan beririsan dengan Q2 (replay refresh token), jadi tidak dikerjakan di Q1.
+- **Docker Desktop (Q1):** engine sempat hang (`docker ps` 500/timeout, distro tetap Running); `docker desktop restart` memulihkan, container `findme` naik lagi sehat.
 - **Data dev:** akun QA S9 di-`suspended` (tidak ada alur hapus akun), lowongan dan organisasi QA di-soft-delete. Akun QA sesi S4/S8 dan data `e2e-*` dari journey e2e masih ada.
 
 
 ## Next action
-- Owner mereview PR Q2 dan me-merge dengan urutan Q1 → Q2 → Q3, lalu menjalankan CI manual dengan e2e dan mengulang tes browser Q2. Owner masih perlu memutuskan ADR-0020..0034 (Proposed).
+- Merge PR Q3, recreate traefik dengan `FINDME_UPSTREAM=docker`, jalankan CI manual dengan e2e, dan ulang tes browser Q1/Q2/Q3. Owner masih perlu memutuskan ADR-0020..0035 (Proposed).
 
 ## Arsip terakhir
+- ai_docs/steps_done/27-q1-e2e-journeys.md
 - ai_docs/steps_done/28-q2-security-gate.md

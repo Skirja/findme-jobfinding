@@ -47,8 +47,10 @@ type keySource struct{ key *rsa.PrivateKey }
 func (k keySource) Key(context.Context, string) (any, error) { return &k.key.PublicKey, nil }
 
 type httpEnv struct {
-	h   http.Handler
-	key *rsa.PrivateKey
+	h http.Handler
+	// bare is h without the contract conformance check, for timing tests.
+	bare http.Handler
+	key  *rsa.PrivateKey
 }
 
 // newHTTPEnv mounts the transport over svc with a local verifier and an
@@ -74,7 +76,8 @@ func newHTTPEnv(t *testing.T, svc *organization.Service, opts ...func(*httptrans
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &httpEnv{h: h, key: key}
+	// Contract conformance (ADR-0033): every response is validated against the spec.
+	return &httpEnv{h: testkit.ConformResponses(t, gen.GetSpec, h), bare: h, key: key}
 }
 
 func (e *httpEnv) token(t *testing.T, sub, role string) string {

@@ -63,11 +63,13 @@ http:
   middlewares:
     # Coarse per-IP limit over the whole gateway (TDD §5.3 layer 1); the
     # per-user and sensitive-endpoint limits live in go-kit/ratelimit.
+    # FINDME_GATEWAY_RATELIMIT_AVERAGE/_BURST (default 300/100) are raised only
+    # for a full e2e run, which plays many users from one IP (ADR-0033).
     ratelimit-ip:
       rateLimit:
-        average: 300
+        average: {{ env "FINDME_GATEWAY_RATELIMIT_AVERAGE" | default "300" }}
         period: 1m
-        burst: 100
+        burst: {{ env "FINDME_GATEWAY_RATELIMIT_BURST" | default "100" }}
     # Security headers (TDD §5.6, NFR-208, ADR-0034). HSTS is only sent on HTTPS requests,
     # so it is inert in dev. The page policy itself (scripts, styles, connections) is a
     # <meta> tag written by SvelteKit at build time; a <meta> policy cannot carry
