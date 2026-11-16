@@ -189,7 +189,7 @@
 													)
 											)
 										)}
-										class="text-primary hover:underline"
+										class="text-primary underline underline-offset-2 hover:no-underline"
 									>
 										{j.organization_name}
 									</a>

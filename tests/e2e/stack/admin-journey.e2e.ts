@@ -138,9 +138,11 @@ test("TC-ADMIN-704 suspend and restore an account", async ({ browser }) => {
     "Tangguhkan",
   );
   // Known status values show as their labels, not as stored
-  // ("active" -> "suspended").
+  // ("active" -> "suspended"). The arrow between them is an icon (Q3,
+  // ADR-0035: axe cannot decide the contrast of a symbol glyph); screen
+  // readers hear "menjadi".
   await expect(entries.nth(1)).toContainText(
-    /Status: Aktif\s*→\s*menjadi\s*Ditangguhkan/,
+    /Status: Aktif\s*menjadi\s*Ditangguhkan/,
   );
   await admin.context().close();
 });
