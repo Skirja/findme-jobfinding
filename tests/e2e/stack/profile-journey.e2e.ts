@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitLogin, submitRegister } from '../support/ratelimit';
 
 const PASSWORD = 'SecurePass123!';
 
@@ -38,7 +39,7 @@ async function registerSeeker(page: Page, email: string) {
 	await page.getByLabel('Kata sandi', { exact: true }).fill(PASSWORD);
 	await page.getByLabel(/17 tahun/).check();
 	await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-	await page.getByRole('button', { name: 'Buat akun' }).click();
+	await submitRegister(page, () => page.getByRole('button', { name: 'Buat akun' }).click());
 	await expect(page).toHaveURL(/\/seeker$/);
 }
 
@@ -114,7 +115,7 @@ test('TC-UI-1202 language preference follows the profile', async ({ page, browse
 	await other.goto('/login');
 	await other.getByLabel('Email').fill(email);
 	await other.getByLabel('Kata sandi').fill(PASSWORD);
-	await other.getByRole('button', { name: 'Masuk' }).last().click();
+	await submitLogin(other, () => other.getByRole('button', { name: 'Masuk' }).last().click());
 	await expect(other).toHaveURL(/\/en\/seeker$/);
 	await fresh.close();
 });

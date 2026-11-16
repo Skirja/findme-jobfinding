@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitForgotPassword, submitLogin, submitRegister } from '../support/ratelimit';
 
 const MAILPIT = process.env.E2E_MAILPIT_URL ?? 'http://localhost:8025';
 const PASSWORD = 'SecurePass123!';
@@ -39,7 +40,7 @@ async function register(page: Page, email: string) {
 	await page.getByLabel('Kata sandi', { exact: true }).fill(PASSWORD);
 	await page.getByLabel(/17 tahun/).check();
 	await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-	await page.getByRole('button', { name: 'Buat akun' }).click();
+	await submitRegister(page, () => page.getByRole('button', { name: 'Buat akun' }).click());
 	await expect(page).toHaveURL(/\/seeker$/);
 }
 
@@ -47,7 +48,7 @@ async function login(page: Page, email: string) {
 	await page.goto('/login');
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Kata sandi').fill(PASSWORD);
-	await page.getByRole('button', { name: 'Masuk' }).last().click();
+	await submitLogin(page, () => page.getByRole('button', { name: 'Masuk' }).last().click());
 	await expect(page).toHaveURL(/\/seeker$/);
 }
 
@@ -89,7 +90,7 @@ test('TC-AUTH-104 wrong password is rejected', async ({ page }) => {
 	await page.goto('/login');
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Kata sandi').fill('WrongPass123!');
-	await page.getByRole('button', { name: 'Masuk' }).last().click();
+	await submitLogin(page, () => page.getByRole('button', { name: 'Masuk' }).last().click());
 	await expect(page.getByText('Email atau kata sandi salah.')).toBeVisible();
 	await expect(page).toHaveURL(/\/login/);
 });
@@ -131,7 +132,9 @@ test('TC-AUTH-112 reset the password through the email link', async ({ page }) =
 
 	await page.goto('/forgot-password');
 	await page.getByLabel('Email').fill(email);
-	await page.getByRole('button', { name: 'Kirim tautan reset' }).click();
+	await submitForgotPassword(page, () =>
+		page.getByRole('button', { name: 'Kirim tautan reset' }).click()
+	);
 	await expect(page.getByRole('heading', { name: 'Cek email kamu' })).toBeVisible();
 
 	const reset = await linkFromMail(page, email, '/reset-password');
@@ -144,6 +147,6 @@ test('TC-AUTH-112 reset the password through the email link', async ({ page }) =
 	await page.goto('/login');
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Kata sandi').fill('NewSecurePass123!');
-	await page.getByRole('button', { name: 'Masuk' }).last().click();
+	await submitLogin(page, () => page.getByRole('button', { name: 'Masuk' }).last().click());
 	await expect(page).toHaveURL(/\/seeker$/);
 });

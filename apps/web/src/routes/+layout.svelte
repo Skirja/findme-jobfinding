@@ -50,7 +50,8 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<ModeWatcher />
+<!-- The theme script lives in static/theme-init.js: the CSP blocks inline scripts. -->
+<ModeWatcher disableHeadScriptInjection />
 <Toaster />
 
 <QueryClientProvider client={queryClient}>

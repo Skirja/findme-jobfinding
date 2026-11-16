@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { submitLogin, submitRegister } from "../support/ratelimit";
 
 // S17 (ADR-0029): the S1 seed has admin@findme.local (role admin) and seeker@findme.local.
 // Every seeded password is DemoPass123!. The accounts, the organization and the job acted on
@@ -20,7 +21,7 @@ async function login(
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Kata sandi").fill(password);
-  await page.getByRole("button", { name: "Masuk" }).last().click();
+  await submitLogin(page, () => page.getByRole("button", { name: "Masuk" }).last().click());
   await expect(page).toHaveURL(home);
 }
 
@@ -38,7 +39,7 @@ async function register(
   await page.getByLabel("Kata sandi", { exact: true }).fill(PASSWORD);
   await page.getByLabel(/17 tahun/).check();
   await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-  await page.getByRole("button", { name: "Buat akun" }).click();
+  await submitRegister(page, () => page.getByRole("button", { name: "Buat akun" }).click());
   await expect(page).toHaveURL(new RegExp(`/${area}$`));
 }
 
@@ -113,7 +114,7 @@ test("TC-ADMIN-704 suspend and restore an account", async ({ browser }) => {
   await blocked.goto("/login");
   await blocked.getByLabel("Email").fill(email);
   await blocked.getByLabel("Kata sandi").fill(PASSWORD);
-  await blocked.getByRole("button", { name: "Masuk" }).last().click();
+  await submitLogin(blocked, () => blocked.getByRole("button", { name: "Masuk" }).last().click());
   await expect(
     blocked.getByText("Akun ini ditangguhkan atau tidak tersedia lagi."),
   ).toBeVisible();

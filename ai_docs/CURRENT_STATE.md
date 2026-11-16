@@ -1,9 +1,9 @@
 # Current State
 
-**Diperbarui:** 2026-11-16 WIB (sesi 29, gate Q3 di branch, PR dibuka)
+**Diperbarui:** 2026-11-16 WIB (sesi 29, PR Q1, Q2 dan Q3 di-merge ke main)
 
 ## Sedang dikerjakan
-- Q3 — partial di branch `slice/Q3-perf-a11y-gate`; PR terbuka ke `main`, belum di-merge. Q1, Q2 dan Q3 dikerjakan paralel di worktree terpisah (`findme-wt/Q1|Q2|Q3`) dan bisa konflik di `CURRENT_STATE.md`, `TODO.md`, `TRACEABILITY.md` dan TDD §13 saat merge. Urutan merge yang disarankan: Q1 → Q2 → Q3 (resolve dengan menyimpan test ID ketiga gate).
+- Tidak ada. Q1, Q2 dan Q3 sudah di-merge (Q3 berstatus partial). Berikutnya Q4 (UAT owner).
 
 ## Terakhir selesai
 - **Q3 (gate performa dan aksesibilitas, ADR-0035 Proposed):**
@@ -11,6 +11,8 @@
   - Playwright `a11y-q3`, `keyboard-q3` (TC-NFR-302), project `vitals` `web-vitals-q3` (TC-NFR-807), Vitest `messages.test.ts` (TC-NFR-310), Go `TC-NFR-109` (tag `integration,perf`), `TC-NFR-410`, `TC-NFR-503`.
   - Fix produk: kontras token/komponen web, label-in-name language switcher, CLS, chat scroller fokus; Job: cache Valkey pencarian 10 s, lock baris job terakhir saat apply, singleflight apply.
 - **Kode tersentuh:** `tests/perf/**`, `tests/e2e/stack/{a11y,a11y-q3,keyboard-q3,web-vitals-q3}*`, `tests/e2e/playwright.config.ts`, `apps/web/src/**` (kontras, layout, chat), `services/job/**` (search cache, apply), `infra/traefik/dynamic/routes.yml`, `compose.yaml`, `.env.example`.
+- **Q2:** NFR-203/204/205/206/208/210/211/212/214/215 ✅ di tabel TC-SEC TRACEABILITY (ADR-0034, Proposed). Defect diperbaiki: Go 1.27.4 (GO-2026-6859), default 100 req/menit per user, CSP + header keamanan, access log Traefik tanpa path, Garage `RUST_LOG=warn`, magic bytes `s3x.Confirm`, build arg storage web wajib.
+- **Kode tersentuh:** `packages/go-kit/{ratelimit,s3x}`, semua `go.mod`/Dockerfile (toolchain), `apps/web/{vite.config.ts,Dockerfile,src/app.html,src/hooks.client.ts,static/theme-init.js}`, Traefik, `compose.yaml`, `.github/workflows/ci.yml`, `.trivyignore`, `scripts/security-scan.mjs`, `tests/e2e/{stack/security,ui/security-csp.e2e.ts,playwright.config.ts}`, `ai_docs/{security-review.md,adr/0034-security-gate.md}`.
 
 ## Keputusan yang dikunci
 
@@ -608,6 +610,23 @@
 - Job: cache Valkey read-through pencarian publik TTL 10 s; apply mengambil lock baris job sebagai statement terakhir; salinan apply konkuren berbagi satu eksekusi lewat singleflight (`golang.org/x/sync`).
 - Chat scroller: region bernama non-live dengan `tabIndex=0` di-set saat runtime (keputusan owner tertunda: tetap atau `svelte-ignore` eksplisit).
 
+### Security gate (Q2) — agent decided 2026-11-16 (ADR-0034, Proposed)
+- Default limit 100 req/menit per user yang login, satu bucket per user per service, untuk operasi tanpa `x-rate-limit` sendiri; anonim tetap limit per IP Traefik.
+- CSP halaman = `kit.csp` hash mode sebagai `<meta>` (tanpa inline script, tanpa eval: `static/theme-init.js`, Zod jitless). `connect-src` menyebut origin ws(s) web. Traefik: middleware `headers` (halaman) dan `api-headers` (API, `default-src none`).
+- Image web butuh build arg wajib `FINDME_WEB_ORIGIN` **dan** `FINDME_S3_PUBLIC_ENDPOINT`.
+- Access log Traefik JSON tanpa `RequestPath`/`ClientUsername`; Garage `RUST_LOG=warn`.
+- `s3x.Confirm` menolak bytes yang magic-nya tidak cocok dengan Content-Type presign.
+- Scan via `pnpm security:scan` (docker/`go run`, versi di-pin). Pengecualian Trivy di `.trivyignore` wajib punya alasan dan expiry.
+- Tes security e2e di project Playwright `security` (`workers: 1`, bergantung pada `stack`); butuh `contracts/openapi/dist/findme.yaml` (`pnpm gen`). Role yang ditolak wajib `403 ROLE_NOT_ALLOWED`; operasi kontrak baru wajib masuk tabel matrix.
+
+### Q1 — agent decided 2026-11-16 (ADR-0033, Proposed)
+- **Contract conformance:** `testkit.ConformResponses(t, gen.GetSpec, h)` membungkus handler di env tes transport setiap service. Status harus dideklarasikan operasi; 5xx yang tidak dideklarasikan harus `ErrorEnvelope`; `application/xml` harus well-formed. Prefix route = path `servers[0].url`; tes yang semua request-nya di bawah base path tidak cocok operasi apa pun gagal di cleanup. Operasi baru wajib mendeklarasikan semua status, termasuk `422` dari validator untuk parameter path/query/cookie yang dibatasi.
+- **Tes timing** (mis. TC-JOB-318) mengukur handler tanpa wrapper (`httpEnv.bare` di Job).
+- **Migrasi:** `<svc> migrate reset --confirm=<schema>` (semua Down, dev/CI saja; tanpa konfirmasi nama schema sendiri ditolak sebelum membuka database). `servicetest.MigrationRoundTrip` (build tag integration) dipakai `services/*/migrations/roundtrip_integration_test.go`. `pnpm db:roundtrip` = reset → up → seed untuk 8 service (docker lewat image `<svc>-migrate` lalu restart app dan tunggu healthcheck dengan `up --wait`, native lewat `go run`).
+- **E2E:** project `journeys` (Desktop Chrome) dan `journeys-mobile` (Pixel 7) di `tests/e2e/journeys`; data unik per run (`e2e-q1-*`). Register/login/forgot-password di semua tes stack lewat `tests/e2e/support/ratelimit.ts` (tunggu `Retry-After` pada 429, timeout tes ikut diperpanjang). 429 di operasi lain tetap gagal.
+- **Limit per-IP gateway:** `ratelimit-ip` Traefik dibaca dari `FINDME_GATEWAY_RATELIMIT_AVERAGE`/`_BURST` (default 300/100). Suite e2e penuh butuh 3000/1000 (job CI `e2e`; lokal: recreate `traefik` dengan env itu, lalu kembalikan ke default). Default untuk dev dan deploy tetap 300/100.
+- **Web:** tombol tema disabled sampai hidrasi (klik sebelum hidrasi tidak hilang diam-diam); daftar profil di-refresh juga saat resume baru muncul sudah ter-parse.
+
 ## Temuan / blocker terbuka
 - **Q3:** status partial; tidak ada checkbox Q3 di TODO yang dicentang.
   - NFR-102: burst 200 pelamar apply p95 517–596 ms (> 500 ms, dibatasi Garage dev); ukur ulang di D1.
@@ -617,6 +636,7 @@
   - Suite axe/keyboard/web-vitals belum dijalankan ulang setelah review putaran 1–2 dan fix kontras terakhir (`d7761b8`); fix putaran 2 dan perubahan sesudahnya belum direview ulang.
   - Tes browser akhir 1 putaran: semua skenario BLOCKED (gateway `:8080/` 502 karena Traefik masih memakai routing web `host.docker.internal:5173`, sedangkan web jalan di container). Demo browser sebelumnya juga BLOCKED (Docker engine 500).
   - Stack bersama sekarang menjalankan image job dan Traefik dari worktree Q3 sampai Q3 di-merge atau image main di-rebuild; recreate Traefik dengan `FINDME_UPSTREAM=docker` supaya web lewat gateway jalan lagi.
+- **Q2:** ADR-0034 Proposed. Tes browser akhir hanya satu putaran tanpa retest (keputusan owner): halaman `:8080` 502 karena Traefik stack bersama saat itu memakai config native-dev, dan config Traefik branch ini tidak terdeploy; 7 skenario UI BLOCKED. Ulangi di stack yang di-rebuild dari `main` setelah merge. Fix review putaran 2 tidak direview ulang. Residual risk R1 (tanpa throttle login per akun) dan R5 (AI log ≤300 karakter jawaban LLM) menunggu owner.
 - **S20:** ADR-0032 masih Proposed (keputusan agen); owner perlu menyetujui atau membatalkan di review PR.
   - Fix putaran 2 (`7cd76a1`) dan fix label log setelah tes akhir (`2d831a6`) belum direview ulang.
   - Temuan dilewati: penulis bisa melaporkan ulasannya sendiri, karena review anonim.
@@ -755,10 +775,13 @@
 - **Ryuk lokal:** tes integrasi lokal butuh `TESTCONTAINERS_RYUK_DISABLED=true`. Kadang satu tes gagal ~0.07s saat start container ketika banyak paket jalan paralel; lulus di-rerun.
 - **Service lain:** belum memakai `authjwt.SpecMiddleware`, `ratelimit`, dan `s3x`. Itu dikerjakan oleh slice masing-masing.
 - **Rate limit di e2e:** suite stack tidak bisa diulang dalam satu menit karena 429 (10/menit per IP).
+- **Body limit dari host Windows (Q2):** `TC-SEC-206` flaky dari host (lulus 1/5): Traefik menjawab 413 dalam <1 ms, tapi port forwarding Docker Desktop kadang tidak meneruskannya ke klien yang mengirim body 1 MiB penuh tanpa `Expect: 100-continue`. Dari container di network compose 6/6 dapat 413 (security-review.md §8.1).
+- **UI i18n/theme flaky (Q2):** `TC-UI-1201`/`1203`/`1204` (`ui/i18n-theme.e2e.ts`) gagal 2/106 per run paralel penuh, juga di build `main` (klik sebelum hidrasi); lulus saat dijalankan sendiri.
+- **Stack e2e per file (Q2):** di satu run paralel, ±22 journey kena 429 `Login`/`Register` per IP. Jalankan per file dan hapus key `*:172.18.0.1` di Valkey di antara file (bucket per user tetap).
 - **Kunci dev:** `secrets/jwt-private.pem` bermode 0644 (dev-only, gitignored).
 - **Consumer start order:** consumer gagal kalau stream producer belum ada.
 - **Path absolut:** `/ws` dilayani Chat sejak S11; `/webhooks/xendit` sudah di-route.
-- **Atribut `lang`:** HTML prerender `/en` masih `lang="id"` sampai app jalan. CSP belum ada.
+- **Atribut `lang`:** HTML prerender `/en` masih `lang="id"` sampai app jalan.
 - **Watcher Traefik di Windows:** perubahan `routes.yml` butuh restart Traefik.
 - **Belum diuji:**
   - Firefox dan WebKit;
@@ -771,11 +794,15 @@
 - **Web S3:** saran autofixer (attachment ganti `use:enhance`/`bind:this`) tidak diterapkan demi konsistensi pola S2.
 - **S9 digest:** pencarian due tanpa match di-query ulang tiap 15 menit (biaya linear); >20 match baru per window bisa membuat match lama tidak terkirim; off→daily/weekly mengirim backfill maks 20.
 - **Tombol 32px:** tombol shadcn di seluruh proyek berukuran 32px; hanya kontrol simpan S9 yang dinaikkan ke 44px di mobile.
+- **Refresh terputus (S1, untuk owner):** refresh yang dibatalkan klien (navigasi penuh saat `POST /auth/refresh` belum selesai) bisa sudah me-rotasi token di DB (`pgtx: commit: context canceled`, 499) tanpa cookie baru sampai ke browser; load berikutnya dapat `409 REFRESH_IN_PROGRESS` 4× lalu dianggap logout, dan setelah 10 detik token lama = reuse (family dicabut). Terlihat di e2e TC-ADMIN-720 (tes diperbaiki: tunggu refresh selesai). Perbaikan produk (mis. mengembalikan penerus dalam grace) mengubah keputusan S1 dan beririsan dengan Q2 (replay refresh token), jadi tidak dikerjakan di Q1.
+- **Docker Desktop (Q1):** engine sempat hang (`docker ps` 500/timeout, distro tetap Running); `docker desktop restart` memulihkan, container `findme` naik lagi sehat.
 - **Data dev:** akun QA S9 di-`suspended` (tidak ada alur hapus akun), lowongan dan organisasi QA di-soft-delete. Akun QA sesi S4/S8 dan data `e2e-*` dari journey e2e masih ada.
 
 
 ## Next action
-- Owner mereview PR Q3 (dan ADR-0035), recreate Traefik dengan `FINDME_UPSTREAM=docker`, jalankan `pnpm test:e2e -g "TC-NFR-302|TC-NFR-807"`, lalu merge dengan urutan Q1 → Q2 → Q3.
+- Recreate traefik dengan `FINDME_UPSTREAM=docker`, jalankan CI manual dengan e2e, dan ulang tes browser Q1/Q2/Q3 di stack dari `main`. Target Q3 yang belum tercapai (NFR-102 apply burst, LCP job detail, NFR-103 AI asli) dicatat sebagai batasan. Owner masih perlu memutuskan ADR-0020..0035 (Proposed). Berikutnya Q4.
 
 ## Arsip terakhir
+- ai_docs/steps_done/27-q1-e2e-journeys.md
+- ai_docs/steps_done/28-q2-security-gate.md
 - ai_docs/steps_done/29-q3-perf-a11y-gate.md

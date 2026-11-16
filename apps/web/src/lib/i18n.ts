@@ -18,7 +18,8 @@ if (isServer) overwriteGetLocale(() => renderLocale);
 
 /**
  * localStorage key for the language the visitor picked in the switcher. Only an explicit
- * choice is stored here; merely visiting an `/en` URL never changes it.
+ * choice is stored here; merely visiting an `/en` URL never changes it. `static/locale-choice.js`
+ * writes the same key for a switcher click that comes before hydration.
  */
 export const LOCALE_CHOICE_KEY = 'findme-locale';
 

@@ -44,6 +44,7 @@
 			href={resolve(localizeHref(basePath, { locale: option.locale }) as LocalizedPath)}
 			hreflang={option.locale}
 			lang={option.locale}
+			data-locale-choice={option.locale}
 			aria-current={option.locale === current ? 'true' : undefined}
 			data-sveltekit-reload
 			onclick={(event) => choose(event, option.locale)}

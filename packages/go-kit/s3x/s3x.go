@@ -176,8 +176,11 @@ type Object struct {
 }
 
 // Confirm checks an uploaded object: HEAD for size, then the first bytes
-// for a magic number from allowed. A missing object (never uploaded) is
-// ErrInvalidFile too; on ErrInvalidFile the caller should delete the object.
+// for a magic number from allowed that matches the stored Content-Type (the
+// type declared for the ticket and bound into the presigned PUT), so a file
+// is never stored, and later served, as a type other than its bytes. A
+// missing object (never uploaded) is ErrInvalidFile too; on ErrInvalidFile
+// the caller should delete the object.
 // Other errors are transient storage failures.
 func (c *Client) Confirm(ctx context.Context, bucket, key string, maxBytes int64, allowed []Kind) (Object, error) {
 	head, err := c.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
@@ -201,6 +204,9 @@ func (c *Client) Confirm(ctx context.Context, bucket, key string, maxBytes int64
 	kind, err := SniffMagic(get.Body, allowed)
 	if err != nil {
 		return Object{}, err
+	}
+	if !mimeAllowed(aws.ToString(head.ContentType), []Kind{kind}) {
+		return Object{}, ErrInvalidFile
 	}
 	return Object{Size: size, ContentType: aws.ToString(head.ContentType), Kind: kind}, nil
 }

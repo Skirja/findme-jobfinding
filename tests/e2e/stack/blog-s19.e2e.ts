@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { submitLogin } from '../support/ratelimit';
 
 // S19 (ADR-0031): the public blog. The S1 seed has admin@findme.local; every seeded password
 // is DemoPass123!. The articles are created by the test (unique per run) through the CMS of
@@ -16,7 +17,7 @@ async function adminPage(browser: Browser): Promise<Page> {
 	await page.goto('/login');
 	await page.getByLabel('Email').fill(ADMIN);
 	await page.getByLabel('Kata sandi').fill(SEED_PASSWORD);
-	await page.getByRole('button', { name: 'Masuk' }).last().click();
+	await submitLogin(page, () => page.getByRole('button', { name: 'Masuk' }).last().click());
 	await expect(page).toHaveURL(/\/admin\/dashboard$/);
 	return page;
 }

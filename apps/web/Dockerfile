@@ -25,8 +25,14 @@ ARG FINDME_WEB_ORIGIN
 # Optional: OAuth providers the web shows buttons for (for example google,linkedin).
 ARG VITE_FINDME_OAUTH_PROVIDERS=""
 ENV VITE_FINDME_OAUTH_PROVIDERS=$VITE_FINDME_OAUTH_PROVIDERS
+# Object storage origin browsers reach; the Content Security Policy allows only it for
+# presigned uploads and media (ADR-0034). Required, like the origin: a wrong value blocks every
+# upload and video in the browser; compose passes the dev value.
+ARG FINDME_S3_PUBLIC_ENDPOINT
 RUN test -n "$FINDME_WEB_ORIGIN" || { echo 'build arg FINDME_WEB_ORIGIN is required' >&2; exit 1; }; \
-	FINDME_WEB_ORIGIN=$FINDME_WEB_ORIGIN pnpm --filter @findme/web build
+	test -n "$FINDME_S3_PUBLIC_ENDPOINT" || { echo 'build arg FINDME_S3_PUBLIC_ENDPOINT is required' >&2; exit 1; }; \
+	FINDME_WEB_ORIGIN=$FINDME_WEB_ORIGIN FINDME_S3_PUBLIC_ENDPOINT=$FINDME_S3_PUBLIC_ENDPOINT \
+	pnpm --filter @findme/web build
 
 FROM caddy:2-alpine
 RUN adduser -D -H -u 10001 web && mkdir -p /data /config && chown -R web:web /data /config

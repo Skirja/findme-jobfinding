@@ -94,6 +94,8 @@ func newEnv(t *testing.T, tweak ...func(*auth.Config)) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Contract conformance (ADR-0033): every response is validated against the spec.
+	h = testkit.ConformResponses(t, gen.GetSpec, h)
 	e.h = h
 	return e
 }

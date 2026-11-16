@@ -113,6 +113,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/Forbidden'
         '404':
           $ref: './organizations-schemas.yaml#/components/responses/OrganizationNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
 
   publishEntitlements:
     get:
@@ -161,6 +163,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/Forbidden'
         '404':
           $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
     patch:
       operationId: updateJob
       tags: [jobs]
@@ -209,6 +213,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/Forbidden'
         '404':
           $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
 
   publishJob:
     parameters:
@@ -279,6 +285,8 @@ paths:
           $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
         '409':
           $ref: '../shared/components.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
 
   duplicateJob:
     parameters:
@@ -311,6 +319,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/Forbidden'
         '404':
           $ref: './jobs-schemas.yaml#/components/responses/JobNotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
         '429':
           $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
 

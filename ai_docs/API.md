@@ -172,6 +172,8 @@ Validation is two-layered: OpenAPI request-validation middleware (schema) and do
 
 Precedence (S3 review): the schema check runs in front of the service and before authentication, because the contract it enforces is public. A request that cannot be parsed or breaks the schema gets `400`/`422` even without a token; a well-formed request without a valid token gets `401`; authorization (`403`) and resource checks (`404`, `409`) follow in the service.
 
+Declared statuses (Q1, [ADR-0033](adr/0033-e2e-journeys-and-contract-conformance.md)): every status an operation can answer is declared on it in the machine contract, including the `422` the schema check sends for a malformed path, query or cookie parameter (a non-UUID id, a slug that breaks its pattern). The only exception is an unexpected `5xx` (`500 INTERNAL_ERROR`, an unavailable dependency), which can happen on any operation and is declared only where the operation documents it; its body is still the error envelope of §1.4. The Go API tests check every response against the bundled spec (`testkit.ConformResponses`).
+
 ### 1.6 Pagination
 
 Page-based (default for list endpoints):
@@ -212,7 +214,7 @@ Uploads use presigned URLs (ADR-0012, owner decision 2026-11-09, S2): the client
 | Resume | 5 MB | pdf, docx |
 | Video CV | 50 MB | mp4, webm |
 
-The declared type and size are checked before a ticket is issued; on confirm the stored object is checked again by size and magic bytes. Invalid files return `422 INVALID_FILE`, the object is deleted and nothing is stored.
+The declared type and size are checked before a ticket is issued; on confirm the stored object is checked again by size and magic bytes, and the magic bytes must be of the declared type (ADR-0034). Invalid files return `422 INVALID_FILE`, the object is deleted and nothing is stored.
 
 ### 1.9 Versioning
 
@@ -260,13 +262,13 @@ Content-Type: application/json
 
 | Scope | Limit | Key |
 |---|---|---|
-| Authenticated default | 100 requests/minute | User (`sub`) |
+| Authenticated default | 100 requests/minute per service, for operations without their own limit | User (`sub`) |
 | Anonymous default | per source IP | Source IP |
 | `POST /auth/login`, `POST /auth/register`, `POST /auth/forgot-password` | 10 requests/minute each | Source IP (enforced by Auth, Redis) |
 | `POST /auth/resend-verification`, `POST /auth/change-password` | 10 requests/minute each | User (`sub`) |
 | `POST /jobs/{job_id}/apply`, `POST /jobs/{job_id}/quick-apply` | 10 requests/minute | User (`sub`) |
 
-Anonymous and per-IP limits are enforced by Traefik rate-limit middleware, except the Auth credential endpoints above, which Auth limits itself (TDD §5.3). Service-level limits are declared in the OpenAPI contract with the operation extension `x-rate-limit: {per: ip|user, limit, window, code?}`; every operation has its own counter, and `code` replaces `RATE_LIMITED` in its 429 (ADR-0020). Per-user limits are enforced in the owning service with Redis-backed counters keyed by the verified `sub`, because the gateway does not verify JWTs. Every rejection is HTTP `429`. A service-level rejection always carries `Retry-After` in seconds and the JSON envelope with `RATE_LIMITED`; a Traefik per-IP (coarse) rejection is not guaranteed to carry either `Retry-After` or the envelope. Clients must rely on the status code and back off when `Retry-After` is absent.
+Anonymous and per-IP limits are enforced by Traefik rate-limit middleware, except the Auth credential endpoints above, which Auth limits itself (TDD §5.3). Service-level limits are declared in the OpenAPI contract with the operation extension `x-rate-limit: {per: ip|user, limit, window, code?}`; every operation has its own counter, and `code` replaces `RATE_LIMITED` in its 429 (ADR-0020). An authenticated request to an operation without `x-rate-limit` counts against the default bucket of its user in that service (`RATE_LIMITED`, ADR-0034). Per-user limits are enforced in the owning service with Redis-backed counters keyed by the verified `sub`, because the gateway does not verify JWTs. Every rejection is HTTP `429`. A service-level rejection always carries `Retry-After` in seconds and the JSON envelope with `RATE_LIMITED`; a Traefik per-IP (coarse) rejection is not guaranteed to carry either `Retry-After` or the envelope. Clients must rely on the status code and back off when `Retry-After` is absent.
 
 ---
 

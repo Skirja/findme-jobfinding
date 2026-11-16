@@ -21,4 +21,17 @@ providers:
 log:
   level: INFO
 
-accessLog: {}
+# Access log without the request path: its query string can carry one-time secrets
+# (`/verify-email?token=`, `/reset-password?token=`, `/invitations/accept?token=`,
+# `/ws?ticket=`, the OAuth `code` and `state`), which must never be logged (NFR-214,
+# LOG-03, ADR-0034). Every service logs its own requests with the route pattern instead
+# (LOG-01). Request headers (Authorization, Cookie) are dropped by default.
+accessLog:
+  format: json
+  fields:
+    defaultMode: keep
+    names:
+      RequestPath: drop
+      ClientUsername: drop
+    headers:
+      defaultMode: drop
