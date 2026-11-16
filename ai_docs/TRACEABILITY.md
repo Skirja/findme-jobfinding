@@ -244,11 +244,11 @@ NFRs are verified in the quality gates instead of a single slice. Some NFRs are 
 
 | NFR group | Verified in |
 |---|---|
-| NFR-1xx Performance | Q3 (k6, Lighthouse, Playwright Core Web Vitals; ADR-0035) — `TC-NFR-101`, `TC-NFR-102`, `TC-NFR-105` (`tests/perf/k6/{read,write,search}.js`), `TC-NFR-106` (Job, User, Notification by `read.js`/`search.js`, Chat by `ws.js`; Auth, AI, Payment and Admin are not driven at 100 rps: partial), `TC-NFR-109` (job-search query on 10k jobs: `services/job/internal/adapter/postgres/search_perf_integration_test.go`, build tags `integration,perf`), `TC-NFR-103` (`ai.js`), `TC-NFR-104` (`ws.js`), `TC-NFR-807` (NFR-107/108: `web-vitals-q3.e2e.ts`, `tests/perf/lighthouse`) |
+| NFR-1xx Performance | Q3 (k6, Lighthouse, Playwright Core Web Vitals; ADR-0035) — `TC-NFR-101`, `TC-NFR-102`, `TC-NFR-105` (`tests/perf/k6/{read,write,search}.js`), `TC-NFR-106` (Job, User, Notification by `read.js`/`search.js`, Chat by `ws.js`; Auth, AI, Payment and Admin are not driven at 100 rps: partial), `TC-NFR-109` (job-search query on 10k jobs: `services/job/internal/adapter/postgres/search_perf_integration_test.go`, build tags `integration,perf`), `TC-NFR-103` (`ai.js`), `TC-NFR-104` (`ws.js`), `TC-NFR-807` (NFR-107/108: `web-vitals-q3.e2e.ts`, `tests/perf/lighthouse`). Measured 2026-11-16 (ADR-0035 *Results*): NFR-101/105 read p95 173 ms at 1 000 users ✅, search p95 6 ms ✅, NFR-102 write p95 6.7 ms ✅, NFR-104 p95 40 ms ✅; open: NFR-103 (only the stub provider ran), the 200-applicant apply burst p95 517–596 ms (> 500 ms, Garage-bound) and the Lighthouse job-detail LCP 4.79 s |
 | NFR-2xx Security | Every slice's tests + Q2 |
 | NFR-3xx Usability / accessibility | Every slice's UI states + Q3 (axe, keyboard) — `TC-NFR-302` (`a11y-q3.e2e.ts`, `keyboard-q3.e2e.ts`), `TC-NFR-310` (`messages.test.ts`) |
-| NFR-4xx Reliability | S-slice integration tests (outbox/inbox, retries) + Q1; NFR-410 concurrent apply under load: Q3 `TC-NFR-410` (`tests/perf/k6/apply.js`) |
-| NFR-5xx Scalability / architecture | F2 (cross-schema test), ADRs, Q3 |
+| NFR-4xx Reliability | S-slice integration tests (outbox/inbox, retries) + Q1; NFR-410 concurrent apply under load: Q3 `TC-NFR-410` (`tests/perf/k6/apply.js`, and `TestTC_NFR_410_ConcurrentReplaysShareOneApply` in `services/job/internal/transport/http/applications_integration_test.go`) ✅ correctness |
+| NFR-5xx Scalability / architecture | F2 (cross-schema test), ADRs, Q3 — `TC-NFR-503` (job-search hot-data cache: `services/job/internal/adapter/valkey/search_cache_integration_test.go`) |
 | NFR-6xx Maintainability | CI (lint, coverage, contract drift) from F0 |
 | NFR-7xx Portability / deployment | F2 Dockerfiles, D1, D2 |
 | NFR-8xx SEO | F3 (prerender), S7, S19 |

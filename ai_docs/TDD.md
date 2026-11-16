@@ -372,7 +372,7 @@ Campus organizations automatically hold the campus partnership plan (FR-517: unl
 
 ### 6.5 Search and SEO
 
-- Search uses PostgreSQL full-text search (a stored generated `tsvector` with weights title > skills > description, using the language-neutral `simple` config because postings mix Indonesian and English) plus `pg_trgm` for fuzzy title/company matching. Both use GIN indexes ([ADR-0014](adr/0014-postgres-search.md)). S7 rules are in [ADR-0019](adr/0019-public-job-search-and-seo.md) and API.md §6.4.1.
+- Search uses PostgreSQL full-text search (a stored generated `tsvector` with weights title > skills > description, using the language-neutral `simple` config because postings mix Indonesian and English) plus `pg_trgm` for fuzzy title/company matching. Both use GIN indexes ([ADR-0014](adr/0014-postgres-search.md)). S7 rules are in [ADR-0019](adr/0019-public-job-search-and-seo.md) and API.md §6.4.1. Search pages are a Redis hot-data cache with a 10 s TTL (NFR-503, [ADR-0035](adr/0035-performance-and-accessibility-gate.md) decision 12).
 - The job search page keeps every filter in the URL query (shareable, back button), reads it with a Zod schema mirroring the `GET /jobs` parameters and drops values the contract would refuse. Filters apply on "Apply"; the keyword, sort and paging apply at once. Paging uses crawlable links.
 - SEO with a static frontend ([ADR-0004](adr/0004-sveltekit-adapter-static.md)):
   - Marketing pages (landing, about, pricing copy, FAQ/help, legal) are **prerendered** at build time.
