@@ -107,8 +107,15 @@ func (r *txRepo) InsertApplication(ctx context.Context, a domain.Application) er
 }
 
 // CountApplication implements applications.Tx.
-func (r *txRepo) CountApplication(ctx context.Context, jobID uuid.UUID) error {
-	return r.q.CountApplication(ctx, jobID)
+func (r *txRepo) CountApplication(ctx context.Context, jobID uuid.UUID, today time.Time) error {
+	n, err := r.q.CountApplication(ctx, sqlc.CountApplicationParams{ID: jobID, Today: today})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
 }
 
 func jobRef(id uuid.UUID, slug, title, status string, orgID uuid.UUID, orgName, orgSlug string, logo *string) applications.JobRef {

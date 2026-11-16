@@ -6,17 +6,15 @@
 -- A job that accepts applications on today: the S7 public set (ADR-0019),
 -- and campus_only jobs, which the use case opens to verified students of
 -- the audience campus only (S10, ADR-0022).
--- FOR NO KEY UPDATE keeps it from closing or being deleted until the apply
--- commits and serializes the applies of one job: the transaction then updates
--- application_count, and two FOR SHARE holders upgrading to an update would
--- deadlock.
+-- It takes no lock: the use case reads it before copying the resume, and
+-- CountApplication checks the same rule again under the row lock as the
+-- last statement of the apply.
 SELECT j.id, j.organization_id, j.title, o.name AS organization_name, o.owner_user_id, j.audience_organization_id
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
 WHERE j.id = sqlc.arg(id) AND j.status = 'active' AND j.deleted_at IS NULL
   AND j.moderation_status <> 'rejected'
-  AND (j.application_deadline IS NULL OR j.application_deadline >= sqlc.arg(today)::date)
-FOR NO KEY UPDATE OF j;
+  AND (j.application_deadline IS NULL OR j.application_deadline >= sqlc.arg(today)::date);
 
 -- name: InsertApplication :exec
 INSERT INTO applications (
@@ -31,8 +29,19 @@ INSERT INTO applications (
 SELECT id, job_id, user_id, status, cover_letter, resume_id, resume_object_key, resume_file_name, resume_content_type, resume_checksum_sha256, answers, idempotency_key, idempotency_request_hash, applied_at, status_updated_at
 FROM applications WHERE job_id = $1 AND user_id = $2;
 
--- name: CountApplication :exec
-UPDATE jobs SET application_count = application_count + 1 WHERE id = $1;
+-- name: CountApplication :execrows
+-- Adds one to application_count if the job still accepts applications on
+-- today (the ApplyTarget rule); no row means it closed or went away meanwhile.
+-- Its row lock keeps the job from closing or being deleted until the apply
+-- commits and serializes the applies of one job. It is the last statement of
+-- the apply, so the lock is held only for this update and the commit
+-- (NFR-410, NFR-102; ADR-0035).
+UPDATE jobs j SET application_count = j.application_count + 1
+FROM organizations o
+WHERE j.id = sqlc.arg(id) AND o.id = j.organization_id AND o.deleted_at IS NULL
+  AND j.status = 'active' AND j.deleted_at IS NULL
+  AND j.moderation_status <> 'rejected'
+  AND (j.application_deadline IS NULL OR j.application_deadline >= sqlc.arg(today)::date);
 
 -- name: SeekerApplications :many
 -- FR-334: the seeker's applications with their job, newest first by the

@@ -337,7 +337,6 @@ JOIN organizations o ON o.id = j.organization_id AND o.deleted_at IS NULL
 WHERE j.id = $1 AND j.status = 'active' AND j.deleted_at IS NULL
   AND j.moderation_status <> 'rejected'
   AND (j.application_deadline IS NULL OR j.application_deadline >= $2::date)
-FOR NO KEY UPDATE OF j
 `
 
 type ApplyTargetParams struct {
@@ -360,10 +359,9 @@ type ApplyTargetRow struct {
 // A job that accepts applications on today: the S7 public set (ADR-0019),
 // and campus_only jobs, which the use case opens to verified students of
 // the audience campus only (S10, ADR-0022).
-// FOR NO KEY UPDATE keeps it from closing or being deleted until the apply
-// commits and serializes the applies of one job: the transaction then updates
-// application_count, and two FOR SHARE holders upgrading to an update would
-// deadlock.
+// It takes no lock: the use case reads it before copying the resume, and
+// CountApplication checks the same rule again under the row lock as the
+// last statement of the apply.
 func (q *Queries) ApplyTarget(ctx context.Context, arg ApplyTargetParams) (ApplyTargetRow, error) {
 	row := q.db.QueryRow(ctx, applyTarget, arg.ID, arg.Today)
 	var i ApplyTargetRow
@@ -378,13 +376,32 @@ func (q *Queries) ApplyTarget(ctx context.Context, arg ApplyTargetParams) (Apply
 	return i, err
 }
 
-const countApplication = `-- name: CountApplication :exec
-UPDATE jobs SET application_count = application_count + 1 WHERE id = $1
+const countApplication = `-- name: CountApplication :execrows
+UPDATE jobs j SET application_count = j.application_count + 1
+FROM organizations o
+WHERE j.id = $1 AND o.id = j.organization_id AND o.deleted_at IS NULL
+  AND j.status = 'active' AND j.deleted_at IS NULL
+  AND j.moderation_status <> 'rejected'
+  AND (j.application_deadline IS NULL OR j.application_deadline >= $2::date)
 `
 
-func (q *Queries) CountApplication(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, countApplication, id)
-	return err
+type CountApplicationParams struct {
+	ID    uuid.UUID
+	Today time.Time
+}
+
+// Adds one to application_count if the job still accepts applications on
+// today (the ApplyTarget rule); no row means it closed or went away meanwhile.
+// Its row lock keeps the job from closing or being deleted until the apply
+// commits and serializes the applies of one job. It is the last statement of
+// the apply, so the lock is held only for this update and the commit
+// (NFR-410, NFR-102; ADR-0035).
+func (q *Queries) CountApplication(ctx context.Context, arg CountApplicationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, countApplication, arg.ID, arg.Today)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const funnelByStatus = `-- name: FunnelByStatus :many

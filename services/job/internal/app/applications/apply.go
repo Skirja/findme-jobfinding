@@ -127,24 +127,24 @@ func (s *Service) Apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyI
 
 	app.AppliedAt = s.now()
 	app.StatusUpdatedAt = app.AppliedAt
+	// The job row is locked last (CountApplication re-checks that the job
+	// still takes applications), so concurrent applies to one job wait on
+	// each other only for that update and the commit, and a second copy of
+	// an apply stops at the unique index before it (NFR-410, ADR-0035).
 	err = s.d.Store.InTx(ctx, func(ctx context.Context, tx Tx) error {
-		t, err := tx.ApplyTarget(ctx, jobID, domain.JobToday(app.AppliedAt))
-		if err != nil {
-			return err
-		}
 		if err := tx.InsertApplication(ctx, app); err != nil {
 			return err
 		}
-		if err := tx.CountApplication(ctx, jobID); err != nil {
-			return err
-		}
-		return tx.AddEvent(ctx, outbox.Event{
+		if err := tx.AddEvent(ctx, outbox.Event{
 			Subject: SubjectApplicationSubmitted, AggregateType: "application", AggregateID: app.ID,
 			Data: submittedEvent{
-				ApplicationID: app.ID, JobID: jobID, OrganizationID: t.OrganizationID, UserID: a.UserID, AppliedAt: app.AppliedAt,
-				JobTitle: t.JobTitle, OrganizationName: t.OrganizationName, OrganizationOwnerUserID: t.OwnerUserID,
+				ApplicationID: app.ID, JobID: jobID, OrganizationID: target.OrganizationID, UserID: a.UserID, AppliedAt: app.AppliedAt,
+				JobTitle: target.JobTitle, OrganizationName: target.OrganizationName, OrganizationOwnerUserID: target.OwnerUserID,
 			},
-		})
+		}); err != nil {
+			return err
+		}
+		return tx.CountApplication(ctx, jobID, domain.JobToday(app.AppliedAt))
 	})
 	if err == nil {
 		return app, nil

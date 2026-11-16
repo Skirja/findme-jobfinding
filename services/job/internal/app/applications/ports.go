@@ -162,16 +162,20 @@ type Tx interface {
 	Organization(ctx context.Context, id uuid.UUID) (domain.Organization, error)
 
 	// ApplyTarget reads a job that accepts applications on today (active,
-	// public or campus_only, live, not rejected, deadline not passed) and locks it against
-	// changes for the transaction; anything else is domain.ErrNotFound.
+	// public or campus_only, live, not rejected, deadline not passed) without
+	// locking it; anything else is domain.ErrNotFound.
 	ApplyTarget(ctx context.Context, jobID uuid.UUID, today time.Time) (Target, error)
 	// ApplicationOf is the user's application to a job.
 	ApplicationOf(ctx context.Context, jobID, userID uuid.UUID) (domain.Application, error)
 	// InsertApplication fails with domain.ErrAlreadyApplied when the user
 	// already applied to the job.
 	InsertApplication(ctx context.Context, a domain.Application) error
-	// CountApplication adds one to the job's application_count.
-	CountApplication(ctx context.Context, jobID uuid.UUID) error
+	// CountApplication adds one to the job's application_count if the job
+	// still accepts applications on today, and locks it against changes for
+	// the transaction; otherwise it is domain.ErrNotFound. It is the last
+	// statement of an apply, so the applies of one job wait on each other
+	// only for this update and the commit.
+	CountApplication(ctx context.Context, jobID uuid.UUID, today time.Time) error
 
 	SeekerApplications(ctx context.Context, userID uuid.UUID, f SeekerFilter) ([]SeekerApplication, int64, error)
 	SeekerApplication(ctx context.Context, userID, id uuid.UUID) (SeekerApplication, error)
