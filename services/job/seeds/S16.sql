@@ -63,3 +63,15 @@ ON CONFLICT (user_id) DO UPDATE SET
     experience_levels = EXCLUDED.experience_levels,
     updated_at = EXCLUDED.updated_at
 WHERE applicant_search_projection.talent_version = 0 AND NOT applicant_search_projection.talent_visible;
+
+-- One open invitation from Nusantara Talenta to Budi Santoso (seeker@findme.local) for the
+-- seeded job, as the talent pool would store it (FR-362): the dashboard widget has
+-- something to show, and the Q2 IDOR suite (ADR-0034) has a seeded invitation of seeker@
+-- that another seeker must not answer. Invitations expire 30 days after sending.
+INSERT INTO candidate_invitations (id, organization_id, user_id, job_id, message, status, created_at, expires_at)
+SELECT '01990000-0000-7000-8000-000000001631', j.organization_id, '01990000-0000-7000-8000-000000000001', j.id,
+       'Halo Budi, profilmu cocok untuk posisi Data Analyst Intern kami. Silakan lamar jika tertarik.',
+       'sent', now(), now() + interval '30 days'
+FROM jobs j
+WHERE j.id = '01990000-0000-7000-8000-000000001621' AND j.deleted_at IS NULL
+ON CONFLICT DO NOTHING;
