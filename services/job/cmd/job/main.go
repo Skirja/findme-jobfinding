@@ -134,7 +134,7 @@ func serve(ctx context.Context) error {
 			jobStore := postgres.NewJobStore(d.Pool)
 			jobsSvc = jobs.New(jobs.DefaultConfig(), jobs.Deps{
 				Store:        jobStore,
-				Search:       jobStore,
+				Search:       valkey.SearchCache{SearchStore: jobStore, Client: d.Redis, TTL: valkey.SearchCacheTTL, Logger: d.Logger},
 				Views:        valkey.SearchViews{Client: d.Redis},
 				Logos:        s3adapter.SearchLogos{Objects: objects},
 				Entitlements: paymentadapter.Entitlements{Client: paymentv1.NewEntitlementServiceClient(paymentConn)},
