@@ -36,3 +36,16 @@ JOIN (VALUES ('01990000-0000-7000-8000-000000001602', 'SQL', 'advanced'),
     ON p.user_id = v.user_id::uuid
 JOIN skills s ON s.name = v.name
 ON CONFLICT (profile_id, skill_id) DO NOTHING;
+
+-- Q3: Siti is a verified student of the S3 demo campus "Universitas Demo
+-- FINDME" (verified by campus@findme.local), and the job seed S16.sql has her
+-- application to that campus's campus-only job, so the campus applicant
+-- detail has seeded data for the accessibility audit (ADR-0035). Idempotent.
+INSERT INTO student_affiliations (id, profile_id, campus_organization_id, student_number, academic_email, status,
+                                  verified_by, verified_at)
+SELECT '01990000-0000-7000-8000-000000001621'::uuid, p.id, '01990000-0000-7000-8000-000000000302'::uuid,
+       '2306000002', 'siti@example.ac.id', 'verified', '01990000-0000-7000-8000-000000000003'::uuid,
+       now() - interval '3 days'
+FROM profiles p
+WHERE p.user_id = '01990000-0000-7000-8000-000000001602'
+ON CONFLICT DO NOTHING;
