@@ -1,16 +1,16 @@
 # Current State
 
-**Diperbarui:** 2026-11-16 WIB (sesi 26, S20 selesai di branch, PR dibuka)
+**Diperbarui:** 2026-11-16 WIB (sesi 29, gate Q3 di branch, PR dibuka)
 
 ## Sedang dikerjakan
-- S20 — completed di branch `slice/S20-company-reviews`; PR terbuka ke `main`, belum di-merge (bagian owner). PR S19 (#30) sudah di-merge.
+- Q3 — partial di branch `slice/Q3-perf-a11y-gate`; PR terbuka ke `main`, belum di-merge. Q1, Q2 dan Q3 dikerjakan paralel di worktree terpisah (`findme-wt/Q1|Q2|Q3`) dan bisa konflik di `CURRENT_STATE.md`, `TODO.md`, `TRACEABILITY.md` dan TDD §13 saat merge. Urutan merge yang disarankan: Q1 → Q2 → Q3 (resolve dengan menyimpan test ID ketiga gate).
 
 ## Terakhir selesai
-- **S20:** FR-1101..FR-1104 ✅ di TRACEABILITY (ADR-0032, Proposed).
-  - Job: tabel `company_reviews`, `GET`/`POST /organizations/{organization_id}/reviews`, gRPC `CompanyReviewModerationService`.
-  - Admin: `GET /admin/company-reviews`, `POST .../{review_id}/approve|reject`, log `company_review`.
-  - Web: `/organizations/[slug]/reviews` (juga `/en`), link Ulasan di profil perusahaan, `/admin/reviews`, tombol Laporkan di review.
-- **Kode tersentuh:** `services/job/**` (reviews), `services/admin/**` (reviews), `contracts/{openapi/{job,admin}/reviews.yaml,openapi/admin/logs.yaml,proto/findme/job/v1/reviews.proto}`, `apps/web/src/lib/features/{reviews,admin,report}`, routes `(public)/organizations/[slug]{,/reviews}` dan `admin/reviews`, `apps/web/messages/*`, `tests/e2e/stack/reviews-s20.e2e.ts`, `ai_docs/*`, `adr/0032`.
+- **Q3 (gate performa dan aksesibilitas, ADR-0035 Proposed):**
+  - k6 di `tests/perf/k6` (read/search/write/apply/ws/ai) lewat image `grafana/k6:2.3.0`, dataset perf (10k jobs, 50k applications), mint token, Lighthouse runner. Hasil di ADR-0035 *Results*.
+  - Playwright `a11y-q3`, `keyboard-q3` (TC-NFR-302), project `vitals` `web-vitals-q3` (TC-NFR-807), Vitest `messages.test.ts` (TC-NFR-310), Go `TC-NFR-109` (tag `integration,perf`), `TC-NFR-410`, `TC-NFR-503`.
+  - Fix produk: kontras token/komponen web, label-in-name language switcher, CLS, chat scroller fokus; Job: cache Valkey pencarian 10 s, lock baris job terakhir saat apply, singleflight apply.
+- **Kode tersentuh:** `tests/perf/**`, `tests/e2e/stack/{a11y,a11y-q3,keyboard-q3,web-vitals-q3}*`, `tests/e2e/playwright.config.ts`, `apps/web/src/**` (kontras, layout, chat), `services/job/**` (search cache, apply), `infra/traefik/dynamic/routes.yml`, `compose.yaml`, `.env.example`.
 
 ## Keputusan yang dikunci
 
@@ -599,7 +599,24 @@
   - Label log `status` untuk review memakai `review_status_*` ("Ditolak"), bukan label moderasi lowongan ("Dihapus").
   - Report `company_review` ditawarkan ke semua user yang login.
 
+### Gate performa dan aksesibilitas Q3 — agent decided 2026-11-16 (ADR-0035, Proposed)
+- Test ID NFR: `TC-NFR-<n>`. k6 lewat image Docker, Lighthouse lewat `pnpm dlx`; keduanya bukan dependency proyek. Dev dependency baru hanya `@axe-core/playwright` 4.14.0.
+- Load run: token RS256 di-mint dengan dev key (`tests/perf/scripts/mint-tokens.mjs`); limit per-IP Traefik lewat `FINDME_GATEWAY_RATELIMIT_AVERAGE/_BURST` (default tetap 300/100, kembalikan setelah load run).
+- Dataset perf satu file SQL lintas schema (id `0199ffff-`), dijalankan sebagai superuser seperti tooling `db:reset`; hapus dengan `seed.mjs --cleanup` atau `pnpm db:reset`.
+- Timing gate tidak masuk CI: `TC-NFR-109` pakai tag `integration && perf`; `web-vitals-q3` di project Playwright `vitals` sendiri, serial.
+- CWV di Playwright: throttling CPU 4x tanpa network shaping; Lighthouse slow 4G hanya untuk gate LCP/CLS; TBT dilaporkan, tidak di-gate. INP `< 200 ms` (NFR-807 menang atas NFR-108 `≤`).
+- Job: cache Valkey read-through pencarian publik TTL 10 s; apply mengambil lock baris job sebagai statement terakhir; salinan apply konkuren berbagi satu eksekusi lewat singleflight (`golang.org/x/sync`).
+- Chat scroller: region bernama non-live dengan `tabIndex=0` di-set saat runtime (keputusan owner tertunda: tetap atau `svelte-ignore` eksplisit).
+
 ## Temuan / blocker terbuka
+- **Q3:** status partial; tidak ada checkbox Q3 di TODO yang dicentang.
+  - NFR-102: burst 200 pelamar apply p95 517–596 ms (> 500 ms, dibatasi Garage dev); ukur ulang di D1.
+  - NFR-103 belum terverifikasi: `ai.js` hanya dengan `AI_PROVIDER=stub`.
+  - Lighthouse LCP job detail 4,79 s (> 2,5 s) di slow 4G pada gateway HTTP/1.1 dev.
+  - NFR-106 parsial: Auth, AI, Payment, Admin tidak didorong 100 rps.
+  - Suite axe/keyboard/web-vitals belum dijalankan ulang setelah review putaran 1–2 dan fix kontras terakhir (`d7761b8`); fix putaran 2 dan perubahan sesudahnya belum direview ulang.
+  - Tes browser akhir 1 putaran: semua skenario BLOCKED (gateway `:8080/` 502 karena Traefik masih memakai routing web `host.docker.internal:5173`, sedangkan web jalan di container). Demo browser sebelumnya juga BLOCKED (Docker engine 500).
+  - Stack bersama sekarang menjalankan image job dan Traefik dari worktree Q3 sampai Q3 di-merge atau image main di-rebuild; recreate Traefik dengan `FINDME_UPSTREAM=docker` supaya web lewat gateway jalan lagi.
 - **S20:** ADR-0032 masih Proposed (keputusan agen); owner perlu menyetujui atau membatalkan di review PR.
   - Fix putaran 2 (`7cd76a1`) dan fix label log setelah tes akhir (`2d831a6`) belum direview ulang.
   - Temuan dilewati: penulis bisa melaporkan ulasannya sendiri, karena review anonim.
@@ -758,7 +775,7 @@
 
 
 ## Next action
-- Owner mereview dan me-merge PR S20, lalu menjalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0032 (Proposed). Semua slice fitur sudah selesai; berikutnya Q1.
+- Owner mereview PR Q3 (dan ADR-0035), recreate Traefik dengan `FINDME_UPSTREAM=docker`, jalankan `pnpm test:e2e -g "TC-NFR-302|TC-NFR-807"`, lalu merge dengan urutan Q1 → Q2 → Q3.
 
 ## Arsip terakhir
-- ai_docs/steps_done/26-s20-company-reviews.md
+- ai_docs/steps_done/29-q3-perf-a11y-gate.md
