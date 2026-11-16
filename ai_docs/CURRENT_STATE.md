@@ -738,6 +738,9 @@
 - **Ryuk lokal:** tes integrasi lokal butuh `TESTCONTAINERS_RYUK_DISABLED=true`. Kadang satu tes gagal ~0.07s saat start container ketika banyak paket jalan paralel; lulus di-rerun.
 - **Service lain:** belum memakai `authjwt.SpecMiddleware`, `ratelimit`, dan `s3x`. Itu dikerjakan oleh slice masing-masing.
 - **Rate limit di e2e:** suite stack tidak bisa diulang dalam satu menit karena 429 (10/menit per IP).
+- **Body limit dari host Windows (Q2):** `TC-SEC-206` flaky dari host (lulus 1/5): Traefik menjawab 413 dalam <1 ms, tapi port forwarding Docker Desktop kadang tidak meneruskannya ke klien yang mengirim body 1 MiB penuh tanpa `Expect: 100-continue`. Dari container di network compose 6/6 dapat 413 (security-review.md §8.1).
+- **UI i18n/theme flaky (Q2):** `TC-UI-1201`/`1203`/`1204` (`ui/i18n-theme.e2e.ts`) gagal 2/106 per run paralel penuh, juga di build `main` (klik sebelum hidrasi); lulus saat dijalankan sendiri.
+- **Stack e2e per file (Q2):** di satu run paralel, ±22 journey kena 429 `Login`/`Register` per IP. Jalankan per file dan hapus key `*:172.18.0.1` di Valkey di antara file (bucket per user tetap).
 - **Kunci dev:** `secrets/jwt-private.pem` bermode 0644 (dev-only, gitignored).
 - **Consumer start order:** consumer gagal kalau stream producer belum ada.
 - **Path absolut:** `/ws` dilayani Chat sejak S11; `/webhooks/xendit` sudah di-route.
