@@ -297,7 +297,7 @@ sequenceDiagram
 
 Two layers:
 1. **Traefik** `ratelimit` middleware, coarse and per source IP, protects all of `/api` from floods.
-2. **Service level** (`go-kit/ratelimit`, Redis sliding window). The limit is 100 req/min per authenticated user and per IP when anonymous. Login, register and forgot-password (per IP, in Auth), resend-verification and change-password (per user), and apply and quick-apply are limited to 10 req/min each. Limits are declared in the contract with the operation extension `x-rate-limit: {per: ip|user, limit, window, code?}` (`code` sets the 429 error code, ADR-0020) and enforced by `go-kit/ratelimit.SpecMiddleware`, one counter per operation. Rejections return `429` with `Retry-After` (seconds).
+2. **Service level** (`go-kit/ratelimit`, Redis sliding window). Every authenticated request to an operation without its own limit counts against a default of 100 req/min per user in each service (one bucket per user per service, ADR-0034); anonymous requests are limited per IP by Traefik. Login, register and forgot-password (per IP, in Auth), resend-verification and change-password (per user), and apply and quick-apply are limited to 10 req/min each. Limits are declared in the contract with the operation extension `x-rate-limit: {per: ip|user, limit, window, code?}` (`code` sets the 429 error code, ADR-0020) and enforced by `go-kit/ratelimit.SpecMiddleware`, one counter per operation. Rejections return `429` with `Retry-After` (seconds).
 
 ### 5.4 WebSocket
 
@@ -309,7 +309,7 @@ Two layers:
 
 ### 5.5 Files
 
-- Uploads go to Garage through **presigned PUT URLs** issued by the owning service after validating type and size. The service confirms the upload with a `HEAD` request and checks the magic bytes before persisting metadata.
+- Uploads go to Garage through **presigned PUT URLs** issued by the owning service after validating type and size. The service confirms the upload with a `HEAD` request and checks the magic bytes before persisting metadata; the bytes must be of the declared type that the presigned PUT was bound to (ADR-0034).
   - The service records each issued upload as a single-use ticket in Redis keyed by user and object key (10 minutes, ADR-0011), so confirm accepts only keys issued to the caller (S2). Confirm reads the ticket, checks the object, moves it from the staging prefix `<svc>/upload/<kind>/` (`user/upload/`, S2; `job/upload/` for organization logos and photos, S3) to its final key `<svc>/<kind>/` (server-side copy), and only then consumes the ticket; a transient storage error keeps both, so the client can retry.
   - A bucket lifecycle rule (set by `garage-init`) expires objects under `user/upload/` and `job/upload/` after one day, so presigned uploads that are never confirmed, or are rejected, do not accumulate.
   - Presigned GET URLs handed to other services over gRPC (`GetApplicationResume`, `GetResumeForAnalysis`) are signed for `FINDME_S3_ENDPOINT`, the host services reach (`s3x.PresignGetInternal`); only browser URLs use the public endpoint.
@@ -320,7 +320,8 @@ Two layers:
 
 ### 5.6 Other controls
 
-- Security headers are set by a Traefik middleware: HSTS (prod), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and a strict `Content-Security-Policy` (self + Xendit checkout redirect).
+- Security headers are set by a Traefik middleware: HSTS (sent on HTTPS only), `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Content-Security-Policy` (ADR-0034). API, webhook and SEO responses get `default-src 'none'; frame-ancestors 'none'`. Pages get their policy from SvelteKit (`kit.csp`, hash mode) as a `<meta>` tag in every prerendered page and the SPA fallback: scripts only from `'self'` plus the hashes of SvelteKit's own inline scripts (no inline script, no eval), images/media/connections also from the object storage origin (`FINDME_S3_PUBLIC_ENDPOINT` at build time); Traefik adds `frame-ancestors 'none'`, which a `<meta>` policy cannot carry. The Xendit checkout is a top-level navigation and needs no allowance.
+- Access logs never contain request paths with their query strings (one-time tokens, tickets, OAuth codes): Traefik writes a JSON access log without `RequestPath`, and Garage runs at log level `warn` (presigned URLs carry signatures).
 - All SQL goes through sqlc-generated parameterized queries.
 - Secrets come only from env, never from the repo. `.env.example` documents every variable.
 - Logs never contain tokens, passwords, cookies or full PII. A redaction helper in `go-kit/log` enforces this.
@@ -388,7 +389,7 @@ Campus organizations automatically hold the campus partnership plan (FR-517: unl
 - SvelteKit 3: configure the kit in the `sveltekit()` plugin options in `vite.config.ts`, because `svelte.config.js` is no longer used. Use `@sveltejs/adapter-static` with `fallback: '200.html'` and `strict: true`. Use `#lib` imports, and use `$app/state` instead of the removed `$app/stores`.
 - `src/routes/+layout.ts`: `export const ssr = false; export const prerender = false;`, so the app is a SPA by default.
 - `src/routes/(marketing)/+layout.ts`: `export const ssr = true; export const prerender = true;`. These pages may not fetch authenticated data at build time. Its `load` sets the Paraglide render locale from the URL (`#lib/i18n`), because without `hooks.server.ts` Paraglide's server middleware is unavailable; this relies on SvelteKit prerendering one page at a time. The root layout `load` does not run on the server for prerendered pages, so the sync cannot live there.
-- Absolute URLs in prerendered pages (canonical, `og:url`, `hreflang`) use `paths.origin`, taken from `FINDME_WEB_ORIGIN` (environment first, then the repository-root `.env`). A local build without it falls back to `http://localhost:8080` with a warning; the web image refuses to build without the `FINDME_WEB_ORIGIN` build arg (compose passes the dev value).
+- Absolute URLs in prerendered pages (canonical, `og:url`, `hreflang`) use `paths.origin`, taken from `FINDME_WEB_ORIGIN` (environment first, then the repository-root `.env`). A local build without it falls back to `http://localhost:8080` with a warning; the web image refuses to build without the `FINDME_WEB_ORIGIN` build arg, and without `FINDME_S3_PUBLIC_ENDPOINT`, the storage origin its page CSP allows (compose passes the dev values).
 - **Locale routing (owner decision, F3):** Paraglide strategy `['url', 'baseLocale']` with `trailingSlash: 'never'`. `id` URLs have no prefix and `en` URLs live under `/en` (for example `/en/about`); `src/hooks.ts` `reroute` maps both to the same route. Every marketing page is prerendered in both locales. The language switcher stores the explicit choice in localStorage (`findme-locale`) and then calls `setLocale()`, which loads the localized URL; on the first page load of a visit, an unprefixed URL redirects to the remembered choice, while an explicit `/en` URL always wins. Merely visiting an `/en` link never changes the remembered choice. **Profile sync (FR-1202, S2):** when signed in (not admin), the switcher also saves the language to the profile; after sign-in, a browser with no remembered choice on an unprefixed URL adopts the profile's language (an explicit `/en` URL still wins, and a new profile's default `id` therefore never moves an English visitor). `app.html` is static, so prerendered `/en` HTML still says `lang="id"` until the app starts and sets `document.documentElement.lang`; `og:locale` and `hreflang` carry the locale in the raw HTML.
 - The app has no `+page.server.ts`, `+layout.server.ts`, `hooks.server.ts` or form actions. The static build has no server at runtime.
 
@@ -513,7 +514,7 @@ Version policy: **use the latest stable version at init time and pin it**. Go mo
 
 The baseline below was verified against official release sources on **2026-11-06**. If a newer stable version exists at init time, use it, provided the major version matches. A new major version needs a check of its migration notes and a TDD update.
 
-**Developer machine (verified):** Go 1.27.3 · Node 26.12.1 · pnpm 12.15.0 · Docker 29.8.1. `buf` and `sqlc` are not installed globally because they run through `go tool` / `buf` (pnpm or Go tool).
+**Developer machine (verified):** Go 1.27.4 (1.27.3 has GO-2026-6859, ADR-0034) · Node 26.12.1 · pnpm 12.15.0 · Docker 29.8.1. `buf` and `sqlc` are not installed globally because they run through `go tool` / `buf` (pnpm or Go tool).
 
 | Area | Component | Baseline | Notes |
 |---|---|---|---|
@@ -694,7 +695,7 @@ This table mirrors [API §1.1](API.md#11-base-url-and-gateway), which is authori
 | Event contract | JSON Schema validation of produced/consumed CloudEvents | each event producer + consumer | `services/*/test/events` |
 | Frontend unit | Vitest (+ `vitest-browser-svelte` for components) | components, stores, form schemas | `apps/web/src/**/*.test.ts`, `apps/web/src/**/*.svelte.test.ts` |
 | E2E | Playwright (Chromium: Desktop Chrome, and Pixel 7 for the mobile viewport; Firefox and WebKit are a recorded gap, SRS C3 still applies, ADR-0033 decision 7) | UI states against the static build (`tests/e2e/ui`, projects `chromium`, `mobile`); user journeys per slice (`tests/e2e/stack`, project `stack`); the Q1 full role journeys on desktop and mobile (`tests/e2e/journeys`, projects `journeys`, `journeys-mobile`, ADR-0033). Register, login and forgot-password submits wait out the per-IP `429` (`tests/e2e/support/ratelimit.ts`); the full run uses a raised gateway per-IP limit (ADR-0033 decision 9) | `tests/e2e` |
-| Security | targeted tests + `govulncheck`, `pnpm audit`, Trivy image scan | IDOR matrix, token replay, webhook replay, upload abuse | CI |
+| Security | targeted tests + `govulncheck`, `pnpm audit`, Trivy image scan, gitleaks, log search (`pnpm security:scan`) | authorization matrix (every operation × role), IDOR, token/ticket/webhook replay, upload abuse, rate limits, headers, log leakage ([security review](security-review.md), ADR-0034) | `tests/e2e/stack/security`, `tests/e2e/ui/security-csp.e2e.ts`, CI |
 | Performance | k6 scripts | p95 targets from SRS NFR | `tests/perf` (run before release) |
 
 Test IDs follow `TC-<DOMAIN>-<FR number>` (for example `TC-AUTH-101`) and appear in the test name, so `go test -run TC-AUTH-101` and `playwright test -g TC-AUTH-101` work. The [Traceability](TRACEABILITY.md) matrix maps every FR to its tests.
@@ -735,7 +736,7 @@ Deployment is the **last** work slice. CI and release exist from F0 onward.
 - **Resource:** one Coolify *Docker Compose* resource using `compose.prod.yaml`. Images are pulled from GHCR by tag `${FINDME_VERSION}`, and routing is expressed as **Traefik labels** that mirror §12.4.
 - **Selectable components:** each service is its own image and compose service. Profiles (`core`, `ai`, `payments`, `chat`) make it possible to start a subset, for example without AI when no LLM key exists.
 - **Stateful services** use named volumes: Postgres (with a daily `pg_dump` to Garage/off-site via a Coolify scheduled task), NATS JetStream file store, Garage data/meta, and Redis (AOF off; cache only).
-- **Images:** Go services use a multi-stage build (`golang:<ver>` → `gcr.io/distroless/static-debian12:nonroot`), `CGO_ENABLED=0`, `-trimpath`, and a `HEALTHCHECK` via the `/<bin> healthcheck` subcommand. The web image is a multi-stage build (`node:<lts>` + pnpm build → `caddy:<ver>-alpine` serving `build/`, with `try_files {path} {path}.html {path}/index.html /200.html` for pages (the `index.html` step serves the prerendered `/`), a separate `handle` for `/_app/immutable/*` so a missing chunk is a real 404 instead of the SPA shell, a `/healthz` probe for the `HEALTHCHECK` and the Traefik failover check, a non-root user, a required `FINDME_WEB_ORIGIN` build arg, immutable caching for `/_app/immutable/*`, and `no-cache` for HTML).
+- **Images:** Go services use a multi-stage build (`golang:<ver>` → `gcr.io/distroless/static-debian12:nonroot`), `CGO_ENABLED=0`, `-trimpath`, and a `HEALTHCHECK` via the `/<bin> healthcheck` subcommand. The web image is a multi-stage build (`node:<lts>` + pnpm build → `caddy:<ver>-alpine` serving `build/`, with `try_files {path} {path}.html {path}/index.html /200.html` for pages (the `index.html` step serves the prerendered `/`), a separate `handle` for `/_app/immutable/*` so a missing chunk is a real 404 instead of the SPA shell, a `/healthz` probe for the `HEALTHCHECK` and the Traefik failover check, a non-root user, required `FINDME_WEB_ORIGIN` and `FINDME_S3_PUBLIC_ENDPOINT` build args (the second feeds the page CSP, ADR-0034), immutable caching for `/_app/immutable/*`, and `no-cache` for HTML).
 - **Docker build context** is the repo root, so `go.work`, `packages/*` and the service module are available. Each Dockerfile first copies every `go.mod`/`go.sum` for layer caching, then the sources it needs.
 - **Migrations** run as a one-shot `migrate` command per service in compose (`depends_on: condition: service_completed_successfully`) before the service starts.
 - **Rollback:** redeploy the previous tag through `deploy.yml`. Migrations must be backward compatible for one release (expand → migrate → contract).
@@ -780,3 +781,4 @@ All configuration comes from env vars, parsed and validated at startup (the serv
 | [0017](adr/0017-github-actions-ci-cd.md) | GitHub Actions CI, GHCR release, manual deploy |
 | [0018](adr/0018-test-first-strategy.md) | Test-first with stable test IDs |
 | [0019](adr/0019-public-job-search-and-seo.md) | Public job search, detail and SEO rules (S7) |
+| [0034](adr/0034-security-gate.md) | Security gate (Q2): default user rate limit, CSP and headers, log redaction, upload type match, scans |

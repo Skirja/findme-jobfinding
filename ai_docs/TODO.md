@@ -607,11 +607,13 @@ Delivered note (2026-11-16, [ADR-0033](adr/0033-e2e-journeys-and-contract-confor
 
 ## Q2 — Security gate
 
-- [ ] OWASP Top 10 (2025) review checklist filled in `ai_docs/security-review.md`.
-- [ ] ASVS 5.0 L2 controls for authentication, session, access control, validation, files and API, each verified with a test or evidence.
-- [ ] IDOR/authorization matrix test: every endpoint × every role × own/other resource.
-- [ ] Refresh-token replay, WS ticket replay, webhook replay, upload abuse (polyglot files, oversize, wrong MIME), rate limits.
-- [ ] Secrets/log leakage scan; `govulncheck`, `pnpm audit`, Trivy images: no high or critical findings unaddressed.
+- [x] OWASP Top 10 (2025) review checklist filled in `ai_docs/security-review.md`.
+- [x] ASVS 5.0 L2 controls for authentication, session, access control, validation, files and API, each verified with a test or evidence.
+- [x] IDOR/authorization matrix test: every endpoint × every role × own/other resource.
+- [x] Refresh-token replay, WS ticket replay, webhook replay, upload abuse (polyglot files, oversize, wrong MIME), rate limits.
+- [x] Secrets/log leakage scan; `govulncheck`, `pnpm audit`, Trivy images: no high or critical findings unaddressed.
+
+Delivered note (2026-11-16): owner delegated the open decisions to the agent; recorded in ADR-0034 and `security-review.md`. Fixes: Go 1.27.4 (GO-2026-6859), default 100 req/min per user per service (NFR-210), page CSP via SvelteKit hash mode + Traefik security headers (NFR-208), Traefik access log without paths and Garage at `warn` (NFR-214), upload magic must match the declared type (NFR-211), reviewed Caddy exceptions in `.trivyignore`. Tests: `tests/e2e/stack/security/*` and `tests/e2e/ui/security-csp.e2e.ts` (`TC-SEC-<NFR>`), `pnpm security:scan`. The third and fourth boxes were closed on 2026-11-16 after the stack was rebuilt from this branch: `pnpm security:scan` 36/36 PASS, `security` project 31/31, stack journeys 38/38 (security-review.md §8.1). Additions outside a slice: compose (web build arg, Garage log level), Traefik static/dynamic config, `apps/web` CSP wiring and the required `FINDME_S3_PUBLIC_ENDPOINT` web build arg (CI image build passes it), root `security:scan` script, a Playwright `security` project (one worker, after `stack`). The IDOR part covers the resources listed in `security-review.md` §4; the few it does not reach are covered by the slice tests named there.
 
 ## Q3 — Performance and accessibility gate
 

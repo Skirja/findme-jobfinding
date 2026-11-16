@@ -22,7 +22,8 @@
     "db:seed": "turbo run db:seed",
     "db:reset": "node scripts/db-reset.mjs",
     "db:roundtrip": "node scripts/db-roundtrip.mjs",
-    "keys:dev": "node scripts/gen-jwt-key.mjs"
+    "keys:dev": "node scripts/gen-jwt-key.mjs",
+    "security:scan": "node scripts/security-scan.mjs"
   },
   "engines": {
     "node": ">=22.17"

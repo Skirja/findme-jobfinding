@@ -115,7 +115,7 @@ jobs:
           shopt -s nullglob
           for df in services/*/Dockerfile apps/web/Dockerfile; do
             name=$(basename "$(dirname "$df")")
-            docker build -f "$df" -t "findme-${name}:ci" --build-arg FINDME_WEB_ORIGIN=http://localhost:8080 .
+            docker build -f "$df" -t "findme-${name}:ci" --build-arg FINDME_WEB_ORIGIN=http://localhost:8080 --build-arg FINDME_S3_PUBLIC_ENDPOINT=http://localhost:3900 .
             trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "findme-${name}:ci"
           done
 
@@ -133,7 +133,8 @@ jobs:
     needs: ci
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    # The Q1 journeys (desktop + mobile) wait out the per-IP Auth limits.
+    # The Q1 journeys (desktop + mobile) and the serial Q2 security project
+    # (ADR-0033, ADR-0034) wait out the per-IP rate-limit windows.
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -149,6 +150,11 @@ jobs:
         run: pnpm --filter @findme/e2e exec playwright install --with-deps chromium
       - name: Dev JWT signing key
         run: node scripts/gen-jwt-key.mjs --if-missing
+      # The security project reads the bundled contract, a gitignored
+      # `pnpm gen` output (ADR-0034). Bundling needs only Redocly, not Go.
+      - name: Bundle the OpenAPI contract
+        working-directory: contracts
+        run: pnpm exec node scripts/openapi.mjs
       # The whole suite plays many users from one IP: raise the coarse gateway limit
       # for this run only (ADR-0033 decision 9; the default stays 300/100).
       - name: Start stack

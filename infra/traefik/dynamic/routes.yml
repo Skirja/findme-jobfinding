@@ -11,11 +11,11 @@ http:
     auth:
       rule: "PathPrefix(`/api/v1/auth`) || Path(`/.well-known/jwks.json`)"
       service: auth
-      middlewares: [ratelimit-ip, headers]
+      middlewares: [ratelimit-ip, api-headers]
     user:
       rule: "PathPrefix(`/api/v1/users`) || PathPrefix(`/api/v1/campus`)"
       service: user
-      middlewares: [ratelimit-ip, headers, body-limit]
+      middlewares: [ratelimit-ip, api-headers, body-limit]
     job:
       rule: >-
         PathPrefix(`/api/v1/organizations`) || PathPrefix(`/api/v1/jobs`) || PathPrefix(`/api/v1/public/jobs`)
@@ -23,27 +23,27 @@ http:
         || PathPrefix(`/api/v1/categories`) || PathPrefix(`/api/v1/talent-pool`) || PathPrefix(`/api/v1/analytics`)
         || Path(`/sitemap.xml`) || Path(`/sitemaps/jobs.xml`) || Path(`/sitemaps/organizations.xml`) || Path(`/robots.txt`)
       service: job
-      middlewares: [ratelimit-ip, headers]
+      middlewares: [ratelimit-ip, api-headers]
     chat:
       rule: "PathPrefix(`/api/v1/chat`) || Path(`/ws`)"
       service: chat
-      middlewares: [ratelimit-ip, headers]
+      middlewares: [ratelimit-ip, api-headers]
     payment:
       rule: "PathPrefix(`/api/v1/payment`) || Path(`/webhooks/xendit`)"
       service: payment
-      middlewares: [ratelimit-ip, headers]
+      middlewares: [ratelimit-ip, api-headers]
     ai:
       rule: "PathPrefix(`/api/v1/ai`)"
       service: ai
-      middlewares: [ratelimit-ip, headers]
+      middlewares: [ratelimit-ip, api-headers]
     admin:
       rule: "PathPrefix(`/api/v1/admin`) || PathPrefix(`/api/v1/content`) || PathPrefix(`/api/v1/reports`) || Path(`/sitemaps/blog.xml`)"
       service: admin
-      middlewares: [ratelimit-ip, headers]
+      middlewares: [ratelimit-ip, api-headers]
     notification:
       rule: "PathPrefix(`/api/v1/notifications`)"
       service: notification
-      middlewares: [ratelimit-ip, headers]
+      middlewares: [ratelimit-ip, api-headers]
     # An API or webhook path no service owns must get the JSON 404 envelope
     # (API §1.4), never the SPA (Caddy answers 405 to a POST, and Vite would
     # proxy it back to the gateway). Every go-kit service answers an unknown
@@ -53,7 +53,7 @@ http:
       rule: "PathPrefix(`/api/`) || PathPrefix(`/webhooks/`)"
       priority: 2
       service: auth
-      middlewares: [ratelimit-ip, headers]
+      middlewares: [ratelimit-ip, api-headers]
     web:
       rule: "PathPrefix(`/`)"
       priority: 1
@@ -70,12 +70,36 @@ http:
         average: {{ env "FINDME_GATEWAY_RATELIMIT_AVERAGE" | default "300" }}
         period: 1m
         burst: {{ env "FINDME_GATEWAY_RATELIMIT_BURST" | default "100" }}
+    # Security headers (TDD §5.6, NFR-208, ADR-0034). HSTS is only sent on HTTPS requests,
+    # so it is inert in dev. The page policy itself (scripts, styles, connections) is a
+    # <meta> tag written by SvelteKit at build time; a <meta> policy cannot carry
+    # frame-ancestors, so the header adds it. Policies combine, so this header only ever
+    # narrows the page policy.
     headers:
       headers:
         contentTypeNosniff: true
         frameDeny: true
         referrerPolicy: strict-origin-when-cross-origin
         browserXssFilter: false
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        contentSecurityPolicy: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+        # Video CV recording needs the camera and microphone on our own origin (FR-211).
+        permissionsPolicy: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()"
+        customResponseHeaders:
+          X-Powered-By: ""
+          Server: ""
+    # API, webhook and SEO responses are data, never documents: nothing may load or frame.
+    api-headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        browserXssFilter: false
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        contentSecurityPolicy: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        permissionsPolicy: "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
         customResponseHeaders:
           X-Powered-By: ""
           Server: ""

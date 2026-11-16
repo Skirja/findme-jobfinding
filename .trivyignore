@@ -1,0 +1,12 @@
+# Trivy findings accepted after review (ADR-0034, ai_docs/security-review.md §Scans).
+# Each entry has an expiry: after it the finding fails the scan again and is reviewed anew.
+#
+# Both are in the caddy binary of the web image (caddy:2-alpine, Caddy v2.11.9), which only
+# serves the static SPA build: admin API off, automatic HTTPS off, no templates, markdown
+# or ACME, so neither vulnerable code path is reachable.
+# go-jose JWK parsing DoS: used by Caddy's ACME/admin identity only; no upstream fix yet.
+CVE-2026-116587 exp:2027-02-28
+# golang.org/x/net/html parser DoS: Caddy parses HTML only in the templates/markdown
+# handlers, which the Caddyfile does not use. Fixed in x/net 0.62.0; drop this entry when a
+# Caddy release ships it.
+CVE-2026-78661 exp:2027-02-28

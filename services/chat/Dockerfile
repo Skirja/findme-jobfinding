@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # FINDME chat service. Build context: repository root (TDD §15).
 
-FROM golang:1.27.3 AS build
+FROM golang:1.27.4 AS build
 WORKDIR /src
 ENV CGO_ENABLED=0 GOFLAGS=-trimpath
 
