@@ -1,16 +1,13 @@
 # Current State
 
-**Diperbarui:** 2026-11-16 WIB (sesi 26, S20 selesai di branch, PR dibuka)
+**Diperbarui:** 2026-11-16 WIB (sesi 28, gate Q2 selesai di branch, PR dibuka)
 
 ## Sedang dikerjakan
-- S20 — completed di branch `slice/S20-company-reviews`; PR terbuka ke `main`, belum di-merge (bagian owner). PR S19 (#30) sudah di-merge.
+- Q2 Security gate — completed (dengan deviasi) di branch `slice/Q2-security-gate`; PR terbuka ke `main`, belum di-merge. Q1 dan Q3 dikerjakan **paralel** di worktree sendiri (`findme-wt/Q1`, `findme-wt/Q3`); ketiga branch bisa konflik di CURRENT_STATE/TODO/TRACEABILITY saat merge. Urutan merge yang disarankan: Q1 → Q2 → Q3 (rebase branch berikutnya setelah tiap merge).
 
 ## Terakhir selesai
-- **S20:** FR-1101..FR-1104 ✅ di TRACEABILITY (ADR-0032, Proposed).
-  - Job: tabel `company_reviews`, `GET`/`POST /organizations/{organization_id}/reviews`, gRPC `CompanyReviewModerationService`.
-  - Admin: `GET /admin/company-reviews`, `POST .../{review_id}/approve|reject`, log `company_review`.
-  - Web: `/organizations/[slug]/reviews` (juga `/en`), link Ulasan di profil perusahaan, `/admin/reviews`, tombol Laporkan di review.
-- **Kode tersentuh:** `services/job/**` (reviews), `services/admin/**` (reviews), `contracts/{openapi/{job,admin}/reviews.yaml,openapi/admin/logs.yaml,proto/findme/job/v1/reviews.proto}`, `apps/web/src/lib/features/{reviews,admin,report}`, routes `(public)/organizations/[slug]{,/reviews}` dan `admin/reviews`, `apps/web/messages/*`, `tests/e2e/stack/reviews-s20.e2e.ts`, `ai_docs/*`, `adr/0032`.
+- **Q2:** NFR-203/204/205/206/208/210/211/212/214/215 ✅ di tabel TC-SEC TRACEABILITY (ADR-0034, Proposed). Defect diperbaiki: Go 1.27.4 (GO-2026-6859), default 100 req/menit per user, CSP + header keamanan, access log Traefik tanpa path, Garage `RUST_LOG=warn`, magic bytes `s3x.Confirm`, build arg storage web wajib.
+- **Kode tersentuh:** `packages/go-kit/{ratelimit,s3x}`, semua `go.mod`/Dockerfile (toolchain), `apps/web/{vite.config.ts,Dockerfile,src/app.html,src/hooks.client.ts,static/theme-init.js}`, Traefik, `compose.yaml`, `.github/workflows/ci.yml`, `.trivyignore`, `scripts/security-scan.mjs`, `tests/e2e/{stack/security,ui/security-csp.e2e.ts,playwright.config.ts}`, `ai_docs/{security-review.md,adr/0034-security-gate.md}`.
 
 ## Keputusan yang dikunci
 
@@ -599,7 +596,18 @@
   - Label log `status` untuk review memakai `review_status_*` ("Ditolak"), bukan label moderasi lowongan ("Dihapus").
   - Report `company_review` ditawarkan ke semua user yang login.
 
+
+### Security gate (Q2) — agent decided 2026-11-16 (ADR-0034, Proposed)
+- Default limit 100 req/menit per user yang login, satu bucket per user per service, untuk operasi tanpa `x-rate-limit` sendiri; anonim tetap limit per IP Traefik.
+- CSP halaman = `kit.csp` hash mode sebagai `<meta>` (tanpa inline script, tanpa eval: `static/theme-init.js`, Zod jitless). `connect-src` menyebut origin ws(s) web. Traefik: middleware `headers` (halaman) dan `api-headers` (API, `default-src none`).
+- Image web butuh build arg wajib `FINDME_WEB_ORIGIN` **dan** `FINDME_S3_PUBLIC_ENDPOINT`.
+- Access log Traefik JSON tanpa `RequestPath`/`ClientUsername`; Garage `RUST_LOG=warn`.
+- `s3x.Confirm` menolak bytes yang magic-nya tidak cocok dengan Content-Type presign.
+- Scan via `pnpm security:scan` (docker/`go run`, versi di-pin). Pengecualian Trivy di `.trivyignore` wajib punya alasan dan expiry.
+- Tes security e2e di project Playwright `security` (`workers: 1`, bergantung pada `stack`); butuh `contracts/openapi/dist/findme.yaml` (`pnpm gen`). Role yang ditolak wajib `403 ROLE_NOT_ALLOWED`; operasi kontrak baru wajib masuk tabel matrix.
+
 ## Temuan / blocker terbuka
+- **Q2:** ADR-0034 Proposed. Tes browser akhir hanya satu putaran tanpa retest (keputusan owner): halaman `:8080` 502 karena Traefik stack bersama saat itu memakai config native-dev, dan config Traefik branch ini tidak terdeploy; 7 skenario UI BLOCKED. Ulangi di stack yang di-rebuild dari `main` setelah merge. Fix review putaran 2 tidak direview ulang. Residual risk R1 (tanpa throttle login per akun) dan R5 (AI log ≤300 karakter jawaban LLM) menunggu owner.
 - **S20:** ADR-0032 masih Proposed (keputusan agen); owner perlu menyetujui atau membatalkan di review PR.
   - Fix putaran 2 (`7cd76a1`) dan fix label log setelah tes akhir (`2d831a6`) belum direview ulang.
   - Temuan dilewati: penulis bisa melaporkan ulasannya sendiri, karena review anonim.
@@ -744,7 +752,7 @@
 - **Kunci dev:** `secrets/jwt-private.pem` bermode 0644 (dev-only, gitignored).
 - **Consumer start order:** consumer gagal kalau stream producer belum ada.
 - **Path absolut:** `/ws` dilayani Chat sejak S11; `/webhooks/xendit` sudah di-route.
-- **Atribut `lang`:** HTML prerender `/en` masih `lang="id"` sampai app jalan. CSP belum ada.
+- **Atribut `lang`:** HTML prerender `/en` masih `lang="id"` sampai app jalan.
 - **Watcher Traefik di Windows:** perubahan `routes.yml` butuh restart Traefik.
 - **Belum diuji:**
   - Firefox dan WebKit;
@@ -761,7 +769,7 @@
 
 
 ## Next action
-- Owner mereview dan me-merge PR S20, lalu menjalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0032 (Proposed). Semua slice fitur sudah selesai; berikutnya Q1.
+- Owner mereview PR Q2 dan me-merge dengan urutan Q1 → Q2 → Q3, lalu menjalankan CI manual dengan e2e dan mengulang tes browser Q2. Owner masih perlu memutuskan ADR-0020..0034 (Proposed).
 
 ## Arsip terakhir
-- ai_docs/steps_done/26-s20-company-reviews.md
+- ai_docs/steps_done/28-q2-security-gate.md
