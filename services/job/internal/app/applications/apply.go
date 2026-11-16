@@ -73,9 +73,29 @@ func (s *Service) Apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyI
 	if err != nil {
 		return domain.Application{}, err
 	}
+	if in.IdempotencyKey == nil {
+		return s.apply(ctx, a, jobID, in, hash)
+	}
+	// Copies of one request in flight at the same time (a client retrying a
+	// slow apply) share one execution, so the resume is copied once (NFR-410,
+	// ADR-0035). A copy that arrives after it finished is a replay through
+	// the stored key; across instances the unique index still decides.
+	v, err, _ := s.inflight.Do(jobID.String()+"|"+a.UserID.String()+"|"+hash+"|"+*in.IdempotencyKey, func() (any, error) {
+		return s.apply(ctx, a, jobID, in, hash)
+	})
+	if err != nil {
+		return domain.Application{}, err
+	}
+	app, _ := v.(domain.Application)
+	return app, nil
+}
+
+// apply is Apply for one validated request whose body hashes to hash.
+func (s *Service) apply(ctx context.Context, a Actor, jobID uuid.UUID, in ApplyInput, hash string) (domain.Application, error) {
 	// Refuse early, before the resume is copied: a second application (or
 	// its replay, also after the job closed), then a job that takes no
 	// applications.
+	var err error
 	var (
 		replay *domain.Application
 		target Target

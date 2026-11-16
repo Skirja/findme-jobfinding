@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/Skirja/findme-jobfinding/services/job/internal/domain"
 )
@@ -64,6 +65,9 @@ type Service struct {
 
 	mu    sync.Mutex
 	plans map[uuid.UUID]cachedPlan
+
+	// inflight joins copies of one apply sent at the same time.
+	inflight singleflight.Group
 }
 
 type cachedPlan struct {

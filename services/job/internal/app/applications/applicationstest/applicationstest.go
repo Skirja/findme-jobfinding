@@ -220,8 +220,10 @@ type Files struct {
 	objects map[string][]byte
 	types   map[string]string
 	puts    map[string]time.Time
+	putN    int
 	// FailPut makes the next Put fail.
 	FailPut bool
+	delay   time.Duration
 }
 
 // NewFiles creates an empty bucket that downloads from user.
@@ -237,6 +239,20 @@ func (f *Files) Object(key string) ([]byte, bool) {
 	return b, ok
 }
 
+// Puts counts the successful Put calls, also of copies deleted since.
+func (f *Files) Puts() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.putN
+}
+
+// SetDownloadDelay makes every Download take d, as a real transfer does.
+func (f *Files) SetDownloadDelay(d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.delay = d
+}
+
 // Len counts the stored copies.
 func (f *Files) Len() int {
 	f.mu.Lock()
@@ -246,6 +262,10 @@ func (f *Files) Len() int {
 
 // Download implements applications.SnapshotFiles.
 func (f *Files) Download(_ context.Context, url string, limit int64) ([]byte, error) {
+	f.mu.Lock()
+	delay := f.delay
+	f.mu.Unlock()
+	time.Sleep(delay)
 	id, err := uuid.Parse(strings.TrimPrefix(url, "mem://"))
 	if err != nil {
 		return nil, domain.ErrUnavailable
@@ -271,6 +291,7 @@ func (f *Files) Put(_ context.Context, key, contentType string, body []byte) err
 	f.objects[key] = append([]byte(nil), body...)
 	f.types[key] = contentType
 	f.puts[key] = time.Now()
+	f.putN++
 	return nil
 }
 

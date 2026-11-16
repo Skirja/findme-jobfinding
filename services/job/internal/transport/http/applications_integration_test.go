@@ -286,6 +286,42 @@ func TestTC_JOB_332_QuickApply(t *testing.T) {
 	want(t, e.do(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/quick-apply", "", nil), 401, "")
 }
 
+// TC-NFR-410: copies of one apply sent at the same time (one Idempotency-Key
+// and body, as a client retrying a slow request) all answer 201 with the same
+// application, and the resume is copied once: the copies share one apply
+// instead of each copying the resume and dropping it again (ADR-0035).
+func TestTC_NFR_410_ConcurrentReplaysShareOneApply(t *testing.T) {
+	e := newAppsEnv(t)
+	jobID, _, _ := e.published(t, "Burst Co", nil)
+	_, seeker, resume := e.seeker(t, "Burst")
+	key := map[string]string{"Idempotency-Key": "burst-1"}
+	body := map[string]any{"resume_id": resume}
+	before := e.files.Puts()
+	e.files.SetDownloadDelay(100 * time.Millisecond)
+	t.Cleanup(func() { e.files.SetDownloadDelay(0) })
+
+	var wg sync.WaitGroup
+	res := make([]response, 8)
+	for i := range res {
+		wg.Go(func() {
+			res[i] = e.doH(t, http.MethodPost, "/api/v1/jobs/"+jobID+"/apply", seeker, body, key)
+		})
+	}
+	wg.Wait()
+	id := res[0].data()["id"]
+	for _, r := range res {
+		if r.Status != 201 || r.data()["id"] != id {
+			t.Fatalf("status %d id %v, want 201 %v", r.Status, r.data()["id"], id)
+		}
+	}
+	if n := e.applicationCount(t, jobID); n != 1 {
+		t.Fatalf("application_count = %d", n)
+	}
+	if n := e.files.Puts() - before; n != 1 {
+		t.Fatalf("resume copied %d times, want 1", n)
+	}
+}
+
 // TC-JOB-333: one application per seeker and job, also under concurrency;
 // an Idempotency-Key replays; apply allows 10 per minute per user.
 func TestTC_JOB_333_DuplicateApply(t *testing.T) {
