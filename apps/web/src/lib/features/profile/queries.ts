@@ -283,12 +283,19 @@ export function createDeleteSkill() {
 	}));
 }
 
-/** True when a resume that was pending before has finished parsing. */
+/**
+ * True when a resume that was pending before has finished parsing, or when a resume the cached
+ * list did not have yet arrives already parsed (a fast parse can finish before any poll saw it
+ * pending). Without a cached list (first load) nothing has changed under the other lists.
+ */
 export function parseFinished(before: Resume[] | undefined, after: Resume[]): boolean {
-	const pending = new Set(
-		(before ?? []).filter((r) => r.parse_status === 'pending').map((r) => r.id)
-	);
-	return after.some((r) => pending.has(r.id) && r.parse_status !== 'pending');
+	if (!before) return false;
+	const known = new Map(before.map((r) => [r.id, r.parse_status]));
+	return after.some((r) => {
+		if (r.parse_status === 'pending') return false;
+		const was = known.get(r.id);
+		return was === undefined || was === 'pending';
+	});
 }
 
 /**

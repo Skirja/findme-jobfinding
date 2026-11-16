@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { submitLogin, submitRegister } from "../support/ratelimit";
 
 // S20 (ADR-0032): company reviews. The test seeds its own employer, company, job and seeker
 // (unique per run) through the UI; the S1 seed has admin@findme.local with DemoPass123!.
@@ -48,7 +49,7 @@ async function register(
   await page.getByLabel("Kata sandi", { exact: true }).fill(PASSWORD);
   await page.getByLabel(/17 tahun/).check();
   await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-  await page.getByRole("button", { name: "Buat akun" }).click();
+  await submitRegister(page, () => page.getByRole("button", { name: "Buat akun" }).click());
   await expect(page).toHaveURL(home);
 }
 
@@ -57,7 +58,7 @@ async function adminPage(browser: Browser): Promise<Page> {
   await page.goto("/login");
   await page.getByLabel("Email").fill(ADMIN);
   await page.getByLabel("Kata sandi").fill(SEED_PASSWORD);
-  await page.getByRole("button", { name: "Masuk" }).last().click();
+  await submitLogin(page, () => page.getByRole("button", { name: "Masuk" }).last().click());
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
   return page;
 }

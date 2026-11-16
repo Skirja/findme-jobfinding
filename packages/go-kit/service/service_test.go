@@ -31,6 +31,38 @@ func TestMain_UnknownCommandAndMigrateUsage(t *testing.T) {
 	}
 }
 
+// TC-Q1-MIGRATIONS: `migrate reset` wipes the schema, so it refuses to run (before it opens
+// the database) unless --confirm names the service's own schema (ADR-0033).
+func TestMain_MigrateResetNeedsSchemaConfirmation(t *testing.T) {
+	dbOpened := false
+	a := App{Name: "user", Schema: "user_profile", Out: io.Discard, DatabaseURL: func() (string, error) {
+		dbOpened = true
+		return "", errors.New("unused")
+	}}
+	for _, args := range [][]string{
+		{"migrate", "reset"},
+		{"migrate", "reset", "--confirm=user"},
+		{"migrate", "reset", "--confirm=user_profile", "--confirm=user_profile"},
+		{"migrate", "reset", "--confirm", "user_profile"},
+	} {
+		if err := a.migrate(context.Background(), args[1], args[2:]); !errors.Is(err, ErrResetNotConfirmed) {
+			t.Fatalf("%v: err = %v, want ErrResetNotConfirmed", args, err)
+		}
+		if code := a.Main(args); code != 1 {
+			t.Fatalf("%v: exit = %d, want 1", args, code)
+		}
+	}
+	if dbOpened {
+		t.Fatal("an unconfirmed reset must not reach the database")
+	}
+	if code := a.Main([]string{"migrate", "reset", "--confirm=user_profile"}); code != 1 || !dbOpened {
+		t.Fatalf("a confirmed reset must reach the database config: code=%d opened=%v", code, dbOpened)
+	}
+	if err := (App{Name: "x", Out: io.Discard}).migrate(context.Background(), "reset", []string{"--confirm="}); !errors.Is(err, ErrResetNotConfirmed) {
+		t.Fatalf("an app without a schema must refuse reset, err = %v", err)
+	}
+}
+
 func TestMain_ExtraCommands(t *testing.T) {
 	var got []string
 	a := App{Name: "auth", Out: io.Discard, Commands: map[string]func(context.Context, []string) error{

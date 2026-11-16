@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitLogin, submitRegister } from '../support/ratelimit';
 
 const MAILPIT = process.env.E2E_MAILPIT_URL ?? 'http://localhost:8025';
 const PASSWORD = 'SecurePass123!';
@@ -37,7 +38,7 @@ test('TC-NOTIF-909 welcome notification, bell, read, preferences, delete', async
 	await page.getByLabel('Kata sandi', { exact: true }).fill(PASSWORD);
 	await page.getByLabel(/17 tahun/).check();
 	await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-	await page.getByRole('button', { name: 'Buat akun' }).click();
+	await submitRegister(page, () => page.getByRole('button', { name: 'Buat akun' }).click());
 	await expect(page).toHaveURL(/\/seeker$/);
 
 	// The event is consumed asynchronously; the bell polls fast right after registering, so the
@@ -72,7 +73,7 @@ test('TC-NOTIF-909 welcome notification, bell, read, preferences, delete', async
 	await page.goto('/login?next=/notifications');
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Kata sandi', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Masuk' }).last().click();
+	await submitLogin(page, () => page.getByRole('button', { name: 'Masuk' }).last().click());
 	await expect(page).toHaveURL(/\/notifications$/);
 	await expect(page.getByTestId('notification-bell')).toHaveAttribute(
 		'aria-label',

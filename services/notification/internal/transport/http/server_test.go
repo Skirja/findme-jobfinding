@@ -81,6 +81,8 @@ func newHTTPEnv(t *testing.T, svc *notify.Service) *httpEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Contract conformance (ADR-0033): every response is validated against the spec.
+	h = testkit.ConformResponses(t, gen.GetSpec, h)
 	return &httpEnv{h: h, key: key, svc: svc}
 }
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { submitRegister } from '../support/ratelimit';
 
 const MAILPIT = process.env.E2E_MAILPIT_URL ?? 'http://localhost:8025';
 const PASSWORD = 'SecurePass123!';
@@ -46,7 +47,7 @@ async function register(page: Page, role: RegExp, name: string, email: string, a
 	await page.getByLabel('Kata sandi', { exact: true }).fill(PASSWORD);
 	await page.getByLabel(/17 tahun/).check();
 	await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-	await page.getByRole('button', { name: 'Buat akun' }).click();
+	await submitRegister(page, () => page.getByRole('button', { name: 'Buat akun' }).click());
 	await expect(page).toHaveURL(new RegExp(`/${area}$`));
 }
 

@@ -54,6 +54,23 @@ test.describe('language memory', () => {
 	});
 });
 
+test('TC-UI-1201 remembers a choice clicked before the page is interactive', async ({ page }) => {
+	// Hold the app bundle back so the click lands on the prerendered page before hydration,
+	// as on a slow connection.
+	await page.route('**/_app/**', (route) => route.abort());
+	await page.goto('/');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(HERO_ID);
+	await page.getByRole('link', { name: 'English' }).click();
+	await expect(page).toHaveURL(/\/en$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(HERO_EN);
+	expect(await page.evaluate(() => localStorage.getItem('findme-locale'))).toBe('en');
+
+	await page.unroute('**/_app/**');
+	await page.goto('/help');
+	await expect(page).toHaveURL(/\/en\/help$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Frequently asked questions');
+});
+
 test('TC-UI-1201 opening an /en link does not change the remembered language', async ({ page }) => {
 	await page.goto('/en/about');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('About FINDME');
@@ -78,6 +95,22 @@ test.describe('theme toggle', () => {
 		await expect(html).toHaveClass(/\bdark\b/);
 		await page.getByRole('button', { name: 'Ganti tema' }).click();
 		await expect(html).not.toHaveClass(/\bdark\b/);
+	});
+
+	test('TC-UI-1203 the toggle is not clickable before the page is interactive', async ({
+		page
+	}) => {
+		// Hold the app bundle back so the prerendered page stays without its click handler,
+		// as on a slow connection: the toggle must not accept a click it would drop.
+		await page.route('**/_app/**', (route) => route.abort());
+		await page.goto('/');
+		await expect(page.getByRole('button', { name: 'Ganti tema' })).toBeDisabled();
+
+		await page.unroute('**/_app/**');
+		await page.reload();
+		await expect(page.getByRole('button', { name: 'Ganti tema' })).toBeEnabled();
+		await page.getByRole('button', { name: 'Ganti tema' }).click();
+		await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 	});
 
 	test('TC-UI-1204 persists the theme in localStorage across reloads and pages', async ({

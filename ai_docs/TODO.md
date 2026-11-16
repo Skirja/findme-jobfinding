@@ -595,13 +595,15 @@ Delivered note (2026-11-15): owner delegated the open decisions to the agent; re
 
 ## Q1 — Full end-to-end journeys and regression
 
-- [ ] Playwright journeys (all roles, desktop + mobile viewport) against `pnpm dev:docker` with seeded data:
+- [x] Playwright journeys (all roles, desktop + mobile viewport) against `pnpm dev:docker` with seeded data:
   - **Seeker:** register → verify → profile + resume → search → apply → track status → chat → notifications → ATS analysis → career guide → assessment → badge → campus affiliation.
   - **Employer:** register → organization → subscribe (stub) → post job → review applicants → status changes → talent pool invite → analytics → chat.
   - **Campus:** organization → verify students → campus-only internship → statistics.
   - **Admin:** verify organization → moderate job → handle report → manage plan → CMS post → review moderation → user suspend/restore.
-- [ ] A fresh database (`pnpm db:reset`) passes the full suite. Migrations run down then up for every service.
-- [ ] Contract conformance: all API tests validate responses against the bundled OpenAPI spec.
+- [x] A fresh database (`pnpm db:reset`) passes the full suite. Migrations run down then up for every service.
+- [x] Contract conformance: all API tests validate responses against the bundled OpenAPI spec.
+
+Delivered note (2026-11-16, [ADR-0033](adr/0033-e2e-journeys-and-contract-conformance.md), Proposed): the journeys are `tests/e2e/journeys/*.journey.e2e.ts` (projects `journeys` and `journeys-mobile`); conformance is `testkit.ConformResponses` around every Go transport test (26 operations gained their `422`); the down-then-up check is `services/*/migrations/roundtrip_integration_test.go` on a throw-away Postgres plus `pnpm db:roundtrip` for the compose database. Gate run (2026-11-16, exclusive stack access, stack built from this branch): `pnpm db:reset`, `pnpm db:roundtrip` (32 Down sections across the 8 services, then up and seeds) and `pnpm test:e2e` passed 134/134 (all five projects, including the 8 journeys on desktop and mobile), and a second run on the same data passed 134/134. The full run uses a raised gateway per-IP limit (ADR-0033 decision 9).
 
 ## Q2 — Security gate
 

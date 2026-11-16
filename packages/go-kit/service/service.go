@@ -1,5 +1,5 @@
 // Package service is the shared entrypoint of the FINDME service template
-// (TDD §3.1, §8): it dispatches the subcommands serve, migrate up|down|status,
+// (TDD §3.1, §8): it dispatches the subcommands serve, migrate up|down|reset|status,
 // seed and healthcheck, so every cmd/<svc>/main.go only wires its own
 // adapters. Migrations never run on startup.
 package service
@@ -51,7 +51,7 @@ type App struct {
 	Out io.Writer
 }
 
-const usage = "usage: %s serve | migrate up|down|status | seed | healthcheck | <service command>\n"
+const usage = "usage: %s serve | migrate up|down|reset|status | seed | healthcheck | <service command>\n"
 
 // Main runs the subcommand in args and returns the process exit code.
 func (a App) Main(args []string) int {
@@ -75,7 +75,7 @@ func (a App) Main(args []string) int {
 		if len(args) > 1 {
 			sub = args[1]
 		}
-		err = a.migrate(ctx, sub)
+		err = a.migrate(ctx, sub, args[min(len(args), 2):])
 	case "seed":
 		err = a.seed(ctx)
 	case "healthcheck":
@@ -96,11 +96,19 @@ func (a App) Main(args []string) int {
 }
 
 // ErrUsage reports an unknown migrate subcommand.
-var ErrUsage = errors.New("migrate needs up, down or status")
+var ErrUsage = errors.New("migrate needs up, down, reset or status")
 
-func (a App) migrate(ctx context.Context, sub string) error {
-	if !slices.Contains([]string{"up", "down", "status"}, sub) {
+// ErrResetNotConfirmed reports a `migrate reset` without `--confirm=<schema>` naming the
+// service's own schema. Reset runs every Down section and wipes the schema, so the operator
+// must name what is destroyed (dev and CI only, ADR-0033).
+var ErrResetNotConfirmed = errors.New("migrate reset drops every table of the schema; confirm with --confirm=<schema>")
+
+func (a App) migrate(ctx context.Context, sub string, flags []string) error {
+	if !slices.Contains([]string{"up", "down", "reset", "status"}, sub) {
 		return ErrUsage
+	}
+	if sub == "reset" && (a.Schema == "" || !slices.Equal(flags, []string{"--confirm=" + a.Schema})) {
+		return ErrResetNotConfirmed
 	}
 	dsn, err := a.DatabaseURL()
 	if err != nil {
@@ -130,6 +138,14 @@ func Migrate(ctx context.Context, dsn, schema string, migrations fs.FS, sub stri
 		res, err := p.Up(ctx)
 		for _, r := range res {
 			_, _ = fmt.Fprintf(out, "up %s (%s)\n", r.Source.Path, r.Duration.Round(time.Millisecond))
+		}
+		return err
+	case "reset":
+		// Every Down section, newest first, back to an empty schema (ADR-0033: the
+		// migrations down-then-up check of TODO Q1). Development and CI only.
+		res, err := p.DownTo(ctx, 0)
+		for _, r := range res {
+			_, _ = fmt.Fprintf(out, "down %s\n", r.Source.Path)
 		}
 		return err
 	case "down":

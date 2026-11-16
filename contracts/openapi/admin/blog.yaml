@@ -62,6 +62,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/BadRequest'
         '404':
           $ref: '../shared/components.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
         '429':
           $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
 

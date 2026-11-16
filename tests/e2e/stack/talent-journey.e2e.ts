@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { submitLogin, submitRegister } from "../support/ratelimit";
 
 // S16 (ADR-0028): the seeds give talent.employer@findme.local the company "Nusantara Talenta"
 // with a Pro plan (talent pool) and the active job "Data Analyst Intern"; employer@findme.local
@@ -11,7 +12,7 @@ async function login(page: Page, email: string, password: string, home: RegExp) 
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Kata sandi").fill(password);
-  await page.getByRole("button", { name: "Masuk" }).last().click();
+  await submitLogin(page, () => page.getByRole("button", { name: "Masuk" }).last().click());
   await expect(page).toHaveURL(home);
 }
 
@@ -23,7 +24,7 @@ async function registerSeeker(page: Page, name: string, email: string) {
   await page.getByLabel("Kata sandi", { exact: true }).fill(PASSWORD);
   await page.getByLabel(/17 tahun/).check();
   await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-  await page.getByRole("button", { name: "Buat akun" }).click();
+  await submitRegister(page, () => page.getByRole("button", { name: "Buat akun" }).click());
   await expect(page).toHaveURL(/\/seeker$/);
 }
 

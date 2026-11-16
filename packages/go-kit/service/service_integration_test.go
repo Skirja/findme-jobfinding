@@ -75,3 +75,32 @@ func TestMigrateAndSeed(t *testing.T) {
 		t.Fatalf("failed seed must roll back, widgets = %d", n)
 	}
 }
+
+// TC-Q1-MIGRATIONS: `migrate reset` runs every Down section back to an empty schema and a
+// later `migrate up` applies everything again (ADR-0033).
+func TestMigrateReset(t *testing.T) {
+	pg := testkit.StartPostgres(t)
+	ctx := context.Background()
+	dsn := pg.ServiceURL("job")
+	var out bytes.Buffer
+	for _, step := range []string{"up", "reset", "reset", "up"} {
+		if err := Migrate(ctx, dsn, "job", migrations, step, &out); err != nil {
+			t.Fatalf("migrate %s: %v\n%s", step, err, out.String())
+		}
+	}
+	if !strings.Contains(out.String(), "down 20261107000001_widgets.sql") {
+		t.Fatalf("reset output: %s", out.String())
+	}
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	if err := Migrate(ctx, dsn, "job", migrations, "reset", &out); err != nil {
+		t.Fatal(err)
+	}
+	var table *string
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('job.widgets')::text").Scan(&table); err != nil || table != nil {
+		t.Fatalf("job.widgets after reset = %v, %v", table, err)
+	}
+}

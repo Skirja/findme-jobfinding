@@ -133,7 +133,8 @@ jobs:
     needs: ci
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The Q1 journeys (desktop + mobile) wait out the per-IP Auth limits.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -148,12 +149,21 @@ jobs:
         run: pnpm --filter @findme/e2e exec playwright install --with-deps chromium
       - name: Dev JWT signing key
         run: node scripts/gen-jwt-key.mjs --if-missing
+      # The whole suite plays many users from one IP: raise the coarse gateway limit
+      # for this run only (ADR-0033 decision 9; the default stays 300/100).
       - name: Start stack
         run: docker compose --profile all up -d --build --wait
         env:
           FINDME_UPSTREAM: docker
+          FINDME_GATEWAY_RATELIMIT_AVERAGE: "3000"
+          FINDME_GATEWAY_RATELIMIT_BURST: "1000"
       - name: Reset databases
         run: pnpm db:reset
+        env:
+          FINDME_UPSTREAM: docker
+      # Q1 (ADR-0033): every service's migrations down then up, then the seeds.
+      - name: Migrations down then up
+        run: pnpm db:roundtrip
         env:
           FINDME_UPSTREAM: docker
       - name: Playwright

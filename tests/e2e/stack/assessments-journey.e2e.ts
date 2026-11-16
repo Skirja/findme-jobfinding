@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { submitLogin, submitRegister } from "../support/ratelimit";
 
 // S14 (ADR-0026): the stack runs AI_PROVIDER=stub. The stub writes 10 questions of 4 options;
 // the question text names the attempt and question number ("Percobaan a, soal n") and the
@@ -18,7 +19,7 @@ async function registerSeeker(page: Page, email: string) {
   await page.getByLabel("Kata sandi", { exact: true }).fill(PASSWORD);
   await page.getByLabel(/17 tahun/).check();
   await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
-  await page.getByRole("button", { name: "Buat akun" }).click();
+  await submitRegister(page, () => page.getByRole("button", { name: "Buat akun" }).click());
   await expect(page).toHaveURL(/\/seeker$/);
 }
 
@@ -157,7 +158,7 @@ test("TC-AI-631 the assessments page is refused to an employer", async ({
   await page.goto("/login");
   await page.getByLabel("Email").fill("employer@findme.local");
   await page.getByLabel("Kata sandi").fill("DemoPass123!");
-  await page.getByRole("button", { name: "Masuk" }).last().click();
+  await submitLogin(page, () => page.getByRole("button", { name: "Masuk" }).last().click());
   await expect(page).toHaveURL(/\/employer/);
   await page.goto("/seeker/assessments");
   await expect(page.getByText("Akses ditolak")).toBeVisible();
@@ -174,7 +175,7 @@ test("TC-AI-638 the employer sees an applicant's badges in the pipeline and the 
   await page.goto("/login");
   await page.getByLabel("Email").fill("employer@findme.local");
   await page.getByLabel("Kata sandi").fill("DemoPass123!");
-  await page.getByRole("button", { name: "Masuk" }).last().click();
+  await submitLogin(page, () => page.getByRole("button", { name: "Masuk" }).last().click());
   await expect(page).toHaveURL(/\/employer/);
 
   await page.goto(`/employer/applicants/${jobId}`);
