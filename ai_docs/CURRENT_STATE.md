@@ -1,9 +1,10 @@
 # Current State
 
-**Diperbarui:** 2026-11-16 WIB (sesi 27, Q1 tahap 1–3 + gate run eksklusif di branch, belum di-push)
+**Diperbarui:** 2026-11-16 WIB (sesi 27, Q1 selesai dengan deviasi, PR dibuka)
 
 ## Sedang dikerjakan
-- Q1 — tahap 1–3 impl-todo selesai di branch `slice/Q1-e2e-journeys` (worktree `findme-wt/Q1`), belum di-push. Gate run dengan akses eksklusif (stack dibangun dari branch): `db:reset` + `db:roundtrip` + `pnpm test:e2e` 134/134 (dua kali); ketiga item TODO Q1 dicentang. Q2 dan Q3 dikerjakan paralel di worktree lain. PR S20 (#31) sudah di-merge.
+- Q1 — completed with deviations di branch `slice/Q1-e2e-journeys`; PR dibuka, belum di-merge. Gate run eksklusif `db:reset` + `db:roundtrip` + `pnpm test:e2e` 134/134 (dua kali); ketiga item TODO Q1 dicentang. Demo browser dan tes browser akhir (satu putaran, keputusan owner) BLOCKED oleh lingkungan. Fix review putaran 2 dan fix gate run tidak direview ulang.
+- **Paralel:** Q1, Q2, Q3 dikembangkan paralel di worktree terpisah; `CURRENT_STATE.md`, `TODO.md` dan `TRACEABILITY.md` kemungkinan konflik saat merge. Urutan merge yang disarankan Q1 → Q2 → Q3.
 
 ## Terakhir selesai
 - **S20:** FR-1101..FR-1104 ✅ di TRACEABILITY (ADR-0032, Proposed).
@@ -768,7 +769,7 @@
 
 
 ## Next action
-- Q1: tahap 4–8 impl-todo (demo, 2× review, tes akhir, PR). Gate run eksklusif sudah hijau. Owner masih perlu memutuskan ADR-0020..0033 (Proposed).
+- Owner mereview dan me-merge PR Q1 (lalu Q2, Q3), recreate traefik dengan `FINDME_UPSTREAM=docker` (route web saat ini 502), lalu jalankan CI manual dengan e2e. Owner masih perlu memutuskan ADR-0020..0033 (Proposed).
 
 ## Arsip terakhir
 - ai_docs/steps_done/27-q1-e2e-journeys.md

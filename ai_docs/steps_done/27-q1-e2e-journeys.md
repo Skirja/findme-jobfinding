@@ -1,7 +1,7 @@
 # Sesi 27 — Q1 Journey end-to-end penuh dan regresi
 
 **Tanggal:** 2026-11-16 WIB
-**Status:** in-progress (tahap 1–3 impl-todo dan gate run eksklusif selesai; tahap 4–8 belum)
+**Status:** completed with deviations (ketiga item TODO Q1 terkirim dan lulus di gate run eksklusif; tes browser akhir BLOCKED, lihat Deviasi)
 
 ## Yang dikerjakan
 - Gerbang Q1 di branch `slice/Q1-e2e-journeys` (worktree `findme-wt/Q1`), dikerjakan paralel dengan Q2 dan Q3 di worktree lain.
@@ -62,3 +62,31 @@ ADR-0033 (Proposed, keputusan agen):
 - `ratelimit.ts`: timeout 0 (`--debug`, `--timeout=0`) tetap tak terbatas setelah 429.
 - `testkit.ConformResponses`: prefix diambil dari path `servers[0].url` (juga untuk URL absolut); tes gagal di cleanup kalau semua request di bawah base path tidak cocok operasi mana pun (cek conformance diam-diam mati).
 - `TC-AI-601`: komentar yang salah diperbaiki; profil memilih kelima jenis pekerjaan sehingga kartu teratas selalu punya alasan. Skor rule maks 65 (gabungan stub maks 58), filter 70 tetap kosong.
+
+## Tahap 4–8 (demo, review, tes akhir, PR)
+- **Demo browser (tahap 4):** semua 9 skenario BLOCKED. Docker engine hang (Q2 build terpasang), gateway `:8080` dan Mailpit `:8025` tidak menjawab. Tidak ada perubahan.
+- **Review putaran 1** (xhigh manual atas `main...HEAD`, karena skill code-review berjalan forked tanpa mengembalikan temuan) → NEEDS CHANGES, 6 temuan (1 medium, 5 low). Semua 6 diperbaiki (`efdc58b`, `b946407`, `9e7104b`, `0dee0a7`). Dilewati: pola `networkidle` di `tests/e2e/stack/campus-journey.e2e.ts` (bukan diff Q1); proyek Firefox/WebKit (dicatat sebagai gap, ADR-0033 keputusan 7).
+- **Review putaran 2** (xhigh manual; skill forked berjalan di checkout `main` dan 14 temuannya tentang kode S20, dibuang) → NEEDS CHANGES, 6 temuan (1 medium, 5 low). Semua 6 diperbaiki (`46b49b9`, `af48354`, `7699a0f`, `522e4a6`), 0 dilewati.
+- **Gate run eksklusif** sesudah review putaran 2: lihat bagian di atas; menemukan dan memperbaiki 3 bug lagi (`d6a294e`, `c26e263`, `ff1ec8f`, `0950ffe`).
+- **Tes browser akhir (tahap 7), satu putaran saja:** 8/8 skenario BLOCKED. Semua route web di `:8080` membalas `502` karena Traefik terakhir di-recreate tanpa `FINDME_UPSTREAM=docker` (router `web@file` → `host.docker.internal:5173`, tidak ada yang listen). API (`GET /api/v1/jobs` 200) jalan. Stack tidak diubah.
+
+## Review
+Direview: `main...HEAD` dua kali (putaran 1 di `323bd5f`, putaran 2 di `0dee0a7`) → NEEDS CHANGES dua kali.
+Setelah review: fix putaran 2 (`46b49b9`..`522e4a6`) dan fix gate run eksklusif (`d6a294e`..`4f412b4`) **tidak direview ulang**. Kode final bukan kode yang terakhir direview; fix tersebut hanya diverifikasi oleh `pnpm lint/typecheck/test`, integrasi Go, dan dua run e2e 134/134.
+
+## Deviasi (keputusan owner di chat, demi waktu)
+- Tes browser akhir hanya satu putaran, tanpa fix/uji ulang; semua 8 skenario BLOCKED (502 di route web, penyebab: konfigurasi upstream Traefik, bukan kode).
+- Rebuild container per gate dilewati bila image tidak berubah.
+- Tuning load test Q3 dipotong (ranah Q3, dicatat untuk konteks).
+- Demo browser tahap 4 juga BLOCKED (Docker hang).
+- Bukti end-to-end Q1 karenanya berasal dari gate run Playwright otomatis (134/134 dua kali), bukan dari demo manual.
+
+## Batasan saat ini
+- ADR-0033 masih Proposed (termasuk keputusan 9: limit per-IP gateway dari env).
+- E2E hanya Chromium (Desktop Chrome, Pixel 7).
+- Refresh yang dibatalkan klien bisa me-rotasi token tanpa cookie sampai (S1, untuk owner/Q2).
+- Q1, Q2, Q3 dikembangkan paralel; `CURRENT_STATE.md`, `TODO.md`, `TRACEABILITY.md` kemungkinan konflik saat merge. Urutan merge yang disarankan Q1 → Q2 → Q3.
+- Traefik stack bersama saat ini berjalan tanpa `FINDME_UPSTREAM=docker` (web 502).
+
+## Next action
+Owner mereview dan me-merge PR Q1, recreate traefik dengan `FINDME_UPSTREAM=docker`, lalu menjalankan CI manual dengan e2e.
