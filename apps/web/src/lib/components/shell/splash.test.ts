@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { blocks, declarations, readLayoutCss, topLevel } from '#lib/design/css-tokens.testing.js';
+import { SPLASH_DELAY_MS } from './splash';
 
 // TC-UX-207 (U2, T13, UI-19, §Z P0-6): the splash and the page transition live in static
 // files the CSP allows (no inline <style> or <script> in app.html), the splash colours are the
@@ -96,6 +97,8 @@ describe('TC-NFR-807 the splash waits 1 s before it shows', () => {
 		expect(on).toBeDefined();
 		const d = declarations(on!.body);
 		expect(ms(d.get('animation-delay'))).toBe(1000);
+		// hideSplash() keeps a splash that has started to show for a minimum from this delay.
+		expect(SPLASH_DELAY_MS).toBe(ms(d.get('animation-delay')));
 		expect(d.get('animation-fill-mode')).toBe('both');
 		expect(ms(d.get('animation-duration'))).toBeLessThanOrEqual(200);
 		const name = d.get('animation-name');
