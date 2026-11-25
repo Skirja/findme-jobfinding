@@ -5,7 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
-	import { localized, type LocalizedPath } from '#lib/nav.js';
+	import { guestLinks } from '#lib/features/applications/guest-links.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
 	import { saveErrorMessage } from './errors';
@@ -13,23 +13,32 @@
 
 	/**
 	 * The bookmark of a job (FR-351, FR-352). A seeker toggles it; a visitor is sent to log in
-	 * and come back; other roles do not see it. `compact` is the icon-only button of a job card.
+	 * and come back to this page (H-03); other roles do not see it. `compact` is the icon-only
+	 * button of a job card; `docked` is the button of the job detail's CTA bar, icon-only below
+	 * `lg` with its label kept for assistive tech.
 	 */
 	let {
 		jobId,
 		title,
 		saved,
-		compact = false
-	}: { jobId: string; title: string; saved: boolean; compact?: boolean } = $props();
+		compact = false,
+		docked = false
+	}: {
+		jobId: string;
+		title: string;
+		saved: boolean;
+		compact?: boolean;
+		docked?: boolean;
+	} = $props();
 
 	const toggle = createToggleSaved();
 	const isSeeker = $derived(session.status === 'authenticated' && session.role === 'seeker');
-	const loginHref = $derived(
-		`${localized('/login')}?next=${encodeURIComponent(page.url.pathname + page.url.search)}` as LocalizedPath
-	);
+	const loginHref = $derived(guestLinks(page.url.pathname + page.url.search).login);
 	const label = $derived(saved ? m.saved_unsave_label({ title }) : m.saved_save_label({ title }));
 	/** A 44px touch target on phones (WCAG 2.5.5); the desktop size elsewhere. */
-	const touch = $derived(compact ? 'max-sm:size-11' : 'max-sm:h-11');
+	const touch = $derived(
+		compact ? 'max-sm:size-11' : docked ? 'max-lg:size-11 max-lg:px-0' : 'max-sm:h-11'
+	);
 
 	async function flip() {
 		const save = !saved;
@@ -55,7 +64,7 @@
 		data-testid="save-job-login"
 	>
 		<BookmarkIcon aria-hidden="true" />
-		{#if !compact}{m.saved_save()}{/if}
+		{#if !compact}<span class={[docked && 'max-lg:sr-only']}>{m.saved_save()}</span>{/if}
 	</a>
 {:else if isSeeker}
 	<Button
@@ -74,6 +83,8 @@
 		{:else}
 			<BookmarkIcon aria-hidden="true" />
 		{/if}
-		{#if !compact}{saved ? m.saved_saved() : m.saved_save()}{/if}
+		{#if !compact}<span class={[docked && 'max-lg:sr-only']}
+				>{saved ? m.saved_saved() : m.saved_save()}</span
+			>{/if}
 	</Button>
 {/if}

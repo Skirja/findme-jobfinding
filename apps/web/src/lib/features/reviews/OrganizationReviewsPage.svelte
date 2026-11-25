@@ -1,12 +1,13 @@
 <script lang="ts">
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page as appPage } from '$app/state';
 	import { isApiError } from '#lib/api/index.js';
+	import { Pager } from '#lib/components/patterns/index.js';
 	import Meta from '#lib/components/seo/Meta.svelte';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
-	import { pageItems } from '#lib/features/blog/params.js';
 	import { createPublicOrganizationQuery } from '#lib/features/organization/queries.js';
 	import { localized, type LocalizedPath } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -20,8 +21,9 @@
 
 	/**
 	 * The reviews of a company (FR-1101..FR-1103, ADR-0032 §7): the rating summary, the
-	 * approved reviews with numbered pages in the URL, and the review form for a seeker. A
-	 * campus or unknown organization is not found.
+	 * approved reviews with numbered pages in the URL (the shared Pager, public-09), and the
+	 * review form for a seeker. A campus or unknown organization is not found, with a way on
+	 * to the job search (public-17).
 	 */
 	let { slug, page }: { slug: string; page: number } = $props();
 
@@ -74,7 +76,17 @@
 		<Loading rows={6} />
 	{:else if notFound}
 		<div data-testid="reviews-not-found">
-			<Empty title={m.review_not_found_title()} description={m.review_not_found_body()} />
+			<Empty
+				headingLevel={1}
+				title={m.review_not_found_title()}
+				description={m.review_not_found_body()}
+			>
+				{#snippet action()}
+					<a href={resolve(localized('/jobs'))} class={buttonVariants({ variant: 'outline' })}>
+						{m.error_page_search_jobs()}
+					</a>
+				{/snippet}
+			</Empty>
 		</div>
 	{:else if org.isError}
 		<ErrorState error={org.error} retry={() => org.refetch()} />
@@ -142,48 +154,15 @@
 						{/each}
 					</ul>
 				{/if}
-				{#if meta && meta.total_pages > 1 && !pastEnd}
-					<nav
-						class="flex flex-wrap items-center justify-center gap-1"
-						aria-label={m.review_pages()}
-						data-testid="review-pager"
-					>
-						{#if page > 1}
-							<a
-								href={href(page - 1)}
-								class={buttonVariants({ variant: 'outline', size: 'sm' })}
-								rel="prev"
-							>
-								{m.blog_prev()}
-							</a>
-						{/if}
-						{#each pageItems(page, meta.total_pages) as item, i (item === 'gap' ? `gap-${i}` : item)}
-							{#if item === 'gap'}
-								<span class="px-2 text-muted-foreground" aria-hidden="true">…</span>
-							{:else}
-								<a
-									href={href(item)}
-									aria-current={item === page ? 'page' : undefined}
-									aria-label={m.blog_page_number({ page: item })}
-									class={buttonVariants({
-										variant: item === page ? 'default' : 'ghost',
-										size: 'sm'
-									})}
-								>
-									{item}
-								</a>
-							{/if}
-						{/each}
-						{#if page < meta.total_pages}
-							<a
-								href={href(page + 1)}
-								class={buttonVariants({ variant: 'outline', size: 'sm' })}
-								rel="next"
-							>
-								{m.blog_next()}
-							</a>
-						{/if}
-					</nav>
+				{#if meta && !pastEnd}
+					<Pager
+						{page}
+						total={meta.total_pages}
+						label={m.review_pages()}
+						focusTarget="#review-list-title"
+						{href}
+						onchange={(p) => goto(href(p), { reset: false })}
+					/>
 				{/if}
 			</section>
 		{/if}

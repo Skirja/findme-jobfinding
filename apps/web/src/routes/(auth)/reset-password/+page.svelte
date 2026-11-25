@@ -1,14 +1,16 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
-	import { api } from '#lib/api/index.js';
+	import { api, isApiError } from '#lib/api/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import AuthCard from '#lib/features/auth/AuthCard.svelte';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
+	import PasswordChecklist from '#lib/features/auth/PasswordChecklist.svelte';
+	import PasswordInput from '#lib/features/auth/PasswordInput.svelte';
 	import { authErrorMessage } from '#lib/features/auth/errors.js';
 	import { resetSchema } from '#lib/features/auth/schemas.js';
 	import { localized } from '#lib/nav.js';
@@ -17,7 +19,15 @@
 
 	const token = $derived(page.url.searchParams.get('token') ?? '');
 	let formError = $state<string | null>(null);
+	/** The link is invalid, expired or used: offer a new one (auth-comms-16). */
+	let tokenInvalid = $state(false);
 	let done = $state(false);
+
+	/**
+	 * Set when the form (and its focused button) is replaced in place; once Superforms has
+	 * finished the submit, focus goes to the page heading.
+	 */
+	let refocus = false;
 
 	const form = superForm(defaults(zod4(resetSchema)), {
 		SPA: true,
@@ -31,9 +41,18 @@
 				// Every session of the account was revoked, including this browser's.
 				await session.logout();
 				done = true;
+				refocus = true;
 			} catch (err) {
 				formError = authErrorMessage(err);
+				tokenInvalid = isApiError(err) && err.code === 'TOKEN_INVALID';
+				refocus = tokenInvalid;
 			}
+		},
+		async onUpdated() {
+			if (!refocus) return;
+			refocus = false;
+			await tick();
+			document.getElementById('auth-title')?.focus();
 		}
 	});
 	const { form: formData, enhance, submitting } = form;
@@ -48,7 +67,12 @@
 	{:else if !token}
 		<FormAlert message={m.auth_reset_missing_token()} />
 		<a href={resolve(localized('/forgot-password'))} class={buttonVariants({ variant: 'outline' })}>
-			{m.auth_forgot_submit()}
+			{m.auth_request_new_link()}
+		</a>
+	{:else if tokenInvalid}
+		<FormAlert message={formError} />
+		<a href={resolve(localized('/forgot-password'))} class={buttonVariants()}>
+			{m.auth_request_new_link()}
 		</a>
 	{:else}
 		<FormAlert message={formError} />
@@ -57,27 +81,19 @@
 				<Form.Control>
 					{#snippet children({ props })}
 						<Form.Label>{m.auth_new_password()}</Form.Label>
-						<Input
-							{...props}
-							type="password"
-							autocomplete="new-password"
-							bind:value={$formData.password}
-						/>
+						<PasswordInput {...props} autocomplete="new-password" bind:value={$formData.password} />
 					{/snippet}
 				</Form.Control>
-				<Form.Description>{m.auth_password_hint()}</Form.Description>
+				<Form.Description>
+					<PasswordChecklist password={$formData.password} />
+				</Form.Description>
 				<Form.FieldErrors />
 			</Form.Field>
 			<Form.Field {form} name="confirm">
 				<Form.Control>
 					{#snippet children({ props })}
 						<Form.Label>{m.auth_confirm_password()}</Form.Label>
-						<Input
-							{...props}
-							type="password"
-							autocomplete="new-password"
-							bind:value={$formData.confirm}
-						/>
+						<PasswordInput {...props} autocomplete="new-password" bind:value={$formData.confirm} />
 					{/snippet}
 				</Form.Control>
 				<Form.FieldErrors />

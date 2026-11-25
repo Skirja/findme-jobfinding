@@ -1,18 +1,27 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import BuildingIcon from '@lucide/svelte/icons/building-2';
+	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 	import MapPinIcon from '@lucide/svelte/icons/map-pin';
+	import { resolve } from '$app/paths';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Empty } from '#lib/components/state/index.js';
+	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { typeLabel } from './labels';
 	import type { PublicOrganization } from './types';
 	import VerifiedBadge from './VerifiedBadge.svelte';
 
-	/** The public organization profile (FR-225): logo, description, photos, extension, jobs. */
-	let { org }: { org: PublicOrganization } = $props();
+	/**
+	 * The public organization profile (FR-225): logo, description, photos, extension, jobs.
+	 * Each open job links to its page, and "see all" opens the search filtered to this
+	 * organization (H-05). `actions` sit in the header, next to the name (public-20).
+	 */
+	let { org, actions }: { org: PublicOrganization; actions?: Snippet } = $props();
 
 	const numbers = new Intl.NumberFormat(getLocale() === 'en' ? 'en-GB' : 'id-ID');
 	const location = $derived(
@@ -27,7 +36,8 @@
 			class="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-muted"
 		>
 			{#if org.logo_url}
-				<img src={org.logo_url} alt={org.name} class="size-full object-contain" />
+				<!-- The name is the heading next to it, so the logo is decorative (public-22). -->
+				<img src={org.logo_url} alt="" class="size-full object-contain" />
 			{:else}
 				<BuildingIcon class="size-10 text-muted-foreground" aria-hidden="true" />
 			{/if}
@@ -64,6 +74,9 @@
 					</a>
 				{/if}
 			</div>
+			{#if actions}
+				<div class="flex flex-wrap items-center gap-2">{@render actions()}</div>
+			{/if}
 		</div>
 	</header>
 
@@ -153,11 +166,30 @@
 		{#if org.active_jobs.length === 0}
 			<Empty title={m.org_public_jobs_empty()} />
 		{:else}
-			<ul class="flex flex-col divide-y rounded-lg border">
+			<ul
+				class="flex flex-col divide-y divide-outline-variant overflow-hidden rounded-shape-lg border"
+			>
 				{#each org.active_jobs as job (job.id)}
-					<li class="px-4 py-3 font-medium">{job.title}</li>
+					<li>
+						<a
+							href={resolve(localized(`/jobs/${job.slug}`))}
+							class="state-layer flex min-h-12 items-center justify-between gap-3 px-4 py-3 text-title-sm text-on-surface hover:underline focus-visible:-outline-offset-2"
+						>
+							<span class="min-w-0 break-words">{job.title}</span>
+							<ChevronRightIcon
+								class="size-5 shrink-0 text-on-surface-variant"
+								aria-hidden="true"
+							/>
+						</a>
+					</li>
 				{/each}
 			</ul>
+			<a
+				href={resolve(localized(`/jobs?organization_id=${org.id}`))}
+				class={[buttonVariants({ variant: 'outline' }), 'w-fit']}
+			>
+				{m.org_public_jobs_all()}
+			</a>
 		{/if}
 	</section>
 </article>

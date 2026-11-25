@@ -21,7 +21,7 @@
 <div class="flex items-center gap-1" role="presentation" onmouseleave={() => (hover = 0)}>
 	{#each [1, 2, 3, 4, 5] as n (n)}
 		<label
-			class="cursor-pointer rounded-md p-1 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+			class="cursor-pointer rounded-md p-1 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring max-sm:p-2"
 			onmouseenter={() => (hover = n)}
 			data-testid="review-star-{name}-{n}"
 		>

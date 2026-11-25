@@ -7,8 +7,11 @@
 	import { blogCategoryLabel, formatArticleDate } from './labels';
 	import type { BlogPostSummary } from './types';
 
-	/** One article of the blog index (FR-1001): image, category, title, excerpt and date. */
-	let { post }: { post: BlogPostSummary } = $props();
+	/**
+	 * One article of the blog index (FR-1001): image, category, title, excerpt and date. The
+	 * title is an h2 in the index and an h3 under "Related articles" of an article.
+	 */
+	let { post, headingLevel = 2 }: { post: BlogPostSummary; headingLevel?: 2 | 3 } = $props();
 	const locale = getLocale();
 </script>
 
@@ -31,14 +34,17 @@
 				{blogCategoryLabel(post.category)}
 			</Badge>
 		{/if}
-		<h2 class="text-lg leading-snug font-semibold break-words">
+		<svelte:element
+			this={`h${headingLevel}`}
+			class="text-lg leading-snug font-semibold break-words"
+		>
 			<a
 				href={resolve(localized(`/blog/${post.slug}`))}
 				class="after:absolute after:inset-0 focus-visible:underline"
 			>
 				{post.title}
 			</a>
-		</h2>
+		</svelte:element>
 		<p class="line-clamp-3 text-sm break-words text-muted-foreground">{post.excerpt}</p>
 		<p class="mt-auto text-xs text-muted-foreground">
 			<time datetime={post.published_at}>

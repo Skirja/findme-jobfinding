@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_RUPIAH } from './salary';
 import type { EmploymentType, ExperienceLevel, SearchSort } from './types';
 
 /** Page size of the search results (FR-314: default 20, at most 100). */
@@ -14,7 +15,8 @@ export const EMPLOYMENT_TYPES: EmploymentType[] = [
 export const LEVELS: ExperienceLevel[] = ['internship', 'entry_level'];
 export const SORTS: SearchSort[] = ['posted_at:desc', 'salary:desc', 'relevance'];
 
-const MAX_SALARY = Number.MAX_SAFE_INTEGER;
+/** The salary field's bound (15 digits): a longer amount in a link is dropped. */
+const MAX_SALARY = MAX_RUPIAH;
 /** The contract's `page` is an int32. */
 const MAX_PAGE = 2_147_483_647;
 
@@ -129,6 +131,20 @@ export function filtersToSearch(f: Filters): URLSearchParams {
 	if (f.sort !== 'posted_at:desc') sp.set('sort', f.sort);
 	if (f.page > 1) sp.set('page', String(f.page));
 	return sp;
+}
+
+/** The slug of the job previewed in the list-detail layout (`?selected=`, design doc §B.4). */
+export const SELECTED_SLUG = /^[a-z0-9][a-z0-9-]{0,199}$/;
+
+/**
+ * The unlocalized search path of the filters, with the previewed job when there is one:
+ * `/jobs` for the defaults. Localize and resolve it before navigating.
+ */
+export function searchHref(f: Filters, selected = ''): string {
+	const sp = filtersToSearch(f);
+	if (selected) sp.set('selected', selected);
+	const qs = sp.toString();
+	return qs ? `/jobs?${qs}` : '/jobs';
 }
 
 /** The `GET /jobs` query of the filters. */

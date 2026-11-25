@@ -16,7 +16,7 @@
 	import { canReport, reportErrorMessage, reportFieldMessage } from './errors';
 	import { REASONS, reasonLabel, targetLabel } from './labels';
 	import { createReport, createViewerOrganizationQuery } from './queries';
-	import { charCount, DESCRIPTION_MAX, reportBody, reportSchema, type ReportForm } from './schemas';
+	import { charCount, DESCRIPTION_MAX, emptyReport, reportBody, reportSchema } from './schemas';
 	import type { ReportTarget } from './types';
 
 	/**
@@ -48,17 +48,17 @@
 	let open = $state(false);
 	let formError = $state<string | null>(null);
 
-	const initial = (): ReportForm => ({ reason: 'spam', description: '' });
-
-	const form = superForm(defaults(initial(), zod4(reportSchema)), {
+	// No reason is preselected (public-16): the reporter chooses one.
+	const form = superForm(defaults(emptyReport(), zod4(reportSchema)), {
 		SPA: true,
 		resetForm: false,
 		validators: zod4(reportSchema),
 		async onUpdate({ form: f }) {
 			formError = null;
-			if (!f.valid) return;
+			const reason = f.data.reason;
+			if (!f.valid || reason === '') return;
 			try {
-				await send.mutateAsync(reportBody(target, f.data));
+				await send.mutateAsync(reportBody(target, { ...f.data, reason }));
 				toast.success(m.report_sent());
 				close();
 			} catch (err) {
@@ -86,7 +86,7 @@
 	function close() {
 		open = false;
 		formError = null;
-		form.reset({ data: initial() });
+		form.reset({ data: emptyReport() });
 	}
 </script>
 
@@ -153,7 +153,7 @@
 				<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 					<Button type="button" variant="outline" onclick={close}>{m.report_cancel()}</Button>
 					<Form.Button disabled={$submitting} data-testid="report-submit">
-						{$submitting ? m.admin_saving() : m.report_submit()}
+						{$submitting ? m.common_sending() : m.report_submit()}
 					</Form.Button>
 				</div>
 			</form>

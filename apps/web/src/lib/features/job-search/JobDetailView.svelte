@@ -20,7 +20,6 @@
 	import { typeAndLevel } from '#lib/features/jobs-manage/labels.js';
 	import { ago, placeLabel, salaryRange } from './format';
 	import ApplyPanel from '#lib/features/applications/ApplyPanel.svelte';
-	import SaveJobButton from '#lib/features/saved/SaveJobButton.svelte';
 	import OrgLogo from './OrgLogo.svelte';
 	import type { JobDetail } from './types';
 
@@ -79,16 +78,31 @@
 		{#if !open}
 			<Alert data-testid="job-closed">
 				<AlertTitle>{m.search_closed_title()}</AlertTitle>
-				<AlertDescription>{m.search_closed_body()}</AlertDescription>
+				<AlertDescription>
+					<p>{m.search_closed_body()}</p>
+					<!-- public-18: point at similar jobs only when there are some. -->
+					{#if job.similar_jobs.length}
+						<a href="#similar-jobs" class="font-medium text-primary underline underline-offset-4">
+							{m.search_closed_similar()}
+						</a>
+					{:else}
+						<a
+							href={resolve(localized('/jobs'))}
+							class="font-medium text-primary underline underline-offset-4"
+						>
+							{m.apps_find_jobs()}
+						</a>
+					{/if}
+				</AlertDescription>
 			</Alert>
 		{/if}
 
 		<header class="flex flex-col gap-4">
 			<div class="flex flex-wrap items-center gap-2">
 				{#if job.is_sponsored}
-					<Badge>{m.search_badge_sponsored()}</Badge>
+					<Badge variant="tertiary">{m.search_badge_sponsored()}</Badge>
 				{:else if job.is_featured}
-					<Badge>{m.search_badge_featured()}</Badge>
+					<Badge variant="primary">{m.search_badge_featured()}</Badge>
 				{/if}
 				<Badge variant="outline">{typeAndLevel(job.employment_type, job.experience_level)}</Badge>
 				{#if job.category}<Badge variant="secondary">{job.category.name}</Badge>{/if}
@@ -100,7 +114,7 @@
 			</div>
 			<h1 class="text-3xl font-extrabold tracking-tight break-words">{job.title}</h1>
 			<a href={orgHref} class="flex w-fit items-center gap-3 hover:underline">
-				<OrgLogo url={job.organization.logo_url} name={job.organization.name} />
+				<OrgLogo url={job.organization.logo_url} name={job.organization.name} decorative />
 				<span class="font-medium">{job.organization.name}</span>
 			</a>
 			<div class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
@@ -196,10 +210,10 @@
 		</section>
 	</div>
 
-	<aside class="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
+	<aside class="flex flex-col gap-4 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start">
 		<div class="flex flex-col gap-3 rounded-xl border p-4">
-			<ApplyPanel jobId={job.id} jobTitle={job.title} {open} />
-			<SaveJobButton jobId={job.id} title={job.title} saved={job.is_saved} />
+			<!-- Below lg the apply panel is the sticky CTA bar (H-04); the share action stays here. -->
+			<ApplyPanel jobId={job.id} jobTitle={job.title} {open} saved={job.is_saved} />
 			<Button variant="outline" onclick={share}>
 				<Share2Icon aria-hidden="true" />
 				{m.search_share()}
@@ -208,7 +222,7 @@
 
 		<div class="flex flex-col gap-3 rounded-xl border p-4" data-testid="org-card">
 			<div class="flex items-center gap-3">
-				<OrgLogo url={job.organization.logo_url} name={job.organization.name} />
+				<OrgLogo url={job.organization.logo_url} name={job.organization.name} decorative />
 				<div class="flex min-w-0 flex-col gap-1">
 					<span class="font-semibold break-words">{job.organization.name}</span>
 					{#if job.organization.verification_status === 'verified'}
@@ -222,8 +236,12 @@
 		</div>
 
 		{#if job.similar_jobs.length}
-			<section class="flex flex-col gap-3 rounded-xl border p-4">
-				<h2 class="font-semibold">{m.search_similar()}</h2>
+			<section
+				id="similar-jobs"
+				aria-labelledby="similar-jobs-title"
+				class="flex flex-col gap-3 rounded-xl border p-4"
+			>
+				<h2 id="similar-jobs-title" class="font-semibold">{m.search_similar()}</h2>
 				<ul class="flex flex-col gap-3">
 					{#each job.similar_jobs as s (s.id)}
 						<li class="flex flex-col gap-0.5 text-sm">

@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { isApiError } from '#lib/api/index.js';
+	import { NotFound } from '#lib/components/illustrations/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import Meta from '#lib/components/seo/Meta.svelte';
@@ -54,27 +55,44 @@
 	{/if}
 </svelte:head>
 
+<!-- Company reviews (FR-1102, ADR-0032 §7) exist for companies only; public-20 puts the link
+     next to the name instead of beside "Report". -->
+{#snippet reviewsLink()}
+	<a
+		href={resolve(localized(`/organizations/${slug}/reviews`))}
+		class={buttonVariants({ variant: 'tonal', size: 'sm' })}
+		data-testid="org-reviews-link"
+	>
+		<StarIcon aria-hidden="true" />
+		{m.review_link()}
+	</a>
+{/snippet}
+
 <div class="flex flex-col gap-6">
 	{#if org.isPending}
-		<Loading rows={6} />
+		<Loading variant="detail" rows={6} />
 	{:else if notFound}
-		<Empty title={m.org_public_not_found_title()} description={m.org_public_not_found_body()} />
+		<!-- public-17: the dead end offers the job search. -->
+		<Empty
+			headingLevel={1}
+			title={m.org_public_not_found_title()}
+			description={m.org_public_not_found_body()}
+		>
+			{#snippet illustration()}
+				<NotFound />
+			{/snippet}
+			{#snippet action()}
+				<a href={resolve(localized('/jobs'))} class={buttonVariants()}>{m.apps_find_jobs()}</a>
+			{/snippet}
+		</Empty>
 	{:else if org.isError}
 		<ErrorState error={org.error} retry={() => org.refetch()} />
 	{:else if org.data}
-		<PublicOrganizationView org={org.data} />
-		<div class="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-end gap-2">
-			<!-- Company reviews (FR-1102, ADR-0032 §7) exist for companies only. -->
-			{#if org.data.type === 'company'}
-				<a
-					href={resolve(localized(`/organizations/${slug}/reviews`))}
-					class={buttonVariants({ variant: 'outline', size: 'sm' })}
-					data-testid="org-reviews-link"
-				>
-					<StarIcon aria-hidden="true" />
-					{m.review_link()}
-				</a>
-			{/if}
+		<PublicOrganizationView
+			org={org.data}
+			actions={org.data.type === 'company' ? reviewsLink : undefined}
+		/>
+		<div class="mx-auto flex w-full max-w-4xl justify-end">
 			<ReportButton target={{ type: 'organization', id: org.data.id }} />
 		</div>
 	{/if}
