@@ -34,6 +34,9 @@
 		if (session.status === 'loading') return;
 		accountSeen(session.status === 'authenticated' ? (session.user?.id ?? null) : null);
 	});
+	// Public reads may go out as a guest during the bootstrap (TDD §7.4). If it then finds a
+	// session, their results lack the user's view (`is_saved`): refetch them with the token.
+	$effect(() => session.onGuestReadsStale(() => void queryClient.invalidateQueries()));
 
 	// FR-1202: after sign-in, adopt the profile's language once per user when the browser
 	// has no explicit choice of its own.

@@ -13,6 +13,12 @@ export interface AuthHooks {
 	 * access token is known (and none races the bootstrap refresh).
 	 */
 	ready?(): Promise<void>;
+	/**
+	 * Asked before an anonymous-safe read ({@link GUEST_READS}): true lets it go out at once,
+	 * without waiting for {@link ready}, because no session is expected yet (the browser has no
+	 * session hint, ADR-0037 decision 1). Omitted or false: the read waits like every request.
+	 */
+	readsAsGuest?(): boolean;
 }
 
 export type ApiClient = Client<paths>;
@@ -20,12 +26,29 @@ export type ApiClient = Client<paths>;
 const REFRESH_PATH = '/auth/refresh';
 /** Calls the session bootstrap itself makes; they must not wait for it. */
 const BOOTSTRAP_PATHS = new Set([REFRESH_PATH, '/auth/me']);
+/**
+ * GETs the contract serves without a token (`security: []` or `[{}, bearerAuth]`) that the
+ * public funnel reads on a cold load (NFR-107): job search and the featured jobs (`/jobs`), the
+ * job detail, the categories of the search filters, and a public organization with its
+ * reviews and the blog. Only these may skip the bootstrap ({@link AuthHooks.readsAsGuest});
+ * a protected endpoint never goes out before the session is known.
+ */
+const GUEST_READS = new Set([
+	'/jobs',
+	'/public/jobs/{slug}',
+	'/categories',
+	'/organizations/by-slug/{slug}',
+	'/organizations/{organization_id}/reviews',
+	'/content/blog',
+	'/content/blog/{slug}'
+]);
 /** The only 401 that a token refresh can fix (API §15). */
 const EXPIRED_CODE = 'TOKEN_EXPIRED';
 
 /**
  * One openapi-fetch client (TDD §7.4):
  * - waits for the session bootstrap, then attaches `Authorization: Bearer <token>` from memory;
+ *   an anonymous-safe read goes out at once, without a token, when no session is expected;
  * - when a request that carried a token gets `401 TOKEN_EXPIRED`, runs one shared
  *   ("single-flight") refresh and retries it once. Other 401s (wrong credentials, revoked
  *   session, anonymous calls) are returned as they are and never replayed;
@@ -57,9 +80,18 @@ export function createApiClient(options: {
 		return request;
 	}
 
+	/** True when this request may skip the bootstrap: a guest read while no session is expected. */
+	function asGuest(request: Request, schemaPath: string): boolean {
+		return (
+			request.method === 'GET' && GUEST_READS.has(schemaPath) && (auth.readsAsGuest?.() ?? false)
+		);
+	}
+
 	const middleware: Middleware = {
 		async onRequest({ request, schemaPath, id }) {
-			if (auth.ready && !BOOTSTRAP_PATHS.has(schemaPath)) await auth.ready();
+			if (auth.ready && !BOOTSTRAP_PATHS.has(schemaPath) && !asGuest(request, schemaPath)) {
+				await auth.ready();
+			}
 			const prepared = withToken(request);
 			// Keep an unread copy so the body can be sent again on retry.
 			pending.set(id, prepared.clone());
