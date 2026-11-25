@@ -43,7 +43,9 @@
 
 ## Review
 Direview: diff U1 sebelum fix → 2 reviewer read-only (correctness/a11y dan kesetiaan M3) → NEEDS CHANGES (7+4 important, nits).
-Setelah review: agen fix menangani semua temuan (undoToast pause, h1 Forbidden, scroll-padding, Card dark, outline field, chip, tone Badge, transisi spring, sheet, dsb.); ditambah dua perubahan kecil saya (landing `border-tertiary`, §A.6 dokumen desain). Kode final **belum direview ulang**.
+Setelah review: agen fix menangani semua temuan (undoToast pause, h1 Forbidden, scroll-padding, Card dark, outline field, chip, tone Badge, transisi spring, sheet, dsb.); ditambah dua perubahan kecil saya (landing `border-tertiary`, §A.6 dokumen desain). Putaran 2 (sesudah PR dibuka): 3 reviewer (correctness/a11y, kesetiaan desain, aturan/copy) + 1 verifikator adversarial → 24 temuan terkonfirmasi (fokus/kontras/target toast, fokus Undo, Pager/ConfirmAction, kontras tab terpilih, satu mesin merge −14 KB JS, easing warna, copy) → semua diperbaiki di `f27331b` (vitest 665/665, lint, typecheck, build hijau). Kode sesudah `f27331b` belum direview lagi.
+
+E2E penuh sesudah `f27331b` (stack bersih, image web U1, Traefik rate limit 3000/1000 dari sesi perbaikan Q3): 161 lulus, 5 gagal, 34 tidak jalan. Gagal: a11y-q3 admin (bug lama), keyboard-q3 dan TC-Q1-ADMIN (cache pencarian/limit login, sudah diperbaiki di branch `slice/Q3-e2e-gate-fixes`), TC-JOB-354 (race cache pencarian 10 s di backend, konsisten), TC-ORG-221 (lulus saat sendiri). Tidak ada yang berasal dari perubahan frontend U1; diserahkan ke sesi perbaikan Q3.
 
 ## Batasan saat ini
 - Header 320px masih dua baris dan nav lama tetap (AppShell = U2).
