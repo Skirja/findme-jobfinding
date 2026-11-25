@@ -1,11 +1,13 @@
 # Current State
 
-**Diperbarui:** 2026-11-16 WIB (sesi 29, PR Q1, Q2 dan Q3 di-merge ke main)
+**Diperbarui:** 2026-11-25 WIB (sesi 30, slice U1 selesai lokal)
 
 ## Sedang dikerjakan
-- Tidak ada. Q1, Q2 dan Q3 sudah di-merge (Q3 berstatus partial). Berikutnya Q4 (UAT owner).
+- Seri U (redesign FINDME Expressive, U1–U7, satu PR per slice, berurutan; graf `Q3 → U1 → … → U7 → Q4`). U1 completed di `slice/U1-design-system` (7 commit, belum di-push); menunggu izin owner untuk push + PR. Berikutnya U2 (AppShell).
 
 ## Terakhir selesai
+- **U1 (design system, ADR-0036):** token M3 Expressive di `layout.css`, primitive shadcn + tooltip/sheet/toggle-group/breadcrumb/select, MaterialShapes (build-time, `NOTICE`), `components/{shape,illustrations,state,patterns}`, glosarium "kamu", TC-UX-101..111 hijau. Rincian dan hasil verifikasi: `ai_docs/steps_done/30-u1-design-system.md`.
+- **Kode tersentuh:** `apps/web/src/{routes/layout.css,lib/design,lib/components/**,lib/utils.ts,routes/+error.svelte}`, `apps/web/messages`, `apps/web/scripts/shapes`, 10 file fitur (warna token) + 4 halaman (Forbidden h1), literal e2e copy, `ai_docs/{SRS,TDD,TODO,TRACEABILITY,ui-ux-audit,glossary-id,adr/0036,design/*}`.
 - **Q3 (gate performa dan aksesibilitas, ADR-0035 Proposed):**
   - k6 di `tests/perf/k6` (read/search/write/apply/ws/ai) lewat image `grafana/k6:2.3.0`, dataset perf (10k jobs, 50k applications), mint token, Lighthouse runner. Hasil di ADR-0035 *Results*.
   - Playwright `a11y-q3`, `keyboard-q3` (TC-NFR-302), project `vitals` `web-vitals-q3` (TC-NFR-807), Vitest `messages.test.ts` (TC-NFR-310), Go `TC-NFR-109` (tag `integration,perf`), `TC-NFR-410`, `TC-NFR-503`.
@@ -627,13 +629,30 @@
 - **Limit per-IP gateway:** `ratelimit-ip` Traefik dibaca dari `FINDME_GATEWAY_RATELIMIT_AVERAGE`/`_BURST` (default 300/100). Suite e2e penuh butuh 3000/1000 (job CI `e2e`; lokal: recreate `traefik` dengan env itu, lalu kembalikan ke default). Default untuk dev dan deploy tetap 300/100.
 - **Web:** tombol tema disabled sampai hidrasi (klik sebelum hidrasi tidak hilang diam-diam); daftar profil di-refresh juga saat resume baru muncul sudah ter-parse.
 
+### Seri U / FINDME Expressive — owner 2026-11-25 (ADR-0036, Accepted)
+- Arah visual M3 Expressive (fokus shape) + tipografi besar + micro-animation + gamifikasi progres profil; acuan `ai_docs/design/findme-expressive.md` (§Z mengoreksi bagian sebelumnya; ADR-0036 di atas dokumen desain).
+- Satu AppShell semua peran: rail/sidebar desktop, bottom bar 4 item + "Lainnya" di mobile (U2). Nav publik "Main" tetap terlihat di compact; ThemeToggle tetap satu tombol "Ganti tema"; LanguageSwitcher tetap `<a>` dengan nama "ID · Bahasa Indonesia".
+- Sapaan "kamu" di semua area; istilah dari `ai_docs/glossary-id.md` (CV, Keahlian, Tagihan, Perekrut; Pelamar vs Kandidat); en ejaan AS + "log in".
+- UC-04 60 % jadi saran (tier "Siap Melamar"), tidak memblokir apply (U4, ADR-0038).
+- Konteks laporan admin di-resolve server lewat RPC yang ada (GetJobSummaries/GetOrganizationSummaries/GetUserSummaries), allowlist diperbarui, tanpa migrasi; target pesan label generik (U6).
+- Testimoni dan kanal kontak bantuan disembunyikan sampai ada konten asli; lowongan unggulan dari data asli.
+- Owner mengizinkan: perubahan kecil kontrak/backend (kontrak dulu), ilustrasi SVG sendiri, ubah teks SRS UI-xx, Docker untuk uji visual.
+- ID tes `TC-UX-<slice><nn>`; `TC-UI` tetap untuk FR-12xx.
+- Komponen bersama di `components/{patterns,state,shape,illustrations,shell}`, bukan `ui/`; `ui/` boleh dikustomisasi setelah CLI. `cn`/`tv` dari `ui/merge.ts` (tailwind-merge tahu skala token baru).
+- Spring terkalibrasi (fast .136/.393, default .068/.361, slow .040/.287, standard .104/.468); hanya `border-radius` boleh memakai easing spring; reduced motion → fade ≤200 ms.
+- undoToast flush hanya di `beforeNavigate`; `pagehide` membuang aksi tertunda.
+- Splash di `static/splash.css` + JS eksternal (CSP); `--header-h`/`--bottom-bar-h` default 64 px, U2 mengukur dengan ResizeObserver.
+- Anggaran bundle seri U: CSS ≤ +15 KB gz, JS ≤ +20 KB gz vs `ai_docs/design/baseline.md`; U1 memakai +5,4 / +8,4 KB.
+
 ## Temuan / blocker terbuka
+- **U1:** kode final setelah fix review belum direview ulang. PR U1 belum dibuka (menunggu izin owner).
+- **E2E lokal (ditemukan di U1, bukan regresi U1):** a11y-q3 campus area (seed tanpa link `/campus/applicants/<job>/<app>`) dan admin area (`/admin/analytics` tick "0" → axe incomplete `shortTextContent`) gagal identik di image `main` dengan seed segar. TC-SEC-210/205/211 gagal di run `security --no-deps` setelah full run (API-only, belum dibandingkan dengan `main`). Perlu slice/PR perbaikan terpisah.
 - **Q3:** status partial; tidak ada checkbox Q3 di TODO yang dicentang.
   - NFR-102: burst 200 pelamar apply p95 517–596 ms (> 500 ms, dibatasi Garage dev); ukur ulang di D1.
   - NFR-103 belum terverifikasi: `ai.js` hanya dengan `AI_PROVIDER=stub`.
-  - Lighthouse LCP job detail 4,79 s (> 2,5 s) di slow 4G pada gateway HTTP/1.1 dev.
+  - Lighthouse LCP job detail 4,79 s (> 2,5 s) di slow 4G pada gateway HTTP/1.1 dev; setelah U1 4,88 s (target U3).
   - NFR-106 parsial: Auth, AI, Payment, Admin tidak didorong 100 rps.
-  - Suite axe/keyboard/web-vitals belum dijalankan ulang setelah review putaran 1–2 dan fix kontras terakhir (`d7761b8`); fix putaran 2 dan perubahan sesudahnya belum direview ulang.
+  - Suite axe/keyboard/web-vitals dijalankan ulang di sesi 30: vitals dan keyboard lulus (keyboard hanya saat sendiri), a11y-q3 campus/admin gagal (juga di `main`).
   - Tes browser akhir 1 putaran: semua skenario BLOCKED (gateway `:8080/` 502 karena Traefik masih memakai routing web `host.docker.internal:5173`, sedangkan web jalan di container). Demo browser sebelumnya juga BLOCKED (Docker engine 500).
   - Stack bersama sekarang menjalankan image job dan Traefik dari worktree Q3 sampai Q3 di-merge atau image main di-rebuild; recreate Traefik dengan `FINDME_UPSTREAM=docker` supaya web lewat gateway jalan lagi.
 - **Q2:** ADR-0034 Proposed. Tes browser akhir hanya satu putaran tanpa retest (keputusan owner): halaman `:8080` 502 karena Traefik stack bersama saat itu memakai config native-dev, dan config Traefik branch ini tidak terdeploy; 7 skenario UI BLOCKED. Ulangi di stack yang di-rebuild dari `main` setelah merge. Fix review putaran 2 tidak direview ulang. Residual risk R1 (tanpa throttle login per akun) dan R5 (AI log ≤300 karakter jawaban LLM) menunggu owner.
@@ -676,6 +695,8 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **U1/seri U:** header 320 px masih dua baris sampai U2; helper axe "tunggu `document.getAnimations()`" (TDD §7.8) belum diimplementasikan; screenshot baseline/after di `test-results/ux-{baseline,u1}` hanya lokal; skrip screenshot di scratchpad sesi (`shots.mjs`).
+- **Stack lokal sesi 30:** web image `findme-web:dev` = kode U1; DB di-reset dan di-seed ulang; data e2e full run tertinggal.
 - **Company reviews (S20):**
   - Seeker tidak diberi tahu hasil moderasi, dan alasan reject hanya ada di log admin.
   - Hanya aplikasi `offered` di FINDME yang dihitung sebagai bukti; review yang ditolak tidak bisa ditulis ulang.
@@ -793,16 +814,15 @@
 - **Anggota organisasi:** daftar anggota hanya punya email undangan; owner tanpa email/nama. Template invite tidak memakai `inviter_name`.
 - **Web S3:** saran autofixer (attachment ganti `use:enhance`/`bind:this`) tidak diterapkan demi konsistensi pola S2.
 - **S9 digest:** pencarian due tanpa match di-query ulang tiap 15 menit (biaya linear); >20 match baru per window bisa membuat match lama tidak terkirim; off→daily/weekly mengirim backfill maks 20.
-- **Tombol 32px:** tombol shadcn di seluruh proyek berukuran 32px; hanya kontrol simpan S9 yang dinaikkan ke 44px di mobile.
+- **Tombol:** sejak U1 Button default 40 px, compact ≥44 px, icon target 48 px (TC-UX-104).
 - **Refresh terputus (S1, untuk owner):** refresh yang dibatalkan klien (navigasi penuh saat `POST /auth/refresh` belum selesai) bisa sudah me-rotasi token di DB (`pgtx: commit: context canceled`, 499) tanpa cookie baru sampai ke browser; load berikutnya dapat `409 REFRESH_IN_PROGRESS` 4× lalu dianggap logout, dan setelah 10 detik token lama = reuse (family dicabut). Terlihat di e2e TC-ADMIN-720 (tes diperbaiki: tunggu refresh selesai). Perbaikan produk (mis. mengembalikan penerus dalam grace) mengubah keputusan S1 dan beririsan dengan Q2 (replay refresh token), jadi tidak dikerjakan di Q1.
 - **Docker Desktop (Q1):** engine sempat hang (`docker ps` 500/timeout, distro tetap Running); `docker desktop restart` memulihkan, container `findme` naik lagi sehat.
 - **Data dev:** akun QA S9 di-`suspended` (tidak ada alur hapus akun), lowongan dan organisasi QA di-soft-delete. Akun QA sesi S4/S8 dan data `e2e-*` dari journey e2e masih ada.
 
 
 ## Next action
-- Recreate traefik dengan `FINDME_UPSTREAM=docker`, jalankan CI manual dengan e2e, dan ulang tes browser Q1/Q2/Q3 di stack dari `main`. Target Q3 yang belum tercapai (NFR-102 apply burst, LCP job detail, NFR-103 AI asli) dicatat sebagai batasan. Owner masih perlu memutuskan ADR-0020..0035 (Proposed). Berikutnya Q4.
+- Minta izin owner untuk push `slice/U1-design-system` dan membuka PR U1. Setelah merge: U2 (AppShell, navigasi, url-state, unsaved guard, View Transitions). Owner masih perlu memutuskan ADR-0020..0035 (Proposed); target Q3 yang belum tercapai tetap tercatat.
 
 ## Arsip terakhir
-- ai_docs/steps_done/27-q1-e2e-journeys.md
-- ai_docs/steps_done/28-q2-security-gate.md
 - ai_docs/steps_done/29-q3-perf-a11y-gate.md
+- ai_docs/steps_done/30-u1-design-system.md
