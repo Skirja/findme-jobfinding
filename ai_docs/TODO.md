@@ -642,12 +642,12 @@ Delivered note (2026-11-16): owner delegated the open decisions to the agent; re
 - **Requirements:** UI-04/05/06 (navigation), UI-13, UI-19 (page transitions), UI-26 (new), NFR-308; themes T1, T2 (helper), T3 (helper), T8, T13 (splash, progress, view transitions)
 - **Depends on:** U1
 - **Owns:** `apps/web/src/lib/components/shell/**`, `apps/web/src/lib/nav.ts`, `apps/web/src/lib/{url-state,unsaved}.svelte.ts`, `apps/web/src/routes/+layout.svelte`, `apps/web/src/routes/{seeker,employer,campus,admin}/+layout.svelte`, `apps/web/src/lib/features/auth/AccountMenu.svelte`, `apps/web/src/lib/features/admin/AdminNav.svelte`, `apps/web/static/splash.*`, `apps/web/src/app.html`
-- [ ] AppShell: top app bar (one row at 320 px), navigation rail (collapsible, groups, badges), bottom bar 4 + More sheet, FAB per role, `PageHeader`; one `<main>`, nav outside it; public "Main" nav stays visible on compact.
-- [ ] Tooltips on every icon button of the shell (design-system-22): `Tooltip.Provider` mounted in the root layout and a shared icon-button pattern that always carries one. The icon buttons inside feature pages adopt it in their owning slice (U4 chat, notifications, profile; U5 jobs-manage, organization; ADR-0037 follow-ups).
-- [ ] `urlState`/`backHref` and `unsavedGuard` helpers; language switch respects the guard.
-- [ ] Same-document view transitions (fade-through, ≤250 ms, skipped on first load and reduced motion), navigation progress, external splash for SPA cold load.
-- [ ] Tests `TC-UX-201`…`TC-UX-207`, `TC-NFR-308`; keyboard-q3, i18n-theme, journeys (desktop + mobile) green.
-- [ ] Docs: SRS UI-26, ADR-0037, TDD §7.7/§7.9.
+- [x] AppShell: top app bar (one row at 320 px), navigation rail (collapsible, groups, badges), bottom bar 4 + More sheet, FAB per role, `PageHeader`; one `<main>`, nav outside it; public "Main" nav stays visible on compact.
+- [x] Tooltips on every icon button of the shell (design-system-22): `Tooltip.Provider` mounted in the root layout and a shared icon-button pattern that always carries one. The icon buttons inside feature pages adopt it in their owning slice (U4 chat, notifications, profile; U5 jobs-manage, organization; ADR-0037 follow-ups).
+- [x] `urlState`/`backHref` and `unsavedGuard` helpers; language switch respects the guard.
+- [x] Same-document view transitions (fade-through, ≤250 ms, skipped on first load and reduced motion), navigation progress, external splash for SPA cold load.
+- [x] Tests `TC-UX-201`…`TC-UX-207`, `TC-NFR-308`; keyboard-q3, i18n-theme, journeys (desktop + mobile) green.
+- [x] Docs: SRS UI-26, ADR-0037, TDD §7.7/§7.9.
 
 ## U3 — Public pages, conversion funnel and auth
 
