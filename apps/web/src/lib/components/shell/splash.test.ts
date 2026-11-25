@@ -87,6 +87,26 @@ describe('TC-UX-207 static/splash.css', () => {
 	});
 });
 
+// TC-NFR-807 (U3, NFR-107, ADR-0037 decision 5 as amended): a load that is ready within 1 s
+// never flashes the splash (no feedback is needed under the 1 s limit), so its wordmark is not
+// the first contentful paint in front of the page's own content; a slower load still gets it.
+describe('TC-NFR-807 the splash waits 1 s before it shows', () => {
+	it('TC-NFR-807 switched on, it stays transparent for 1 s, then fades in', () => {
+		const on = blocks(splashCss).find((b) => b.prelude.includes(".splash[data-state='on']"));
+		expect(on).toBeDefined();
+		const d = declarations(on!.body);
+		expect(ms(d.get('animation-delay'))).toBe(1000);
+		expect(d.get('animation-fill-mode')).toBe('both');
+		expect(ms(d.get('animation-duration'))).toBeLessThanOrEqual(200);
+		const name = d.get('animation-name');
+		const from = blocks(splashCss).find(
+			(b) => b.parents.includes(`@keyframes ${name}`) && /^(?:from|0%)$/.test(b.prelude)
+		);
+		expect(from, `@keyframes ${name} starts transparent`).toBeDefined();
+		expect(declarations(from!.body).get('opacity')).toBe('0');
+	});
+});
+
 describe('TC-UX-207 view transition CSS', () => {
 	const section = layoutCss.slice(layoutCss.indexOf('/* U2 view transitions */'));
 
