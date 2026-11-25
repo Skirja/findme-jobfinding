@@ -32,7 +32,7 @@
 			· {m.assess_badge_issued({ date: formatLocalDate(issuedAt, locale) })}
 		</span>
 		{#if verified === true}
-			<span class="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
+			<span class="flex items-center gap-1 text-xs text-success">
 				<BadgeCheckIcon class="size-3.5" aria-hidden="true" />{m.assess_badge_verified()}
 			</span>
 		{:else if verified === false}

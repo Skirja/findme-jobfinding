@@ -43,7 +43,7 @@
 				aria-hidden="true"
 				class={[
 					'size-7 transition-colors',
-					n <= shown ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/50'
+					n <= shown ? 'fill-brand-orange text-tertiary' : 'text-on-surface-variant'
 				]}
 			/>
 		</label>

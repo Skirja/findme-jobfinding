@@ -24,7 +24,7 @@
 	]);
 	const severityTone = {
 		high: 'border-destructive/40 bg-destructive/5',
-		medium: 'border-amber-500/40 bg-amber-500/5',
+		medium: 'border-warning/40 bg-warning/5',
 		low: 'border-border bg-muted/40'
 	} as const;
 </script>

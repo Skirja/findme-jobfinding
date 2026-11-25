@@ -73,7 +73,7 @@
 	<h2 id="audiences" class="mb-6 text-2xl font-bold">{m.home_audience_title()}</h2>
 	<ul class="grid gap-4 sm:grid-cols-3">
 		{#each audiences as audience (audience.title)}
-			<li class="rounded-xl border-l-4 border-accent bg-muted/40 p-5">
+			<li class="rounded-xl border-l-4 border-tertiary bg-muted/40 p-5">
 				<h3 class="font-semibold">{audience.title()}</h3>
 				<p class="mt-1 text-sm text-muted-foreground">{audience.body()}</p>
 			</li>

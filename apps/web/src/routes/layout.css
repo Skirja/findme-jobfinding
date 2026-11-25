@@ -6,109 +6,289 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * FINDME Expressive design tokens (SRS UI-16, ai_docs/design/findme-expressive.md §A,
+ * src/lib/design/tokens.md). Every colour role is a static OKLCH value from the M3 HCT palette
+ * (seed teal #0F766E, orange tertiary #F97316). TC-UX-101 checks every text pair for 4.5:1 and
+ * every control outline and the focus ring for 3:1, in light and dark.
+ */
+
+/*
+ * Metric-matched local fallback for Plus Jakarta Sans (latin, wght 400), so the font swap does
+ * not shift the layout (CLS). Values from the font's hhea metrics against Arial / Liberation
+ * Sans (same metrics) weighted on id + en UI text; see tokens.md "Font fallback".
+ */
+@font-face {
+	font-family: 'Plus Jakarta Sans Fallback';
+	src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo');
+	size-adjust: 104.67%;
+	ascent-override: 99.17%;
+	descent-override: 21.21%;
+	line-gap-override: 0%;
+	/* Only where Plus Jakarta Sans has glyphs (its cyrillic-ext, vietnamese, latin-ext and latin
+	 * subsets), so Inter, next in --font-sans, still serves every other script. */
+	unicode-range:
+		U+0000-00FF, U+0100-02BA, U+02BB-02BC, U+02BD-02C5, U+02C6, U+02C7-02CC, U+02CE-02D7, U+02DA,
+		U+02DC, U+02DD-02FF, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+0460-052F,
+		U+1C80-1C8A, U+1D00-1DBF, U+1E00-1E9F, U+1EA0-1EF9, U+1EF2-1EFF, U+2000-206F, U+20A0-20C0,
+		U+2113, U+2122, U+2191, U+2193, U+2212, U+2215, U+2C60-2C7F, U+2DE0-2DFF, U+A640-A69F,
+		U+A720-A7FF, U+FE2E-FE2F, U+FEFF, U+FFFD;
+}
+
 :root {
-	/* FINDME brand (SRS UI-16): teal primary, orange accent. Text pairs meet WCAG AA 4.5:1. */
-	--background: oklch(0.99 0.004 180);
-	--foreground: oklch(0.22 0.03 200);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.22 0.03 200);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.22 0.03 200);
-	--primary: oklch(0.47 0.1 185);
-	--primary-foreground: oklch(0.99 0 0);
-	--secondary: oklch(0.95 0.025 185);
-	--secondary-foreground: oklch(0.3 0.06 190);
-	--muted: oklch(0.96 0.01 190);
-	--muted-foreground: oklch(0.45 0.03 200);
-	--accent: oklch(0.72 0.17 55);
-	--accent-foreground: oklch(0.22 0.04 50);
-	--destructive: oklch(0.52 0.21 27);
-	--border: oklch(0.9 0.015 190);
-	--input: oklch(0.9 0.015 190);
-	--ring: oklch(0.6 0.11 185);
-	--chart-1: oklch(0.6 0.11 185);
-	--chart-2: oklch(0.72 0.17 55);
-	--chart-3: oklch(0.5 0.1 230);
-	--chart-4: oklch(0.65 0.15 145);
-	--chart-5: oklch(0.6 0.18 330);
+	/* M3 colour roles — light (§A.2). */
+	--md-primary: oklch(0.472 0.082 186.9);
+	--md-on-primary: oklch(1 0 0);
+	--md-primary-container: oklch(0.904 0.085 186.5);
+	--md-on-primary-container: oklch(0.388 0.068 186.2);
+	--md-secondary: oklch(0.479 0.03 187.1);
+	--md-on-secondary: oklch(1 0 0);
+	--md-secondary-container: oklch(0.909 0.03 183.7);
+	--md-on-secondary-container: oklch(0.391 0.031 186.6);
+	--md-tertiary: oklch(0.495 0.136 47.3);
+	--md-on-tertiary: oklch(1 0 0);
+	--md-tertiary-container: oklch(0.917 0.046 46.8);
+	--md-on-tertiary-container: oklch(0.408 0.112 47.7);
+	--md-error: oklch(0.506 0.193 27.7);
+	--md-on-error: oklch(1 0 0);
+	--md-error-container: oklch(0.918 0.042 25.2);
+	--md-on-error-container: oklch(0.417 0.17 27.4);
+	--md-surface: oklch(0.982 0.008 168.8);
+	--md-surface-dim: oklch(0.886 0.007 174.4);
+	--md-surface-bright: oklch(0.982 0.008 168.8);
+	--md-surface-container-lowest: oklch(1 0 0);
+	--md-surface-container-low: oklch(0.965 0.007 174.4);
+	--md-surface-container: oklch(0.947 0.007 174.4);
+	--md-surface-container-high: oklch(0.931 0.008 168.7);
+	--md-surface-container-highest: oklch(0.913 0.008 177.3);
+	--md-on-surface: oklch(0.223 0.01 185.9);
+	--md-on-surface-variant: oklch(0.396 0.013 182.2);
+	--md-outline: oklch(0.567 0.012 182.6);
+	--md-outline-variant: oklch(0.827 0.013 177.9);
+	--md-inverse-surface: oklch(0.31 0.01 186.3);
+	--md-inverse-on-surface: oklch(0.956 0.007 174.4);
+	--md-inverse-primary: oklch(0.816 0.084 186.1);
+	/* Brand orange: decoration and marketing CTAs only, always with dark text (6.11:1). */
+	--md-brand-orange: oklch(0.705 0.187 47.6);
+	--md-on-brand-orange: oklch(0.231 0.064 46.9);
+
+	/* Semantic roles — light (§A.2 "Role semantik baru"). */
+	--md-success: oklch(0.505 0.12 150);
+	--md-on-success: oklch(1 0 0);
+	--md-success-container: oklch(0.92 0.06 150);
+	--md-on-success-container: oklch(0.35 0.096 150);
+	--md-warning: oklch(0.525 0.12 70);
+	--md-on-warning: oklch(1 0 0);
+	--md-warning-container: oklch(0.92 0.07 70);
+	--md-on-warning-container: oklch(0.35 0.096 70);
+	--md-info: oklch(0.515 0.12 250);
+	--md-on-info: oklch(1 0 0);
+	--md-info-container: oklch(0.92 0.05 250);
+	--md-on-info-container: oklch(0.35 0.096 250);
+
 	--radius: 0.75rem;
-	--sidebar: oklch(0.97 0.01 185);
-	--sidebar-foreground: oklch(0.22 0.03 200);
-	--sidebar-primary: oklch(0.47 0.1 185);
-	--sidebar-primary-foreground: oklch(0.99 0 0);
-	--sidebar-accent: oklch(0.95 0.025 185);
-	--sidebar-accent-foreground: oklch(0.3 0.06 190);
-	--sidebar-border: oklch(0.9 0.015 190);
-	--sidebar-ring: oklch(0.6 0.11 185);
+
+	/* Default heights until the shell measures them (ResizeObserver, U2). */
+	--header-h: 64px;
+	--bottom-bar-h: 64px;
+
+	/* Motion durations (§A.6); use as `duration-(--dur-medium2)`. */
+	--dur-short1: 50ms;
+	--dur-short2: 100ms;
+	--dur-short3: 150ms;
+	--dur-short4: 200ms;
+	--dur-medium1: 250ms;
+	--dur-medium2: 300ms;
+	--dur-medium3: 350ms;
+	--dur-medium4: 400ms;
+	--dur-long1: 450ms;
+	--dur-long2: 500ms;
+	--dur-long3: 550ms;
+	--dur-long4: 600ms;
+	--dur-spring-fast: 360ms;
+	--dur-spring-default: 435ms;
+	--dur-spring-slow: 600ms;
+	--dur-effects-fast: 150ms;
+	--dur-effects-default: 231ms;
+	--dur-effects-slow: 326ms;
+}
+
+/* shadcn variables mapped onto the M3 roles, so the existing primitives keep working. */
+:root,
+.dark {
+	--background: var(--md-surface);
+	--foreground: var(--md-on-surface);
+	--card: var(--md-surface-container-lowest);
+	--card-foreground: var(--md-on-surface);
+	--popover: var(--md-surface-container);
+	--popover-foreground: var(--md-on-surface);
+	--primary: var(--md-primary);
+	--primary-foreground: var(--md-on-primary);
+	/* Tonal buttons. */
+	--secondary: var(--md-secondary-container);
+	--secondary-foreground: var(--md-on-secondary-container);
+	--muted: var(--md-surface-container-high);
+	--muted-foreground: var(--md-on-surface-variant);
+	/* Neutral hover/highlight for menus and ghost buttons; the brand orange is `brand-orange`. */
+	--accent: var(--md-surface-container-highest);
+	--accent-foreground: var(--md-on-surface);
+	--tertiary: var(--md-tertiary);
+	--tertiary-foreground: var(--md-on-tertiary);
+	--destructive: var(--md-error);
+	--destructive-foreground: var(--md-on-error);
+	/* Decorative dividers only; control boundaries use --input (≥3:1). */
+	--border: var(--md-outline-variant);
+	--input: var(--md-outline);
+	--ring: var(--md-primary);
+	--chart-1: var(--md-primary);
+	--chart-2: var(--md-tertiary);
+	--chart-3: var(--md-secondary);
+	--chart-4: var(--md-info);
+	--chart-5: var(--md-success);
+	--sidebar: var(--md-surface-container-low);
+	--sidebar-foreground: var(--md-on-surface);
+	--sidebar-primary: var(--md-primary);
+	--sidebar-primary-foreground: var(--md-on-primary);
+	/* Active navigation indicator. */
+	--sidebar-accent: var(--md-secondary-container);
+	--sidebar-accent-foreground: var(--md-on-secondary-container);
+	--sidebar-border: var(--md-outline-variant);
+	--sidebar-ring: var(--md-primary);
 }
 
 .dark {
-	--background: oklch(0.18 0.02 205);
-	--foreground: oklch(0.96 0.01 190);
-	--card: oklch(0.22 0.025 205);
-	--card-foreground: oklch(0.96 0.01 190);
-	--popover: oklch(0.22 0.025 205);
-	--popover-foreground: oklch(0.96 0.01 190);
-	--primary: oklch(0.75 0.12 182);
-	--primary-foreground: oklch(0.2 0.03 200);
-	--secondary: oklch(0.3 0.04 200);
-	--secondary-foreground: oklch(0.96 0.01 190);
-	--muted: oklch(0.27 0.025 205);
-	--muted-foreground: oklch(0.75 0.02 195);
-	--accent: oklch(0.76 0.15 58);
-	--accent-foreground: oklch(0.2 0.04 50);
-	--destructive: oklch(0.7 0.19 22);
-	--border: oklch(1 0 0 / 12%);
-	--input: oklch(1 0 0 / 16%);
-	--ring: oklch(0.65 0.11 182);
-	--chart-1: oklch(0.75 0.12 182);
-	--chart-2: oklch(0.76 0.15 58);
-	--chart-3: oklch(0.7 0.1 230);
-	--chart-4: oklch(0.75 0.15 145);
-	--chart-5: oklch(0.72 0.16 330);
-	--sidebar: oklch(0.22 0.025 205);
-	--sidebar-foreground: oklch(0.96 0.01 190);
-	--sidebar-primary: oklch(0.75 0.12 182);
-	--sidebar-primary-foreground: oklch(0.2 0.03 200);
-	--sidebar-accent: oklch(0.3 0.04 200);
-	--sidebar-accent-foreground: oklch(0.96 0.01 190);
-	--sidebar-border: oklch(1 0 0 / 12%);
-	--sidebar-ring: oklch(0.65 0.11 182);
+	/* M3 colour roles — dark (§A.2). */
+	--md-primary: oklch(0.816 0.084 186.1);
+	--md-on-primary: oklch(0.303 0.053 186.9);
+	--md-primary-container: oklch(0.388 0.068 186.2);
+	--md-on-primary-container: oklch(0.904 0.085 186.5);
+	--md-secondary: oklch(0.824 0.03 185.8);
+	--md-on-secondary: oklch(0.308 0.032 185.9);
+	--md-secondary-container: oklch(0.391 0.031 186.6);
+	--md-on-secondary-container: oklch(0.909 0.03 183.7);
+	--md-tertiary: oklch(0.836 0.099 48.4);
+	--md-on-tertiary: oklch(0.32 0.088 47.4);
+	--md-tertiary-container: oklch(0.408 0.112 47.7);
+	--md-on-tertiary-container: oklch(0.917 0.046 46.8);
+	--md-error: oklch(0.838 0.089 26.8);
+	--md-on-error: oklch(0.327 0.134 27.7);
+	--md-error-container: oklch(0.417 0.17 27.4);
+	--md-on-error-container: oklch(0.918 0.042 25.2);
+	--md-surface: oklch(0.188 0.011 185.6);
+	--md-surface-dim: oklch(0.188 0.011 185.6);
+	--md-surface-bright: oklch(0.342 0.008 184.8);
+	--md-surface-container-lowest: oklch(0.162 0.01 183.8);
+	--md-surface-container-low: oklch(0.223 0.01 185.9);
+	--md-surface-container: oklch(0.24 0.01 186);
+	--md-surface-container-high: oklch(0.283 0.009 184.6);
+	--md-surface-container-highest: oklch(0.327 0.008 184.8);
+	--md-on-surface: oklch(0.913 0.008 177.3);
+	--md-on-surface-variant: oklch(0.827 0.013 177.9);
+	--md-outline: oklch(0.654 0.012 182.7);
+	--md-outline-variant: oklch(0.396 0.013 182.2);
+	--md-inverse-surface: oklch(0.913 0.008 177.3);
+	--md-inverse-on-surface: oklch(0.31 0.01 186.3);
+	--md-inverse-primary: oklch(0.472 0.082 186.9);
+
+	/* Semantic roles — dark. */
+	--md-success: oklch(0.82 0.096 150);
+	--md-on-success: oklch(0.3 0.07 150);
+	--md-success-container: oklch(0.38 0.084 150);
+	--md-on-success-container: oklch(0.92 0.06 150);
+	--md-warning: oklch(0.82 0.096 70);
+	--md-on-warning: oklch(0.3 0.07 70);
+	--md-warning-container: oklch(0.38 0.084 70);
+	--md-on-warning-container: oklch(0.92 0.07 70);
+	--md-info: oklch(0.82 0.096 250);
+	--md-on-info: oklch(0.3 0.07 250);
+	--md-info-container: oklch(0.38 0.084 250);
+	--md-on-info-container: oklch(0.92 0.05 250);
+
+	/* Cards lift one tone above the dark page instead of sinking below it. */
+	--card: var(--md-surface-container-low);
 }
 
 @theme inline {
-	--font-sans: 'Plus Jakarta Sans Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-	--color-sidebar-ring: var(--sidebar-ring);
-	--color-sidebar-border: var(--sidebar-border);
-	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-	--color-sidebar-accent: var(--sidebar-accent);
-	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-	--color-sidebar-primary: var(--sidebar-primary);
-	--color-sidebar-foreground: var(--sidebar-foreground);
-	--color-sidebar: var(--sidebar);
-	--color-chart-5: var(--chart-5);
-	--color-chart-4: var(--chart-4);
-	--color-chart-3: var(--chart-3);
-	--color-chart-2: var(--chart-2);
-	--color-chart-1: var(--chart-1);
-	--color-ring: var(--ring);
-	--color-input: var(--input);
-	--color-border: var(--border);
-	--color-destructive: var(--destructive);
-	--color-accent-foreground: var(--accent-foreground);
-	--color-accent: var(--accent);
-	--color-muted-foreground: var(--muted-foreground);
-	--color-muted: var(--muted);
-	--color-secondary-foreground: var(--secondary-foreground);
-	--color-secondary: var(--secondary);
-	--color-primary-foreground: var(--primary-foreground);
-	--color-primary: var(--primary);
-	--color-popover-foreground: var(--popover-foreground);
-	--color-popover: var(--popover);
-	--color-card-foreground: var(--card-foreground);
-	--color-card: var(--card);
-	--color-foreground: var(--foreground);
+	--font-sans:
+		'Plus Jakarta Sans Variable', 'Plus Jakarta Sans Fallback', 'Inter Variable', ui-sans-serif,
+		system-ui, sans-serif;
+
+	/* shadcn colours (mapped above). */
 	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-chart-1: var(--chart-1);
+	--color-chart-2: var(--chart-2);
+	--color-chart-3: var(--chart-3);
+	--color-chart-4: var(--chart-4);
+	--color-chart-5: var(--chart-5);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
+
+	/* M3 roles. */
+	--color-primary-container: var(--md-primary-container);
+	--color-on-primary-container: var(--md-on-primary-container);
+	--color-secondary-container: var(--md-secondary-container);
+	--color-on-secondary-container: var(--md-on-secondary-container);
+	--color-tertiary: var(--md-tertiary);
+	--color-on-tertiary: var(--md-on-tertiary);
+	--color-tertiary-container: var(--md-tertiary-container);
+	--color-on-tertiary-container: var(--md-on-tertiary-container);
+	--color-error-container: var(--md-error-container);
+	--color-on-error-container: var(--md-on-error-container);
+	--color-success: var(--md-success);
+	--color-on-success: var(--md-on-success);
+	--color-success-container: var(--md-success-container);
+	--color-on-success-container: var(--md-on-success-container);
+	--color-warning: var(--md-warning);
+	--color-on-warning: var(--md-on-warning);
+	--color-warning-container: var(--md-warning-container);
+	--color-on-warning-container: var(--md-on-warning-container);
+	--color-info: var(--md-info);
+	--color-on-info: var(--md-on-info);
+	--color-info-container: var(--md-info-container);
+	--color-on-info-container: var(--md-on-info-container);
+	--color-surface: var(--md-surface);
+	--color-surface-dim: var(--md-surface-dim);
+	--color-surface-bright: var(--md-surface-bright);
+	--color-surface-container-lowest: var(--md-surface-container-lowest);
+	--color-surface-container-low: var(--md-surface-container-low);
+	--color-surface-container: var(--md-surface-container);
+	--color-surface-container-high: var(--md-surface-container-high);
+	--color-surface-container-highest: var(--md-surface-container-highest);
+	--color-on-surface: var(--md-on-surface);
+	--color-on-surface-variant: var(--md-on-surface-variant);
+	--color-outline: var(--md-outline);
+	--color-outline-variant: var(--md-outline-variant);
+	--color-inverse-surface: var(--md-inverse-surface);
+	--color-inverse-on-surface: var(--md-inverse-on-surface);
+	--color-inverse-primary: var(--md-inverse-primary);
+	--color-brand-orange: var(--md-brand-orange);
+	--color-on-brand-orange: var(--md-on-brand-orange);
+
+	/* shadcn radius scale (from --radius = 12px). */
 	--radius-sm: calc(var(--radius) * 0.6);
 	--radius-md: calc(var(--radius) * 0.8);
 	--radius-lg: var(--radius);
@@ -118,14 +298,303 @@
 	--radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Static tokens are always emitted, so components may also read them with var(). */
+@theme static {
+	/* Shape scale (§A.3): `rounded-shape-*`, `rounded-t-shape-*`, … */
+	--radius-shape-none: 0px;
+	--radius-shape-xs: 4px;
+	--radius-shape-sm: 8px;
+	--radius-shape-md: 12px;
+	--radius-shape-lg: 16px;
+	--radius-shape-lg-plus: 20px;
+	--radius-shape-xl: 28px;
+	--radius-shape-xl-plus: 32px;
+	--radius-shape-2xl: 48px;
+	--radius-shape-full: 9999px;
+
+	/* Type scale (§A.4): `text-display-lg`, `text-title-md`, … */
+	--text-display-hero: clamp(2.25rem, 1.5rem + 3.2vw, 4.5rem);
+	--text-display-hero--line-height: 1.05;
+	--text-display-hero--letter-spacing: -0.03em;
+	--text-display-hero--font-weight: 800;
+	--text-display-lg: 3.5625rem;
+	--text-display-lg--line-height: 4rem;
+	--text-display-lg--letter-spacing: -0.02em;
+	--text-display-lg--font-weight: 700;
+	--text-display-md: 2.8125rem;
+	--text-display-md--line-height: 3.25rem;
+	--text-display-md--letter-spacing: -0.02em;
+	--text-display-md--font-weight: 700;
+	--text-display-sm: 2.25rem;
+	--text-display-sm--line-height: 2.75rem;
+	--text-display-sm--letter-spacing: -0.015em;
+	--text-display-sm--font-weight: 700;
+	--text-headline-lg: 2rem;
+	--text-headline-lg--line-height: 2.5rem;
+	--text-headline-lg--letter-spacing: -0.01em;
+	--text-headline-lg--font-weight: 700;
+	--text-headline-md: 1.75rem;
+	--text-headline-md--line-height: 2.25rem;
+	--text-headline-md--letter-spacing: -0.01em;
+	--text-headline-md--font-weight: 600;
+	--text-headline-sm: 1.5rem;
+	--text-headline-sm--line-height: 2rem;
+	--text-headline-sm--letter-spacing: 0em;
+	--text-headline-sm--font-weight: 600;
+	--text-title-lg: 1.375rem;
+	--text-title-lg--line-height: 1.75rem;
+	--text-title-lg--letter-spacing: 0em;
+	--text-title-lg--font-weight: 600;
+	--text-title-md: 1rem;
+	--text-title-md--line-height: 1.5rem;
+	--text-title-md--letter-spacing: 0.15px;
+	--text-title-md--font-weight: 600;
+	--text-title-sm: 0.875rem;
+	--text-title-sm--line-height: 1.25rem;
+	--text-title-sm--letter-spacing: 0.1px;
+	--text-title-sm--font-weight: 600;
+	--text-body-lg: 1rem;
+	--text-body-lg--line-height: 1.5rem;
+	--text-body-lg--letter-spacing: 0.01em;
+	--text-body-lg--font-weight: 400;
+	--text-body-md: 0.875rem;
+	--text-body-md--line-height: 1.25rem;
+	--text-body-md--letter-spacing: 0.25px;
+	--text-body-md--font-weight: 400;
+	--text-body-sm: 0.75rem;
+	--text-body-sm--line-height: 1rem;
+	--text-body-sm--letter-spacing: 0.4px;
+	--text-body-sm--font-weight: 400;
+	--text-label-lg: 0.875rem;
+	--text-label-lg--line-height: 1.25rem;
+	--text-label-lg--letter-spacing: 0.1px;
+	--text-label-lg--font-weight: 600;
+	--text-label-md: 0.75rem;
+	--text-label-md--line-height: 1rem;
+	--text-label-md--letter-spacing: 0.5px;
+	--text-label-md--font-weight: 600;
+	--text-label-sm: 0.6875rem;
+	--text-label-sm--line-height: 1rem;
+	--text-label-sm--letter-spacing: 0.5px;
+	--text-label-sm--font-weight: 600;
+
+	/* Elevation (§A.5): key shadow 0.3 + ambient shadow 0.15, levels 1..5. */
+	--shadow-e1: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+	--shadow-e2: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+	--shadow-e3: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15);
+	--shadow-e4: 0 2px 3px 0 rgb(0 0 0 / 0.3), 0 6px 10px 4px rgb(0 0 0 / 0.15);
+	--shadow-e5: 0 4px 4px 0 rgb(0 0 0 / 0.3), 0 8px 12px 6px rgb(0 0 0 / 0.15);
+
+	/* Easing (§A.6): `ease-standard`, `ease-spring-fast`, … (JS twins in #lib/design/motion). */
+	--ease-standard: cubic-bezier(0.2, 0, 0, 1);
+	--ease-standard-decel: cubic-bezier(0, 0, 0, 1);
+	--ease-standard-accel: cubic-bezier(0.3, 0, 1, 1);
+	--ease-emphasized: linear(
+		0,
+		0.003 2%,
+		0.013 4%,
+		0.03 6%,
+		0.056 8%,
+		0.093 10%,
+		0.146 12%,
+		0.222 14%,
+		0.4 16.7%,
+		0.586 19%,
+		0.674 21%,
+		0.732 23%,
+		0.773 25%,
+		0.84 30%,
+		0.883 35%,
+		0.912 40%,
+		0.951 50%,
+		0.973 60%,
+		0.987 70%,
+		0.995 80%,
+		1 100%
+	);
+	--ease-emph-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+	--ease-emph-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+	/* Fast spatial spring (stiffness 800, damping ratio 0.6), with --dur-spring-fast. */
+	--ease-spring-fast: linear(
+		0,
+		0.105,
+		0.331,
+		0.581,
+		0.797,
+		0.952,
+		1.045,
+		1.088,
+		1.094,
+		1.079,
+		1.056,
+		1.033,
+		1.014,
+		1.001,
+		0.994,
+		0.991,
+		0.991,
+		0.993,
+		0.995,
+		0.997,
+		1
+	);
+	/* Default/slow spatial spring (damping ratio 0.8), with --dur-spring-default or -slow. */
+	--ease-spring: linear(
+		0,
+		0.072,
+		0.227,
+		0.406,
+		0.573,
+		0.712,
+		0.82,
+		0.898,
+		0.951,
+		0.984,
+		1.003,
+		1.012,
+		1.015,
+		1.015,
+		1.013,
+		1.01,
+		1.007,
+		1.005,
+		1.003,
+		1.002,
+		1
+	);
+	/* Effects (colour, opacity): never overshoots, with --dur-effects-*. */
+	--ease-effects: linear(
+		0,
+		0.18,
+		0.454,
+		0.67,
+		0.811,
+		0.896,
+		0.944,
+		0.97,
+		0.985,
+		0.992,
+		0.996,
+		0.998,
+		1
+	);
+}
+
+/*
+ * M3 state layer: a currentColor overlay under the content at 8% (hover), 10% (focus) and
+ * 10% (pressed), 16% while dragged; nothing on a disabled element. The element keeps its own
+ * position when it is absolute, fixed or sticky.
+ */
+@utility state-layer {
+	--state-layer-opacity: 0;
+	isolation: isolate;
+	&:where(:not(.absolute, .fixed, .sticky)) {
+		position: relative;
+	}
+	&::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: inherit;
+		background-color: currentColor;
+		opacity: var(--state-layer-opacity);
+		pointer-events: none;
+		transition: opacity var(--dur-effects-fast) var(--ease-effects);
+	}
+	/* Hover only where a pointer can hover, so a tap does not leave the overlay behind. */
+	@media (hover: hover) {
+		&:hover {
+			--state-layer-opacity: 0.08;
+		}
+	}
+	&:focus-visible {
+		--state-layer-opacity: 0.1;
+	}
+	&:active,
+	&[data-pressed] {
+		--state-layer-opacity: 0.1;
+	}
+	&[data-dragging] {
+		--state-layer-opacity: 0.16;
+	}
+	&:disabled,
+	&[data-disabled],
+	&[aria-disabled='true'] {
+		--state-layer-opacity: 0;
+	}
+}
+
+/* Variable-font weight change (selected nav label, pressed button) on the fast spring. */
+@utility transition-weight {
+	transition-property: font-weight, font-variation-settings;
+	transition-timing-function: var(--ease-spring-fast);
+	transition-duration: var(--dur-spring-fast);
+}
+
 @layer base {
 	* {
-		@apply border-border outline-ring/50;
+		@apply border-border;
+	}
+	/* Visible focus (WCAG 2.4.7/2.4.13): solid ring colour, ≥3:1 on every surface. */
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
 	}
 	body {
 		@apply bg-background text-foreground;
 	}
 	html {
 		@apply font-sans;
+		/* Scrolled-to targets (focusAndReveal, #anchors) clear the sticky header and bottom bar
+		 * (WCAG 2.4.11, design §B.2). */
+		scroll-padding-top: calc(var(--header-h) + 1rem);
+		scroll-padding-bottom: calc(var(--bottom-bar-h) + 16px);
+	}
+}
+
+/*
+ * Windows High Contrast / forced colours drops backgrounds, so the pill indicator, the state
+ * layer and the selected fill disappear; an outline keeps current and selected items visible.
+ */
+@media (forced-colors: active) {
+	[aria-current]:not([aria-current='false']),
+	[aria-selected='true'],
+	[data-state='checked'],
+	[data-state='active'][role='tab'] {
+		outline: 2px solid CanvasText;
+		outline-offset: 2px;
+	}
+	:focus-visible {
+		outline: 2px solid Highlight;
+	}
+}
+
+/*
+ * Reduced motion (§A.6): durations are capped at 200 ms and the spatial springs fall back to the
+ * effects curve (no overshoot). Components still replace travel and scale with a fade
+ * (`motion-safe:` / `motionParams()` in #lib/design/motion).
+ */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--dur-medium1: 200ms;
+		--dur-medium2: 200ms;
+		--dur-medium3: 200ms;
+		--dur-medium4: 200ms;
+		--dur-long1: 200ms;
+		--dur-long2: 200ms;
+		--dur-long3: 200ms;
+		--dur-long4: 200ms;
+		--dur-spring-fast: 200ms;
+		--dur-spring-default: 200ms;
+		--dur-spring-slow: 200ms;
+		--dur-effects-default: 200ms;
+		--dur-effects-slow: 200ms;
+		--ease-spring-fast: var(--ease-effects);
+		--ease-spring: var(--ease-effects);
+		--ease-emphasized: var(--ease-effects);
+	}
+	html {
+		scroll-behavior: auto;
 	}
 }

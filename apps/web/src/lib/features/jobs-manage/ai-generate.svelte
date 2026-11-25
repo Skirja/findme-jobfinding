@@ -143,12 +143,12 @@
 				</div>
 				<p class="text-sm text-muted-foreground">{m.jobs_ai_disclaimer()}</p>
 				{#if hasContent}
-					<p class="text-sm text-amber-700 dark:text-amber-400" data-testid="ai-replace-warning">
+					<p class="text-sm text-warning" data-testid="ai-replace-warning">
 						{m.jobs_ai_replace_warning()}
 					</p>
 				{/if}
 				{#if titleChanges}
-					<p class="text-sm text-amber-700 dark:text-amber-400" data-testid="ai-title-warning">
+					<p class="text-sm text-warning" data-testid="ai-title-warning">
 						{m.jobs_ai_title_warning({ title: draftTitle })}
 					</p>
 				{/if}
