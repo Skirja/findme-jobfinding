@@ -1,7 +1,7 @@
 <script lang="ts">
 	import BellIcon from '@lucide/svelte/icons/bell';
 	import { resolve } from '$app/paths';
-	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import IconButton from '#lib/components/patterns/IconButton.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
@@ -20,10 +20,11 @@
 </script>
 
 {#if session.status === 'authenticated' && session.role}
-	<a
+	<!-- An icon link with the shared tooltip (design-system-22, U2). -->
+	<IconButton
 		href={resolve(localized('/notifications'))}
-		class={[buttonVariants({ variant: 'ghost', size: 'icon' }), 'relative']}
-		aria-label={count > 0 ? m.notif_bell_label({ count }) : m.notif_bell_label_none()}
+		class="relative"
+		label={count > 0 ? m.notif_bell_label({ count }) : m.notif_bell_label_none()}
 		data-testid="notification-bell"
 	>
 		<BellIcon class="size-5" aria-hidden="true" />
@@ -35,7 +36,7 @@
 				{badgeCount(count)}
 			</span>
 		{/if}
-	</a>
+	</IconButton>
 	<!-- A polite status region so a new unread count is announced (WCAG 2.2 SC 4.1.3). -->
 	<span class="sr-only" role="status" data-testid="notification-bell-status">
 		{count > 0 ? m.notif_bell_label({ count }) : ''}

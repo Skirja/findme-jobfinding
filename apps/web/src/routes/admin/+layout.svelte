@@ -1,7 +1,7 @@
 <script lang="ts">
-	import AdminNav from '#lib/features/admin/AdminNav.svelte';
 	import type { LayoutProps } from './$types';
 
+	// The admin sections are reached from the navigation rail of the app shell (UI-06, ADR-0037).
 	let { children }: LayoutProps = $props();
 </script>
 
@@ -9,7 +9,6 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
-	<AdminNav />
+<div class="flex flex-col gap-6">
 	{@render children()}
 </div>

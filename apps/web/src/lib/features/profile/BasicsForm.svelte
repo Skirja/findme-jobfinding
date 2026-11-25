@@ -8,6 +8,7 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { unsavedGuard } from '#lib/unsaved.svelte.js';
 	import { submitError } from './form';
 	import { createUpdateProfile } from './queries';
 	import { basicsSchema, orNull, type BasicsForm } from './schemas';
@@ -62,6 +63,7 @@
 							website: orNull(d.website)
 						}
 					});
+					saved = JSON.stringify($formData);
 					toast.success(m.profile_saved());
 				} catch (err) {
 					formError = submitError(f, err);
@@ -70,6 +72,11 @@
 		}
 	);
 	const { form: formData, enhance, submitting } = form;
+	// The input as last saved. Superforms clears its tainted state after every submit, a failed
+	// save included, so the guard compares the input with this snapshot instead: unsaved input
+	// asks before an in-app navigation or the language switch until it has saved (T3, TC-UX-206).
+	let saved = JSON.stringify($formData);
+	unsavedGuard(() => JSON.stringify($formData) !== saved);
 </script>
 
 <FormAlert message={formError} />

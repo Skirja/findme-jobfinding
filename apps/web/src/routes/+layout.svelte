@@ -7,17 +7,24 @@
 	import { accountCacheGuard, forgetAccount } from '#lib/api/account-cache.js';
 	import { createQueryClient } from '#lib/api/query.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
-	import SiteFooter from '#lib/components/shell/SiteFooter.svelte';
-	import SiteHeader from '#lib/components/shell/SiteHeader.svelte';
+	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import AppShell from '#lib/components/shell/AppShell.svelte';
+	import NavProgress from '#lib/components/shell/NavProgress.svelte';
+	import UnsavedDialog from '#lib/components/shell/UnsavedDialog.svelte';
+	import { setupViewTransitions } from '#lib/components/shell/view-transitions.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
+	import { flushOnNavigate } from '#lib/unsaved.svelte.js';
 	import { applyProfileLanguage } from '#lib/features/profile/language.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	const queryClient = createQueryClient();
+
+	// Page transitions (UI-19) and the undo commit before leaving a page (TDD §7.9): once.
+	setupViewTransitions();
+	flushOnNavigate();
 
 	// Cached data belongs to one account: drop it when the account changes or signs out.
 	const accountSeen = accountCacheGuard({
@@ -55,17 +62,11 @@
 <Toaster />
 
 <QueryClientProvider client={queryClient}>
-	<div class="flex min-h-dvh flex-col">
-		<a
-			href="#main"
-			class="sr-only rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-		>
-			{m.shell_skip_to_content()}
-		</a>
-		<SiteHeader />
-		<main id="main" class="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
+	<Tooltip.Provider>
+		<AppShell>
 			{@render children()}
-		</main>
-		<SiteFooter />
-	</div>
+		</AppShell>
+		<NavProgress />
+		<UnsavedDialog />
+	</Tooltip.Provider>
 </QueryClientProvider>
