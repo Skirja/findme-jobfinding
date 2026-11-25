@@ -146,7 +146,7 @@ export const PNG = Buffer.from(
 /** Uploads a resume from the profile page and waits until it is listed. */
 export async function uploadResume(page: Page, name: string, lines: string[]) {
 	await page.goto('/seeker/profile');
-	await page.getByLabel('Unggah resume').setInputFiles({
+	await page.getByLabel('Unggah CV').setInputFiles({
 		name,
 		mimeType: 'application/pdf',
 		buffer: makePdf(lines)

@@ -69,7 +69,7 @@ test('TC-USER-201 edit profile, add a skill, upload and parse a resume, preview'
 	await expect(page.locator('#skills').getByText('JavaScript', { exact: true })).toBeVisible();
 
 	// Resume: presign → PUT to Garage → confirm → background parse.
-	await page.getByLabel('Unggah resume').setInputFiles({
+	await page.getByLabel('Unggah CV').setInputFiles({
 		name: 'cv-e2e.pdf',
 		mimeType: 'application/pdf',
 		buffer: makePdf([
@@ -88,7 +88,7 @@ test('TC-USER-201 edit profile, add a skill, upload and parse a resume, preview'
 	await expect(page.locator('#experiences').getByText('Frontend Intern · Tokopedia')).toBeVisible();
 
 	// A file that is not a PDF is refused before any upload.
-	await page.getByLabel('Unggah resume').setInputFiles({
+	await page.getByLabel('Unggah CV').setInputFiles({
 		name: 'evil.pdf',
 		mimeType: 'text/html',
 		buffer: Buffer.from('<script>alert(1)</script>')
