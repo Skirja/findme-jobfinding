@@ -20,7 +20,8 @@
 		"format": "prettier --write .",
 		"test:unit": "vitest",
 		"test": "vitest --run",
-		"gen": "openapi-typescript ../../contracts/openapi/dist/findme.yaml -o src/lib/api/schema.d.ts"
+		"gen": "openapi-typescript ../../contracts/openapi/dist/findme.yaml -o src/lib/api/schema.d.ts",
+		"shapes:gen": "node --experimental-strip-types scripts/shapes/generate.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
