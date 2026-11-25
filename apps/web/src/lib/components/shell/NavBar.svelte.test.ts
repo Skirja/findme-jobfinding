@@ -215,6 +215,24 @@ describe('TC-UX-202 "Lainnya" and its sheet', () => {
 		await expect.element(close).toHaveAttribute('data-icon-button');
 	});
 
+	it('TC-UX-202 Tab and Shift+Tab stay in the sheet, also while the close tooltip is open', async () => {
+		const screen = await render(NavBar, { role: 'seeker' });
+		await screen.getByRole('button', { name: m.shell_nav_more() }).click();
+		const sheet = screen.getByRole('dialog');
+		await expect.element(sheet).toBeVisible();
+		const dialog = sheet.element();
+		await expect.poll(() => dialog.contains(document.activeElement)).toBe(true);
+		const stops = dialog.querySelectorAll('a[href], button').length;
+		for (const key of ['{Tab}', '{Shift>}{Tab}{/Shift}']) {
+			for (let i = 0; i < stops + 2; i++) {
+				await userEvent.keyboard(key);
+				expect(dialog.contains(document.activeElement), `${key} #${i + 1} left the sheet`).toBe(
+					true
+				);
+			}
+		}
+	});
+
 	for (const role of ['seeker', 'employer', 'campus', 'admin'] as const) {
 		it(`TC-UX-202 ${role} at 320px: every bottom bar label fits without an ellipsis`, async () => {
 			await browser.viewport(320, 640);

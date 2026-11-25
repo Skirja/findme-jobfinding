@@ -71,23 +71,29 @@ export async function slowRouteModules(page: Page, ms: number) {
 }
 
 /**
- * Starts recording whether a progress bar became visible (checked every frame); the
- * returned function stops the recording and answers.
+ * Starts recording whether the navigation progress bar, the `progressbar` labelled `name`
+ * (`m.shell_loading_page()`), became visible (checked every frame); the returned function
+ * stops the recording and answers. Other progress bars, such as a page's own completeness
+ * meter on the page the navigation leaves, are not the navigation indicator and do not count.
  */
-export async function recordProgressBar(page: Page): Promise<() => Promise<boolean>> {
-	await page.evaluate(() => {
+export async function recordProgressBar(
+	page: Page,
+	name: string
+): Promise<() => Promise<boolean>> {
+	await page.evaluate((label) => {
 		const w = window as unknown as { __bar: boolean; __watch: boolean };
 		w.__bar = false;
 		w.__watch = true;
 		const tick = () => {
 			if (!w.__watch) return;
 			for (const el of document.querySelectorAll('[role="progressbar"]')) {
+				if (el.getAttribute('aria-label') !== label) continue;
 				if (el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) w.__bar = true;
 			}
 			requestAnimationFrame(tick);
 		};
 		requestAnimationFrame(tick);
-	});
+	}, name);
 	return () =>
 		page.evaluate(() => {
 			const w = window as unknown as { __bar: boolean; __watch: boolean };

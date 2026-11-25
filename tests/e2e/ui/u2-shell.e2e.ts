@@ -340,7 +340,7 @@ test.describe('TC-UX-207 page transitions', () => {
 		// Fast: the page module is already loaded, so the bar must not flash.
 		await nav.getByRole('link', { name: 'Tentang', exact: true }).click();
 		await expect(page).toHaveURL(/\/about$/);
-		const flashed = await recordProgressBar(page);
+		const flashed = await recordProgressBar(page, 'Memuat halaman');
 		await page.getByRole('banner').getByRole('link', { name: HOME }).click();
 		await expect(page).toHaveURL(/\/$/);
 		await page.waitForTimeout(400);

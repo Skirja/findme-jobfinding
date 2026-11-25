@@ -434,7 +434,7 @@ test('TC-UX-207 role navigation: fade-through on click, none on load or with red
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 
 	// Fast: back to a page whose module is loaded; the progress bar must not flash.
-	const flashed = await recordProgressBar(page);
+	const flashed = await recordProgressBar(page, 'Memuat halaman');
 	await roleNav(page).getByRole('link', { name: /^Lamaran/ }).click();
 	await expectPath(page, /^\/seeker\/applications$/);
 	await page.waitForTimeout(400);

@@ -26,6 +26,26 @@
 	afterNavigate(() => {
 		open = false;
 	});
+
+	/**
+	 * Keeps Tab and Shift+Tab inside the sheet. The close button's tooltip, once open, registers
+	 * its own (non-trapping) bits-ui focus scope, which pauses the dialog's trap: Tab from the
+	 * close button, the last stop, would then leave the modal. The dialog's own trap runs first
+	 * and marks the event handled whenever it is active, so this wraps only while it is paused.
+	 */
+	function keepFocusInside(event: KeyboardEvent & { currentTarget: HTMLElement }) {
+		if (event.key !== 'Tab' || event.defaultPrevented) return;
+		const stops = event.currentTarget.querySelectorAll<HTMLElement>(
+			'a[href], button:not(:disabled)'
+		);
+		if (stops.length === 0) return;
+		const first = stops[0];
+		const last = stops[stops.length - 1];
+		const edge = event.shiftKey ? first : last;
+		if (document.activeElement !== edge) return;
+		event.preventDefault();
+		(event.shiftKey ? last : first).focus();
+	}
 </script>
 
 <Sheet.Root bind:open>
@@ -45,7 +65,7 @@
 			<span class="sr-only">, {m.shell_nav_more_current()}</span>
 		{/if}
 	</Sheet.Trigger>
-	<Sheet.Content side="bottom" class="gap-0" showCloseButton={false}>
+	<Sheet.Content side="bottom" class="gap-0" showCloseButton={false} onkeydown={keepFocusInside}>
 		<Sheet.Header class="pr-14">
 			<Sheet.Title>{m.shell_nav_more_title()}</Sheet.Title>
 		</Sheet.Header>
