@@ -389,3 +389,51 @@ test.describe('TC-UX-311 public content pages (UI-09, UI-10, FR-226)', () => {
 		});
 	}
 });
+
+// TC-UX-203 (U3, UI-26, ADR-0037 decision 1 and Amendment U3): on a browser with the session
+// hint, a page whose frame depends on the session holds its frame until the bootstrap ends.
+// The splash covers that held frame from the first paint: the 1 s wait of the splash is for
+// guests only, so a returning user never sees the top app bar appear, vanish behind the splash
+// and come back, and never clicks a header control that a transparent splash swallows.
+test.describe('TC-UX-203 the held frame stays behind the splash', () => {
+	test('TC-UX-203 with the session hint and a slow refresh, the splash covers the held frame at once', async ({
+		page
+	}) => {
+		await page.addInitScript(() => {
+			try {
+				window.localStorage.setItem('findme.session.hint', '1');
+			} catch {
+				// A blocked storage simply has no hint.
+			}
+		});
+		let release: () => void = () => undefined;
+		const refreshHeld = new Promise<void>((resolve) => (release = resolve));
+		await page.route('**/api/v1/auth/refresh', async (route) => {
+			await refreshHeld;
+			await route.fulfill({
+				status: 401,
+				json: { success: false, message: 'No session', error: { code: 'UNAUTHENTICATED' } }
+			});
+		});
+		await page.setViewportSize({ width: 375, height: 812 });
+		await page.goto('/jobs');
+
+		const banner = page.getByRole('banner');
+		const splash = page.locator('#splash');
+		// The app has mounted and holds the frame while the refresh is pending.
+		await expect(banner).toBeAttached();
+		await expect(splash).toHaveAttribute('data-state', 'on');
+		expect(await splash.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+		expect(
+			await banner.evaluate((el) => {
+				const r = el.getBoundingClientRect();
+				return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.id;
+			}),
+			'the held top app bar is behind the splash'
+		).toBe('splash');
+
+		release();
+		await expect(splash).toHaveCount(0);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	});
+});

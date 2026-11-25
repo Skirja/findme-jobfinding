@@ -107,6 +107,19 @@ describe('TC-NFR-807 the splash waits 1 s before it shows', () => {
 	});
 });
 
+// TC-UX-203 (U3, UI-26, ADR-0037 decision 1 and Amendment U3): the 1 s wait is for guests. On a
+// browser with the session hint the shell holds its frame behind the splash, so there the
+// splash is opaque from the first paint and never lets the held frame show through.
+describe('TC-UX-203 the hinted splash shows at once', () => {
+	it('TC-UX-203 a splash marked with the hint runs no reveal animation', () => {
+		const hinted = blocks(splashCss).find((b) =>
+			b.prelude.includes(".splash[data-state='on'][data-hint]")
+		);
+		expect(hinted).toBeDefined();
+		expect(declarations(hinted!.body).get('animation')).toBe('none');
+	});
+});
+
 describe('TC-UX-207 view transition CSS', () => {
 	const section = layoutCss.slice(layoutCss.indexOf('/* U2 view transitions */'));
 

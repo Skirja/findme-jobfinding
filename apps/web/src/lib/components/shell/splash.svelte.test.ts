@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import splashScript from '../../../../static/splash.js?raw';
+import { SESSION_HINT_KEY } from '#lib/session.svelte';
 import { SPLASH_FADE_MS, hideSplash } from './splash';
 
 // TC-UX-207 (U2, T13, §Z P0-6): the cold-load splash lives outside the app (static/splash.css
@@ -53,6 +54,7 @@ afterEach(() => {
 	container?.remove();
 	document.getElementById('splash')?.remove();
 	vi.restoreAllMocks();
+	window.localStorage.removeItem(SESSION_HINT_KEY);
 });
 
 describe('TC-UX-207 splash', () => {
@@ -96,5 +98,35 @@ describe('TC-UX-207 splash', () => {
 	it('TC-UX-207 hideSplash is safe when there is no splash', () => {
 		expect(() => hideSplash()).not.toThrow();
 		expect(document.getElementById('splash')).toBeNull();
+	});
+});
+
+// TC-UX-203 (U3, UI-26, ADR-0037 decision 1 and Amendment U3): on a browser with the session
+// hint the shell holds its frame behind the splash, so the splash must cover it from the first
+// paint. static/splash.js marks that browser and splash.css drops the 1 s wait for it.
+describe('TC-UX-203 splash on a browser with the session hint', () => {
+	it('TC-UX-203 static/splash.js marks the splash of a hinted browser', () => {
+		window.localStorage.setItem(SESSION_HINT_KEY, '1');
+		mountDocument(false);
+		runSplashScript();
+		expect(splash.dataset.state).toBe('on');
+		expect(splash.hasAttribute('data-hint')).toBe(true);
+	});
+
+	it('TC-UX-203 a browser without the hint gets the delayed splash', () => {
+		mountDocument(false);
+		runSplashScript();
+		expect(splash.dataset.state).toBe('on');
+		expect(splash.hasAttribute('data-hint')).toBe(false);
+	});
+
+	it('TC-UX-203 a blocked storage reads as no hint and never throws', () => {
+		vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+			throw new DOMException('blocked', 'SecurityError');
+		});
+		mountDocument(false);
+		expect(() => runSplashScript()).not.toThrow();
+		expect(splash.dataset.state).toBe('on');
+		expect(splash.hasAttribute('data-hint')).toBe(false);
 	});
 });
