@@ -772,7 +772,7 @@ Owner decision 2026-11-09 (FR-119, FR-120). A session is one sign-in; its ID is 
 
 `GET /users/profile` (Bearer: seeker, employer, campus)
 
-Every non-admin account has a profile, created from `findme.user.registered.v1`; admins get `403 ROLE_NOT_ALLOWED`. Until the event is processed (a moment after registration) the answer is `404 PROFILE_NOT_FOUND`; clients retry. `avatar_url` is a presigned URL (5 minutes). `profile_completeness` follows the weights in SRS FR-203.
+Every non-admin account has a profile, created from `findme.user.registered.v1`; admins get `403 ROLE_NOT_ALLOWED`. Until the event is processed (a moment after registration) the answer is `404 PROFILE_NOT_FOUND`; clients retry. `avatar_url` is a presigned URL (5 minutes). `profile_completeness` follows the weights in SRS FR-203. `profile_completeness_items` lists the ten FR-203 components behind it, in the SRS order (`full_name`, `headline`, `bio`, `phone`, `location` (city and province), `avatar`, `education`, `experience`, `skills` (at least 3), `resume`), each with its `weight` and whether it is `completed`; the user service computes both from one rule, so the weights sum to 100 and the completed weights sum to `profile_completeness` (U4 dashboard missions). Every profile owner role gets the list.
 
 Response `200`:
 
@@ -791,6 +791,18 @@ Response `200`:
     "headline": "CS Student @ Universitas Indonesia",
     "language": "id",
     "profile_completeness": 85,
+    "profile_completeness_items": [
+      { "key": "full_name", "weight": 10, "completed": true },
+      { "key": "headline", "weight": 10, "completed": true },
+      { "key": "bio", "weight": 10, "completed": true },
+      { "key": "phone", "weight": 5, "completed": true },
+      { "key": "location", "weight": 5, "completed": true },
+      { "key": "avatar", "weight": 10, "completed": true },
+      { "key": "education", "weight": 15, "completed": true },
+      { "key": "experience", "weight": 10, "completed": true },
+      { "key": "skills", "weight": 15, "completed": false },
+      { "key": "resume", "weight": 10, "completed": true }
+    ],
     "social_links": {
       "github": "github.com/budi",
       "linkedin": "linkedin.com/in/budi"
@@ -2511,7 +2523,7 @@ Nothing is stored; limit 20/min per user. Instead of `target_role` the body may 
 
 Machine contract: `contracts/openapi/ai/assessments.yaml`. Decisions: ADR-0026. All four endpoints are seeker-only (`403 ROLE_NOT_ALLOWED`); another seeker's assessment is `404`.
 
-`GET /ai/assessments` (Bearer: seeker), query `skill_id` (uuid, optional). One assessment per skill on the caller's profile (created on first listing, stable id), ordered by skill name. Response `200`:
+`GET /ai/assessments` (Bearer: seeker), query `skill_id` (uuid, optional). One assessment per skill on the caller's profile (created on first listing, stable id), ordered by skill name. `duration_seconds` (the session length, `FINDME_AI_ASSESSMENT_TIME_LIMIT_MINUTES` × 60), `question_count` (10) and `pass_score` (`FINDME_AI_ASSESSMENT_PASS_SCORE`, default 70) let the seeker see the rules before a start (U4). Response `200`:
 
 ```json
 {
@@ -2521,6 +2533,9 @@ Machine contract: `contracts/openapi/ai/assessments.yaml`. Decisions: ADR-0026. 
       "id": "0192a3b4-...",
       "skill": { "id": "0192a3b4-...", "name": "JavaScript", "category": "technical" },
       "title": "JavaScript",
+      "duration_seconds": 900,
+      "question_count": 10,
+      "pass_score": 70,
       "max_attempts": 3,
       "attempts_used": 1,
       "passed": false,

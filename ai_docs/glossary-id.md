@@ -44,6 +44,8 @@
 | Mendaftar akun | **Daftar** | register, sign up | sign up |
 | Mengirim berkas | **Unggah** | upload | upload |
 | Halaman ringkasan peran | **Dasbor** | dashboard | dashboard |
+| Tingkat progres profil (U4, UI-27, ADR-0038) | **Tingkat profil**: Mulai, Berkembang, Siap Melamar, Bintang | level, tier, rank | profile level: Getting started, Growing, Ready to apply, Star |
+| Langkah melengkapi profil di dasbor (U4, UI-27) | **Misi berikutnya** | tugas, quest | next steps |
 | Surat elektronik | **email** | e-mail, surel | email |
 | Pengaturan | **Pengaturan** | settings | settings |
 

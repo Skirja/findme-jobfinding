@@ -440,7 +440,7 @@ Status rail diciutkan atau dibuka disimpan di `localStorage` dengan try/catch (k
 - `profileMissions(profile, counts)` adalah fungsi murni yang menghasilkan 10 item FR-203 berbobot.
   - Jumlah bobotnya harus sama dengan `profile_completeness` (TC-UX-401). Bila tidak sama, yang ditampilkan angka server tanpa rincian.
   - Urutan item: bobot belum selesai terbesar lebih dulu. Setiap item tertaut ke anchor profil.
-- Tier diturunkan dari persen: Mulai (0–30), Berkembang (31–60), Siap Melamar (>60, menunggu F.1), Bintang (100). Di 100%, meter menyusut menjadi badge "Profil Lengkap" (pola LinkedIn).
+- Tier diturunkan dari persen (ADR-0038, SRS UI-27): Mulai (< 30), Berkembang (30–60), Siap Melamar (> 60, saran saja; F.1 sudah diputuskan), Bintang (100). Di 100%, meter menyusut menjadi badge "Profil Lengkap" (pola LinkedIn).
 - **Momen perayaan** hanya muncul bila ambang terlewati dalam sesi ini (nilai sebelum mutasi dibandingkan dengan sesudah invalidasi):
   - angka bergerak lewat `Tween`;
   - ring morph ke SoftBurst;
