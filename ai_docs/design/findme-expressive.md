@@ -391,7 +391,7 @@ Status rail diciutkan atau dibuka disimpan di `localStorage` dengan try/catch (k
 └──────────────┴───────────────────┴──────────────────┘
 ```
 
-- Pane pratinjau hanya ada di ≥1280. State-nya disimpan di `?selected=<slug>` (URL, TDD §7.5). Di bawah 1280, kartu langsung membuka `/jobs/[slug]`.
+- Pane pratinjau hanya ada di ≥1280. State-nya disimpan di `?selected=<slug>` (URL, TDD §7.5). Di bawah 1280, kartu langsung membuka `/jobs/[slug]`. Di ≥1280 judul kartu tetap tautan ke detail, dan pane dibuka lewat tombol "Pratinjau" yang terlihat di kartu (nama aksesibel "Pratinjau <judul>", `aria-controls` ke pane, `aria-current` saat terpilih); klik pada area kartu yang bukan tautan atau tombol juga memilihnya. Tidak ada overlay seluruh kartu, agar teks kartu tetap terbaca axe dan fokus tidak tertutup (NFR-302).
 - Sidebar filter mulai ≥1024. Di bawahnya (compact dan medium, <1024) filter dibuka dari tombol "Filter" sebagai bottom sheet, karena di 768–1023 tiga kolom tidak muat. Edit filter yang belum diterapkan tetap ada saat lowongan dipratinjau atau halaman berganti; hanya filter baru di URL yang mengatur ulang edit itu.
 - Chip filter aktif dengan jumlah dan tombol hapus, termasuk `organization_id` dengan nama organisasinya (public-08).
 - Input gaji menerima "5.000.000" (public-07). Kota/Provinsi memakai label visible (public-24).

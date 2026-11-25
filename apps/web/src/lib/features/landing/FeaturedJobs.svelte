@@ -44,67 +44,70 @@
 </script>
 
 {#if !hidden}
-	<section
-		data-testid="featured-jobs"
-		aria-labelledby="home-featured"
-		aria-busy={featured.isPending ? 'true' : undefined}
-		class="flex flex-col gap-4"
-	>
-		<div class="flex items-center justify-between gap-2">
-			<h2 id="home-featured" class="min-w-0 text-title-lg text-balance sm:text-headline-sm">
-				{m.home_featured_title()}
-			</h2>
-			<!-- Always drawn (disabled while loading), so the row keeps its size once loaded. -->
-			<div class="hidden shrink-0 items-center gap-1 sm:flex">
-				<IconButton
-					label={m.home_featured_previous()}
-					aria-controls="home-featured-list"
-					disabled={!featured.isSuccess}
-					onclick={() => browse(-1)}
-				>
-					<ChevronLeftIcon />
-				</IconButton>
-				<IconButton
-					label={m.home_featured_next()}
-					aria-controls="home-featured-list"
-					disabled={!featured.isSuccess}
-					onclick={() => browse(1)}
-				>
-					<ChevronRightIcon />
-				</IconButton>
-			</div>
-		</div>
-
-		{#if featured.isSuccess}
-			<ul
-				{@attach track}
-				id="home-featured-list"
-				class={[ROW, 'snap-x snap-mandatory overflow-x-auto overscroll-x-contain']}
-			>
-				{#each featured.data as job (job.id)}
-					<li
-						class={[
-							CARD,
-							'border border-outline-variant bg-surface-container-low transition-[border-radius] duration-(--dur-spring-fast) ease-(--ease-spring-fast) hover:rounded-shape-lg motion-reduce:transition-none'
-						]}
+	<!-- The region holds only the job links; "see all" follows it, outside the carousel. -->
+	<div class="flex min-w-0 flex-col gap-4">
+		<section
+			data-testid="featured-jobs"
+			aria-labelledby="home-featured"
+			aria-busy={featured.isPending ? 'true' : undefined}
+			class="flex flex-col gap-4"
+		>
+			<div class="flex items-center justify-between gap-2">
+				<h2 id="home-featured" class="min-w-0 text-title-lg text-balance sm:text-headline-sm">
+					{m.home_featured_title()}
+				</h2>
+				<!-- Always drawn (disabled while loading), so the row keeps its size once loaded. -->
+				<div class="hidden shrink-0 items-center gap-1 sm:flex">
+					<IconButton
+						label={m.home_featured_previous()}
+						aria-controls="home-featured-list"
+						disabled={!featured.isSuccess}
+						onclick={() => browse(-1)}
 					>
-						<FeaturedJobCard {job} />
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<div role="status" class="sr-only">{m.home_featured_loading()}</div>
-			<ul id="home-featured-list" class={[ROW, 'overflow-hidden']} aria-hidden="true">
-				{#each [0, 1, 2, 3] as i (i)}
-					<li class={[CARD, 'flex flex-col gap-3 bg-surface-container-low']}>
-						<Skeleton class="size-12 rounded-shape-md" />
-						<Skeleton class="h-5 w-4/5" />
-						<Skeleton class="h-4 w-1/2" />
-						<Skeleton class="mt-auto h-4 w-2/3" />
-					</li>
-				{/each}
-			</ul>
-		{/if}
+						<ChevronLeftIcon />
+					</IconButton>
+					<IconButton
+						label={m.home_featured_next()}
+						aria-controls="home-featured-list"
+						disabled={!featured.isSuccess}
+						onclick={() => browse(1)}
+					>
+						<ChevronRightIcon />
+					</IconButton>
+				</div>
+			</div>
+
+			{#if featured.isSuccess}
+				<ul
+					{@attach track}
+					id="home-featured-list"
+					class={[ROW, 'snap-x snap-mandatory overflow-x-auto overscroll-x-contain']}
+				>
+					{#each featured.data as job (job.id)}
+						<li
+							class={[
+								CARD,
+								'border border-outline-variant bg-surface-container-low transition-[border-radius] duration-(--dur-spring-fast) ease-(--ease-spring-fast) hover:rounded-shape-lg motion-reduce:transition-none'
+							]}
+						>
+							<FeaturedJobCard {job} />
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<div role="status" class="sr-only">{m.home_featured_loading()}</div>
+				<ul id="home-featured-list" class={[ROW, 'overflow-hidden']} aria-hidden="true">
+					{#each [0, 1, 2, 3] as i (i)}
+						<li class={[CARD, 'flex flex-col gap-3 bg-surface-container-low']}>
+							<Skeleton class="size-12 rounded-shape-md" />
+							<Skeleton class="h-5 w-4/5" />
+							<Skeleton class="h-4 w-1/2" />
+							<Skeleton class="mt-auto h-4 w-2/3" />
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
 
 		<a
 			href={resolve(localized('/jobs'))}
@@ -112,5 +115,5 @@
 		>
 			{m.home_featured_all()}
 		</a>
-	</section>
+	</div>
 {/if}

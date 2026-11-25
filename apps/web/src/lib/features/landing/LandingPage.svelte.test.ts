@@ -221,9 +221,13 @@ describe('TC-UX-301 featured jobs carousel', () => {
 		await expect
 			.element(section.getByText(m.search_badge_featured(), { exact: true }))
 			.toBeVisible();
-		await expect
-			.element(section.getByRole('link', { name: m.home_featured_all() }))
-			.toHaveAttribute('href', '/jobs');
+		// The region holds only job links (stack TC-UX-301); "see all" follows it right after.
+		for (const link of section.getByRole('link').elements()) {
+			expect(new URL((link as HTMLAnchorElement).href).pathname).toMatch(/^\/jobs\/[a-z0-9-]+$/);
+		}
+		const all = page.getByRole('link', { name: m.home_featured_all() });
+		await expect.element(all).toHaveAttribute('href', '/jobs');
+		expect(section.element().nextElementSibling).toBe(all.element());
 	});
 
 	it('TC-UX-301 hides itself when there is no featured job', async () => {

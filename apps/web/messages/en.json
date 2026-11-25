@@ -1204,6 +1204,7 @@
 	"search_back_to_search": "Back to search",
 	"search_preview_label": "Job preview",
 	"search_preview_job": "Preview {title}",
+	"search_preview_button": "Preview",
 	"search_preview_empty_title": "Pick a job",
 	"search_preview_empty_body": "Pick a job card to see its summary here without leaving your results.",
 	"search_preview_open": "Open job details",
