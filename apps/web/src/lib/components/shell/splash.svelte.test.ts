@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import splashScript from '../../../../static/splash.js?raw';
-import { SESSION_HINT_KEY } from '#lib/session.svelte';
+import { SESSION_HINT_KEY } from '#lib/session.svelte.js';
 import { SPLASH_DELAY_MS, SPLASH_FADE_MS, SPLASH_MIN_SHOWN_MS, hideSplash } from './splash';
 
 // TC-UX-207 (U2, T13, §Z P0-6): the cold-load splash lives outside the app (static/splash.css

@@ -1,6 +1,6 @@
 import { QueryClient, QueryObserver } from '@tanstack/svelte-query';
 import { describe, expect, it, vi } from 'vitest';
-import { Session } from '#lib/session.svelte';
+import { Session } from '#lib/session.svelte.js';
 import { createApiClient } from './client';
 import { ApiError } from './errors';
 import { refetchGuestReads, shouldRetry } from './query';
