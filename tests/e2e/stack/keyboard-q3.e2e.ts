@@ -193,6 +193,9 @@ test.describe('TC-NFR-302 keyboard-only walkthrough', () => {
 	});
 
 	test('TC-NFR-302 search, open a job and sign in with the keyboard only', async ({ page }) => {
+		// In the full run other suites sign in from the same IP: submitSignIn may wait out the
+		// login limit's Retry-After (up to a minute, NFR-210), longer than the default 30 s.
+		test.setTimeout(180_000);
 		await page.goto('/jobs');
 		await settle(page);
 		await tabUntil(page, (f) => f.tag === 'input' && f.inMain);

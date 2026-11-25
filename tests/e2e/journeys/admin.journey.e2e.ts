@@ -115,10 +115,14 @@ test('TC-Q1-ADMIN full admin journey', async ({ page, browser }) => {
 	await jobDialog.getByTestId('remove-submit').click();
 	await expect(page.getByText('Lowongan dihapus dari daftar publik.')).toBeVisible();
 	await expect(job.getByTestId('job-moderation')).toHaveText('Dihapus');
+	// Search pages are cached for up to 10 s (ADR-0035 decision 12), and this run searched the
+	// same word above while the job was listed: the removal shows once that page expires.
 	const visitor = await newPage(browser);
-	await visitor.goto(`/jobs?q=${word}`);
-	await expectSearchSettled(visitor);
-	await expect(visitor.getByRole('link', { name: title })).toHaveCount(0);
+	await expect(async () => {
+		await visitor.goto(`/jobs?q=${word}`);
+		await expectSearchSettled(visitor);
+		await expect(visitor.getByRole('link', { name: title })).toHaveCount(0, { timeout: 3_000 });
+	}).toPass({ timeout: 30_000 });
 
 	// FR-719: create a plan, stop offering it, delete it.
 	const planName = `Q1 ${tag.slice(-6)}`;
