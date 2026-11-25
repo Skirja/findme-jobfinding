@@ -6,6 +6,7 @@
 	import { toast } from 'svelte-sonner';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { ErrorState, Loading } from '#lib/components/state/index.js';
 	import { cn } from '#lib/components/ui/merge.js';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -14,7 +15,7 @@
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
-	import ApplyForm from './ApplyForm.svelte';
+	import type ApplyFormComponent from './ApplyForm.svelte';
 	import { applyErrorMessage, isAlreadyApplied, isNoResume } from './errors';
 	import { guestLinks } from './guest-links';
 	import { newIdempotencyKey } from './idempotency';
@@ -32,6 +33,9 @@
 	 * the page gets room below it and the scroll padding clears it, so it never covers the
 	 * focused element (WCAG 2.4.11); toasts rise above it (`--cta-bar-h`). From `md` a seeker has
 	 * the navigation rail (88px wide below `lg`), so the bar starts right of it.
+	 *
+	 * The apply form is loaded only once a seeker can apply, so a guest reading the job loads
+	 * no form validation code (NFR-107).
 	 */
 	let {
 		jobId,
@@ -60,6 +64,31 @@
 	const applied = $derived(existing.data ? { id: existing.data.id } : appliedNow);
 	/** Only those who can act on an open job get the bar; other roles keep the card. */
 	const docked = $derived(open && (guest || isSeeker));
+
+	let ApplyForm = $state<typeof ApplyFormComponent | null>(null);
+	let applyFormError = $state<unknown>(null);
+	let loadingApplyForm = false;
+
+	function loadApplyForm() {
+		if (ApplyForm || loadingApplyForm) return;
+		loadingApplyForm = true;
+		import('./ApplyForm.svelte')
+			.then(
+				(mod) => (ApplyForm = mod.default),
+				(err: unknown) => (applyFormError = err)
+			)
+			.finally(() => (loadingApplyForm = false));
+	}
+
+	function retryApplyForm() {
+		applyFormError = null;
+		loadApplyForm();
+	}
+
+	// A seeker can apply to an open job: the form is fetched ahead, so the dialog opens ready.
+	$effect(() => {
+		if (isSeeker && open) loadApplyForm();
+	});
 
 	const appliedHref = $derived(
 		resolve(localized(applied?.id ? `/seeker/applications/${applied.id}` : '/seeker/applications'))
@@ -226,6 +255,12 @@
 			<Dialog.Title>{m.apps_apply_title()}</Dialog.Title>
 			<Dialog.Description>{m.apps_apply_body({ title: jobTitle })}</Dialog.Description>
 		</Dialog.Header>
-		<ApplyForm {jobId} onApplied={done} onAlreadyApplied={already} />
+		{#if ApplyForm}
+			<ApplyForm {jobId} onApplied={done} onAlreadyApplied={already} />
+		{:else if applyFormError}
+			<ErrorState error={applyFormError} retry={retryApplyForm} />
+		{:else}
+			<Loading rows={3} />
+		{/if}
 	</Dialog.Content>
 </Dialog.Root>

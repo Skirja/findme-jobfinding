@@ -1,6 +1,6 @@
 import { isApiError } from '#lib/api/errors.js';
 import { m } from '#lib/paraglide/messages.js';
-import { DESCRIPTION_MAX } from './schemas';
+import { DESCRIPTION_MAX } from './limits';
 import type { ReportTarget, ReportViewer } from './types';
 
 /**

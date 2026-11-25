@@ -1,14 +1,9 @@
 import { z } from 'zod';
 import { m } from '#lib/paraglide/messages.js';
+import { charCount, DESCRIPTION_MAX } from './limits';
 import type { CreateReportRequest, ReportReason, ReportTarget } from './types';
 
-/** `CreateReportRequest.description`: at most 1000 characters. */
-export const DESCRIPTION_MAX = 1000;
-
-/** Characters as the server counts them (code points). */
-export function charCount(s: string): number {
-	return [...s].length;
-}
+export { charCount, DESCRIPTION_MAX };
 
 /**
  * The report dialog (ADR-0030 §1): a reason and optional details. The reason starts empty

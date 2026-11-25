@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { m } from '#lib/paraglide/messages.js';
 import { FREQUENCIES } from './filters';
+import { NAME_MAX } from './limits';
 
-/** The name limit of `SavedSearchCreate` (contracts/openapi/job/saved.yaml). */
-export const NAME_MAX = 100;
+export { NAME_MAX };
 
 /**
  * The saved-search form (FR-354, FR-356), mirroring `SavedSearchCreate` / `SavedSearchUpdate`:

@@ -1,7 +1,8 @@
 import { createQuery } from '@tanstack/svelte-query';
 import { api } from '#lib/api/index.js';
 import { URL_REFRESH_MS } from '#lib/features/organization/queries.js';
-import { apiQuery, type Filters } from './params';
+import type { Filters } from './params';
+import { apiQuery } from './search-query';
 import type { JobDetail, SearchPage } from './types';
 
 export const searchKeys = {

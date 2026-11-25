@@ -9,9 +9,10 @@
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import type { Resume } from '#lib/features/profile/types.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { isAlreadyApplied, submitError } from './errors';
+	import { isAlreadyApplied } from './errors';
 	import { createApply } from './queries';
 	import { applyBody, applySchema, charCount, COVER_LETTER_MAX } from './schemas';
+	import { submitError } from './submit';
 	import type { ApplicationCreated } from './types';
 
 	/**
