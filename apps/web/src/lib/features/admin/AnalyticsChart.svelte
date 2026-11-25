@@ -1,6 +1,6 @@
 <script lang="ts">
 	import 'layerchart/shadcn-svelte.css';
-	import { LineChart } from 'layerchart';
+	import { Axis, Html, LineChart } from 'layerchart';
 	import { formatDate } from '#lib/features/billing/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -11,8 +11,16 @@
 	/**
 	 * The daily series of one metric (FR-716, UI-23: LayerChart). A day without stats is a gap
 	 * in the line, not a zero. The same values are listed in a table for screen readers.
+	 *
+	 * The axes are drawn in an HTML layer over the SVG marks, and each tick label has the page
+	 * background of its own: its contrast (NFR-302) is then decided by its own colors. Text
+	 * inside or over the `<svg>` has no such background (axe reports it as an image node).
+	 * LayerChart trims the label box to the cap height; the padding makes the box cover the
+	 * whole glyphs again, ascenders and descenders included.
 	 */
 	let { analytics }: { analytics: PlatformAnalytics } = $props();
+
+	const tickLabel = 'bg-background px-0.5 py-1 text-foreground';
 
 	const locale = $derived(getLocale());
 	const points = $derived(chartPoints(analytics.series));
@@ -27,12 +35,21 @@
 			x="date"
 			y="value"
 			series={[{ key: 'value', label, color: 'var(--color-primary)' }]}
-			props={{
-				spline: { defined: (d: ChartPoint) => d.value !== null },
-				yAxis: { format: (v: number) => formatCount(v, locale) }
-			}}
+			props={{ spline: { defined: (d: ChartPoint) => d.value !== null } }}
+			axis={false}
 			padding={{ left: 56, bottom: 24, right: 16, top: 8 }}
-		/>
+		>
+			{#snippet aboveContext()}
+				<Html pointerEvents={false}>
+					<Axis
+						placement="left"
+						format={(v: number) => formatCount(v, locale)}
+						classes={{ tickLabel }}
+					/>
+					<Axis placement="bottom" classes={{ tickLabel }} />
+				</Html>
+			{/snippet}
+		</LineChart>
 	</div>
 	<table class="sr-only">
 		<thead>
