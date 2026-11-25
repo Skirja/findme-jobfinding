@@ -26,7 +26,8 @@ function setup(handler: Handler, auth: Partial<AuthHooks> = {}) {
 				token = 'token-2';
 				return true;
 			}),
-		ready: auth.ready
+		ready: auth.ready,
+		readsAsGuest: auth.readsAsGuest
 	};
 	const client = createApiClient({
 		baseUrl: 'http://test.local/api/v1',
@@ -220,5 +221,57 @@ describe('api client error mapping', () => {
 		expect(err).toBeInstanceOf(ApiError);
 		expect(err.status).toBe(0);
 		expect(err.code).toBe('NETWORK_ERROR');
+	});
+});
+
+// TC-NFR-807 (U3, NFR-107): on a device with no session hint the anonymous-safe reads of the
+// public funnel go out at once, without a token, instead of waiting for `/auth/refresh` and
+// `/auth/me`; everything else, and every read on a hinted device, still waits.
+describe('TC-NFR-807 guest reads skip the bootstrap', () => {
+	function gated(readsAsGuest: () => boolean) {
+		const gate = new Promise<void>(() => undefined);
+		const ready = vi.fn(() => gate);
+		const ctx = setup(() => json(200, { success: true, data: null }), {
+			getAccessToken: () => null,
+			ready,
+			readsAsGuest
+		});
+		const sent = async () => {
+			await new Promise((r) => setTimeout(r, 5));
+			return ctx.calls.map((c) => `${c.method} ${decodeURIComponent(new URL(c.url).pathname)}`);
+		};
+		return { ...ctx, ready, sent };
+	}
+
+	it('TC-NFR-807 public reads go out at once, without a token, when no session is expected', async () => {
+		const { get, calls, sent } = gated(() => true);
+		await Promise.all([
+			get('/jobs'),
+			get('/public/jobs/{slug}'),
+			get('/categories'),
+			get('/organizations/by-slug/{slug}')
+		]);
+		expect(await sent()).toEqual([
+			'GET /api/v1/jobs',
+			'GET /api/v1/public/jobs/{slug}',
+			'GET /api/v1/categories',
+			'GET /api/v1/organizations/by-slug/{slug}'
+		]);
+		expect(calls.every((c) => !c.headers.has('Authorization'))).toBe(true);
+	});
+
+	it('TC-NFR-807 protected reads and every write keep waiting for the bootstrap', async () => {
+		const { get, post, sent } = gated(() => true);
+		void get('/organizations/me');
+		void get('/saved/jobs');
+		void post('/jobs', {});
+		expect(await sent()).toEqual([]);
+	});
+
+	it('TC-NFR-807 on a device that expects a session, public reads wait too', async () => {
+		const { get, sent } = gated(() => false);
+		void get('/jobs');
+		void get('/public/jobs/{slug}');
+		expect(await sent()).toEqual([]);
 	});
 });

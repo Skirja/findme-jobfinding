@@ -412,11 +412,21 @@ describe('TC-UX-203 no frame flash while the session loads', () => {
 		return el;
 	}
 
-	afterEach(() => document.getElementById('splash')?.remove());
+	/** This device had a signed-in session before (the non-secret hint, ADR-0037 decision 1). */
+	function returningDevice() {
+		session.hinted = true;
+		flushSync();
+	}
+
+	afterEach(() => {
+		document.getElementById('splash')?.remove();
+		session.hinted = false;
+	});
 
 	it('TC-UX-203 on a public page a role also navigates to, the frame waits for the session', async () => {
 		await browser.viewport(DESKTOP.width, DESKTOP.height);
 		splash();
+		returningDevice();
 		visit('/jobs', '/(public)/jobs');
 		loading();
 		const screen = await render(Harness);
@@ -442,6 +452,7 @@ describe('TC-UX-203 no frame flash while the session loads', () => {
 
 	it('TC-UX-203 a visitor on that page gets the public frame once the session is known', async () => {
 		await browser.viewport(DESKTOP.width, DESKTOP.height);
+		returningDevice();
 		visit('/jobs', '/(public)/jobs');
 		loading();
 		const screen = await render(Harness);
@@ -452,6 +463,20 @@ describe('TC-UX-203 no frame flash while the session loads', () => {
 			.toBeVisible();
 		expect(document.getElementById('page-title')).not.toBeNull();
 		expect(document.querySelector('footer')).not.toBeNull();
+	});
+
+	it('TC-UX-203 on a device that never signed in, that page renders the public frame at once', async () => {
+		await browser.viewport(DESKTOP.width, DESKTOP.height);
+		splash();
+		visit('/jobs', '/(public)/jobs');
+		loading();
+		const screen = await render(Harness);
+		await expect
+			.element(screen.getByRole('navigation', { name: m.shell_nav_main(), exact: true }))
+			.toBeVisible();
+		expect(document.getElementById('page-title')).not.toBeNull();
+		expect(document.querySelector('footer')).not.toBeNull();
+		await expect.poll(() => document.getElementById('splash')).toBeNull();
 	});
 
 	it('TC-UX-203 a page no role navigates to renders at once and drops the splash', async () => {
