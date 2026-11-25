@@ -83,6 +83,23 @@ function results(page: Page): Locator {
 	return page.getByRole('region', { name: 'Hasil pencarian' });
 }
 
+/**
+ * The seed has two jobs titled "Data Analyst Intern" (FINDME Demo Tech and Nusantara Talenta), so
+ * the featured one is found by its title and its slug: the title link by its href, the preview
+ * button by the slug it previews.
+ */
+function featuredLink(page: Page): Locator {
+	return results(page)
+		.getByRole('link', { name: FEATURED.title, exact: true })
+		.and(page.locator(`[href="/jobs/${FEATURED.slug}"]`));
+}
+
+function featuredPreview(page: Page): Locator {
+	return results(page)
+		.getByRole('button', { name: `Pratinjau ${FEATURED.title}`, exact: true })
+		.and(page.locator(`[data-preview-slug="${FEATURED.slug}"]`));
+}
+
 function chips(page: Page): Locator {
 	return page.getByLabel('Filter aktif', { exact: true }).getByRole('listitem');
 }
@@ -321,11 +338,10 @@ test.describe('TC-UX-310 /jobs list-detail with ?selected and Back', () => {
 		await page.goto(list);
 		await expectSearchSettled(page);
 		// The title stays the link to the detail page at every width (the journeys rely on it); the
-		// rest of the card is the preview button (design doc §B.4).
-		await results(page)
-			.getByRole('button', { name: `Pratinjau ${FEATURED.title}`, exact: true })
-			.click();
-		await expect(page).toHaveURL(/\/jobs\?/);
+		// card's "Pratinjau" button opens the preview pane (design doc §B.4).
+		await featuredPreview(page).click();
+		// The list URL already matches /jobs?; wait for the selection to land before reading it.
+		await expect(page).toHaveURL(new RegExp(`/jobs\\?(.*&)?selected=${FEATURED.slug}(&|$)`));
 		const url = new URL(page.url());
 		expect(url.searchParams.get('q')).toBe('analyst');
 		expect(url.searchParams.get('selected')).toBe(FEATURED.slug);
@@ -355,7 +371,7 @@ test.describe('TC-UX-310 /jobs list-detail with ?selected and Back', () => {
 
 		await page.goto(list);
 		await expectSearchSettled(page);
-		await results(page).getByRole('link', { name: FEATURED.title, exact: true }).click();
+		await featuredLink(page).click();
 		await expect(page).toHaveURL(new RegExp(`/jobs/${FEATURED.slug}$`));
 		await expect(page.getByRole('heading', { level: 1, name: FEATURED.title })).toBeVisible();
 
@@ -365,11 +381,9 @@ test.describe('TC-UX-310 /jobs list-detail with ?selected and Back', () => {
 		await expect(page).toHaveURL(new RegExp(`${list.replace('?', '\\?')}$`));
 		await expectSearchSettled(page);
 
-		await results(page).getByRole('link', { name: FEATURED.title, exact: true }).click();
+		await featuredLink(page).click();
 		await page.getByRole('link', { name: 'Kembali ke pencarian' }).click();
 		await expect(page).toHaveURL(new RegExp(`${list.replace('?', '\\?')}$`));
-		await expect(
-			results(page).getByRole('link', { name: FEATURED.title, exact: true })
-		).toBeVisible();
+		await expect(featuredLink(page)).toBeVisible();
 	});
 });
