@@ -44,6 +44,8 @@ export async function register(page: Page, role: Role, name: string, email: stri
 		page.getByRole('button', { name: 'Buat akun' }).click()
 	);
 	expect(res.status()).toBe(201);
+	// U3 (UI-12, auth-comms-04): registering ends on "Cek email kamu"; the new account is signed in.
+	await page.getByRole('link', { name: 'Lanjutkan', exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`/${role}$`));
 }
 

@@ -31,6 +31,8 @@ async function registerSeeker(page: Page, email: string) {
 	await page.getByLabel(/17 tahun/).check();
 	await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
 	await submitRegister(page, () => page.getByRole('button', { name: 'Buat akun' }).click());
+	// U3 (UI-12, auth-comms-04): registering ends on "Cek email kamu"; the new account is signed in.
+	await page.getByRole('link', { name: 'Lanjutkan', exact: true }).click();
 	await expect(page).toHaveURL(/\/seeker$/);
 }
 
@@ -91,6 +93,8 @@ test('TC-ADMIN-714 TC-ADMIN-715 report a job and resolve the report', async ({ b
 
 	// ALREADY_REPORTED: the same open report is not sent twice.
 	await seeker.getByTestId('report-open').click();
+	// U3 (public-16): no reason is preselected any more, so the reporter picks one again.
+	await dialog.getByTestId('report-reason-fraud').click();
 	await dialog.getByTestId('report-submit').click();
 	await expect(
 		dialog.getByText('Kamu sudah melaporkan ini dan laporannya masih ditangani.')

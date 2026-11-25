@@ -153,3 +153,52 @@ describe('TC-UX-107 Pager', () => {
 		expect(nav?.clientWidth).toBeLessThanOrEqual(320);
 	});
 });
+
+// TC-UX-313 (U3, TDD §6.5): a pager of public pages (job search, blog, reviews) is crawlable.
+// With `href` every page, previous and next is a link to its URL (rel=prev/next, the current
+// page aria-current); a plain click still goes through `onchange` and the focus target.
+describe('TC-UX-313 Pager with links', () => {
+	const href = (p: number) => (p === 1 ? '/jobs?q=a' : `/jobs?q=a&page=${p}`);
+
+	it('TC-UX-313 renders links with rel=prev/next and the current page', async () => {
+		const screen = await render(Pager, { page: 2, total: 3, onchange: () => {}, href });
+		const nav = screen.getByRole('navigation', { name: m.common_pager_label() });
+		const prev = nav.getByRole('link', { name: m.common_pager_prev() });
+		const next = nav.getByRole('link', { name: m.common_pager_next() });
+		await expect.element(prev).toHaveAttribute('href', '/jobs?q=a');
+		await expect.element(prev).toHaveAttribute('rel', 'prev');
+		await expect.element(next).toHaveAttribute('href', '/jobs?q=a&page=3');
+		await expect.element(next).toHaveAttribute('rel', 'next');
+		const current = nav.getByRole('link', { name: m.common_pager_page({ page: 2 }), exact: true });
+		await expect.element(current).toHaveAttribute('aria-current', 'page');
+		await expect
+			.element(nav.getByRole('link', { name: m.common_pager_page({ page: 3 }), exact: true }))
+			.toHaveAttribute('href', '/jobs?q=a&page=3');
+		expect(screen.container.querySelectorAll('nav button')).toHaveLength(0);
+	});
+
+	it('TC-UX-313 a click still reports the page and moves focus to the target', async () => {
+		const chosen: number[] = [];
+		const screen = await render(Pager, {
+			page: 1,
+			total: 3,
+			onchange: (p: number) => chosen.push(p),
+			focusTarget: '#results-heading',
+			href
+		});
+		await screen.getByRole('link', { name: m.common_pager_page({ page: 3 }), exact: true }).click();
+		expect(chosen).toEqual([3]);
+		await expect.poll(() => document.activeElement).toBe(target);
+		expect(location.search).not.toContain('page=3');
+	});
+
+	it('TC-UX-313 previous on the first page is not a link anyone can follow', async () => {
+		const screen = await render(Pager, { page: 1, total: 3, onchange: () => {}, href });
+		const nav = screen.container.querySelector('nav');
+		const prev = [...(nav?.querySelectorAll('a') ?? [])].find((a) =>
+			a.textContent?.includes(m.common_pager_prev())
+		);
+		expect(prev?.hasAttribute('href')).toBe(false);
+		expect(prev?.getAttribute('aria-disabled')).toBe('true');
+	});
+});

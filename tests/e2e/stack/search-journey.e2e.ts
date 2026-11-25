@@ -17,6 +17,8 @@ async function publishJob(page: Page, title: string) {
   await page.getByLabel(/17 tahun/).check();
   await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
   await submitRegister(page, () => page.getByRole("button", { name: "Buat akun" }).click());
+  // U3 (UI-12, auth-comms-04): registering ends on "Cek email kamu"; the new account is signed in.
+  await page.getByRole("link", { name: "Lanjutkan", exact: true }).click();
   await expect(page).toHaveURL(/\/employer$/);
   await page.goto("/employer/organization");
   await page
@@ -99,10 +101,16 @@ test("TC-JOB-311 anonymous search → detail with JSON-LD → sitemap", async ({
   await expect(visitor.getByTestId("job-views")).toContainText(
     "1 kali dilihat",
   );
-  // S8: an anonymous visitor is sent to the login page to apply (FR-331).
-  await expect(visitor.getByTestId("apply-button")).toHaveAttribute(
+  // S8 (FR-331) with UI-03 (U3, H-03): an anonymous visitor signs up as a job seeker to apply,
+  // or logs in; both come back to this job through `next`.
+  const next = encodeURIComponent(`/jobs/${slug}`);
+  await expect(visitor.getByTestId("apply-register")).toHaveAttribute(
     "href",
-    /\/login\?next=/,
+    `/register?role=seeker&next=${next}`,
+  );
+  await expect(visitor.getByTestId("apply-login")).toHaveAttribute(
+    "href",
+    `/login?next=${next}`,
   );
   await expect(visitor.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",

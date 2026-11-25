@@ -3,7 +3,7 @@ import { ApiError } from '#lib/api/errors.js';
 import { m } from '#lib/paraglide/messages.js';
 import { canReport, reportErrorMessage, reportFieldMessage } from './errors';
 import { reasonLabel, REASONS, targetLabel } from './labels';
-import { DESCRIPTION_MAX, reportBody, reportSchema } from './schemas';
+import { DESCRIPTION_MAX, emptyReport, reportBody, reportSchema } from './schemas';
 
 const ID = '0192a3b4-0000-7000-8000-000000000001';
 const ME = '0192a3b4-0000-7000-8000-0000000000ad';
@@ -36,6 +36,14 @@ describe('TC-ADMIN-714 report form', () => {
 		expect(
 			reportBody({ type: 'user', id: ID }, { reason: 'other', description: ' Akun palsu ' })
 		).toEqual({ target_type: 'user', target_id: ID, reason: 'other', description: 'Akun palsu' });
+	});
+
+	// U3 (public-16): no reason is chosen for the reporter.
+	it('TC-ADMIN-714 starts without a reason and refuses to send until one is chosen', () => {
+		expect(emptyReport()).toEqual({ reason: '', description: '' });
+		const res = reportSchema.safeParse(emptyReport());
+		expect(res.success).toBe(false);
+		expect(res.error?.issues[0]?.message).toBe(m.report_v_reason());
 	});
 
 	it('labels reasons and targets', () => {
