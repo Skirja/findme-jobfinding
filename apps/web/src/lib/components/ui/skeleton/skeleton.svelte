@@ -17,4 +17,3 @@
 	class={cn('relative overflow-hidden rounded-shape-sm bg-surface-container-highest', className)}
 	{...restProps}
 ></div>
-

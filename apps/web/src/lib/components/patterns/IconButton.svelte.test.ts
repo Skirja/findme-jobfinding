@@ -26,16 +26,16 @@ describe('TC-NFR-807 icon button tooltip timing', () => {
 	it('TC-NFR-807 a resting pointer still gets the tooltip', async () => {
 		const screen = await render(Harness);
 		await screen.getByRole('button', { name: 'Ganti tema', exact: true }).hover();
-		await expect.poll(() => content()?.textContent?.trim(), { timeout: 2000 }).toBe(
-			'Tema terang aktif'
-		);
+		await expect
+			.poll(() => content()?.textContent?.trim(), { timeout: 2000 })
+			.toBe('Tema terang aktif');
 	});
 
 	it('TC-NFR-807 keyboard focus opens the tooltip without the hover delay', async () => {
 		await render(Harness);
 		await userEvent.keyboard('{Tab}');
-		await expect.poll(() => content()?.textContent?.trim(), { timeout: 300 }).toBe(
-			'Tema terang aktif'
-		);
+		await expect
+			.poll(() => content()?.textContent?.trim(), { timeout: 300 })
+			.toBe('Tema terang aktif');
 	});
 });
