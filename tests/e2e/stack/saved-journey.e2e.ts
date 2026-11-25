@@ -90,9 +90,14 @@ test('TC-JOB-354 save search → instant alert → bookmark → manage saved ite
 	await seeker.goto('/notifications');
 	await expect(seeker.getByText(title).first()).toBeVisible();
 
-	// FR-351: bookmark from the search results; FR-353: it is listed under saved jobs.
-	await seeker.goto(`/jobs?q=${word}`);
+	// FR-351: bookmark from the search results; FR-353: it is listed under saved jobs. The
+	// seeker searched this word before the job existed, and search pages are cached for up to
+	// 10 s (ADR-0035 decision 12): the job shows once that page expires.
 	const card = seeker.getByTestId('job-card').filter({ hasText: title });
+	await expect(async () => {
+		await seeker.goto(`/jobs?q=${word}`);
+		await expect(card).toBeVisible({ timeout: 3_000 });
+	}).toPass({ timeout: 30_000 });
 	await card.getByTestId('save-job').click();
 	await expect(card.getByTestId('save-job')).toHaveAttribute('aria-pressed', 'true');
 	await seeker.goto('/seeker/saved');

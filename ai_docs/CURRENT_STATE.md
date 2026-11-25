@@ -1,11 +1,18 @@
 # Current State
 
-**Diperbarui:** 2026-11-25 WIB (sesi 30, slice U1 selesai lokal)
+**Diperbarui:** 2026-11-25 WIB (sesi 31, perbaikan e2e gate Q3)
 
 ## Sedang dikerjakan
-- Seri U (redesign FINDME Expressive, U1–U7, satu PR per slice, berurutan; graf `Q3 → U1 → … → U7 → Q4`). U1 di `slice/U1-design-system` sudah di-push dan PR #35 terbuka (8 commit); menunggu review dan merge. Perbaikan dari putaran review kedua ada di working tree, belum di-commit. Berikutnya U2 (AppShell).
+- Seri U (redesign FINDME Expressive, U1–U7, satu PR per slice, berurutan; graf `Q3 → U1 → … → U7 → Q4`). U1 sudah di-merge (#35, `60174d0`). Berikutnya U2 (AppShell).
+- Sesi 31: `slice/Q3-e2e-gate-fixes` (di atas `main` `60174d0`) memperbaiki kegagalan e2e gate Q3; PR menunggu review.
 
 ## Terakhir selesai
+- **Perbaikan e2e gate Q3 (sesi 31):** full `pnpm test:e2e` 200/200 di stack segar (`--workers=2`, Traefik 3000/1000).
+  - Grafik analytics admin: sumbu di layer HTML LayerChart, label tick dengan background sendiri. Axe tidak bisa memutuskan kontras teks di atas `<svg>`.
+  - Tes e2e: retry sampai cache pencarian 10 s kedaluwarsa (TC-Q1-ADMIN, TC-JOB-354); budget waktu sign-in keyboard-q3 600 s.
+  - Kegagalan campus a11y dan TC-SEC-210/205/211 berasal dari image service basi (dibangun 2026-11-16 05:43, sebelum Q1–Q3 di-merge). Tidak perlu perubahan kode.
+  - Rincian: `ai_docs/steps_done/31-q3-e2e-gate-fixes.md`.
+- **Kode tersentuh (sesi 31):** `apps/web/src/lib/features/admin/AnalyticsChart.svelte`, `tests/e2e/{journeys/admin.journey,stack/saved-journey,stack/keyboard-q3}.e2e.ts`.
 - **U1 (design system, ADR-0036):** token M3 Expressive di `layout.css`, primitive shadcn + tooltip/sheet/toggle-group/breadcrumb/select, MaterialShapes (build-time, `NOTICE`), `components/{shape,illustrations,state,patterns}`, glosarium "kamu", TC-UX-101..111 hijau. Rincian dan hasil verifikasi: `ai_docs/steps_done/30-u1-design-system.md`.
 - **Kode tersentuh:** `apps/web/src/{routes/layout.css,lib/design,lib/components/**,lib/utils.ts,routes/+error.svelte}`, `apps/web/messages`, `apps/web/scripts/shapes`, 10 file fitur (warna token) + 4 halaman (Forbidden h1), literal e2e copy, `ai_docs/{SRS,TDD,TODO,TRACEABILITY,ui-ux-audit,glossary-id,adr/0036,design/*}`.
 - **Q3 (gate performa dan aksesibilitas, ADR-0035 Proposed):**
@@ -611,6 +618,10 @@
 - CWV di Playwright: throttling CPU 4x tanpa network shaping; Lighthouse slow 4G hanya untuk gate LCP/CLS; TBT dilaporkan, tidak di-gate. INP `< 200 ms` (NFR-807 menang atas NFR-108 `≤`).
 - Job: cache Valkey read-through pencarian publik TTL 10 s; apply mengambil lock baris job sebagai statement terakhir; salinan apply konkuren berbagi satu eksekusi lewat singleflight (`golang.org/x/sync`).
 - Chat scroller: region bernama non-live dengan `tabIndex=0` di-set saat runtime (keputusan owner tertunda: tetap atau `svelte-ignore` eksplisit).
+- Sesi 31 (perbaikan e2e gate):
+  - Teks grafik LayerChart yang diaudit axe dirender di layer `<Html>`, dengan background opak sendiri plus padding vertikal. Axe 4.14 menganggap `<svg>` di stack background sebagai image node, dan `text-box` trim LayerChart membuat kotak label lebih kecil dari glyph (`AnalyticsChart.svelte`).
+  - Tes e2e yang memeriksa hasil pencarian setelah lowongan berubah (terbit/dihapus) wajib retry minimal sepanjang TTL cache 10 s, kecuali kata kuncinya belum pernah dicari di run itu.
+  - Full suite lokal: `pnpm --filter @findme/e2e test:e2e --workers=2` (paritas CI) dengan Traefik 3000/1000, setelah `pnpm gen`. Image **semua** service di-rebuild dari branch yang diuji (`docker compose --profile all build`), karena seed di-embed di image.
 
 ### Security gate (Q2) — agent decided 2026-11-16 (ADR-0034, Proposed)
 - Default limit 100 req/menit per user yang login, satu bucket per user per service, untuk operasi tanpa `x-rate-limit` sendiri; anonim tetap limit per IP Traefik.
@@ -645,16 +656,15 @@
 - Anggaran bundle seri U: CSS ≤ +15 KB gz, JS ≤ +20 KB gz vs `ai_docs/design/baseline.md`; U1 memakai +5,4 / +8,4 KB.
 
 ## Temuan / blocker terbuka
-- **U1:** PR #35 terbuka; perbaikan putaran review kedua (toaster, fokus undo/Pager, indikator tab terpilih, forced-colors, reduced motion, copy) belum di-commit.
-- **E2E lokal (ditemukan di U1, bukan regresi U1):** a11y-q3 campus area (seed tanpa link `/campus/applicants/<job>/<app>`) dan admin area (`/admin/analytics` tick "0" → axe incomplete `shortTextContent`) gagal identik di image `main` dengan seed segar. TC-SEC-210/205/211 gagal di run `security --no-deps` setelah full run (API-only, belum dibandingkan dengan `main`). Perlu slice/PR perbaikan terpisah.
+- **Perbaikan e2e Q3 (sesi 31):** PR `slice/Q3-e2e-gate-fixes` menunggu review dan merge. Kegagalan a11y-q3 campus/admin dan TC-SEC-210/205/211 yang ditemukan di U1 sudah ditangani (lihat arsip 31). TC-ORG-221 (gagal sekali di run U1) tidak terulang dalam 6 full run.
+- **`FunnelChart.svelte`** (analytics employer) masih memakai sumbu SVG. Axe akan melaporkan kontras incomplete begitu audit merender funnel; audit sekarang tidak merendernya.
 - **Q3:** status partial; tidak ada checkbox Q3 di TODO yang dicentang.
   - NFR-102: burst 200 pelamar apply p95 517–596 ms (> 500 ms, dibatasi Garage dev); ukur ulang di D1.
   - NFR-103 belum terverifikasi: `ai.js` hanya dengan `AI_PROVIDER=stub`.
   - Lighthouse LCP job detail 4,79 s (> 2,5 s) di slow 4G pada gateway HTTP/1.1 dev; setelah U1 4,88 s (target U3).
   - NFR-106 parsial: Auth, AI, Payment, Admin tidak didorong 100 rps.
-  - Suite axe/keyboard/web-vitals dijalankan ulang di sesi 30: vitals dan keyboard lulus (keyboard hanya saat sendiri), a11y-q3 campus/admin gagal (juga di `main`).
+  - Suite axe/keyboard/web-vitals lulus di full run sesi 31 (200/200, `--workers=2`).
   - Tes browser akhir 1 putaran: semua skenario BLOCKED (gateway `:8080/` 502 karena Traefik masih memakai routing web `host.docker.internal:5173`, sedangkan web jalan di container). Demo browser sebelumnya juga BLOCKED (Docker engine 500).
-  - Stack bersama sekarang menjalankan image job dan Traefik dari worktree Q3 sampai Q3 di-merge atau image main di-rebuild; recreate Traefik dengan `FINDME_UPSTREAM=docker` supaya web lewat gateway jalan lagi.
 - **Q2:** ADR-0034 Proposed. Tes browser akhir hanya satu putaran tanpa retest (keputusan owner): halaman `:8080` 502 karena Traefik stack bersama saat itu memakai config native-dev, dan config Traefik branch ini tidak terdeploy; 7 skenario UI BLOCKED. Ulangi di stack yang di-rebuild dari `main` setelah merge. Fix review putaran 2 tidak direview ulang. Residual risk R1 (tanpa throttle login per akun) dan R5 (AI log ≤300 karakter jawaban LLM) menunggu owner.
 - **S20:** ADR-0032 masih Proposed (keputusan agen); owner perlu menyetujui atau membatalkan di review PR.
   - Fix putaran 2 (`7cd76a1`) dan fix label log setelah tes akhir (`2d831a6`) belum direview ulang.
@@ -696,7 +706,11 @@
 
 ## Batasan yang diketahui
 - **U1/seri U:** header 320 px masih dua baris sampai U2; helper axe "tunggu `document.getAnimations()`" (TDD §7.8) belum diimplementasikan; screenshot baseline/after di `test-results/ux-{baseline,u1}` hanya lokal; skrip screenshot di scratchpad sesi (`shots.mjs`).
-- **Stack lokal sesi 30:** web image `findme-web:dev` = kode U1; DB di-reset dan di-seed ulang; data e2e full run tertinggal.
+- **Stack lokal sesi 31:**
+  - Semua image `findme-*:dev` dibangun dari `slice/Q3-e2e-gate-fixes` (service dari `4c563de`, web dari branch ini di atas U1).
+  - Traefik masih 3000/1000 (kembalikan ke 300/100 untuk dev biasa). Data e2e full run tertinggal.
+  - Worktree sesi 31 memakai `.env` dan `secrets/` salinan dari checkout utama. `.env` berisi `FINDME_UPSTREAM=host`, jadi setiap `docker compose up` tanpa `FINDME_UPSTREAM=docker` membuat ulang Traefik ke host (502).
+- **Full e2e lokal dengan 6 worker (default di 12 core):** sign-in berebut limit login 10/menit per IP. keyboard-q3 bisa menghabiskan 8 percobaan `submitSignIn` walau budget 600 s, dan journey kadang flaky (TC-Q1-EMPLOYER mobile sekali). Pakai `--workers=2`.
 - **Company reviews (S20):**
   - Seeker tidak diberi tahu hasil moderasi, dan alasan reject hanya ada di log admin.
   - Hanya aplikasi `offered` di FINDME yang dihitung sebagai bukti; review yang ditolak tidak bisa ditulis ulang.
@@ -821,8 +835,9 @@
 
 
 ## Next action
-- Commit perbaikan review kedua ke `slice/U1-design-system` (PR #35), lalu review dan merge. Setelah merge: U2 (AppShell, navigasi, url-state, unsaved guard, View Transitions). Owner masih perlu memutuskan ADR-0020..0035 (Proposed); target Q3 yang belum tercapai tetap tercatat.
+- Review dan merge PR `slice/Q3-e2e-gate-fixes`, lalu U2 (AppShell, navigasi, url-state, unsaved guard, View Transitions). Owner masih perlu memutuskan ADR-0020..0035 (Proposed); target Q3 yang belum tercapai tetap tercatat.
 
 ## Arsip terakhir
 - ai_docs/steps_done/29-q3-perf-a11y-gate.md
 - ai_docs/steps_done/30-u1-design-system.md
+- ai_docs/steps_done/31-q3-e2e-gate-fixes.md
