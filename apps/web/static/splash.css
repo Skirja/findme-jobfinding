@@ -46,6 +46,15 @@
 	animation-fill-mode: both;
 }
 
+/*
+ * On a browser with the session hint (static/splash.js sets data-hint) the shell holds its
+ * frame behind the splash until the session is known (ADR-0037 decision 1), so the splash is
+ * opaque from the first paint: the held top app bar never shows through it.
+ */
+.splash[data-state='on'][data-hint] {
+	animation: none;
+}
+
 @keyframes splash-reveal {
 	from {
 		opacity: 0;
