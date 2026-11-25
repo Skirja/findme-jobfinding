@@ -5,7 +5,7 @@
 	import { ModeWatcher } from 'mode-watcher';
 	import favicon from '#lib/assets/favicon.svg';
 	import { accountCacheGuard, forgetAccount } from '#lib/api/account-cache.js';
-	import { createQueryClient } from '#lib/api/query.js';
+	import { createQueryClient, refetchGuestReads } from '#lib/api/query.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
@@ -35,8 +35,9 @@
 		accountSeen(session.status === 'authenticated' ? (session.user?.id ?? null) : null);
 	});
 	// Public reads may go out as a guest during the bootstrap (TDD §7.4). If it then finds a
-	// session, their results lack the user's view (`is_saved`): refetch them with the token.
-	$effect(() => session.onGuestReadsStale(() => void queryClient.invalidateQueries()));
+	// session, their results lack the user's view (`is_saved`): refetch them with the token,
+	// including the ones still in flight.
+	$effect(() => session.onGuestReadsStale(() => void refetchGuestReads(queryClient)));
 
 	// FR-1202: after sign-in, adopt the profile's language once per user when the browser
 	// has no explicit choice of its own.

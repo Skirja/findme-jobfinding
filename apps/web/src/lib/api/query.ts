@@ -29,3 +29,18 @@ export function createQueryClient(): QueryClient {
 		}
 	});
 }
+
+/**
+ * Reads the cache again with the token after guest reads (TDD §7.4) turned out to belong to a
+ * session. `invalidateQueries` alone is not enough: a query still on its first fetch has no
+ * data, and query-core then reuses that running fetch instead of starting a new one, so a guest
+ * read slower than the bootstrap would keep its anonymous answer (`is_saved: false`). Those
+ * fetches are cancelled first (reverted to "pending"), then every query is invalidated and the
+ * active ones are fetched again, now with the token.
+ */
+export async function refetchGuestReads(queryClient: QueryClient): Promise<void> {
+	await queryClient.cancelQueries({
+		predicate: (query) => query.state.data === undefined && query.state.fetchStatus !== 'idle'
+	});
+	await queryClient.invalidateQueries();
+}
