@@ -364,3 +364,29 @@ describe('TC-NFR-807 guest reads during the bootstrap', () => {
 		expect(listener).toHaveBeenCalledTimes(1);
 	});
 });
+
+// TC-UX-203 (U3): the prerender builds the marketing pages in Node, where the session module
+// is evaluated too. Reading the hint there must not touch Node's own experimental
+// `localStorage` (it prints a warning into every build); the hint is a browser-only flag.
+describe('TC-UX-203 session hint outside the browser', () => {
+	it('TC-UX-203 without a window the session reads no storage and starts unhinted', () => {
+		const touched = vi.fn();
+		const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+		Object.defineProperty(globalThis, 'localStorage', {
+			configurable: true,
+			get() {
+				touched();
+				return memoryStorage({ [HINT]: '1' });
+			}
+		});
+		try {
+			expect(typeof window).toBe('undefined');
+			const s = new Session(gateway());
+			expect(s.hinted).toBe(false);
+			expect(touched).not.toHaveBeenCalled();
+		} finally {
+			if (had) Object.defineProperty(globalThis, 'localStorage', had);
+			else Reflect.deleteProperty(globalThis, 'localStorage');
+		}
+	});
+});
