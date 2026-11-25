@@ -42,20 +42,20 @@ The large `/` gain is partly run-to-run noise on a loaded machine: the baseline 
 
 ## After U3 (2026-11-26, branch `slice/U3-public-funnel`)
 
-Same stack, method and seed: `pnpm db:reset` and `FLUSHALL` before each run set, and 2 Lighthouse runs per build. `main` was measured in the same session from an image built from `bac2957` (U2 merged). The two U3 builds are the branch tip before the performance fix (`3e0779a`) and after it (`3015533`, ADR-0037 *Amendment U3*). Bundle sizes are the gzip (zlib default level) of every `.css` and `.js` file in `_app`, copied out of each image (the fixed build measured at `50c545c`; `3015533` only changes how the hint is read).
+Same stack, method and seed: `pnpm db:reset` and `FLUSHALL` before each run set, and 2 Lighthouse runs per build. `main` was measured in the same session from an image built from `bac2957` (U2 merged). The two U3 builds are the branch tip before the performance fix (`3e0779a`) and after it (`3015533`, ADR-0037 *Amendment U3*). Bundle sizes are the gzip (zlib default level) of every `.css` and `.js` file in `_app`, copied out of each image (the fixed build measured at `50c545c`; `3015533` only changes how the hint is read). The review fixes (`cbcc87f`: in-flight guest reads refetched with the token, the splash at once on a hinted browser and a 400 ms minimum once the delayed splash shows) were measured the same way (Lighthouse only; their bundle sizes were not re-measured).
 
-| Measure | U1 | `main` (U2) | U3 before fix | U3 after fix |
-|---|---|---|---|---|
-| CSS gz (all files) | 29.3 KB | 30.5 KB (12 files) | — | 31.7 KB (12 files) |
-| JS gz (all files) | 767.9 KB | 780.3 KB (321 files) | — | 822.3 KB (348 files) |
-| `/` LCP | 909 ms | 1 055 / 1 054 ms | 1 205 / 1 204 ms | 1 205 / 1 205 ms |
-| `/` TBT / perf | — / 97 | 246 / 235 ms, 96 | 314 / 326 ms, 93 | 299 / 337 ms, 94 / 92 |
-| `/jobs` LCP | 1 158 ms | 4 846 / 4 903 ms | 5 396 / 5 370 ms | 1 337 / 1 205 ms |
-| `/jobs` TBT / perf | — / 91 | 310 / 383 ms, 76 / 73 | 901 / 311 ms, 59 / 73 | 411 / 430 ms, 90 / 89 |
-| `/jobs/<slug>` LCP | 4 880 ms | 4 911 / 4 919 ms | 5 321 / 5 320 ms | 5 312 / 5 305 ms (fails) |
-| `/jobs/<slug>` TBT / perf | — / 76 | 262 / 305 ms, 77 / 75 | 285 / 237 ms, 74 / 76 | 264 / 292 ms, 75 / 74 |
-| CLS (all pages) | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 |
-| Accessibility (Lighthouse) | 100 | 100 | 100 | 100 |
+| Measure | U1 | `main` (U2) | U3 before fix | U3 after fix | U3 review fixes |
+|---|---|---|---|---|---|
+| CSS gz (all files) | 29.3 KB | 30.5 KB (12 files) | — | 31.7 KB (12 files) | — |
+| JS gz (all files) | 767.9 KB | 780.3 KB (321 files) | — | 822.3 KB (348 files) | — |
+| `/` LCP | 909 ms | 1 055 / 1 054 ms | 1 205 / 1 204 ms | 1 205 / 1 205 ms | 1 206 / 1 205 ms |
+| `/` TBT / perf | — / 97 | 246 / 235 ms, 96 | 314 / 326 ms, 93 | 299 / 337 ms, 94 / 92 | 339 / 262 ms, 92 / 95 |
+| `/jobs` LCP | 1 158 ms | 4 846 / 4 903 ms | 5 396 / 5 370 ms | 1 337 / 1 205 ms | 1 340 / 1 205 ms |
+| `/jobs` TBT / perf | — / 91 | 310 / 383 ms, 76 / 73 | 901 / 311 ms, 59 / 73 | 411 / 430 ms, 90 / 89 | 386 / 440 ms, 91 / 89 |
+| `/jobs/<slug>` LCP | 4 880 ms | 4 911 / 4 919 ms | 5 321 / 5 320 ms | 5 312 / 5 305 ms (fails) | 5 312 / 1 912 ms (run 1 fails) |
+| `/jobs/<slug>` TBT / perf | — / 76 | 262 / 305 ms, 77 / 75 | 285 / 237 ms, 74 / 76 | 264 / 292 ms, 75 / 74 | 560 / 297 ms, 66 / 92 |
+| CLS (all pages) | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 |
+| Accessibility (Lighthouse) | 100 | 100 | 100 | 100 | 100 |
 
 Script that a page loads before its LCP (Lighthouse transfer size): `/` 242 KB on `main`, 306 KB on U3 before the fix, 280 KB after it (zod left the root layout). `/jobs` and the detail stay at about 368 KB, because their own routes still load zod and the form code.
 
@@ -64,4 +64,5 @@ Reading the numbers:
 - `/` is 1 205 ms on U3 both before and after the fix: +14 % against `main` and +33 % against U1, so it fails the 10 % gate. The page LCP is its first contentful paint, and every page shares the same floor (`/about` 1 208 ms). That floor is set by the root stylesheet, which U3's new utilities grew past one more TCP round trip (28.7 → 30.1 KB on the wire). Open: move area-only utilities out of the root stylesheet.
 - The job detail still fails: about 5.3–5.5 s against 4 880 ms at U1. Its LCP element, the description, is painted after the job request, so Lantern uses the whole-graph estimate and the about 368 KB of route script dominates it. Open: load the report dialog and the apply form on demand, and parse URL filters without zod (about 45 KB gz of form code a guest never uses).
 - Whole-app JS is +48.6 KB gz against the U0 baseline, beyond the series budget of +20 KB (TC-UX-704, checked in U7). Most of it is U3's new feature code; the measurements above are per page.
+- The review-fix build measured the job detail at 5 312 ms and then 1 912 ms. Two more runs of the same build gave 5 313 and 5 313 ms. In the 1 912 ms run the description was already in the first contentful paint of the observed load, so Lantern used its first-paint estimate; that is run-to-run variance of the observed trace, not an improvement. The other pages match the fixed build (`/` 1 204–1 206 ms, `/jobs` 1 204–1 340 ms over four runs).
 - TBT varies between runs on this machine. For example, the detail page measured 327 and then 1 023 ms on the previous build of the same fix (`50c545c`).
