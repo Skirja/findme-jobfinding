@@ -2,14 +2,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
-import { m } from '#lib/paraglide/messages.js';
-import Harness from './JobCardHarness.testing.svelte';
 import type { JobListItem } from './types';
 
 // TC-UX-310 (U3, UI-02, NFR-302, design doc §B.4): in the list-detail layout (from 1280px) the
 // title stays the link to the job and a visible, labelled "Preview <title>" button opens the
 // preview pane. No element is laid over the card: the card's text keeps a background axe can
 // read (WCAG 1.4.3) and every focus stop is the topmost element at its centre (WCAG 2.4.11).
+
+// The bookmark of a signed-in seeker while its save call is in flight (disabled), for the card
+// click guard below. Other cases keep the session loading, so no bookmark is rendered.
+const auth = vi.hoisted(() => ({ status: 'loading' as string, role: null as string | null }));
+const toggle = vi.hoisted(() => ({ isPending: true, mutateAsync: async () => null }));
+vi.mock('#lib/session.svelte.js', () => ({ session: auth }));
+vi.mock('#lib/features/saved/queries', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	createToggleSaved: () => toggle
+}));
+
+const { default: Harness } = await import('./JobCardHarness.testing.svelte');
+const { m } = await import('#lib/paraglide/messages.js');
 
 const LONG = 'Backend Engineer Intern (Go) untuk Platform Pembayaran dan Infrastruktur Data';
 
@@ -54,6 +65,7 @@ function onTop(el: Element): boolean {
 }
 
 beforeEach(async () => {
+	Object.assign(auth, { status: 'loading', role: null });
 	await page.viewport(1280, 900);
 });
 
@@ -136,4 +148,43 @@ describe('TC-UX-310 JobCard in the list-detail layout', () => {
 			screen.getByRole('button', { name: m.search_preview_job({ title: LONG }) }).elements()
 		).toHaveLength(0);
 	});
+
+	it('TC-UX-310 a click on a disabled bookmark does not preview the job', async () => {
+		Object.assign(auth, { status: 'authenticated', role: 'seeker' });
+		const onselect = vi.fn();
+		const screen = render(Harness, { job: job(), onselect });
+		const save = screen.getByTestId('save-job');
+		await expect.element(save).toBeDisabled();
+		// A disabled button takes no pointer events, so the click lands on what is under it.
+		const r = save.element().getBoundingClientRect();
+		const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+		expect(hit).not.toBeNull();
+		hit!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+		expect(onselect).not.toHaveBeenCalled();
+	});
+});
+
+// An unbreakable title (job titles are free text up to 255 characters) wraps inside the card
+// at every width instead of spilling past its border.
+describe('TC-UX-310 JobCard with an unbreakable title', () => {
+	const TOKEN = 'Backend_Platform_Pembayaran_dan_Infrastruktur_Data_Engineer_Intern_Go';
+
+	for (const [name, onselect] of [
+		['list-detail', () => {}],
+		['phone', undefined]
+	] as const) {
+		it(`TC-UX-310 keeps the title inside the card (${name})`, async () => {
+			if (!onselect) await page.viewport(320, 800);
+			const screen = render(Harness, { job: job({ title: TOKEN }), onselect });
+			const link = screen.getByRole('link', { name: TOKEN });
+			await expect.element(link).toBeVisible();
+			const card = page.getByTestId('job-card').element();
+			const heading = link.element().parentElement!;
+			expect(link.element().getBoundingClientRect().width).toBeLessThanOrEqual(
+				heading.getBoundingClientRect().width
+			);
+			expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth);
+			expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+		});
+	}
 });

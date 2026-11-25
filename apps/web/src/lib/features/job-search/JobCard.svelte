@@ -49,14 +49,18 @@
 	/**
 	 * Pointer convenience of the list-detail layout: a click on the card's own surface previews
 	 * the job too. Clicks on its links and buttons, and a drag that selects text, keep their own
-	 * meaning; keyboard and assistive tech use the preview button.
+	 * meaning; keyboard and assistive tech use the preview button. A disabled button takes no
+	 * pointer events, so a click on the pending bookmark lands on its slot, which is skipped too.
 	 */
 	const previewOnClick: Attachment<HTMLElement> = (node) => {
 		const select = onselect;
 		if (!select) return;
 		const click = (e: MouseEvent) => {
 			if (e.defaultPrevented || e.button !== 0) return;
-			if (e.target instanceof Element && e.target.closest('a, button, input, select, textarea'))
+			if (
+				e.target instanceof Element &&
+				e.target.closest('a, button, input, select, textarea, [data-card-action]')
+			)
 				return;
 			if (window.getSelection()?.isCollapsed === false) return;
 			select(job);
@@ -94,8 +98,9 @@
 			<a
 				href={resolve(localized(`/jobs/${job.slug}`))}
 				class={[
-					// One box even when the title wraps, so its focus ring and its centre are the link.
-					'inline-block focus-visible:underline',
+					// One box even when the title wraps, so its focus ring and its centre are the link; never
+					// wider than the heading, so an unbreakable title wraps inside the card.
+					'inline-block max-w-full focus-visible:underline',
 					onselect ? 'hover:underline' : 'after:absolute after:inset-0'
 				]}
 			>
@@ -146,7 +151,7 @@
 			{/if}
 		</div>
 	</div>
-	<div class="shrink-0 self-start">
+	<div class="shrink-0 self-start" data-card-action>
 		<SaveJobButton jobId={job.id} title={job.title} saved={job.is_saved} compact />
 	</div>
 </article>
