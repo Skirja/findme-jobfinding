@@ -413,6 +413,9 @@ Route guards live in each area's `+layout.ts` (`requireRole` in `#lib/guards`). 
 | Concern | Choice |
 |---|---|
 | UI kit | Tailwind CSS v4 (`@tailwindcss/vite`, CSS-first config), shadcn-svelte (Bits UI primitives), `@lucide/svelte` icons (not the legacy `lucide-svelte`) |
+| Styling helpers | `tailwind-variants` (`tv()` variants of the primitives) with the `cn` class merger, configured for the design tokens in `#lib/components/ui/merge.ts`; `tw-animate-css` (enter/exit keyframes of the shadcn primitives) |
+| Fonts | `@fontsource-variable/plus-jakarta-sans` (primary) and `@fontsource-variable/inter` (fallback), self-hosted (UI-17) |
+| Motion | `svelte/transition`, `svelte/animate`, `svelte/motion` (`Spring`, `Tween`, `prefersReducedMotion`) and same-document View Transitions; no animation library (§7.8) |
 | State | Svelte 5 runes (`$state`, `$derived`) in `.svelte.ts` modules; no global store library |
 | Server data | `@tanstack/svelte-query` over a typed client (`openapi-fetch` + types from `openapi-typescript`) |
 | Forms | `sveltekit-superforms` in **SPA mode** (`SPA: true`, `defaults()`, client validators, `use:enhance`) + Zod 4 schemas that mirror the OpenAPI constraints; the API always validates again |
@@ -431,6 +434,30 @@ Route guards live in each area's `+layout.ts` (`requireRole` in `#lib/guards`). 
 ### 7.5 Mandatory UI states
 
 Every page or feature implements, when relevant: loading (skeleton), empty, error with retry, validation, permission-denied/disabled, success feedback, mobile layout (from 320 px), long content, partial data, and pagination/filter state persisted in the URL query.
+
+The shared state components (`#lib/components/state`) and patterns (`#lib/components/patterns`) implement these states (§7.6).
+
+### 7.6 Design system ([ADR-0036](adr/0036-findme-expressive-design-language.md))
+
+The design language is "FINDME Expressive": Material Design 3 Expressive translated into static tokens for Tailwind v4 and shadcn-svelte (UI-16). The rationale and per-area layouts are in [`design/findme-expressive.md`](design/findme-expressive.md); the developer reference with every class name is `apps/web/src/lib/design/tokens.md`.
+
+- **Tokens.** `src/routes/layout.css` holds the M3 colour roles as static OKLCH `--md-*` values for light and dark, plus `success`/`warning`/`info`, and maps the shadcn variables onto them (`--accent` is neutral; the orange lives in `tertiary` and the decorative `brand-orange`). The `@theme` blocks expose colours, `rounded-shape-*`, the `text-*` type scale, `shadow-e1..e5` and `ease-*`; `--dur-*` durations, `state-layer`, the global focus outline (2 px `--ring`, offset 2 px), `forced-colors` and reduced-motion rules live in the same file. No feature uses raw palette colours (`emerald-*`, `amber-*`, …) or hex values.
+- **Status tones.** `#lib/design/status-tone.ts` maps every domain status to one tone (`neutral`, `primary`, `tertiary`, `info`, `success`, `warning`, `destructive`) and its container, solid and text classes; badges and alerts use it.
+- **Primitives** (`#lib/components/ui`, shadcn CLI, variants adapted in place): buttons 40 px default, 56 px `lg`, hero `xl` (64 px, 96 px from `lg`); icon buttons 40 px with a 48 px target; filter chips (`Toggle size="chip"`, 32 px, 48 px target) with a 24 px remove button (`Button size="icon-chip"`, 44 px target); every control at least 44 px below `sm`; `cn`/`tv` from `#lib/components/ui/merge.ts`.
+- **Patterns and states.** `#lib/components/patterns`: `Pager` (numbered, focus and scroll to the list), `ConfirmAction` (names the object, Cancel always present and focused first), `undoToast` (deferred commit; a closed tab drops the action), `SubmitError`, `NativeSelect`/`field.ts`. `#lib/components/state`: `Loading` (content-shaped skeletons, `aria-busy` only while loading), `Empty`, `ErrorState` (humane message per error kind, never the server message), `Forbidden` (`asPageHeading`), all with a configurable heading level.
+- **Shapes and illustrations.** `apps/web/scripts/shapes/generate.ts` (build-time port of androidx `RoundedPolygon`, Apache-2.0, see `NOTICE`) writes the committed `src/lib/design/shapes/shapes.json`; the runtime only resamples and interpolates (`ShapeClip`, `ShapeIcon`, `ShapeMorph`, `LoadingIndicator`, `ProgressShape` in `#lib/components/shape`). The illustrations in `#lib/components/illustrations` are inline SVG built from library shapes, `aria-hidden`, token colours only, at most 3 KB each.
+- **Areas.** Public, seeker and auth pages are expressive (display type, shapes, spatial springs); employer, campus and admin pages are work areas (standard motion, compact density). Both use the same tokens.
+- **Tests.** TC-UX-101 (contrast of every role pair, light and dark), TC-UX-102 (shape paths and morph resampling), TC-UX-104 (touch targets at 375 px), TC-UX-105…TC-UX-111 (state components, error mapping, Pager, copy, ConfirmAction, undoToast, SubmitError).
+
+### 7.8 Motion and view transitions
+
+Rules from [ADR-0036](adr/0036-findme-expressive-design-language.md) decision 6 (UI-19); the transition patterns per use are in [`design/findme-expressive.md`](design/findme-expressive.md) §A.6.
+
+- **Tokens.** Spatial changes (position, size, corners, morph) use springs: CSS `ease-spring-fast` (360 ms) and `ease-spring` (ζ 0.8, 435/600 ms); colour and opacity use `ease-effects` (150/231/326 ms) and never overshoot. In JS, `#lib/design/motion.ts` exports the calibrated `springs` for `Spring` (fitted to the M3 springs at 60 fps), `tweens` for `Tween`, and the reduced-motion-aware `springOptions`, `tweenOptions` and `motionParams`. Bounds that must bounce identically on every display use CSS transitions, because `Spring` steps per frame (TC-UX-103).
+- **Reduced motion.** `prefers-reduced-motion: reduce` turns every spatial motion into a fade of at most 200 ms and disables stagger: CSS caps `--dur-*` and swaps the spring curves for `ease-effects`; JS uses `prefersReducedMotion.current` through the helpers; loaders pulse opacity instead of morphing.
+- **Performance budget.** Animate only `transform` and `opacity`, plus `border-radius` for the corner morph of buttons, toggles and chips (small elements, paint only) and colours on the effects curve; meters use `scaleX` or `stroke-dashoffset`. Shape loaders pause off screen (IntersectionObserver). No decorative loop runs longer than 5 s without a control (WCAG 2.2.2). An animation must not move LCP, INP or CLS past the NFR-807 targets; the U1 CSS growth budget is +15 KB gz.
+- **View transitions** (page transitions, U2): same-document `document.startViewTransition` from `onNavigate`, never on the first load, never awaiting data inside the callback, at most 250 ms, skipped (`skipTransition()`) on input, at most 3 named elements per page, and a `view-transition-name` set only on the element that was activated. The navigation side gets its own ADR in U2.
+- **Accessibility tests.** A page with entrance or transition animations is scanned by axe only after `document.getAnimations()` has settled (the a11y helper waits; it never relaxes a rule), because ADR-0035 counts *incomplete* as failed. No text is placed over shapes, SVG mosaics or translucent surfaces.
 
 ---
 
@@ -783,3 +810,5 @@ All configuration comes from env vars, parsed and validated at startup (the serv
 | [0018](adr/0018-test-first-strategy.md) | Test-first with stable test IDs |
 | [0019](adr/0019-public-job-search-and-seo.md) | Public job search, detail and SEO rules (S7) |
 | [0034](adr/0034-security-gate.md) | Security gate (Q2): default user rate limit, CSP and headers, log redaction, upload type match, scans |
+| [0035](adr/0035-performance-and-accessibility-gate.md) | Performance and accessibility gate (Q3): NFR-1xx budgets, axe light/dark, keyboard, Web Vitals |
+| [0036](adr/0036-findme-expressive-design-language.md) | FINDME Expressive design language: M3 Expressive tokens, shapes, motion and primitives (U1) |

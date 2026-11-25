@@ -627,15 +627,15 @@ Delivered note (2026-11-16): owner delegated the open decisions to the agent; re
 
 - **Requirements:** UI-16 (rewritten: M3 Expressive), UI-17, UI-18, UI-19 (infrastructure), UI-20; audit themes T4 (pattern), T7, T9, T10, T11, T12 (glossary), T13 (tokens/loader/skeleton), T15 (state components)
 - **Depends on:** Q3
-- **Owns:** `apps/web/src/routes/layout.css`, `apps/web/src/lib/design/**`, `apps/web/src/lib/components/{ui,patterns,state,shape,illustrations}/**`, `apps/web/scripts/shapes/**`, `apps/web/messages/{id,en}.json` (`state_*`, `common_*`), `ai_docs/design/**`, `ai_docs/glossary-id.md`, `ai_docs/adr/0036-*.md`; minimal touch: feature files that use raw emerald/amber colours (listed in the PR)
-- [ ] Baseline before any change: bundle size (gz), Lighthouse `/`, `/jobs`, job detail, vitals, screenshots 320/768/1280 light/dark (`ai_docs/design/baseline.md`).
-- [ ] Tokens: M3 colour roles light/dark (teal seed, orange tertiary) mapped onto the shadcn variables, semantic `success`/`warning`/`info`, shape radius scale, type scale, elevation, state layer, focus outline, `forced-colors`, motion easing/duration.
-- [ ] Primitives: button sizes (40/56 px, hero), touch targets ≥44 px on compact, icon buttons with tooltip, badge tones, toaster `richColors` + close; shadcn `tooltip`, `sheet`, `toggle-group`, `breadcrumb`, `select` added with the CLI.
-- [ ] Patterns: numbered `Pager`, `ConfirmAction`, `undoToast`, `SubmitError`, `NativeSelect`; state components with heading levels, humane error mapping (never the server message) and content-shaped skeletons.
-- [ ] Shape library (build-time port of RoundedPolygon, Apache-2.0 attribution), `ShapeClip`, `ShapeIcon`, `ShapeMorph`, `LoadingIndicator`, `ProgressShape`; 10 SVG illustrations; Svelte motion presets with reduced-motion fallback.
-- [ ] Glossary (`kamu` everywhere) and `state_*`/`common_*` messages.
-- [ ] Tests `TC-UX-101`…`TC-UX-108` red first, then green; a11y-q3 (light/dark), keyboard-q3, i18n-theme, journeys still green.
-- [ ] Docs: SRS UI-16/UI-19, ADR-0036, TDD §7.3/§7.6/§7.8, TRACEABILITY.
+- **Owns:** `apps/web/src/routes/layout.css`, `apps/web/src/lib/design/**`, `apps/web/src/lib/components/{ui,patterns,state,shape,illustrations}/**`, `apps/web/scripts/shapes/**`, `apps/web/messages/{id,en}.json` (`state_*`, `common_*`, plus every key whose copy the glossary changes: `kamu`, CV, Perekrut, Tagihan …), `ai_docs/design/**`, `ai_docs/glossary-id.md`, `ai_docs/adr/0036-*.md`; minimal touch: feature files that use raw emerald/amber colours, pages that render `Forbidden` as their only heading (`asPageHeading`), and e2e literals of copy the glossary changed (all listed in the PR)
+- [x] Baseline before any change: bundle size (gz), Lighthouse `/`, `/jobs`, job detail, vitals, screenshots 320/768/1280 light/dark (`ai_docs/design/baseline.md`).
+- [x] Tokens: M3 colour roles light/dark (teal seed, orange tertiary) mapped onto the shadcn variables, semantic `success`/`warning`/`info`, shape radius scale, type scale, elevation, state layer, focus outline, `forced-colors`, motion easing/duration.
+- [x] Primitives: button sizes (40/56 px, hero), touch targets ≥44 px on compact, icon buttons with tooltip, badge tones, toaster `richColors` + close; shadcn `tooltip`, `sheet`, `toggle-group`, `breadcrumb`, `select` added with the CLI.
+- [x] Patterns: numbered `Pager`, `ConfirmAction`, `undoToast`, `SubmitError`, `NativeSelect`; state components with heading levels, humane error mapping (never the server message) and content-shaped skeletons.
+- [x] Shape library (build-time port of RoundedPolygon, Apache-2.0 attribution), `ShapeClip`, `ShapeIcon`, `ShapeMorph`, `LoadingIndicator`, `ProgressShape`; 10 SVG illustrations; Svelte motion presets with reduced-motion fallback.
+- [x] Glossary (`kamu` everywhere) and `state_*`/`common_*` messages.
+- [x] Tests `TC-UX-101`…`TC-UX-111` red first, then green; a11y-q3 (light/dark), keyboard-q3, i18n-theme, journeys still green (a11y-q3 campus/admin areas fail identically on `main` with a fresh seed: pre-existing Q3 issue, tracked as a follow-up).
+- [x] Docs: SRS UI-16/UI-19, ADR-0036, TDD §7.3/§7.6/§7.8, TRACEABILITY.
 
 ## U2 — Adaptive AppShell, navigation and interaction infrastructure
 

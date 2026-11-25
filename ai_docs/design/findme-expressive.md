@@ -130,7 +130,7 @@ Nilai hex berasal dari port HCT (spec 2021, standard contrast). Nilai OKLCH saya
 | `--input` | outline | outline | batas kontrol ≥3:1 (4.49 vs putih, 5.42 dark) |
 | `--ring` | primary | primary | 6.17 / 10.83 vs surface |
 | `--chart-1..5` | primary, tertiary, secondary, info, success | versi dark | LayerChart |
-| `--sidebar-*` | surface / secondary-container (indikator aktif) / on-secondary-container | sama | dipakai NavRail |
+| `--sidebar-*` | surface-container-low / secondary-container (indikator aktif) / on-secondary-container | sama | dipakai NavRail; container-low (bukan surface) agar rail terpisah dari halaman tanpa garis, dicatat di U1 |
 | `--surface-container-*`, `--outline`, `--inverse-*` | diekspos via `@theme inline` sebagai `bg-surface-container-low`, dst. | — | — |
 
 **Aturan pemakaian warna:**
@@ -255,7 +255,8 @@ Token Tailwind v4 (`--text-<n>`, `--text-<n>--line-height`, `--text-<n>--letter-
 - Durasi: `--dur-short1..4` 50/100/150/200, `--dur-medium1..4` 250–400, `--dur-long1..4` 450–600.
 
 **Preset Svelte** (`#lib/design/motion.ts`):
-- `springs.fastSpatial {stiffness: .222, damping: .566}`, `defaultSpatial {.106, .520}`, `slowSpatial {.056, .377}`, `standard {.194, .794}`.
+- `springs.fastSpatial {stiffness: .136, damping: .393}`, `defaultSpatial {.068, .361}`, `slowSpatial {.040, .287}`, `standard {.104, .468}` (hasil kalibrasi U1; nilai hitungan awal .222/.566, .106/.520, .056/.377, .194/.794 terlalu teredam di integrator Svelte).
+- `--ease-spring` (default/slow) memakai kurva ζ 0.8 tersendiri, bukan kurva fast (ADR-0036 keputusan 6).
 - Effects selalu memakai `Tween` dengan durasi 150/231/326ms dan easing effects, karena konversi damping-nya di atas 1 tidak stabil di integrator Svelte.
 - Nilai di atas adalah hasil hitungan dan **dikalibrasi visual di U1**, dengan hasil kalibrasi dicatat di ADR-0036.
 
