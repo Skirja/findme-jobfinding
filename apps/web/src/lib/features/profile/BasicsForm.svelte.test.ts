@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { completenessItems } from './completeness.testing';
 import type { Profile } from './types';
 
 // TC-UX-206 (U2, T3, ADR-0037 decision 8): the profile basics form keeps its unsaved-changes
@@ -67,6 +68,8 @@ const profile: Profile = {
 	headline: null,
 	language: 'id',
 	profile_completeness: 50,
+	// Only the name is filled in; the other 40 points come from the lists (FR-203).
+	profile_completeness_items: completenessItems(['full_name', 'education', 'skills', 'resume']),
 	social_links: {},
 	preferences: {},
 	verified_campuses: [],

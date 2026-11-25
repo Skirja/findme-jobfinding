@@ -109,7 +109,11 @@ test('TC-AUTH-120 revoke all other sessions', async ({ page, browser }) => {
 
 	await page.goto('/account');
 	await expect(page.getByText('Perangkat ini')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Keluarkan', exact: true })).toHaveCount(1);
+	// U4 (auth-comms-17): each per-device button is named after its device ("Keluarkan <device>, masuk
+	// <date>"); one other device means one such button besides revoke-all.
+	await expect(
+		page.getByRole('button', { name: /^Keluarkan (?!semua perangkat lain)/ })
+	).toHaveCount(1);
 	await page.getByRole('button', { name: 'Keluarkan semua perangkat lain' }).click();
 	// Revoke-all asks for confirmation first.
 	await page

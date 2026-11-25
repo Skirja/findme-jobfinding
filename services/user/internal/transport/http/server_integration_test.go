@@ -70,6 +70,30 @@ func (r response) code() string {
 	return s
 }
 
+// completedItems checks the FR-203 items invariant of a profile body (the
+// weights sum to 100, the completed weights to profile_completeness) and
+// returns the completed keys in order.
+func completedItems(t *testing.T, data map[string]any) []string {
+	t.Helper()
+	items, _ := data["profile_completeness_items"].([]any)
+	total, done := 0.0, 0.0
+	var keys []string
+	for _, raw := range items {
+		it, _ := raw.(map[string]any)
+		w, _ := it["weight"].(float64)
+		total += w
+		if it["completed"] == true {
+			done += w
+			k, _ := it["key"].(string)
+			keys = append(keys, k)
+		}
+	}
+	if len(items) != 10 || total != 100 || done != data["profile_completeness"] {
+		t.Fatalf("profile_completeness_items = %v (completeness %v)", data["profile_completeness_items"], data["profile_completeness"])
+	}
+	return keys
+}
+
 func want(t *testing.T, r response, status int, code string) {
 	t.Helper()
 	if r.Status != status || (code != "" && r.code() != code) {
@@ -95,6 +119,11 @@ func TestTC_USER_HTTPErrorMapping(t *testing.T) {
 	if data["full_name"] != "Budi" || data["language"] != "id" || data["profile_completeness"] != float64(10) {
 		t.Fatalf("profile = %v", data)
 	}
+	// TC-USER-203: the items behind the score; the conformance wrapper
+	// checks their shape against the contract.
+	if got := completedItems(t, data); len(got) != 1 || got[0] != "full_name" {
+		t.Fatalf("completed items = %v", got)
+	}
 	want(t, s.do(t, http.MethodGet, "/api/v1/users/profile", s.token(t, uuid.Must(uuid.NewV7()).String(), "seeker"), nil), 404, "PROFILE_NOT_FOUND")
 	want(t, s.do(t, http.MethodGet, "/api/v1/users/profile", admin, nil), 403, "ROLE_NOT_ALLOWED")
 
@@ -110,6 +139,8 @@ func TestTC_USER_HTTPErrorMapping(t *testing.T) {
 	want(t, r, 200, "")
 	if d := r.Body["data"].(map[string]any); d["language"] != "en" || d["phone"] != "+628123456789" || d["bio"] != nil {
 		t.Fatalf("patched = %v", d)
+	} else if got := completedItems(t, d); len(got) != 3 || got[0] != "full_name" || got[1] != "headline" || got[2] != "phone" {
+		t.Fatalf("completed items after patch = %v", got)
 	}
 
 	// Authorized seeker read (FR-212).

@@ -100,7 +100,8 @@ test('TC-Q1-EMPLOYER full employer journey', async ({ page, browser }) => {
 	await seeker.goto(conversation);
 	await expect(seeker.getByTestId('chat-message').filter({ hasText: text })).toBeVisible();
 	await seeker.getByLabel('Tulis pesan').fill('Siap, terima kasih.');
-	await seeker.getByLabel('Tulis pesan').press('Enter');
+	// U4 (auth-comms-08): on a coarse pointer (journeys-mobile) Enter adds a new line; Kirim sends.
+	await seeker.getByRole('button', { name: 'Kirim' }).click();
 	await expect(
 		page.getByTestId('chat-message').filter({ hasText: 'Siap, terima kasih.' })
 	).toBeVisible({

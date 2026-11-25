@@ -35,6 +35,9 @@ function assessment(over: Partial<Assessment> = {}): Assessment {
 		best_score: null,
 		active_session_expires_at: null,
 		active_session_remaining_seconds: null,
+		duration_seconds: 900,
+		question_count: 10,
+		pass_score: 70,
 		...over
 	};
 }

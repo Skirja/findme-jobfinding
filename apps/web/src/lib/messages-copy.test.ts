@@ -69,6 +69,18 @@ describe('TC-UX-108 copy lint (glossary-id.md)', () => {
 		expect(violations('id', terms)).toEqual([]);
 	});
 
+	// glossary-id.md (U4, UI-27, ADR-0038): the dashboard's profile progress says "Tingkat profil"
+	// and "Misi berikutnya", never tier, level, rank, quest or tugas. Scoped to the dashboard
+	// keys: "level pengalaman" elsewhere is a different concept.
+	it('TC-UX-108 id dashboard progress copy uses "tingkat" and "misi"', () => {
+		const terms: Rule[] = [
+			{ pattern: /\b(?:tier|level|rank)\b/i, use: 'tingkat' },
+			{ pattern: /\b(?:quest|tugas)\b/i, use: 'misi' }
+		];
+		const dashboard = violations('id', terms).filter((v) => v.startsWith('id:seeker_dash_'));
+		expect(dashboard).toEqual([]);
+	});
+
 	// The listed words only; the full American-spelling sweep is U7 (design doc §C U7, T12).
 	it('TC-UX-108 en copy uses US spelling for the checked words and "log in" for signing in', () => {
 		const terms: Rule[] = [

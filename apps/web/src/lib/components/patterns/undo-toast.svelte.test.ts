@@ -57,7 +57,34 @@ function mountToaster() {
 	return { button, remove: () => section.remove() };
 }
 
+/**
+ * Moves keyboard focus as a focused browser window does. Other test files running at the same
+ * time can hold the browser's focus; element.focus() then moves activeElement but fires no
+ * focusout or focusin, which are what the undo window listens to. Those events are sent here
+ * exactly as the browser would send them.
+ */
+function moveFocus(to: HTMLElement) {
+	const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	to.focus();
+	if (document.hasFocus()) return;
+	const before = from && from !== document.body ? from : null;
+	before?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: to }));
+	to.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: before }));
+}
+
+/**
+ * The real mouse of the shared test browser is not this file's user: other files running at the
+ * same time, and layout changes under a resting cursor, send trusted pointerover/pointerout
+ * events that would pause or resume the window at random. Only the pointer events the tests
+ * dispatch themselves count.
+ */
+function stopRealPointer(e: Event) {
+	if (e.isTrusted) e.stopImmediatePropagation();
+}
+
 beforeEach(() => {
+	window.addEventListener('pointerover', stopRealPointer, true);
+	window.addEventListener('pointerout', stopRealPointer, true);
 	vi.useFakeTimers();
 	sonner.calls.length = 0;
 	sonner.toast.mockClear();
@@ -66,8 +93,14 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	// A failed test must not leave focus or a toaster behind for the next one.
+	if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+	for (const toaster of document.querySelectorAll('[data-sonner-toaster]'))
+		toaster.parentElement?.remove();
 	discardPendingUndo();
 	vi.useRealTimers();
+	window.removeEventListener('pointerover', stopRealPointer, true);
+	window.removeEventListener('pointerout', stopRealPointer, true);
 });
 
 describe('TC-UX-110 undoToast', () => {
@@ -192,11 +225,11 @@ describe('TC-UX-110 undoToast', () => {
 		const { undo } = undoToast(commit, { message: 'A', onundo });
 
 		await vi.advanceTimersByTimeAsync(4000);
-		toaster.button.focus();
+		moveFocus(toaster.button);
 		await vi.advanceTimersByTimeAsync(20_000);
 		expect(commit).not.toHaveBeenCalled();
 
-		outside.focus();
+		moveFocus(outside);
 		await vi.advanceTimersByTimeAsync(999);
 		expect(commit).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
@@ -205,7 +238,7 @@ describe('TC-UX-110 undoToast', () => {
 		// A second action taken back while focused never commits.
 		const later = vi.fn();
 		undoToast(later, { message: 'B', onundo });
-		toaster.button.focus();
+		moveFocus(toaster.button);
 		await vi.advanceTimersByTimeAsync(20_000);
 		const shown = sonner.calls.find((c) => c.message === 'B' && c.options.action);
 		shown?.options.action?.onClick(new MouseEvent('click'));
@@ -243,10 +276,10 @@ describe('TC-UX-110 undoToast', () => {
 		const origin = document.createElement('button');
 		origin.textContent = 'Hapus';
 		document.body.appendChild(origin);
-		origin.focus();
+		moveFocus(origin);
 
 		undoToast(vi.fn(), { message: 'A' });
-		toaster.button.focus();
+		moveFocus(toaster.button);
 		lastToastWithAction().options.action?.onClick(new MouseEvent('click'));
 
 		// Sonner removes the focused toast; focus must not fall to <body>.
@@ -259,7 +292,7 @@ describe('TC-UX-110 undoToast', () => {
 		const toaster = mountToaster();
 		const origin = document.createElement('button');
 		document.body.appendChild(origin);
-		origin.focus();
+		moveFocus(origin);
 		const restored = document.createElement('h3');
 		restored.textContent = 'Frontend Intern';
 
@@ -272,7 +305,7 @@ describe('TC-UX-110 undoToast', () => {
 				return restored;
 			}
 		});
-		toaster.button.focus();
+		moveFocus(toaster.button);
 		lastToastWithAction().options.action?.onClick(new MouseEvent('click'));
 
 		await vi.waitFor(() => expect(document.activeElement).toBe(restored));

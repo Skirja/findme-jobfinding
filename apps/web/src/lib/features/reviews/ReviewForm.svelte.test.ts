@@ -64,8 +64,10 @@ async function fillReview() {
 	]) {
 		await page.getByTestId(`review-star-${key}-4`).click();
 	}
-	await userEvent.type(page.getByTestId('review-title-input'), TITLE);
-	await userEvent.type(page.getByTestId('review-body-input'), BODY);
+	// One input event per field: a key-by-key type is one browser round trip per character and
+	// timed out when the whole suite loads the test runner.
+	await userEvent.fill(page.getByTestId('review-title-input'), TITLE);
+	await userEvent.fill(page.getByTestId('review-body-input'), BODY);
 }
 
 beforeEach(async () => {
