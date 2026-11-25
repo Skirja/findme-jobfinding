@@ -27,5 +27,7 @@
 		// A blocked storage has no hint, like the session's own read of it.
 	}
 	if (hinted) splash.setAttribute('data-hint', '');
+	// hideSplash() keeps a splash that has started to show for a minimum time from this moment.
+	splash.setAttribute('data-on-at', String(performance.now()));
 	splash.setAttribute('data-state', 'on');
 })();

@@ -35,7 +35,8 @@
  * Switched on, the splash stays transparent for 1 s and then fades in (NFR-107, ADR-0037
  * decision 11): a load that is ready within the 1 s limit needs no feedback, so it never
  * flashes the splash and its wordmark does not become the first contentful paint in front of
- * the page's own text. A slower load still gets the splash after 1 s.
+ * the page's own text. A slower load still gets the splash after 1 s, and once it has started
+ * to show, hideSplash() keeps it for at least 400 ms so it never blinks in and out.
  */
 .splash[data-state='on'] {
 	display: grid;
