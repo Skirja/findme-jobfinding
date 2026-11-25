@@ -33,6 +33,12 @@
 | Area pembayaran organisasi | **Tagihan & paket** | Billing | Billing & plans |
 | Dokumen pembayaran | **Tagihan** | Invoice, Faktur | invoice |
 | Lamaran satu klik dengan CV utama | **Lamar cepat** | Quick apply | Quick apply |
+| Ajakan untuk tamu di lowongan (U3, H-03) | **Daftar untuk melamar**, "Sudah punya akun? Masuk" | Register untuk melamar | Sign up to apply, "Already have an account? Log in" |
+| Lowongan bersponsor atau unggulan di landing (U3, UI-01) | **Lowongan unggulan** | Featured, lowongan pilihan | featured jobs |
+| Panel ringkasan lowongan di samping hasil pencarian (U3, ≥1280 px) | **Pratinjau lowongan** | preview | job preview |
+| Filter pencarian yang sedang dipakai (U3, public-08) | **Filter aktif**, "Hapus filter {label}" | — | active filters |
+| Tombol tampilkan isi field kata sandi (U3, auth-comms-05) | **Tampilkan sandi** / **Sembunyikan sandi** | Lihat password | Show password / Hide password |
+| Layar setelah daftar (U3, auth-comms-04) | **Cek email kamu** | Verifikasi email Anda | Check your email |
 | Masuk ke akun | **Masuk**, "Terakhir masuk", "sesi masuk" | login, log in | log in (kata kerja), login (kata benda) |
 | Keluar dari akun | **Keluar** | logout, log out | log out |
 | Mendaftar akun | **Daftar** | register, sign up | sign up |
@@ -49,7 +55,7 @@ Istilah yang sengaja tetap dalam bahasa Inggris di id karena sudah lazim di duni
 - Gunakan huruf kapital hanya di kata pertama (*sentence case*): "Buat organisasi", bukan "Buat Organisasi".
 - Tombol batal di dialog selalu **Batal**. Tombol yang merusak data menyebut aksinya ("Hapus", "Blokir"), bukan "Lanjutkan".
 - Judul dialog konfirmasi berupa pertanyaan yang menyebut objeknya: "Batalkan langganan?", "Hapus {name}?".
-- Label proses memakai bentuk **me-…** dan elipsis tunggal `…` (U+2026): "Menyimpan…", "Mengirim…", "Menghapus…", "Memblokir…".
+- Label proses memakai bentuk **me-…** dan elipsis tunggal `…` (U+2026): "Menyimpan…", "Mengirim…", "Menghapus…", "Memblokir…". Pengecualian: kata kerja tanpa bentuk me- yang wajar tetap memakai kata dasarnya, yaitu "Keluar…" untuk proses keluar dari akun (bukan "Mengeluarkan…", yang berarti mengeluarkan orang lain).
 - Notifikasi sukses berupa kalimat pendek dalam bentuk pasif atau lampau: "Organisasi dibuat.", "CV diunggah. Kami sedang membacanya."
 
 ## 4. Pesan error
@@ -63,5 +69,6 @@ Istilah yang sengaja tetap dalam bahasa Inggris di id karena sudah lazim di duni
 ## 5. Angka, waktu, dan uang
 
 - Uang dalam IDR, diformat lewat `Intl.NumberFormat` sesuai locale (Rp 999.000 / IDR 999,000). Jangan menulis mata uang secara manual di pesan.
+- Input nominal (misalnya filter gaji) menerima dan menampilkan pemisah ribuan locale: "5.000.000" di id, "5,000,000" di en (U3, public-07).
 - Tanggal dan jam diformat di klien sesuai locale. Pesan menerima `{date}`, bukan string tanggal jadi.
 - **en:** bentuk jamak memakai pesan varian (`plural`), jadi tidak ada "1 credits". Perbaikan jamak en dikerjakan di slice area yang memiliki pesannya (T12, employer-18).

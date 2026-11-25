@@ -392,9 +392,10 @@ Status rail diciutkan atau dibuka disimpan di `localStorage` dengan try/catch (k
 ```
 
 - Pane pratinjau hanya ada di ≥1280. State-nya disimpan di `?selected=<slug>` (URL, TDD §7.5). Di bawah 1280, kartu langsung membuka `/jobs/[slug]`.
+- Sidebar filter mulai ≥1024. Di bawahnya (compact dan medium, <1024) filter dibuka dari tombol "Filter" sebagai bottom sheet, karena di 768–1023 tiga kolom tidak muat. Edit filter yang belum diterapkan tetap ada saat lowongan dipratinjau atau halaman berganti; hanya filter baru di URL yang mengatur ulang edit itu.
 - Chip filter aktif dengan jumlah dan tombol hapus, termasuk `organization_id` dengan nama organisasinya (public-08).
 - Input gaji menerima "5.000.000" (public-07). Kota/Provinsi memakai label visible (public-24).
-- `Pager` bernomor di dalam `<nav aria-label="Halaman">`. Pindah halaman memfokus heading hasil (public-09, T10).
+- `Pager` bernomor di dalam `<nav aria-label="Halaman">`, berupa tautan yang bisa di-crawl (`href`, `rel=prev/next`, TDD §6.5) di halaman publik (pencarian, blog, ulasan). Pindah halaman memfokus heading hasil (public-09, T10).
 - Filter tipe kerja memakai connected button group.
 
 ### B.5 Detail lowongan `/jobs/[slug]` (supporting pane)
@@ -698,6 +699,10 @@ Semua slice mengikuti AGENTS §3 (kontrak → tes merah → kode → i18n → ve
   - TC-UX-308: toggle password dan checklist.
   - TC-UX-309: layar cek email.
   - TC-UX-310: `?selected` list-detail dan Back.
+  - TC-UX-311: halaman konten publik: tabel perbandingan harga, CTA dan artikel terkait blog, anchor bantuan, syarat undangan, fokus form ulasan.
+  - TC-UX-312: semantik halaman auth: layout split, tautan tab baru, error field server diterjemahkan (auth-comms-03), fokus ke judul saat isi berganti.
+  - TC-UX-313: paging yang bisa di-crawl (tautan `rel=prev/next`) di pencarian, blog, dan ulasan.
+  - TC-UX-314: semantik lowongan: judul kartu h3 di bawah heading hasil, logo dekoratif di samping nama, badge Sponsor/Unggulan konsisten, chip filter tidak terpotong di 320px.
   - Rerun TC-NFR-807 dan Lighthouse untuk `/`, `/jobs`, dan detail.
 - **Selesai bila:** semua tes di atas hijau. LCP detail ≤2.5s di Playwright; hasil Lighthouse dicatat jujur bila masih di atas.
 - **Risiko:**
