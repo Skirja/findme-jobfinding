@@ -31,8 +31,27 @@
 	background: var(--splash-bg);
 }
 
+/*
+ * Switched on, the splash stays transparent for 1 s and then fades in (NFR-107, ADR-0037
+ * decision 5): a load that is ready within the 1 s limit needs no feedback and never flashes
+ * it, and its wordmark is never the first contentful paint in front of the page's own text.
+ */
 .splash[data-state='on'] {
 	display: grid;
+	animation-name: splash-reveal;
+	animation-duration: 150ms;
+	animation-delay: 1000ms;
+	animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+	animation-fill-mode: both;
+}
+
+@keyframes splash-reveal {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
 }
 
 .splash[data-state='leaving'] {
