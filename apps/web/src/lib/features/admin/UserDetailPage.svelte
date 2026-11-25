@@ -75,7 +75,7 @@
 	{:else if user.isPending}
 		<Loading rows={6} />
 	{:else if user.isError && isRoleRefused(user.error)}
-		<Forbidden />
+		<Forbidden asPageHeading />
 	{:else if user.isError}
 		<ErrorState error={user.error} retry={() => user.refetch()} />
 	{:else if status}

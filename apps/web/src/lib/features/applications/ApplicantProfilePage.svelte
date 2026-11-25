@@ -44,7 +44,7 @@
 	{#if profile.isPending}
 		<Loading rows={6} />
 	{:else if forbidden}
-		<Forbidden />
+		<Forbidden asPageHeading />
 	{:else if notFound}
 		<Empty title={m.apps_profile_not_found()} description={m.apps_profile_not_found_body()}>
 			{#snippet action()}
