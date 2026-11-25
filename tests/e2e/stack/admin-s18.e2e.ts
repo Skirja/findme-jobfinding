@@ -87,13 +87,13 @@ test('TC-ADMIN-714 TC-ADMIN-715 report a job and resolve the report', async ({ b
 	await dialog.getByTestId('report-reason-fraud').click();
 	await dialog.getByTestId('report-description').fill(details);
 	await dialog.getByTestId('report-submit').click();
-	await expect(seeker.getByText('Terima kasih, laporan Anda terkirim.')).toBeVisible();
+	await expect(seeker.getByText('Terima kasih, laporanmu terkirim.')).toBeVisible();
 
 	// ALREADY_REPORTED: the same open report is not sent twice.
 	await seeker.getByTestId('report-open').click();
 	await dialog.getByTestId('report-submit').click();
 	await expect(
-		dialog.getByText('Anda sudah melaporkan ini dan laporannya masih ditangani.')
+		dialog.getByText('Kamu sudah melaporkan ini dan laporannya masih ditangani.')
 	).toBeVisible();
 	await seekerCtx.close();
 

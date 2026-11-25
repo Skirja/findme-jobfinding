@@ -339,7 +339,7 @@
 
 		{#if !live.live}
 			<p
-				class="border-b bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+				class="border-b bg-warning-container px-3 py-1.5 text-xs text-on-warning-container"
 				role="status"
 				data-testid="chat-fallback"
 			>

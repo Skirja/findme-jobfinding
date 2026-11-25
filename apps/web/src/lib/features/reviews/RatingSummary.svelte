@@ -49,7 +49,7 @@
 							class="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
 							aria-hidden="true"
 						>
-							<span class="block h-full rounded-full bg-amber-400" style:width="{r.percent}%"
+							<span class="block h-full rounded-full bg-brand-orange" style:width="{r.percent}%"
 							></span>
 						</span>
 						<span

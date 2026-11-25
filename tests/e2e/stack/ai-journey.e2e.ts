@@ -57,10 +57,10 @@ test("TC-AI-611 analyze a resume and create a career guide", async ({
   await registerSeeker(page, uniqueEmail("ai"));
 
   await page.goto("/seeker/ai/resume");
-  await expect(page.getByText("Belum ada resume")).toBeVisible();
+  await expect(page.getByText("Belum ada CV")).toBeVisible();
 
   await page.goto("/seeker/profile");
-  await page.getByLabel("Unggah resume").setInputFiles({
+  await page.getByLabel("Unggah CV").setInputFiles({
     name: "cv-ai.pdf",
     mimeType: "application/pdf",
     buffer: makePdf([

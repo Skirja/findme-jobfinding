@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { cn, type WithElementRef, type WithoutChildren } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithElementRef, WithoutChildren } from '#lib/utils.js';
 	import type { HTMLTextareaAttributes } from 'svelte/elements';
 
 	let {
@@ -15,7 +16,7 @@
 	bind:this={ref}
 	data-slot={dataSlot}
 	class={cn(
-		'flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40',
+		'flex field-sizing-content min-h-16 w-full rounded-shape-xs border border-outline bg-transparent px-3 py-2 text-body-lg text-on-surface outline-hidden transition-colors duration-(--dur-effects-fast) ease-effects placeholder:text-on-surface-variant hover:border-on-surface focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid disabled:cursor-not-allowed disabled:border-on-surface/12 disabled:text-on-surface/38 aria-invalid:border-destructive aria-invalid:focus-visible:outline-destructive md:text-body-md',
 		className
 	)}
 	bind:value

@@ -164,7 +164,7 @@ test("TC-REVIEW-1101 TC-REVIEW-1102 TC-REVIEW-1103 TC-REVIEW-1104 review, modera
     /\/seeker$/,
   );
   await seeker.goto("/seeker/profile");
-  await seeker.getByLabel("Unggah resume").setInputFiles({
+  await seeker.getByLabel("Unggah CV").setInputFiles({
     name: "cv-ulasan.pdf",
     mimeType: "application/pdf",
     buffer: makePdf("E2E Pengulas"),

@@ -78,7 +78,7 @@ test('TC-Q1-ADMIN full admin journey', async ({ page, browser }) => {
 	await report.getByTestId('report-reason-fraud').click();
 	await report.getByTestId('report-description').fill(reportText);
 	await report.getByTestId('report-submit').click();
-	await expect(seeker.getByText('Terima kasih, laporan Anda terkirim.')).toBeVisible();
+	await expect(seeker.getByText('Terima kasih, laporanmu terkirim.')).toBeVisible();
 
 	// FR-701, FR-702: the admin dashboard.
 	await login(page, ADMIN, SEED_PASSWORD, /\/admin\/dashboard$/);

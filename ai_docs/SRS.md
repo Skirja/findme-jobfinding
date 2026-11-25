@@ -914,10 +914,10 @@ graph TB
 | UI-13 | Responsive: mobile (320px+), tablet (768px+), desktop (1024px+) |
 | UI-14 | Dark mode: toggle, persisted preference |
 | UI-15 | Multi-language: ID + EN toggle, persisted preference |
-| UI-16 | Design style: friendly and colorful (Duolingo-inspired), teal primary, orange accent |
+| UI-16 | Design language "FINDME Expressive", based on Material Design 3 Expressive (shape, color roles, type scale, motion springs), teal primary, orange tertiary; translated into Tailwind tokens + shadcn-svelte (ADR-0036) |
 | UI-17 | Typography: Plus Jakarta Sans (primary), Inter (fallback) |
 | UI-18 | Component library: shadcn-svelte + Bits UI + Tailwind CSS v4; icons via `@lucide/svelte` |
-| UI-19 | Animation: Svelte transitions, motion, and `animate` for micro-interactions and page transitions |
+| UI-19 | Animation: page transitions use same-document View Transitions, micro-interactions use `svelte/transition`, `svelte/animate` and `svelte/motion` with the shared motion tokens (ADR-0036); every animation respects `prefers-reduced-motion` (spatial motion becomes a fade of at most 200 ms); no View Transition runs on the first page load, and a page transition takes at most 250 ms |
 | UI-20 | Toast notifications: svelte-sonner (success, error, info) |
 | UI-21 | Local and shared UI state uses Svelte 5 runes; global stores only for cross-page state |
 | UI-22 | Forms use sveltekit-superforms in SPA mode with Zod schemas and submit to the REST API through the generated typed client |

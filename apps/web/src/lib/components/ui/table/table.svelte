@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { cn, type WithElementRef } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithElementRef } from '#lib/utils.js';
 	import type { HTMLTableAttributes } from 'svelte/elements';
 
 	let {
@@ -14,7 +15,7 @@
 	<table
 		bind:this={ref}
 		data-slot="table"
-		class={cn('w-full caption-bottom text-sm', className)}
+		class={cn('w-full caption-bottom text-body-md', className)}
 		{...restProps}
 	>
 		{@render children?.()}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Progress as ProgressPrimitive } from 'bits-ui';
-	import { cn, type WithoutChildrenOrChild } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithoutChildrenOrChild } from '#lib/utils.js';
 
 	let {
 		ref = $bindable(null),
@@ -15,7 +16,7 @@
 	bind:ref
 	data-slot="progress"
 	class={cn(
-		'relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted',
+		'relative flex h-1 w-full items-center overflow-x-hidden rounded-shape-full bg-secondary-container',
 		className
 	)}
 	{value}
@@ -24,7 +25,7 @@
 >
 	<div
 		data-slot="progress-indicator"
-		class="size-full flex-1 bg-primary transition-all"
+		class="size-full flex-1 rounded-shape-full bg-primary transition-transform duration-(--dur-medium2) ease-emph-decel"
 		style="transform: translateX(-{100 - (100 * (value ?? 0)) / (max ?? 1)}%)"
 	></div>
 </ProgressPrimitive.Root>

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { cn, type WithElementRef } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithElementRef } from '#lib/utils.js';
 	import type { HTMLAttributes } from 'svelte/elements';
 
 	let {
@@ -13,10 +14,7 @@
 <span
 	bind:this={ref}
 	data-slot="dropdown-menu-shortcut"
-	class={cn(
-		'ml-auto text-xs tracking-widest text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground',
-		className
-	)}
+	class={cn('ml-auto text-label-sm tracking-widest text-on-surface-variant', className)}
 	{...restProps}
 >
 	{@render children?.()}

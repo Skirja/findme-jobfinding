@@ -8,8 +8,8 @@
 <span
 	class={[
 		'inline-block size-3 rounded-full border-2 border-background',
-		status === 'online' && 'bg-emerald-500',
-		status === 'away' && 'bg-amber-400',
+		status === 'online' && 'bg-success',
+		status === 'away' && 'bg-warning',
 		status === 'offline' && 'bg-muted-foreground/50',
 		className
 	]}

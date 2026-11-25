@@ -36,8 +36,10 @@ graph LR
     S1 & S3 & S6 --> S17 --> S18 --> S19
     S3 & S17 --> S20
     S8 & S12 & S14 --> S14b[S14 includes FR-340]
-    S20 & S19 & S16 & S15 & S14 & S13 & S10 & S9 & S11 & S4 --> Q1 --> Q2 --> Q3 --> Q4 --> D1 --> D2
+    S20 & S19 & S16 & S15 & S14 & S13 & S10 & S9 & S11 & S4 --> Q1 --> Q2 --> Q3 --> U1 --> U2 --> U3 --> U4 --> U5 --> U6 --> U7 --> Q4 --> D1 --> D2
 ```
+
+**U** slices (added 2026-11-25, owner decision) redesign the web UI, UX and layout to the *FINDME Expressive* design language (Material Design 3 Expressive). They run strictly in order, one PR each, and close every finding of the [UI/UX audit](ui-ux-audit.md). The design reference is [design/findme-expressive.md](design/findme-expressive.md); its §0 (owner decisions) and §Z (review corrections) override the rest of it.
 
 Parallel lanes after S1. Different agents or sessions can take these at the same time:
 
@@ -58,7 +60,7 @@ These rules let two slices work in the same service without merge conflicts:
 4. **Go code is split per sub-domain package** inside a service: `internal/app/<subdomain>/`, `internal/adapter/postgres/queries/<subdomain>.sql`, and `internal/transport/http/<subdomain>_handlers.go`.
 5. **Migrations use goose timestamp versions** (`goose create <name> sql`, the default timestamp mode), so two slices never collide on a number.
 6. **Notification consumers use one file per event**: `services/notification/internal/transport/events/<event>.go`. The slice that **produces** the event also adds its Notification consumer and template.
-7. **Frontend routes are owned per slice** (listed in each slice). Shared UI components go in `apps/web/src/lib/components/ui` (shadcn) and are added only with `shadcn-svelte add`. Feature components go in `apps/web/src/lib/features/<feature>/`.
+7. **Frontend routes are owned per slice** (listed in each slice). Shared UI components go in `apps/web/src/lib/components/ui` (shadcn) and are added only with `shadcn-svelte add`; once added, their variants (`tv()`) may be customised in place (U1). Shared non-shadcn building blocks go in `apps/web/src/lib/components/{patterns,state,shape,illustrations,shell}/`. Feature components go in `apps/web/src/lib/features/<feature>/`.
 8. **i18n messages use one file per feature namespace**: `apps/web/messages/{id,en}/<feature>.json`. If the Paraglide setup requires a single file, keys are prefixed by feature.
 9. **Seeds use one file per slice**: `services/<svc>/seeds/<slice>.sql`.
 
@@ -620,6 +622,80 @@ Delivered note (2026-11-16): owner delegated the open decisions to the agent; re
 - [ ] k6: the critical read p95 and write p95 targets from the SRS NFRs on seeded data (10k jobs, 50k applications); search p95; concurrent apply; WebSocket basic concurrency; AI latency measured separately. Scripts, perf dataset and runner are in `tests/perf` (ADR-0035); the job-search query bound (NFR-109) is a Go integration test on 10k jobs (`TC-NFR-109`, build tags `integration,perf`, not run by CI). Ran in the exclusive window of 2026-11-16 (numbers in ADR-0035 *Results*): read at 1 000 users, search, write and WebSocket pass, and concurrent apply is correct, after three fixes the run found (search hot-data cache, apply row lock taken last, concurrent copies of one apply share one execution). Still open: the 200-applicant apply burst is p95 517–596 ms against 500 ms (bound by the dev Garage's resume copies; measure again on D1), and AI latency ran only with the stub provider (no OpenAI key here).
 - [ ] Lighthouse/Core Web Vitals (LCP, INP, CLS) on the landing, search and job detail pages meet the NFRs. Playwright (`TC-NFR-807`) passes; Lighthouse's simulated slow 4G still puts the job detail LCP above 2.5 s on the dev stack (ADR-0035 follow-up).
 - [ ] WCAG 2.2 AA: axe-core checks in Playwright on every page, keyboard-only walkthrough, contrast in light and dark modes, `id`/`en` completeness (no missing keys). The suites passed before the review round; after it they also audit the OAuth callback, the campus applicant detail and the invoice detail, fail on axe's undecided contrast results and compare focused with blurred styles for 2.4.7, and must pass again on the stack before this box is ticked.
+
+## U1 — Design system, primitives, shape and motion foundation
+
+- **Requirements:** UI-16 (rewritten: M3 Expressive), UI-17, UI-18, UI-19 (infrastructure), UI-20; audit themes T4 (pattern), T7, T9, T10, T11, T12 (glossary), T13 (tokens/loader/skeleton), T15 (state components)
+- **Depends on:** Q3
+- **Owns:** `apps/web/src/routes/layout.css`, `apps/web/src/lib/design/**`, `apps/web/src/lib/components/{ui,patterns,state,shape,illustrations}/**`, `apps/web/scripts/shapes/**`, `apps/web/messages/{id,en}.json` (`state_*`, `common_*`, plus every key whose copy the glossary changes: `kamu`, CV, Perekrut, Tagihan …), `ai_docs/design/**`, `ai_docs/glossary-id.md`, `ai_docs/adr/0036-*.md`; minimal touch: feature files that use raw emerald/amber colours, pages that render `Forbidden` as their only heading (`asPageHeading`), and e2e literals of copy the glossary changed (all listed in the PR)
+- [x] Baseline before any change: bundle size (gz), Lighthouse `/`, `/jobs`, job detail, vitals, screenshots 320/768/1280 light/dark (`ai_docs/design/baseline.md`).
+- [x] Tokens: M3 colour roles light/dark (teal seed, orange tertiary) mapped onto the shadcn variables, semantic `success`/`warning`/`info`, shape radius scale, type scale, elevation, state layer, focus outline, `forced-colors`, motion easing/duration.
+- [x] Primitives: button sizes (40/56 px, hero), touch targets ≥44 px on compact, icon buttons 40 px with a 48 px target, badge tones, toaster `richColors` + close; shadcn `tooltip`, `sheet`, `toggle-group`, `breadcrumb`, `select` added with the CLI. Wiring the tooltip onto every icon button (design-system-22) moves to U2.
+- [x] Patterns: numbered `Pager`, `ConfirmAction`, `undoToast`, `SubmitError`, `NativeSelect`; state components with heading levels, humane error mapping (never the server message) and content-shaped skeletons.
+- [x] Shape library (build-time port of RoundedPolygon, Apache-2.0 attribution), `ShapeClip`, `ShapeIcon`, `ShapeMorph`, `LoadingIndicator`, `ProgressShape`; 10 SVG illustrations; Svelte motion presets with reduced-motion fallback.
+- [x] Glossary (`kamu` everywhere) and `state_*`/`common_*` messages.
+- [x] Tests `TC-UX-101`…`TC-UX-111` red first, then green; a11y-q3 (light/dark), keyboard-q3, i18n-theme, journeys still green (a11y-q3 campus/admin areas fail identically on `main` with a fresh seed: pre-existing Q3 issue, tracked as a follow-up).
+- [x] Docs: SRS UI-16/UI-19, ADR-0036, TDD §7.3/§7.6/§7.8, TRACEABILITY.
+
+## U2 — Adaptive AppShell, navigation and interaction infrastructure
+
+- **Requirements:** UI-04/05/06 (navigation), UI-13, UI-19 (page transitions), UI-26 (new), NFR-308; themes T1, T2 (helper), T3 (helper), T8, T13 (splash, progress, view transitions)
+- **Depends on:** U1
+- **Owns:** `apps/web/src/lib/components/shell/**`, `apps/web/src/lib/nav.ts`, `apps/web/src/lib/{url-state,unsaved}.svelte.ts`, `apps/web/src/routes/+layout.svelte`, `apps/web/src/routes/{seeker,employer,campus,admin}/+layout.svelte`, `apps/web/src/lib/features/auth/AccountMenu.svelte`, `apps/web/src/lib/features/admin/AdminNav.svelte`, `apps/web/static/splash.*`, `apps/web/src/app.html`
+- [ ] AppShell: top app bar (one row at 320 px), navigation rail (collapsible, groups, badges), bottom bar 4 + More sheet, FAB per role, `PageHeader`; one `<main>`, nav outside it; public "Main" nav stays visible on compact.
+- [ ] Tooltips on every icon button (design-system-22): `Tooltip.Provider` mounted in the root layout and a shared icon-button pattern that always carries one.
+- [ ] `urlState`/`backHref` and `unsavedGuard` helpers; language switch respects the guard.
+- [ ] Same-document view transitions (fade-through, ≤250 ms, skipped on first load and reduced motion), navigation progress, external splash for SPA cold load.
+- [ ] Tests `TC-UX-201`…`TC-UX-207`, `TC-NFR-308`; keyboard-q3, i18n-theme, journeys (desktop + mobile) green.
+- [ ] Docs: SRS UI-26, ADR-0037, TDD §7.7/§7.9.
+
+## U3 — Public pages, conversion funnel and auth
+
+- **Requirements:** UI-01, UI-02, UI-03, UI-09, UI-10, UI-12, NFR-107/NFR-312; themes T6, T2/T10 (public), T12 (landing copy), T13 (landing), T15 (404/500); H-03, H-04, H-05
+- **Depends on:** U2
+- **Owns:** `apps/web/src/routes/{(marketing),(public)}/**`, `apps/web/src/routes/(auth)/{login,register,forgot-password,reset-password,verify-email,oauth}/**`, `apps/web/src/routes/+error.svelte`, `apps/web/src/lib/features/{job-search,blog,reviews,report,organization/PublicOrganizationView.svelte,applications/ApplyPanel.svelte,saved/SaveJobButton.svelte}`, the auth forms in `apps/web/src/lib/features/auth/**` (except `AccountMenu`, `SessionList`, `ChangePasswordForm`)
+- [ ] Landing (display hero, shape mosaic, search form, audience cards, how-it-works, featured jobs carousel from real data; testimonials hidden until real content exists).
+- [ ] `/jobs` list-detail with `?selected`, active filter chips, salary input `5.000.000`, shared pager, filter sheet on mobile.
+- [ ] Job detail supporting pane + sticky mobile CTA; guest apply/save keep `next` through login and register; organisation jobs clickable.
+- [ ] Auth split layout, password visibility + strength checklist, "check your email" screen, request-new-link CTAs; 404/500; pricing, blog, help, invitations copy; reviews eligibility hint and kept input.
+- [ ] Tests `TC-UX-301`…`TC-UX-310`; rerun `TC-NFR-807` and Lighthouse.
+
+## U4 — Seeker area and communication
+
+- **Requirements:** UI-04, UI-07, UI-08, UI-27 (new), FR-203 (display), FR-409 (`last_seen`), UC-04 (60 % becomes advice); themes T2–T5, T9, T13 for seeker and chat; H-06
+- **Depends on:** U3
+- **Owns:** `apps/web/src/routes/seeker/**`, `apps/web/src/routes/(auth)/{messages,notifications,account}/**`, `apps/web/src/lib/features/{profile,applications,saved,recommendations,assessments,ai,campus,chat,notifications}/**`, `apps/web/src/lib/features/auth/{SessionList,ChangePasswordForm}.svelte`, `contracts/openapi/user/profile-schemas.yaml`, `contracts/openapi/ai/assessments.yaml`, the matching handlers in `services/user/**` and `services/ai/**`
+- [ ] Gamified dashboard (progress shape ring, tiers, missions from server `profile_completeness_items`, momentum without streaks, earned badges, threshold celebration with reduced-motion fallback, dismissible).
+- [ ] Profile section navigation, applications timeline with shape markers, "application sent" moment, confirm/undo for destructive actions, assessment metadata + timer + guard, AI progress panel, chat list-detail polish, notifications URL state.
+- [ ] Tests `TC-UX-401`…`TC-UX-408` plus contract tests for user and ai; integration tests for touched services.
+- [ ] Docs: SRS UI-27 + UC-04, ADR-0038, API.md.
+
+## U5 — Employer area
+
+- **Requirements:** UI-05, UI-23, FR-338 (status email confirmation); themes T2–T5, T9, T10, T12 for employer; H-02, H-07, H-08, H-09
+- **Depends on:** U4
+- **Owns:** `apps/web/src/routes/employer/**`, `apps/web/src/lib/features/{jobs-manage,talent,billing}/**`, `apps/web/src/lib/features/organization/**` (except `PublicOrganizationView.svelte`), the employer applicant components in `apps/web/src/lib/features/applications/**`
+- [ ] Status dashboard, applicant list-detail and board with URL state and confirmed status changes, job editor stepper with live preview and split button, FAB menu, talent filter sheet, billing dialogs, organisation member flows, analytics funnel labels.
+- [ ] Tests `TC-UX-501`…`TC-UX-509`; campus routes that share components still green.
+
+## U6 — Campus area and admin
+
+- **Requirements:** UI-06, UI-11, FR-711…FR-713 (moderation with context); themes T1 (campus), T2, T3 (CMS), T4 (admin dialogs), T14, T15; H-10, H-11, H-12
+- **Depends on:** U5
+- **Owns:** `apps/web/src/routes/{campus,admin}/**`, `apps/web/src/lib/features/{admin,cms}/**`, `contracts/openapi/admin/{reports,jobs,logs}.yaml`, `contracts/proto/findme/job/v1/moderation.proto`, `services/admin/**`, the moderation subdomain of `services/job/**`, the Admin allowlist rows in TDD §4.2 and API.md
+- [ ] Campus tablist, URL state, verification list-detail; admin dense tables with detail sheet, report targets resolved server-side through existing batch RPCs, job moderation preview, masked actor email in logs, CMS guard and split button, destructive dialogs with Cancel.
+- [ ] Tests `TC-UX-601`…`TC-UX-606`; contract conformance and integration tests for admin and job; Q2 IDOR checks for changed endpoints.
+
+## U7 — Polish and audit re-run
+
+- **Requirements:** remaining audit findings; T7 sweep, T12 (English plurals); Q3 a11y/vitals re-run
+- **Depends on:** U6
+- **Owns:** small fixes across `apps/web/src/lib/features/**` limited to audit findings, `tests/e2e/playwright.config.ts` (`mobile-320` project), `ai_docs/ui-ux-audit-followup.md`
+- [ ] `mobile-320` Playwright project; touch-target, terminology and plural sweep; remaining empty-state illustrations.
+- [ ] Closure table for all 141 findings (fixed / deferred with reason / owner).
+- [ ] Tests `TC-UX-701`…`TC-UX-704`; rerun `TC-NFR-302`, `TC-NFR-310`, `TC-NFR-807`.
+
+---
 
 ## Q4 — Owner UAT
 

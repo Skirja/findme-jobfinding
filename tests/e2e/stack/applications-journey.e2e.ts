@@ -88,7 +88,7 @@ test('TC-JOB-331 apply → employer shortlists → seeker tracks and is emailed'
 	const seekerEmail = uniqueEmail('apps-seeker');
 	await register(seeker, /Pencari kerja/, 'E2E Pelamar', seekerEmail, /\/seeker$/);
 	await seeker.goto('/seeker/profile');
-	await seeker.getByLabel('Unggah resume').setInputFiles({
+	await seeker.getByLabel('Unggah CV').setInputFiles({
 		name: 'cv-apply.pdf',
 		mimeType: 'application/pdf',
 		buffer: makePdf('E2E Pelamar')

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Popover as PopoverPrimitive } from 'bits-ui';
-	import { cn, type WithoutChildrenOrChild } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithoutChildrenOrChild } from '#lib/utils.js';
 	import PopoverPortal from './popover-portal.svelte';
 	import type { ComponentProps } from 'svelte';
 
@@ -23,7 +24,7 @@
 		{sideOffset}
 		{align}
 		class={cn(
-			'z-50 flex w-72 origin-(--bits-popover-content-transform-origin) flex-col gap-2.5 rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+			'z-50 flex w-72 origin-(--bits-popover-content-transform-origin) flex-col gap-2.5 rounded-shape-lg bg-surface-container p-3 text-body-md text-on-surface shadow-e2 outline-hidden duration-(--dur-short3) ease-emph-decel motion-safe:data-[side=bottom]:slide-in-from-top-2 motion-safe:data-[side=left]:slide-in-from-right-2 motion-safe:data-[side=right]:slide-in-from-left-2 motion-safe:data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 motion-safe:data-open:zoom-in-80 data-closed:animate-out data-closed:fade-out-0 motion-safe:data-closed:zoom-out-95',
 			className
 		)}
 		{...restProps}

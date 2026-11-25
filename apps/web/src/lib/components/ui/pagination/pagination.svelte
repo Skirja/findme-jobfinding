@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { Pagination as PaginationPrimitive } from 'bits-ui';
-	import { cn } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
 
 	let {
 		ref = $bindable(null),
@@ -17,7 +18,7 @@
 	bind:ref
 	bind:page
 	role="navigation"
-	aria-label="pagination"
+	aria-label={m.common_pager_label()}
 	data-slot="pagination"
 	{count}
 	{perPage}

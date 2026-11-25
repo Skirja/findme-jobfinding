@@ -1,13 +1,21 @@
 <script lang="ts" module>
-	import { type VariantProps, tv } from 'tailwind-variants';
+	import type { VariantProps } from 'tailwind-variants';
+	import { tv } from '#lib/components/ui/merge.js';
+	import { toneContainerClass } from '#lib/design/status-tone.js';
 
 	export const alertVariants = tv({
-		base: "grid gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4 group/alert relative w-full",
+		base: "group/alert relative grid w-full gap-0.5 rounded-shape-md border border-transparent px-4 py-3 text-left text-body-md has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-3 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-5",
+		/* Status tones: one source, `toneContainerClass` (status-tone.ts), as for Badge. */
 		variants: {
 			variant: {
-				default: 'bg-card text-card-foreground',
-				destructive:
-					'text-destructive bg-card *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current'
+				default: 'border-outline-variant bg-surface-container-low text-on-surface',
+				neutral: toneContainerClass.neutral,
+				primary: toneContainerClass.primary,
+				tertiary: toneContainerClass.tertiary,
+				info: toneContainerClass.info,
+				success: toneContainerClass.success,
+				warning: toneContainerClass.warning,
+				destructive: toneContainerClass.destructive
 			}
 		},
 		defaultVariants: {
@@ -19,7 +27,8 @@
 </script>
 
 <script lang="ts">
-	import { cn, type WithElementRef } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithElementRef } from '#lib/utils.js';
 	import type { HTMLAttributes } from 'svelte/elements';
 
 	let {

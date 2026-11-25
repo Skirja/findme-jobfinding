@@ -19,9 +19,9 @@
 </svelte:head>
 
 {#if page.status === 403}
-	<Forbidden />
+	<Forbidden asPageHeading />
 {:else if page.status === 404}
-	<Empty title={m.state_not_found_title()} description={m.state_not_found_body()}>
+	<Empty title={m.state_not_found_title()} description={m.state_not_found_body()} headingLevel={1}>
 		{#snippet action()}
 			<a href={resolve(localized('/'))} class={buttonVariants({ variant: 'outline' })}>
 				{m.state_forbidden_home()}
@@ -29,5 +29,5 @@
 		{/snippet}
 	</Empty>
 {:else}
-	<ErrorState retry={() => location.reload()} />
+	<ErrorState headingLevel={1} retry={() => location.reload()} />
 {/if}

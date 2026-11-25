@@ -1,17 +1,34 @@
 <script lang="ts" module>
-	import { type VariantProps, tv } from 'tailwind-variants';
+	import type { VariantProps } from 'tailwind-variants';
+	import { tv } from '#lib/components/ui/merge.js';
+	import { toneContainerClass } from '#lib/design/status-tone.js';
 
+	/**
+	 * Status badges (design §A.2, `#lib/design/status-tone.ts`): each tone pairs a `*-container`
+	 * fill with its `on-*-container` text, so no badge depends on a raw palette colour.
+	 */
 	export const badgeVariants = tv({
-		base: 'h-5 gap-1 rounded-4xl border border-transparent px-2 py-0.5 text-xs font-medium transition-all has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:size-3! group/badge inline-flex w-fit shrink-0 items-center justify-center overflow-hidden whitespace-nowrap focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none',
+		base: [
+			'group/badge relative inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-shape-sm border border-transparent px-2 text-label-md whitespace-nowrap transition-colors duration-(--dur-effects-fast) ease-effects',
+			'has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:pointer-events-none [&>svg]:size-3.5!',
+			'outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
+			'aria-invalid:border-destructive'
+		],
 		variants: {
 			variant: {
-				default: 'bg-primary text-primary-foreground [a]:hover:bg-primary/80',
-				secondary: 'bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80',
-				destructive:
-					'bg-destructive/10 [a]:hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 text-destructive dark:bg-destructive/20',
-				outline: 'border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground',
-				ghost: 'hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50',
-				link: 'text-primary underline-offset-4 hover:underline'
+				default: 'bg-primary text-primary-foreground [a]:state-layer',
+				secondary: 'bg-secondary-container text-on-secondary-container [a]:state-layer',
+				outline: 'border-outline-variant text-on-surface-variant [a]:state-layer',
+				ghost: 'text-on-surface-variant [a]:state-layer',
+				link: 'text-primary underline-offset-4 hover:underline',
+				/* Status tones: one source, `toneContainerClass` (status-tone.ts). */
+				neutral: `${toneContainerClass.neutral} [a]:state-layer`,
+				primary: `${toneContainerClass.primary} [a]:state-layer`,
+				tertiary: `${toneContainerClass.tertiary} [a]:state-layer`,
+				info: `${toneContainerClass.info} [a]:state-layer`,
+				success: `${toneContainerClass.success} [a]:state-layer`,
+				warning: `${toneContainerClass.warning} [a]:state-layer`,
+				destructive: `${toneContainerClass.destructive} [a]:state-layer`
 			}
 		},
 		defaultVariants: {
@@ -23,7 +40,8 @@
 </script>
 
 <script lang="ts">
-	import { cn, type WithElementRef } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithElementRef } from '#lib/utils.js';
 	import type { HTMLAnchorAttributes } from 'svelte/elements';
 
 	let {

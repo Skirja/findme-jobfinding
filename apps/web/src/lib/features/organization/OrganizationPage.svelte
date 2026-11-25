@@ -54,7 +54,7 @@
 			</Card.Content>
 		</Card.Root>
 	{:else if org.isError && isApiError(org.error) && org.error.code === 'ROLE_NOT_ALLOWED'}
-		<Forbidden />
+		<Forbidden asPageHeading />
 	{:else if org.isError}
 		<h1 class="text-3xl font-extrabold tracking-tight">{title}</h1>
 		<ErrorState error={org.error} retry={() => org.refetch()} />

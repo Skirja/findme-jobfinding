@@ -1,0 +1,19 @@
+FINDME
+Copyright 2026 FINDME contributors
+
+This product includes software developed at The Android Open Source Project
+(https://source.android.com/), licensed under the Apache License, Version 2.0
+(http://www.apache.org/licenses/LICENSE-2.0):
+
+  androidx graphics-shapes (RoundedPolygon, CornerRounding, Cubic, Shapes)
+    https://github.com/androidx/androidx/tree/androidx-main/graphics/graphics-shapes
+    Copyright 2022-2023 The Android Open Source Project
+
+  androidx Compose Material 3 MaterialShapes (shape definitions)
+    https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MaterialShapes.kt
+    Copyright 2024 The Android Open Source Project
+
+The port is apps/web/scripts/shapes/generate.ts (modified: translated from Kotlin to
+TypeScript, reduced to polygon construction and normalisation, outlines emitted clockwise
+and rounded). Its output, apps/web/src/lib/design/shapes/shapes.json, contains outlines
+derived from those definitions.

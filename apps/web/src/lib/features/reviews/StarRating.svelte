@@ -14,7 +14,7 @@
 			aria-hidden="true"
 			class={[
 				size === 'lg' ? 'size-5' : 'size-4',
-				n <= filled ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/40'
+				n <= filled ? 'fill-brand-orange text-tertiary' : 'text-muted-foreground/40'
 			]}
 		/>
 	{/each}
