@@ -42,13 +42,13 @@ The large `/` gain is partly run-to-run noise on a loaded machine: the baseline 
 
 ## After U3 (2026-11-26, branch `slice/U3-public-funnel`)
 
-Same stack, method and seed: `pnpm db:reset` and `FLUSHALL` before each run set, and 2 Lighthouse runs per build. `main` was measured in the same session from an image built from `bac2957` (U2 merged). The two U3 builds are the branch tip before the performance fix (`3e0779a`) and after it (`3015533`, ADR-0037 *Amendment U3*). Bundle sizes are the gzip (zlib default level) of every `.css` and `.js` file in `_app`, copied out of each image.
+Same stack, method and seed: `pnpm db:reset` and `FLUSHALL` before each run set, and 2 Lighthouse runs per build. `main` was measured in the same session from an image built from `bac2957` (U2 merged). The two U3 builds are the branch tip before the performance fix (`3e0779a`) and after it (`3015533`, ADR-0037 *Amendment U3*). Bundle sizes are the gzip (zlib default level) of every `.css` and `.js` file in `_app`, copied out of each image (the fixed build measured at `50c545c`; `3015533` only changes how the hint is read).
 
 | Measure | U1 | `main` (U2) | U3 before fix | U3 after fix |
 |---|---|---|---|---|
 | CSS gz (all files) | 29.3 KB | 30.5 KB (12 files) | — | 31.7 KB (12 files) |
 | JS gz (all files) | 767.9 KB | 780.3 KB (321 files) | — | 822.3 KB (348 files) |
-| `/` LCP | 909 ms | 1 055 / 1 054 ms | 1 205 / 1 204 ms | 1 205 / 1 204 ms |
+| `/` LCP | 909 ms | 1 055 / 1 054 ms | 1 205 / 1 204 ms | 1 205 / 1 205 ms |
 | `/` TBT / perf | — / 97 | 246 / 235 ms, 96 | 314 / 326 ms, 93 | 299 / 337 ms, 94 / 92 |
 | `/jobs` LCP | 1 158 ms | 4 846 / 4 903 ms | 5 396 / 5 370 ms | 1 337 / 1 205 ms |
 | `/jobs` TBT / perf | — / 91 | 310 / 383 ms, 76 / 73 | 901 / 311 ms, 59 / 73 | 411 / 430 ms, 90 / 89 |
