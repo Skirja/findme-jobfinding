@@ -9,7 +9,7 @@
 	 */
 	export const badgeVariants = tv({
 		base: [
-			'group/badge relative inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-shape-sm border border-transparent px-2 text-label-md whitespace-nowrap transition-colors',
+			'group/badge relative inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-shape-sm border border-transparent px-2 text-label-md whitespace-nowrap transition-colors duration-(--dur-effects-fast) ease-effects',
 			'has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:pointer-events-none [&>svg]:size-3.5!',
 			'outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
 			'aria-invalid:border-destructive'

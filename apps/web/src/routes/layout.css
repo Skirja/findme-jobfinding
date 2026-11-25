@@ -525,13 +525,6 @@
 	}
 }
 
-/* Variable-font weight change (selected nav label, pressed button) on the fast spring. */
-@utility transition-weight {
-	transition-property: font-weight, font-variation-settings;
-	transition-timing-function: var(--ease-spring-fast);
-	transition-duration: var(--dur-spring-fast);
-}
-
 @layer base {
 	* {
 		@apply border-border;
@@ -561,6 +554,9 @@
 	[aria-current]:not([aria-current='false']),
 	[aria-selected='true'],
 	[data-state='checked'],
+	[data-state='on'],
+	[aria-pressed='true'],
+	[aria-checked='true'],
 	[data-state='active'][role='tab'] {
 		outline: 2px solid CanvasText;
 		outline-offset: 2px;
@@ -593,6 +589,8 @@
 		--ease-spring-fast: var(--ease-effects);
 		--ease-spring: var(--ease-effects);
 		--ease-emphasized: var(--ease-effects);
+		--ease-emph-decel: var(--ease-effects);
+		--ease-emph-accel: var(--ease-effects);
 	}
 	html {
 		scroll-behavior: auto;

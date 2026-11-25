@@ -103,6 +103,37 @@ describe('TC-UX-107 Pager', () => {
 		await expect.poll(() => document.activeElement).toBe(target);
 	});
 
+	it('TC-UX-107 without a focus target, focus never falls to the body at the first or last page', async () => {
+		const screen = await render(Pager, {
+			page: 3,
+			total: 4,
+			onchange: (p: number) => void screen.rerender({ page: p })
+		});
+		const nav = screen.container.querySelector('nav');
+		const keptInPager = () => {
+			const active = document.activeElement;
+			return (
+				active instanceof HTMLElement &&
+				active !== document.body &&
+				!!nav?.contains(active) &&
+				!active.matches(':disabled')
+			);
+		};
+
+		await screen.getByRole('button', { name: m.common_pager_next() }).click();
+		await expect
+			.element(screen.getByRole('button', { name: m.common_pager_next() }))
+			.toBeDisabled();
+		await expect.poll(keptInPager).toBe(true);
+
+		await screen.rerender({ page: 2 });
+		await screen.getByRole('button', { name: m.common_pager_prev() }).click();
+		await expect
+			.element(screen.getByRole('button', { name: m.common_pager_prev() }))
+			.toBeDisabled();
+		await expect.poll(keptInPager).toBe(true);
+	});
+
 	it('TC-UX-107 renders nothing for a single page', async () => {
 		const screen = await render(Pager, { page: 1, total: 1, onchange: () => {} });
 		expect(screen.container.querySelector('nav')).toBeNull();

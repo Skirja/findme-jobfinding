@@ -37,12 +37,14 @@
 	} = $props();
 
 	let pending = $state(false);
-	let failure = $state<string | null>(null);
+	// Every opening starts clean, whoever opens it: the trigger, or the owner through `bind:open`
+	// (bits-ui only reports changes it makes itself, so `onOpenChange` misses the latter). The
+	// derived resets whenever `open` changes; a failed action overrides it until then.
+	let failure: string | null = $derived.by(() => {
+		void open;
+		return null;
+	});
 	let cancelButton = $state<HTMLButtonElement | null>(null);
-
-	function onOpenChange(next: boolean) {
-		if (next) failure = null;
-	}
 
 	async function confirm() {
 		pending = true;
@@ -51,7 +53,7 @@
 			await onconfirm();
 			open = false;
 		} catch (err) {
-			failure = errorMessage(err);
+			failure = errorMessage(err, { fallback: m.state_error_action() });
 		} finally {
 			pending = false;
 		}
@@ -64,7 +66,7 @@
 	}
 </script>
 
-<Dialog.Root bind:open {onOpenChange}>
+<Dialog.Root bind:open>
 	{#if trigger}
 		<Dialog.Trigger>
 			{#snippet child({ props })}

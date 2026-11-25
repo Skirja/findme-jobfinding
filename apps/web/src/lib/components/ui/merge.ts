@@ -1,5 +1,4 @@
-import { createCn } from 'cn/config';
-import { createTV } from 'tailwind-variants';
+import { cnMerge, createTV, type CnOptions } from 'tailwind-variants';
 
 /**
  * Class-merge scales for the FINDME Expressive tokens (layout.css `@theme`). Without them the
@@ -55,8 +54,13 @@ export const twMergeConfig = {
 	}
 };
 
-/** `clsx` + conflict resolution that knows the design tokens. */
-export const cn = createCn(twMergeConfig);
+/**
+ * `clsx` + conflict resolution that knows the design tokens. It runs on the merge engine that
+ * `tv()` already ships, so the app carries one engine and one compiled config, not two.
+ */
+export function cn(...classes: CnOptions): string {
+	return cnMerge(...classes)({ twMergeConfig }) ?? '';
+}
 
 /** `tv()` whose merge step knows the design tokens. */
 export const tv = createTV({ twMergeConfig });

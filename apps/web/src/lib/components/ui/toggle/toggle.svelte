@@ -22,7 +22,7 @@
 			variant: {
 				default: 'bg-transparent',
 				outline:
-					'border border-outline-variant bg-transparent data-[state=on]:border-transparent aria-pressed:border-transparent'
+					'border border-outline bg-transparent data-[state=on]:border-transparent aria-pressed:border-transparent'
 			},
 			size: {
 				default:

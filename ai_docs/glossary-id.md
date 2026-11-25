@@ -10,7 +10,7 @@
 - Jangan memakai **Anda**, **Saudara**, **engkau**, atau **Bapak/Ibu**. Sapaan ini dicek TC-UX-108 tanpa pengecualian.
 - Huruf kapital mengikuti posisi: "Kamu" di awal kalimat, "kamu" di tengah.
 - FINDME menyebut dirinya **kami**. Label pilihan milik pengguna boleh memakai **saya** ("Tampilkan profil saya di talent pool"), karena pengguna sedang "berbicara".
-- **en:** sapa pengguna dengan *you*. Gunakan ejaan **Amerika** (organization, authorized, recognize, license).
+- **en:** sapa pengguna dengan *you*. Gunakan ejaan **Amerika** (organization, authorized, recognize, license, analyze, canceled). TC-UX-108 mengecek kata-kata dalam daftar itu; penyisiran ejaan Amerika untuk seluruh katalog dikerjakan di U7 (T12).
 
 ## 2. Istilah baku
 

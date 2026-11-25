@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
 	REDUCED_MOTION_MAX_MS,
@@ -246,7 +249,7 @@ describe('TC-UX-103 reduced-motion fallback', () => {
 		for (const token of Object.keys(DURATION_TOKENS)) {
 			expect(toMs(effective.get(`--dur-${token}`) ?? 'missing'), token).toBeLessThanOrEqual(200);
 		}
-		for (const token of ['spring-fast', 'spring', 'emphasized']) {
+		for (const token of ['spring-fast', 'spring', 'emphasized', 'emph-decel', 'emph-accel']) {
 			const value = reducedRoot.get(`--ease-${token}`);
 			expect(value, `--ease-${token}`).toBeDefined();
 			const resolved = value!.startsWith('var(') ? theme.get('--ease-effects')! : value!;
@@ -256,5 +259,62 @@ describe('TC-UX-103 reduced-motion fallback', () => {
 					: cubicBezier(...parseCubicBezier(resolved))
 			);
 		}
+	});
+});
+
+const UI_DIR = fileURLToPath(new URL('../components/ui', import.meta.url));
+
+/** Every class string literal of the shadcn primitives, with its file. */
+function uiClassStrings(): { file: string; classes: string[] }[] {
+	const files = (readdirSync(UI_DIR, { recursive: true }) as string[]).filter((f) =>
+		f.endsWith('.svelte')
+	);
+	return files.flatMap((file) => {
+		const source = readFileSync(join(UI_DIR, file), 'utf8');
+		return [...source.matchAll(/(['"`])((?:(?!\1).)*)\1/g)]
+			.map((m) => m[2].split(/\s+/))
+			.filter((classes) => classes.some((c) => /^[\w:\-[\]=*&>/().!-]+$/.test(c)))
+			.map((classes) => ({ file, classes }));
+	});
+}
+
+describe('TC-UX-103 primitives follow the motion rules (ADR-0036 decision 6)', () => {
+	it('TC-UX-103 slide and zoom animations only run when motion is allowed', () => {
+		const unguarded: string[] = [];
+		for (const { file, classes } of uiClassStrings()) {
+			for (const c of classes) {
+				const variants = c.split(':');
+				const utility = variants.at(-1) ?? '';
+				if (!/^(?:slide-(?:in-from|out-to)-|zoom-(?:in|out)-)/.test(utility)) continue;
+				// `zoom-*-100` is no scale at all (the reduced-motion reset).
+				if (/-100$/.test(utility)) continue;
+				// Guarded with `motion-safe:`, or reset to no scale by a `motion-reduce:` twin.
+				const reset = ['motion-reduce', ...variants.slice(0, -1), utility.replace(/-\d+$/, '-100')];
+				if (!variants.includes('motion-safe') && !classes.includes(reset.join(':'))) {
+					unguarded.push(`${file}: ${c}`);
+				}
+			}
+		}
+		expect(unguarded).toEqual([]);
+	});
+
+	it('TC-UX-103 colour and opacity transitions use the effects curve, never a spatial one', () => {
+		const wrong: string[] = [];
+		for (const { file, classes } of uiClassStrings()) {
+			const fades = classes.filter((c) =>
+				/(?:^|:)transition-(?:colors|opacity|\[color[^\]]*\])$/.test(c)
+			);
+			for (const fade of fades) {
+				const prefix = fade.slice(0, fade.lastIndexOf(':') + 1);
+				const ease = classes.find((c) => c.startsWith(`${prefix}ease-`));
+				if (ease !== `${prefix}ease-effects`) wrong.push(`${file}: ${fade} (${ease ?? 'default'})`);
+			}
+		}
+		expect(wrong).toEqual([]);
+	});
+
+	it('TC-UX-103 layout.css animates no property outside transform, opacity and colour', () => {
+		// Font weight relayouts text every frame, and a spring would overshoot the target weight.
+		expect(css).not.toMatch(/transition-property:[^;]*font-weight/);
 	});
 });

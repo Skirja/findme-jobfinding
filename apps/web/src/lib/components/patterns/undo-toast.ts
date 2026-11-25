@@ -1,6 +1,8 @@
+import { tick } from 'svelte';
 import { toast } from 'svelte-sonner';
 import { errorMessage } from '#lib/components/state/error-message.js';
 import { m } from '#lib/paraglide/messages.js';
+import { focusAndReveal, type FocusTarget } from './focus';
 
 /** How long the user can take an action back before it is committed. */
 export const UNDO_DELAY_MS = 5000;
@@ -12,8 +14,12 @@ export interface UndoOptions {
 	undoLabel?: string;
 	/** The undo window in milliseconds. */
 	delay?: number;
-	/** Restores what the UI hid optimistically when the user takes the action back. */
-	onundo?: () => void;
+	/**
+	 * Restores what the UI hid optimistically when the user takes the action back. It may return
+	 * where focus goes once the item is back (usually the restored item's heading or control):
+	 * the control that started the action was often removed with the item.
+	 */
+	onundo?: () => FocusTarget | void;
 	/** Handles a failed commit; by default a humane error toast is shown. */
 	onerror?: (err: unknown) => void;
 }
@@ -42,6 +48,8 @@ const pending = new Set<Pending>();
 let listening = false;
 let pointerInside = false;
 let recheck: ReturnType<typeof setTimeout> | undefined;
+/** Where keyboard focus was before it entered the toaster, so it can go back there. */
+let returnFocus: HTMLElement | null = null;
 
 function insideToaster(target: EventTarget | null): boolean {
 	return target instanceof Element && target.closest(TOASTER) !== null;
@@ -109,16 +117,33 @@ function listen() {
 		pointerInside = false;
 		syncPause();
 	});
-	document.addEventListener('focusin', syncPause);
+	document.addEventListener('focusin', (e) => {
+		if (insideToaster(e.target) && !insideToaster(e.relatedTarget)) {
+			returnFocus = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null;
+		}
+		syncPause();
+	});
 	document.addEventListener('focusout', (e) => {
 		if (!insideToaster(e.relatedTarget)) queueMicrotask(syncPause);
 	});
+}
+
+/**
+ * Sonner removes a toast while its button still has focus, which drops focus to `<body>`
+ * (WCAG 2.4.3). When focus is in the toaster, it goes back to where the user came from first.
+ */
+function leaveToaster() {
+	if (!insideToaster(document.activeElement)) return;
+	const back = returnFocus;
+	returnFocus = null;
+	if (back?.isConnected) back.focus({ preventScroll: true });
 }
 
 function settle(entry: Pending): boolean {
 	if (!pending.has(entry)) return false;
 	pending.delete(entry);
 	clearTimeout(entry.timer);
+	leaveToaster();
 	if (entry.toastId !== undefined) toast.dismiss(entry.toastId);
 	return true;
 }
@@ -129,12 +154,16 @@ async function commit(entry: Pending): Promise<void> {
 		await entry.commit();
 	} catch (err) {
 		if (entry.options.onerror) entry.options.onerror(err);
-		else toast.error(errorMessage(err));
+		else toast.error(errorMessage(err, { fallback: m.state_error_action() }));
 	}
 }
 
 function undo(entry: Pending) {
-	if (settle(entry)) entry.options.onundo?.();
+	const fromToaster = insideToaster(document.activeElement);
+	if (!settle(entry)) return;
+	const target = entry.options.onundo?.();
+	// The restored item renders on the next update; focus it then, when focus was in the toaster.
+	if (target && fromToaster) void tick().then(() => focusAndReveal(target));
 }
 
 /**

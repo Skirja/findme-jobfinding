@@ -33,6 +33,16 @@
 		'--error-border: transparent',
 		'--border-radius: var(--radius-shape-md)'
 	].join('; ');
+
+	/*
+	 * svelte-sonner ships unlayered global styles (outline: none, a 40% black focus shadow, 24px
+	 * buttons, 12px text) that beat the layered utilities, so the overrides below are `!`. The
+	 * focus ring is the app's solid 2px outline (ADR-0036 decision 3) in a colour that reaches
+	 * 3:1 on the toast, and the buttons reach 44px below `sm` (decision 4, TC-UX-104).
+	 */
+	const focusRing =
+		'focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-solid!';
+	const toastButton = 'h-10! rounded-shape-full! px-4! text-label-lg! max-sm:h-11!';
 </script>
 
 <Sonner
@@ -46,11 +56,28 @@
 	mobileOffset={{ bottom: 'calc(var(--bottom-bar-h, 0px) + 16px)', left: 16, right: 16 }}
 	toastOptions={{
 		classes: {
-			toast: 'cn-toast rounded-shape-md! font-sans text-body-md shadow-e3',
+			toast: [
+				'cn-toast rounded-shape-md! font-sans text-body-md shadow-e3',
+				focusRing,
+				'focus-visible:outline-ring!',
+				/* The toast's own text colour, for the focus ring of the buttons sitting on it. */
+				'[--toast-fg:var(--normal-text)] data-[type=error]:[--toast-fg:var(--error-text)] data-[type=info]:[--toast-fg:var(--info-text)] data-[type=success]:[--toast-fg:var(--success-text)] data-[type=warning]:[--toast-fg:var(--warning-text)]'
+			].join(' '),
 			title: 'text-label-lg',
 			description: 'text-body-sm',
-			actionButton: 'rounded-shape-full! text-label-lg',
-			cancelButton: 'rounded-shape-full! text-label-lg'
+			actionButton: `${toastButton} ${focusRing} focus-visible:outline-(--toast-fg)!`,
+			cancelButton: `${toastButton} ${focusRing} focus-visible:outline-(--toast-fg)!`,
+			closeButton: [
+				/* The toast's own fill and text (inverse or tone container), so the icon keeps its
+				 * contrast in every theme and on hover; the state layer gives the hover feedback. */
+				'state-layer size-6! border-transparent! bg-inherit! text-inherit!',
+				'after:absolute after:-inset-[11px]',
+				/* At 375px the corner sits 16px from the screen edge: nudge it in so the 44px
+				 * target stays on screen. */
+				'max-sm:[--toast-close-button-transform:translate(-15%,-35%)]',
+				focusRing,
+				'focus-visible:outline-(--toast-fg)!'
+			].join(' ')
 		}
 	}}
 	{...restProps}

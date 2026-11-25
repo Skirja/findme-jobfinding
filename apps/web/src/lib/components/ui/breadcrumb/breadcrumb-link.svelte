@@ -18,7 +18,7 @@
 	const attrs = $derived({
 		'data-slot': 'breadcrumb-link',
 		class: cn(
-			'rounded-shape-xs underline-offset-4 transition-colors duration-(--dur-short3) hover:text-on-surface hover:underline',
+			'rounded-shape-xs underline-offset-4 transition-colors duration-(--dur-effects-fast) ease-effects hover:text-on-surface hover:underline',
 			className
 		),
 		href,

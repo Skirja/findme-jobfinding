@@ -86,6 +86,33 @@ describe('TC-UX-109 ConfirmAction', () => {
 		await expect.element(dialog.getByRole('button', { name: 'Hapus CV' })).toBeEnabled();
 	});
 
+	it('TC-UX-109 an unclassified failure says the action failed, not that a page did not load', async () => {
+		await render(ConfirmAction, {
+			...base,
+			onconfirm: () => Promise.reject(new Error('TypeError: x is undefined'))
+		});
+		await page.getByRole('button', { name: 'Hapus CV' }).click();
+		const alert = page.getByRole('dialog', { name: 'Hapus CV?' }).getByRole('alert');
+		await expect.element(alert).toHaveTextContent(m.state_error_action());
+	});
+
+	it('TC-UX-109 reopening through the bound open prop starts without the old error', async () => {
+		const screen = await render(ConfirmAction, {
+			...base,
+			onconfirm: () => Promise.reject(new ApiError({ status: 500, code: 'INTERNAL', message: 'x' }))
+		});
+		await page.getByRole('button', { name: 'Hapus CV' }).click();
+		await expect.element(page.getByRole('alert')).toBeVisible();
+		await page.getByRole('button', { name: m.common_cancel() }).click();
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+
+		// The owner opens it again without a trigger (bits-ui never calls onOpenChange for this).
+		await screen.rerender({ open: false });
+		await screen.rerender({ open: true });
+		await expect.element(page.getByRole('dialog', { name: 'Hapus CV?' })).toBeVisible();
+		expect(page.getByRole('alert').query()).toBeNull();
+	});
+
 	it('TC-UX-109 focus returns to Batal after a failed action, never to the page body', async () => {
 		await render(ConfirmAction, {
 			...base,

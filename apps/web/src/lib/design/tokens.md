@@ -63,7 +63,8 @@ size in `tv()` rather than `full`, with `border-radius` on `--ease-spring-fast`/
 `text-{display-hero,display-lg,display-md,display-sm,headline-lg,headline-md,headline-sm,title-lg,title-md,title-sm,
 body-lg,body-md,body-sm,label-lg,label-md,label-sm}` set size, line height, tracking and weight together (§A.4). Add
 `text-balance` to display/headline. Numbers in KPIs, money and timers: `tabular-nums` (Plus Jakarta Sans ships `tnum`, verified
-in its GSUB table; it has no `lnum`). `transition-weight` animates the variable `wght` axis on the fast spring.
+in its GSUB table; it has no `lnum`). Font weight is never animated (ADR-0036 decision 6: only `transform`, `opacity` and
+the corner `border-radius`).
 
 ### Font fallback
 
@@ -83,8 +84,9 @@ script. Preloading the latin woff2 is part of the app shell (U2), not this file.
   sets `position: relative` unless the element is `absolute`, `fixed` or `sticky`, and `isolation: isolate`.
 - Focus: every `:focus-visible` gets `outline: 2px solid var(--ring); outline-offset: 2px` (base layer). Components that
   add `outline-none` + `ring-ring/50` override it; the primitives must drop that pair to get the solid ring.
-- `forced-colors: active`: `[aria-current]`, `[aria-selected=true]`, `[data-state=checked]` and active tabs get a
-  `CanvasText` outline because fills and the state layer disappear.
+- `forced-colors: active`: `[aria-current]`, `[aria-selected=true]`, `[data-state=checked]`, toggles and chips
+  (`[data-state=on]`, `[aria-pressed=true]`, `[aria-checked=true]`) and active tabs get a `CanvasText` outline because
+  fills and the state layer disappear.
 - `--header-h` and `--bottom-bar-h` default to 64px until the shell measures them.
 
 ## Motion
@@ -109,8 +111,8 @@ JS (`#lib/design/motion.ts`): `springs.{fastSpatial,defaultSpatial,slowSpatial,s
 
 ### Reduced motion
 
-`prefers-reduced-motion: reduce` caps every `--dur-*` at 200ms and points `--ease-spring-fast`, `--ease-spring` and
-`--ease-emphasized` at `--ease-effects` (no overshoot). In JS `springOptions` returns `{stiffness: 1, damping: 1}` (the value
+`prefers-reduced-motion: reduce` caps every `--dur-*` at 200ms and points `--ease-spring-fast`, `--ease-spring`,
+`--ease-emphasized`, `--ease-emph-decel` and `--ease-emph-accel` at `--ease-effects` (no overshoot). In JS `springOptions` returns `{stiffness: 1, damping: 1}` (the value
 lands on the first frame; `spring.set(v, { instant: true })` is equivalent), `tweenOptions` caps at 200ms with the effects
 easing, and `motionParams` removes `x`/`y`/`start` and `delay` and caps `duration` at 200ms. Components still choose fade
 over travel (`motion-safe:` / `motion-reduce:`), and loaders switch to an opacity pulse.

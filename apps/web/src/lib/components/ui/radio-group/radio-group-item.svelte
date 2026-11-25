@@ -15,9 +15,9 @@
 	bind:ref
 	data-slot="radio-group-item"
 	class={cn(
-		'group/radio-group-item peer relative flex aspect-square size-5 shrink-0 rounded-full border-2 border-on-surface-variant outline-hidden transition-colors duration-(--dur-short3) ease-standard',
+		'group/radio-group-item peer relative flex aspect-square size-5 shrink-0 rounded-full border-2 border-on-surface-variant outline-hidden transition-colors duration-(--dur-effects-fast) ease-effects',
 		/* 44px square hit area (TC-UX-104; insets count from inside the 2px border) and a 40px circular state layer around the 20px control (M3). */
-		'before:pointer-events-none before:absolute before:-inset-3 before:rounded-full before:bg-on-surface before:opacity-0 before:transition-opacity after:absolute after:-inset-3.5 hover:before:opacity-8 focus-visible:before:opacity-10 active:before:opacity-10 data-checked:before:bg-primary',
+		'before:pointer-events-none before:absolute before:-inset-3 before:rounded-full before:bg-on-surface before:opacity-0 before:transition-opacity before:duration-(--dur-effects-fast) before:ease-effects after:absolute after:-inset-3.5 hover:before:opacity-8 focus-visible:before:opacity-10 active:before:opacity-10 data-checked:before:bg-primary',
 		'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
 		'disabled:cursor-not-allowed disabled:border-on-surface/38 disabled:before:hidden',
 		'aria-invalid:border-destructive data-checked:border-primary disabled:data-checked:border-on-surface/38',

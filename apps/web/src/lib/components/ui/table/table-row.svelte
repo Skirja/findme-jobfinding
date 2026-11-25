@@ -15,7 +15,7 @@
 	bind:this={ref}
 	data-slot="table-row"
 	class={cn(
-		'border-b border-outline-variant transition-colors hover:bg-on-surface/5 has-aria-expanded:bg-on-surface/5 data-[state=selected]:bg-secondary-container data-[state=selected]:text-on-secondary-container',
+		'border-b border-outline-variant transition-colors duration-(--dur-effects-fast) ease-effects hover:bg-on-surface/5 has-aria-expanded:bg-on-surface/5 data-[state=selected]:bg-secondary-container data-[state=selected]:text-on-secondary-container',
 		className
 	)}
 	{...restProps}

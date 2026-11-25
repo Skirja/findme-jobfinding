@@ -65,4 +65,15 @@ describe('TC-UX-106 humane error mapping', () => {
 		}
 		expect(errorKind(apiError(418, 'TEAPOT'))).toBe('unknown');
 	});
+
+	it('TC-UX-106 a failed action can name its own fallback instead of "could not load this page"', () => {
+		const fallback = m.state_error_action();
+		for (const err of [new Error('pq: deadlock detected'), apiError(418, 'TEAPOT')]) {
+			expect(errorMessage(err, { fallback })).toBe(fallback);
+		}
+		// A classified failure keeps its specific message.
+		expect(errorMessage(apiError(409, 'INVALID_STATE'), { fallback })).toBe(
+			m.state_error_conflict()
+		);
+	});
 });

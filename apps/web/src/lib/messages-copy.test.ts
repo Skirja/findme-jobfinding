@@ -69,14 +69,22 @@ describe('TC-UX-108 copy lint (glossary-id.md)', () => {
 		expect(violations('id', terms)).toEqual([]);
 	});
 
-	it('TC-UX-108 en copy uses US spelling and "log in" for signing in', () => {
+	// The listed words only; the full American-spelling sweep is U7 (design doc §C U7, T12).
+	it('TC-UX-108 en copy uses US spelling for the checked words and "log in" for signing in', () => {
 		const terms: Rule[] = [
 			{ pattern: /\b\w*organis\w*/i, use: 'organization' },
 			{ pattern: /\b\w*(?:authoris|recognis)\w*/i, use: '-ize spelling' },
 			{ pattern: /\blicence\b/i, use: 'license' },
+			{ pattern: /\banalys(?:e|ed|ing)\b/i, use: 'analyze' },
+			{ pattern: /\bcancell(?:ed|ing)\b/i, use: 'canceled / canceling' },
 			{ pattern: /\bsign(?:s|ed|ing)?[ -]in\b/i, use: 'log in / login' }
 		];
 		expect(violations('en', terms)).toEqual([]);
+	});
+
+	it('TC-UX-108 process labels end with one ellipsis character (U+2026), not three dots', () => {
+		const dots: Rule[] = [{ pattern: /\.\.\./, use: '…' }];
+		expect([...violations('id', dots), ...violations('en', dots)]).toEqual([]);
 	});
 
 	it('TC-UX-108 id and en list identical keys in the same order', () => {

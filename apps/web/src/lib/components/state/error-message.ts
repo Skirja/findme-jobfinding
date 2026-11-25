@@ -35,11 +35,19 @@ export function errorKind(error: unknown): ErrorKind {
 	return 'unknown';
 }
 
+export interface ErrorMessageOptions {
+	/**
+	 * The message for a failure that cannot be classified. It defaults to the page-load text of
+	 * `ErrorState`; a failed action passes `m.state_error_action()` instead.
+	 */
+	fallback?: string;
+}
+
 /**
  * A humane message for a failed call. The server's `message` is developer text and is never
  * returned (TC-UX-106); features with their own codes keep their own `*ErrorMessage` helpers.
  */
-export function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown, options: ErrorMessageOptions = {}): string {
 	switch (errorKind(error)) {
 		case 'offline':
 			return m.state_error_offline();
@@ -62,6 +70,6 @@ export function errorMessage(error: unknown): string {
 		case 'server':
 			return m.state_error_server();
 		default:
-			return m.state_error_body();
+			return options.fallback ?? m.state_error_body();
 	}
 }

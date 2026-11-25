@@ -32,6 +32,12 @@ const { undoToast, flushPendingUndo, discardPendingUndo, pendingUndoCount, UNDO_
 	await import('./undo-toast');
 const { m } = await import('#lib/paraglide/messages.js');
 
+function lastToastWithAction() {
+	const call = sonner.calls.findLast((c) => c.options.action);
+	if (!call) throw new Error('no undo toast shown');
+	return call;
+}
+
 function lastToast() {
 	const call = sonner.calls.at(-1);
 	if (!call) throw new Error('no toast shown');
@@ -226,8 +232,51 @@ describe('TC-UX-110 undoToast', () => {
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(onerror).toHaveBeenCalledWith(err);
 
+		// An action failed, not a page load: the fallback says so (glossary-id.md §4).
 		undoToast(() => Promise.reject(err), { message: 'B' });
 		await vi.advanceTimersByTimeAsync(5000);
-		expect(sonner.toast.error).toHaveBeenCalledWith(m.state_error_body());
+		expect(sonner.toast.error).toHaveBeenCalledWith(m.state_error_action());
+	});
+
+	it('TC-UX-110 taking an action back from inside the toaster returns focus to where the user was', async () => {
+		const toaster = mountToaster();
+		const origin = document.createElement('button');
+		origin.textContent = 'Hapus';
+		document.body.appendChild(origin);
+		origin.focus();
+
+		undoToast(vi.fn(), { message: 'A' });
+		toaster.button.focus();
+		lastToastWithAction().options.action?.onClick(new MouseEvent('click'));
+
+		// Sonner removes the focused toast; focus must not fall to <body>.
+		expect(document.activeElement).toBe(origin);
+		origin.remove();
+		toaster.remove();
+	});
+
+	it('TC-UX-110 onundo can name where focus goes once the item is back', async () => {
+		const toaster = mountToaster();
+		const origin = document.createElement('button');
+		document.body.appendChild(origin);
+		origin.focus();
+		const restored = document.createElement('h3');
+		restored.textContent = 'Frontend Intern';
+
+		undoToast(vi.fn(), {
+			message: 'A',
+			onundo: () => {
+				// The optimistically hidden item comes back; its old controls are gone.
+				origin.remove();
+				document.body.appendChild(restored);
+				return restored;
+			}
+		});
+		toaster.button.focus();
+		lastToastWithAction().options.action?.onClick(new MouseEvent('click'));
+
+		await vi.waitFor(() => expect(document.activeElement).toBe(restored));
+		restored.remove();
+		toaster.remove();
 	});
 });

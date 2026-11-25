@@ -3,7 +3,7 @@
 **Diperbarui:** 2026-11-25 WIB (sesi 30, slice U1 selesai lokal)
 
 ## Sedang dikerjakan
-- Seri U (redesign FINDME Expressive, U1–U7, satu PR per slice, berurutan; graf `Q3 → U1 → … → U7 → Q4`). U1 completed di `slice/U1-design-system` (7 commit, belum di-push); menunggu izin owner untuk push + PR. Berikutnya U2 (AppShell).
+- Seri U (redesign FINDME Expressive, U1–U7, satu PR per slice, berurutan; graf `Q3 → U1 → … → U7 → Q4`). U1 di `slice/U1-design-system` sudah di-push dan PR #35 terbuka (8 commit); menunggu review dan merge. Perbaikan dari putaran review kedua ada di working tree, belum di-commit. Berikutnya U2 (AppShell).
 
 ## Terakhir selesai
 - **U1 (design system, ADR-0036):** token M3 Expressive di `layout.css`, primitive shadcn + tooltip/sheet/toggle-group/breadcrumb/select, MaterialShapes (build-time, `NOTICE`), `components/{shape,illustrations,state,patterns}`, glosarium "kamu", TC-UX-101..111 hijau. Rincian dan hasil verifikasi: `ai_docs/steps_done/30-u1-design-system.md`.
@@ -645,7 +645,7 @@
 - Anggaran bundle seri U: CSS ≤ +15 KB gz, JS ≤ +20 KB gz vs `ai_docs/design/baseline.md`; U1 memakai +5,4 / +8,4 KB.
 
 ## Temuan / blocker terbuka
-- **U1:** kode final setelah fix review belum direview ulang. PR U1 belum dibuka (menunggu izin owner).
+- **U1:** PR #35 terbuka; perbaikan putaran review kedua (toaster, fokus undo/Pager, indikator tab terpilih, forced-colors, reduced motion, copy) belum di-commit.
 - **E2E lokal (ditemukan di U1, bukan regresi U1):** a11y-q3 campus area (seed tanpa link `/campus/applicants/<job>/<app>`) dan admin area (`/admin/analytics` tick "0" → axe incomplete `shortTextContent`) gagal identik di image `main` dengan seed segar. TC-SEC-210/205/211 gagal di run `security --no-deps` setelah full run (API-only, belum dibandingkan dengan `main`). Perlu slice/PR perbaikan terpisah.
 - **Q3:** status partial; tidak ada checkbox Q3 di TODO yang dicentang.
   - NFR-102: burst 200 pelamar apply p95 517–596 ms (> 500 ms, dibatasi Garage dev); ukur ulang di D1.
@@ -821,7 +821,7 @@
 
 
 ## Next action
-- Minta izin owner untuk push `slice/U1-design-system` dan membuka PR U1. Setelah merge: U2 (AppShell, navigasi, url-state, unsaved guard, View Transitions). Owner masih perlu memutuskan ADR-0020..0035 (Proposed); target Q3 yang belum tercapai tetap tercatat.
+- Commit perbaikan review kedua ke `slice/U1-design-system` (PR #35), lalu review dan merge. Setelah merge: U2 (AppShell, navigasi, url-state, unsaved guard, View Transitions). Owner masih perlu memutuskan ADR-0020..0035 (Proposed); target Q3 yang belum tercapai tetap tercatat.
 
 ## Arsip terakhir
 - ai_docs/steps_done/29-q3-perf-a11y-gate.md

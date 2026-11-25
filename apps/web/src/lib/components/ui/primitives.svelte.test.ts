@@ -5,11 +5,14 @@ import { createRawSnippet } from 'svelte';
 import '../../../routes/layout.css';
 import { m } from '#lib/paraglide/messages.js';
 import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
+import Pager from '#lib/components/patterns/Pager.svelte';
+import { Alert } from '#lib/components/ui/alert/index.js';
 import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
 import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
 import { Button } from '#lib/components/ui/button/index.js';
 import * as Card from '#lib/components/ui/card/index.js';
 import { Toggle } from '#lib/components/ui/toggle/index.js';
+import TabsFixture from '#lib/components/ui/tabs/tabs.fixture.svelte';
 import { STATUS_TONES, toneContainerClass } from '#lib/design/status-tone.js';
 
 /**
@@ -52,6 +55,44 @@ function lightness(color: string): number {
 	const match = /^oklch\(([\d.]+)/.exec(color);
 	if (!match) throw new Error(`expected an oklch() colour, got "${color}"`);
 	return Number(match[1]);
+}
+
+type Rgba = [number, number, number, number];
+
+/** sRGB(A) of any colour the browser can paint (oklch included), read back from a canvas. */
+function rgba(color: string): Rgba {
+	const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+	if (!ctx) throw new Error('no 2d canvas');
+	ctx.fillStyle = color;
+	ctx.fillRect(0, 0, 1, 1);
+	const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+	return [r, g, b, a];
+}
+
+function luminance([r, g, b]: Rgba): number {
+	const lin = (c: number) => {
+		const v = c / 255;
+		return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+	};
+	return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** WCAG contrast of two opaque colours; a (partly) transparent one shows nothing, so 1. */
+function contrast(a: string, b: string): number {
+	const [x, y] = [rgba(a), rgba(b)];
+	if (x[3] < 255 || y[3] < 255) return 1;
+	const [hi, lo] = [luminance(x), luminance(y)].sort((p, q) => q - p);
+	return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * How strongly a selected item stands out from what surrounds it (WCAG 1.4.11): the better of its
+ * fill and its border against the adjacent background.
+ */
+function indicatorContrast(el: Element, around: string): number {
+	const style = getComputedStyle(el);
+	const border = parseFloat(style.borderTopWidth) > 0 ? contrast(style.borderTopColor, around) : 1;
+	return Math.max(contrast(style.backgroundColor, around), border);
 }
 
 /** True when every point of a size×size grid centred on `el` hit-tests to `el` or a child. */
@@ -115,6 +156,89 @@ describe('TC-UX-101 rendered colour roles and focus', () => {
 			}
 		}
 	});
+});
+
+describe('TC-UX-101 selected and focus indicators', () => {
+	for (const scheme of ['light', 'dark'] as const) {
+		it(`TC-UX-101 ${scheme}: the selected tab stands out 3:1 from the tab list`, async () => {
+			if (scheme === 'dark') document.documentElement.classList.add('dark');
+			const { container } = await render(TabsFixture, { target: host() });
+			const list = slot(container, 'tabs-list');
+			const active = container.querySelector('[data-slot="tabs-trigger"][data-state="active"]');
+			if (!active) throw new Error('no active tab');
+			const around = getComputedStyle(list).backgroundColor;
+			expect(indicatorContrast(active, around)).toBeGreaterThanOrEqual(3);
+		});
+
+		it(`TC-UX-101 ${scheme}: the Pager's current page stands out 3:1 from the page`, async () => {
+			if (scheme === 'dark') document.documentElement.classList.add('dark');
+			const { container } = await render(Pager, {
+				target: host(),
+				props: { page: 2, total: 3, onchange: () => {} }
+			});
+			const current = container.querySelector('[aria-current="page"]');
+			if (!current) throw new Error('no current page');
+			const around = getComputedStyle(document.body).backgroundColor;
+			expect(indicatorContrast(current, around)).toBeGreaterThanOrEqual(3);
+		});
+
+		it(`TC-UX-101 ${scheme}: outlined buttons and toggles draw a 3:1 control boundary`, async () => {
+			if (scheme === 'dark') document.documentElement.classList.add('dark');
+			const around = getComputedStyle(document.body).backgroundColor;
+			const button = await render(Button, {
+				target: host(),
+				props: { variant: 'outline', children: label }
+			});
+			const toggle = await render(Toggle, {
+				target: host(),
+				props: { variant: 'outline', children: label }
+			});
+			for (const el of [slot(button.container, 'button'), slot(toggle.container, 'toggle')]) {
+				const style = getComputedStyle(el);
+				expect(contrast(style.borderTopColor, around), el.dataset.slot).toBeGreaterThanOrEqual(3);
+			}
+		});
+	}
+
+	it('TC-UX-101 a tab panel reached with Tab shows the solid focus outline', async () => {
+		const { container } = await render(TabsFixture, { target: host() });
+		const panel = container.querySelector<HTMLElement>('[data-slot="tabs-content"]');
+		if (!panel) throw new Error('no tab panel');
+		await userEvent.keyboard('{Tab}');
+		await userEvent.keyboard('{Tab}');
+		expect(document.activeElement).toBe(panel);
+		const style = getComputedStyle(panel);
+		expect(style.outlineStyle).toBe('solid');
+		expect(parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+	});
+
+	it('TC-UX-101 every status tone has an Alert variant with the tone container classes', async () => {
+		for (const tone of STATUS_TONES) {
+			const { container } = await render(Alert, {
+				target: host(),
+				props: { variant: tone, children: label }
+			});
+			const alert = slot(container, 'alert');
+			for (const cls of toneContainerClass[tone].split(' ')) {
+				expect(alert.classList.contains(cls), `${tone}: ${cls}`).toBe(true);
+			}
+		}
+	});
+});
+
+describe('TC-UX-104 tabs at 375px', () => {
+	for (const orientation of ['horizontal', 'vertical'] as const) {
+		it(`TC-UX-104 a ${orientation} tab is at least 44px tall`, async () => {
+			await page.viewport(COMPACT.width, COMPACT.height);
+			const { container } = await render(TabsFixture, {
+				target: host(),
+				props: { orientation }
+			});
+			for (const trigger of container.querySelectorAll('[data-slot="tabs-trigger"]')) {
+				expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+			}
+		});
+	}
 });
 
 describe('TC-UX-104 button shapes and hit areas', () => {

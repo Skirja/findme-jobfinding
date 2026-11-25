@@ -32,12 +32,20 @@
 	const current = $derived(clampPage(page, total));
 	const items = $derived(pageItems(current, total));
 
-	async function go(next: number) {
+	/** `from` is the clicked button, so the pager can keep focus inside its own landmark. */
+	async function go(next: number, from: HTMLElement) {
 		const target = clampPage(next, total);
 		if (target === current) return;
 		onchange(target);
 		await tick();
-		focusAndReveal(focusTarget);
+		if (focusAndReveal(focusTarget)) return;
+		// No focus target: previous/next disable themselves at the ends, and a disabled button
+		// drops focus to the body. Keep focus in the pager instead.
+		const nav = from.closest('nav');
+		const active = document.activeElement;
+		if (!(active instanceof HTMLElement) || !nav?.contains(active) || active.matches(':disabled')) {
+			focusAndReveal(nav);
+		}
 	}
 </script>
 
@@ -47,7 +55,7 @@
 			variant="outline"
 			class="max-sm:min-w-11"
 			disabled={current <= 1}
-			onclick={() => go(current - 1)}
+			onclick={(e) => go(current - 1, e.currentTarget)}
 		>
 			<ChevronLeftIcon aria-hidden="true" />
 			<span class="max-sm:sr-only">{m.common_pager_prev()}</span>
@@ -73,11 +81,13 @@
 							variant={item === current ? 'secondary' : 'ghost'}
 							class={cn(
 								'min-w-10 tabular-nums',
-								item === current && 'bg-secondary-container text-on-secondary-container'
+								/* A fill alone is ~1.2:1 on the page: the outline marks the page (WCAG 1.4.11). */
+								item === current &&
+									'border-outline bg-secondary-container text-on-secondary-container'
 							)}
 							aria-label={m.common_pager_page({ page: item })}
 							aria-current={item === current ? 'page' : undefined}
-							onclick={() => go(item)}
+							onclick={(e) => go(item, e.currentTarget)}
 						>
 							{item}
 						</Button>
@@ -90,7 +100,7 @@
 			variant="outline"
 			class="max-sm:min-w-11"
 			disabled={current >= total}
-			onclick={() => go(current + 1)}
+			onclick={(e) => go(current + 1, e.currentTarget)}
 		>
 			<span class="max-sm:sr-only">{m.common_pager_next()}</span>
 			<ChevronRightIcon aria-hidden="true" />

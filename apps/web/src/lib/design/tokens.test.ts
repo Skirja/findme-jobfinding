@@ -105,6 +105,11 @@ describe('TC-UX-101 design foundation tokens (layout.css)', () => {
 		expect(selectors).toContain('[aria-current');
 		expect(selectors).toMatch(/\[aria-selected=['"]true['"]\]/);
 		expect(selectors).toMatch(/\[data-state=['"]checked['"]\]/);
+		// Toggle, filter chip and toggle-group items (bits-ui): data-state="on", aria-pressed, or
+		// role=radio with aria-checked in a single-choice group.
+		expect(selectors).toMatch(/\[data-state=['"]on['"]\]/);
+		expect(selectors).toMatch(/\[aria-pressed=['"]true['"]\]/);
+		expect(selectors).toMatch(/\[aria-checked=['"]true['"]\]/);
 		expect(forced.some((b) => /outline:/.test(b.body))).toBe(true);
 	});
 

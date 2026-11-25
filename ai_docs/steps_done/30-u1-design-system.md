@@ -1,7 +1,7 @@
 # Sesi 30 — U1 FINDME Expressive: design system, primitive, shape dan motion
 
 **Tanggal:** 2026-11-25 WIB
-**Status:** completed (belum di-push, PR menunggu izin owner)
+**Status:** completed; di-push, PR #35 terbuka (menunggu review dan merge)
 
 ## Yang dikerjakan
 - Audit UI/UX (141 temuan, `ai_docs/ui-ux-audit.md`), interview owner, plan seri U1–U7 (M3 Expressive + tipografi besar + micro-animation + gamifikasi profil; AppShell rail/bottom bar).
@@ -52,4 +52,4 @@ Setelah review: agen fix menangani semua temuan (undoToast pause, h1 Forbidden, 
 - Helper axe "tunggu `document.getAnimations()`" baru aturan di TDD §7.8, belum ada kodenya (wajib sebelum U2/U3 menambah animasi halaman).
 
 ## Next action
-Minta izin owner untuk push `slice/U1-design-system` dan membuka PR U1; setelah merge, mulai U2 (AppShell).
+Review dan merge PR #35; setelah merge, mulai U2 (AppShell).

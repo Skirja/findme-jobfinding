@@ -31,7 +31,7 @@
 				secondary:
 					'state-layer bg-secondary-container text-on-secondary-container disabled:bg-on-surface/12 aria-disabled:bg-on-surface/12',
 				outline:
-					'state-layer border-outline-variant bg-transparent text-on-surface-variant aria-expanded:bg-secondary-container aria-expanded:text-on-secondary-container disabled:border-on-surface/12',
+					'state-layer border-outline bg-transparent text-on-surface-variant aria-expanded:bg-secondary-container aria-expanded:text-on-secondary-container disabled:border-on-surface/12',
 				ghost:
 					'state-layer bg-transparent text-on-surface-variant aria-expanded:bg-secondary-container aria-expanded:text-on-secondary-container',
 				destructive:

@@ -31,8 +31,8 @@ Same stack and method, web image rebuilt from the U1 branch after `pnpm db:reset
 
 | Measure | Baseline | After U1 | Change |
 |---|---|---|---|
-| CSS gz | 23.2 KB | 28.6 KB | +5.4 KB (series budget +15 KB) |
-| JS gz | 773.7 KB | 782.1 KB | +8.4 KB (series budget +20 KB) |
+| CSS gz | 23.2 KB | 29.3 KB | +6.1 KB (series budget +15 KB) |
+| JS gz | 773.7 KB | 767.9 KB | −5.8 KB (series budget +20 KB); `cn` now runs on the merge engine `tv()` already ships, so one class-merge engine is bundled instead of two (review round 2) |
 | `/` LCP / perf | 3 758 ms / 78 | 909 ms / 97 | pass |
 | `/jobs` LCP / perf | 1 250 ms / 72 | 1 158 ms / 91 | pass |
 | `/jobs/<slug>` LCP / perf | 4 784 ms / 71 | 4 880 ms / 76 | still fails (+2 %, inside the 10 % regression gate; U3 target) |
