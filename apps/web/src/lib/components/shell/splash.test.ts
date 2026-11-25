@@ -87,7 +87,7 @@ describe('TC-UX-207 static/splash.css', () => {
 	});
 });
 
-// TC-NFR-807 (U3, NFR-107, ADR-0037 decision 5 as amended): a load that is ready within 1 s
+// TC-NFR-807 (U3, NFR-107, ADR-0037 decision 11 as amended): a load that is ready within 1 s
 // never flashes the splash (no feedback is needed under the 1 s limit), so its wordmark is not
 // the first contentful paint in front of the page's own content; a slower load still gets it.
 describe('TC-NFR-807 the splash waits 1 s before it shows', () => {
