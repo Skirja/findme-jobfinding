@@ -171,7 +171,9 @@
 		</p>
 	{/if}
 	<div class="flex justify-end">
-		<Button type="submit" class="max-sm:min-h-11" disabled={$submitting}>{m.campus_submit()}</Button
-		>
+		<!-- The label says the request is on its way while the evidence uploads (seeker-23). -->
+		<Button type="submit" class="max-sm:min-h-11" disabled={$submitting}>
+			{$submitting ? m.common_sending() : m.campus_submit()}
+		</Button>
 	</div>
 </form>

@@ -15,20 +15,23 @@
 	 * The bookmark of a job (FR-351, FR-352). A seeker toggles it; a visitor is sent to log in
 	 * and come back to this page (H-03); other roles do not see it. `compact` is the icon-only
 	 * button of a job card; `docked` is the button of the job detail's CTA bar, icon-only below
-	 * `lg` with its label kept for assistive tech.
+	 * `lg` with its label kept for assistive tech. With `onunsave`, removing a saved job is left to
+	 * the owner (the saved list removes it with an undo window, seeker-18); saving still happens here.
 	 */
 	let {
 		jobId,
 		title,
 		saved,
 		compact = false,
-		docked = false
+		docked = false,
+		onunsave
 	}: {
 		jobId: string;
 		title: string;
 		saved: boolean;
 		compact?: boolean;
 		docked?: boolean;
+		onunsave?: () => void;
 	} = $props();
 
 	const toggle = createToggleSaved();
@@ -42,6 +45,10 @@
 
 	async function flip() {
 		const save = !saved;
+		if (!save && onunsave) {
+			onunsave();
+			return;
+		}
 		try {
 			await toggle.mutateAsync({ jobId, save });
 			toast.success(save ? m.saved_saved_toast() : m.saved_removed_toast());

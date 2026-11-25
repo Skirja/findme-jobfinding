@@ -12,8 +12,11 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
+<!-- Below md the conversation is full screen and the inbox (with its h1) is hidden: the page
+     keeps one h1 for assistive tech there (auth-comms-20). -->
+<h1 class="sr-only md:hidden">{m.chat_title()}</h1>
 <div
-	class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,22rem)_1fr]"
+	class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,22.5rem)_1fr]"
 >
 	<div class="hidden md:block">
 		<Inbox activeId={id} />

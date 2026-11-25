@@ -7,6 +7,7 @@
 	import { Dialog as SheetPrimitive } from 'bits-ui';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { wrapTab } from '#lib/components/patterns/focus-wrap.js';
 	import { cn } from '#lib/components/ui/merge.js';
 	import type { WithoutChildrenOrChild } from '#lib/utils.js';
 	import SheetOverlay from './sheet-overlay.svelte';
@@ -21,6 +22,7 @@
 		showCloseButton = true,
 		portalProps,
 		children,
+		onkeydown,
 		...restProps
 	}: WithoutChildrenOrChild<SheetPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof SheetPortal>>;
@@ -41,6 +43,11 @@
 			className
 		)}
 		{...restProps}
+		onkeydown={(event) => {
+			onkeydown?.(event);
+			// Keeps Tab inside while an icon button's open tooltip pauses the focus trap (TC-UX-202).
+			wrapTab(event);
+		}}
 	>
 		{@render children?.()}
 		{#if showCloseButton}

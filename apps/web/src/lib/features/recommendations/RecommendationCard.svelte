@@ -17,17 +17,16 @@
 
 	/**
 	 * One recommended job (FR-601–FR-605): score, matched and gap skills, the reasons in a
-	 * popover and a dismiss button. `compact` hides the skills, for the dashboard widget.
+	 * popover and a dismiss button (the owner hides it with an undo window, seeker-18). `compact`
+	 * hides the skills, for the dashboard widget.
 	 */
 	let {
 		rec,
 		onDismiss,
-		dismissing = false,
 		compact = false
 	}: {
 		rec: Recommendation;
 		onDismiss: (rec: Recommendation) => void;
-		dismissing?: boolean;
 		compact?: boolean;
 	} = $props();
 
@@ -37,7 +36,7 @@
 	const salary = $derived(salaryRange(job.salary_min, job.salary_max, 'IDR', locale));
 </script>
 
-<article class="flex flex-col gap-3 p-4" data-testid="rec-card">
+<article class="flex flex-col gap-3 p-4" data-testid="rec-card" data-rec-id={rec.id}>
 	<div class="flex items-start gap-3 sm:gap-4">
 		<OrgLogo url={job.organization.logo_url} name={job.organization.name} />
 		<div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -97,7 +96,6 @@
 			variant="ghost"
 			size="sm"
 			class="min-h-11 text-muted-foreground sm:min-h-8"
-			disabled={dismissing}
 			aria-label={m.rec_dismiss_aria({ title: job.title })}
 			onclick={() => onDismiss(rec)}
 			data-testid="rec-dismiss"

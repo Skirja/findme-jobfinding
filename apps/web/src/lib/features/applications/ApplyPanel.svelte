@@ -16,17 +16,25 @@
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
+	import AppliedMoment from './AppliedMoment.svelte';
 	import { applyErrorMessage, isAlreadyApplied, isNoResume } from './errors';
 	import { guestLinks } from './guest-links';
 	import { newIdempotencyKey } from './idempotency';
 	import { createApplicationForJobQuery, createApply } from './queries';
+	import QuickApplyCv from './QuickApplyCv.svelte';
+	import { uploadResumeHref } from './resume-link';
+	import type { ApplyForm as ApplyDraft } from './schemas';
 	import type { ApplicationCreated } from './types';
 
 	/**
 	 * The apply and save actions of a job (FR-331, FR-332, FR-333, FR-351; design doc §B.5).
 	 * A visitor signs up as a job seeker or logs in, both back to this job (H-03); other roles
 	 * see why they cannot apply; a seeker applies with the dialog or quick-applies with the
-	 * primary resume, and once applied it links to the application.
+	 * primary resume (named next to the button, seeker-17), and once applied it links to the
+	 * application. A successful apply turns the dialog into the "application sent" moment
+	 * (`AppliedMoment`, design doc §Z). The dialog's input is kept here while the page is open, so
+	 * closing the dialog does not lose a cover letter (seeker-17); "Unggah CV" opens the profile's
+	 * resumes with this job as `next` (seeker-13).
 	 *
 	 * From `lg` it is a card of the supporting pane. Below `lg`, while a visitor or a seeker can
 	 * act on an open job, it is a bar fixed above the bottom navigation and the safe area (H-04):
@@ -47,6 +55,9 @@
 	const apply = createApply();
 	const large = new MediaQuery('min-width: 1024px');
 	let dialogOpen = $state(false);
+	/** What the dialog shows: the apply form, or the moment after a successful apply. */
+	let stage = $state<'form' | 'sent'>('form');
+	let draft = $state<ApplyDraft>({ resume_id: '', cover_letter: '' });
 	/** Set once applied here; `id` is null when the server only said "already applied". */
 	let appliedNow = $state<{ id: string | null } | null>(null);
 	let quickError = $state<string | null>(null);
@@ -56,6 +67,7 @@
 	const isSeeker = $derived(session.status === 'authenticated' && session.role === 'seeker');
 	// The way back after sign-up or log-in is this job page (in the current locale).
 	const links = $derived(guestLinks(page.url.pathname));
+	const uploadHref = $derived(uploadResumeHref(page.url.pathname));
 	// An earlier application to this job (after a reload) shows the applied state too.
 	const existing = createApplicationForJobQuery(
 		() => jobId,
@@ -72,9 +84,10 @@
 		if (isSeeker && open) applyForm.load();
 	});
 
-	const appliedHref = $derived(
-		resolve(localized(applied?.id ? `/seeker/applications/${applied.id}` : '/seeker/applications'))
+	const appliedPath = $derived(
+		localized(applied?.id ? `/seeker/applications/${applied.id}` : '/seeker/applications')
 	);
+	const appliedHref = $derived(resolve(appliedPath));
 
 	/**
 	 * While the bar is fixed: the page gets its height as bottom padding (so the end of the
@@ -104,9 +117,38 @@
 
 	function done(app: ApplicationCreated) {
 		appliedNow = { id: app.id };
-		dialogOpen = false;
 		quickError = null;
-		toast.success(m.apps_applied_toast({ title: jobTitle }));
+		draft = { resume_id: '', cover_letter: '' };
+		stage = 'sent';
+		dialogOpen = true;
+	}
+
+	/** Once the moment is closed, the dialog is the form again (should it ever reopen). */
+	function dialogChange(open: boolean) {
+		if (!open) stage = 'form';
+	}
+
+	/** The moment moves focus to its own title; the dialog must not take it to its first button. */
+	function openFocus(event: Event) {
+		if (stage === 'sent') event.preventDefault();
+	}
+
+	let appliedLink: HTMLAnchorElement | null = null;
+	const keepAppliedLink: Attachment<HTMLAnchorElement> = (node) => {
+		appliedLink = node;
+		return () => {
+			appliedLink = null;
+		};
+	};
+
+	/**
+	 * The apply buttons that opened the dialog are gone once it applied: closing it puts focus on
+	 * the link to the application that replaced them, never on the page body.
+	 */
+	function closeFocus(event: Event) {
+		if (!applied || !appliedLink) return;
+		event.preventDefault();
+		appliedLink.focus();
 	}
 
 	function already() {
@@ -116,6 +158,8 @@
 		quickError = null;
 		toast.info(m.apps_err_already_applied());
 	}
+
+	const quickCvId = $props.id();
 
 	async function quickApply() {
 		quickError = null;
@@ -153,7 +197,12 @@
 			{m.apps_applied_title()}
 		</p>
 		<div class="flex items-center gap-2 lg:flex-col lg:items-stretch">
-			<a href={appliedHref} class={cn(buttonVariants(), grow)} data-testid="applied-link">
+			<a
+				{@attach keepAppliedLink}
+				href={appliedHref}
+				class={cn(buttonVariants(), grow)}
+				data-testid="applied-link"
+			>
 				{m.apps_applied_view()}
 			</a>
 			<SaveJobButton {jobId} title={jobTitle} {saved} {docked} />
@@ -201,10 +250,7 @@
 		<div data-testid="quick-apply-error" class="flex flex-col gap-2 empty:hidden">
 			<FormAlert message={quickError} />
 			{#if quickNoResume}
-				<a
-					href={resolve(localized('/seeker/profile'))}
-					class={buttonVariants({ variant: 'outline', size: 'sm' })}
-				>
+				<a href={resolve(uploadHref)} class={buttonVariants({ variant: 'outline', size: 'sm' })}>
 					{m.apps_upload_resume()}
 				</a>
 			{/if}
@@ -218,6 +264,7 @@
 				disabled={apply.isPending}
 				onclick={quickApply}
 				class="max-[24rem]:w-11 max-[24rem]:px-0"
+				aria-describedby={quickCvId}
 				data-testid="quick-apply-button"
 			>
 				<ZapIcon aria-hidden="true" />
@@ -227,22 +274,37 @@
 			</Button>
 			<SaveJobButton {jobId} title={jobTitle} {saved} {docked} />
 		</div>
-		<p class="text-xs text-muted-foreground max-lg:hidden">{m.apps_quick_apply_hint()}</p>
+		<QuickApplyCv id={quickCvId} {uploadHref} {docked} />
 	{/if}
 </div>
 
-<Dialog.Root bind:open={dialogOpen}>
-	<Dialog.Content class="max-h-[90dvh] overflow-y-auto sm:max-w-lg" data-testid="apply-dialog">
-		<Dialog.Header>
-			<Dialog.Title>{m.apps_apply_title()}</Dialog.Title>
-			<Dialog.Description>{m.apps_apply_body({ title: jobTitle })}</Dialog.Description>
-		</Dialog.Header>
-		{#if applyForm.current}
-			<applyForm.current {jobId} onApplied={done} onAlreadyApplied={already} />
-		{:else if applyForm.error}
-			<ErrorState error={applyForm.error} retry={applyForm.load} />
+<Dialog.Root bind:open={dialogOpen} onOpenChange={dialogChange}>
+	<Dialog.Content
+		class="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
+		onOpenAutoFocus={openFocus}
+		onCloseAutoFocus={closeFocus}
+		data-testid="apply-dialog"
+	>
+		{#if stage === 'sent'}
+			<AppliedMoment {jobTitle} applicationHref={appliedPath} />
 		{:else}
-			<Loading rows={3} />
+			<Dialog.Header>
+				<Dialog.Title>{m.apps_apply_title()}</Dialog.Title>
+				<Dialog.Description>{m.apps_apply_body({ title: jobTitle })}</Dialog.Description>
+			</Dialog.Header>
+			{#if applyForm.current}
+				<applyForm.current
+					{jobId}
+					bind:draft
+					{uploadHref}
+					onApplied={done}
+					onAlreadyApplied={already}
+				/>
+			{:else if applyForm.error}
+				<ErrorState error={applyForm.error} retry={applyForm.load} />
+			{:else}
+				<Loading rows={3} />
+			{/if}
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>

@@ -65,7 +65,7 @@ export class ChatLive {
 				);
 				break;
 			case 'presence':
-				applyPresence(this.#client, f.data.user_id, f.data.status);
+				applyPresence(this.#client, f.data.user_id, f.data.status, f.data.last_seen);
 				break;
 			case 'typing':
 				if (f.data.user_id === this.#me()) break;

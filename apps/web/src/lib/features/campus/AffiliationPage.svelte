@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { formatLocalDate } from '#lib/features/jobs-manage/labels.js';
@@ -31,10 +32,7 @@
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.campus_affiliation_title()}</h1>
-		<p class="text-muted-foreground">{m.campus_affiliation_subtitle()}</p>
-	</div>
+	<PageHeader title={m.campus_affiliation_title()} description={m.campus_affiliation_subtitle()} />
 
 	<section class="flex flex-col gap-3" aria-labelledby="my-affiliations">
 		<h2 id="my-affiliations" class="text-lg font-semibold">{m.campus_my_affiliations()}</h2>

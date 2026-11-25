@@ -7,14 +7,15 @@ import {
 	type QueryClient
 } from '@tanstack/svelte-query';
 import { api } from '#lib/api/index.js';
-import type { Conversation, ConversationStatus, CursorPage, Message } from './types';
+import type { Conversation, ConversationStatus, CursorPage, Message, Presence } from './types';
 
 export const chatKeys = {
 	all: ['chat'] as const,
 	lists: ['chat', 'conversations'] as const,
 	list: (status: ConversationStatus) => ['chat', 'conversations', status] as const,
 	one: (id: string) => ['chat', 'conversation', id] as const,
-	messages: (id: string) => ['chat', 'messages', id] as const
+	messages: (id: string) => ['chat', 'messages', id] as const,
+	presence: (userId: string) => ['chat', 'presence', userId] as const
 };
 
 /** While the socket is down the views poll (REST fallback, FR-405). */
@@ -83,6 +84,28 @@ export function createMessagesQuery(id: () => string, live: () => boolean) {
 	}));
 }
 
+/**
+ * `GET /chat/presence/{user_id}` (FR-409): the partner's status with `last_seen`, for the
+ * conversation header. Live `presence` frames update it in place; without the socket it polls.
+ */
+export function createPresenceQuery(userId: () => string | null, live: () => boolean) {
+	return createQuery(() => {
+		const id = userId();
+		return {
+			queryKey: chatKeys.presence(id ?? ''),
+			queryFn: async (): Promise<Presence> => {
+				const res = await api.GET('/chat/presence/{user_id}', {
+					params: { path: { user_id: id ?? '' } }
+				});
+				if (!res.data) throw new Error('empty presence');
+				return res.data.data;
+			},
+			enabled: id !== null,
+			refetchInterval: live() ? false : FALLBACK_POLL_MS * 3
+		};
+	});
+}
+
 /** Adds (or replaces) a message at the top of the cached history. */
 export function upsertMessage(client: QueryClient, m: Message) {
 	client.setQueryData<MessagePages>(chatKeys.messages(m.conversation_id), (old) => {
@@ -122,12 +145,16 @@ export function applyReceipt(
 	});
 }
 
-/** Updates a user's presence in every cached conversation (FR-409). */
+/** Updates a user's presence in every cached conversation and their `last_seen` (FR-409). */
 export function applyPresence(
 	client: QueryClient,
 	userId: string,
-	presence: Conversation['seeker']['presence']
+	presence: Conversation['seeker']['presence'],
+	lastSeen: string | null = null
 ) {
+	client.setQueryData<Presence>(chatKeys.presence(userId), (old) =>
+		old ? { ...old, status: presence, last_seen: lastSeen ?? old.last_seen } : old
+	);
 	const patch = (c: Conversation): Conversation => ({
 		...c,
 		seeker: c.seeker.id === userId ? { ...c.seeker, presence } : c.seeker,
