@@ -21,7 +21,9 @@ export type SessionStatus = 'loading' | 'anonymous' | 'authenticated';
  */
 export const SESSION_HINT_KEY = 'findme.session.hint';
 
-const browserStorage = () => localStorage;
+/** The page's storage. Outside a browser (the prerender runs in Node) there is no `window`, so
+ * this throws and the hint reads as absent, without touching Node's own `localStorage`. */
+const browserStorage = () => window.localStorage;
 
 /**
  * The calls the session needs from Auth. The refresh token is an HttpOnly cookie, so the
