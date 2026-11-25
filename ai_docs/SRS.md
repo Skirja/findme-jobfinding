@@ -911,7 +911,7 @@ graph TB
 | UI-10 | Blog page: article list, category filter, article detail (SEO-friendly) |
 | UI-11 | Campus dashboard: student list, statistics, post internship form |
 | UI-12 | Auth pages: login, register (with age confirmation), forgot password, reset password, email verification, OAuth callback (`/oauth/callback`) |
-| UI-13 | Responsive: mobile (320px+), tablet (768px+), desktop (1024px+) |
+| UI-13 | Responsive: mobile (320px+), tablet (768px+), desktop (1024px+). The Material 3 window classes map onto these breakpoints: compact < 768px (from 320px), medium 768–1023px, expanded 1024–1279px, large ≥ 1280px (ADR-0036 decision 7; navigation per class in UI-26) |
 | UI-14 | Dark mode: toggle, persisted preference |
 | UI-15 | Multi-language: ID + EN toggle, persisted preference |
 | UI-16 | Design language "FINDME Expressive", based on Material Design 3 Expressive (shape, color roles, type scale, motion springs), teal primary, orange tertiary; translated into Tailwind tokens + shadcn-svelte (ADR-0036) |
@@ -924,6 +924,7 @@ graph TB
 | UI-23 | Dashboard analytics use LayerChart |
 | UI-24 | Server data is fetched through a typed client generated from OpenAPI (openapi-typescript + openapi-fetch) and cached with `@tanstack/svelte-query` |
 | UI-25 | Rendering: the marketing pages (landing, about, pricing, help/FAQ, static legal pages) are prerendered in both locales; all other routes, including the job, organization and blog pages, are SPA routes (`ssr = false`, fallback `200.html`) that set their SEO tags client-side (ADR-0004) |
+| UI-26 | Adaptive app shell: one shell for every role. The top app bar fits one row from 320px. In the seeker, employer, campus and admin areas, compact screens (< 768px) show a bottom navigation bar with at most 4 destinations plus a "More" sheet, and wider screens show a navigation rail (collapsed at 768–1023px; collapsible with the choice remembered per browser from 1024px) with grouped destinations and unread badges; a role may have one floating action button for its main creation task. The current destination is marked with `aria-current="page"`, the navigation sits outside the single `<main>`, and the public "Main" navigation stays visible at every width. A signed-in role keeps its navigation on the shared pages its navigation links to (messages, notifications, account, and job search for a seeker) (ADR-0037) |
 
 ### 6.2 Hardware Interface
 

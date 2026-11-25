@@ -173,7 +173,8 @@ test('TC-ADMIN-717 TC-ADMIN-718 billing tables', async ({ browser }) => {
 	await admin.getByTestId('subs-status').selectOption('active');
 	await expect(admin).toHaveURL(/status=active/);
 
-	await admin.getByRole('link', { name: 'Transaksi' }).click();
+	// The billing tabs in main; the admin rail has its own "Transaksi" item (ADR-0037 decision 5).
+	await admin.getByRole('main').getByRole('link', { name: 'Transaksi' }).click();
 	await expect(admin).toHaveURL(/\/admin\/billing\/transactions/);
 	await expect(
 		admin

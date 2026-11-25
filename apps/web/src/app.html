@@ -6,9 +6,15 @@
 		<meta name="text-scale" content="scale" />
 		<script src="%sveltekit.assets%/theme-init.js"></script>
 		<script defer src="%sveltekit.assets%/locale-choice.js"></script>
+		<link rel="stylesheet" href="%sveltekit.assets%/splash.css" />
+		<script defer src="%sveltekit.assets%/splash.js"></script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
 		<div style="display: contents">%sveltekit.body%</div>
+		<div id="splash" class="splash" aria-hidden="true">
+			<div class="splash-track"><div class="splash-shape"></div></div>
+			<div class="splash-logo">FINDME</div>
+		</div>
 	</body>
 </html>

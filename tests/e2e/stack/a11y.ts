@@ -63,11 +63,36 @@ export type Finding = {
 };
 
 /**
+ * Waits until no finite animation is still running (page transitions, entrance fades, theme
+ * transitions), so axe samples final colors instead of a half-faded frame (TDD §7.8). Endless
+ * loaders cannot settle and are not waited for; no axe rule is relaxed.
+ */
+export async function animationsSettled(page: Page) {
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() =>
+						document
+							.getAnimations()
+							.filter(
+								(a) =>
+									a.playState === 'running' &&
+									Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)
+							).length
+				),
+			{ message: 'animations still running before the axe scan', timeout: 10_000 }
+		)
+		.toBe(0);
+}
+
+/**
  * The violations, plus the color-contrast checks axe could not decide (`incomplete`: a
  * translucent or layered background, a pseudo-element, an image). Those would otherwise
  * pass silently, so a contrast that axe cannot prove in either theme fails the audit too.
  */
 async function scan(page: Page, label: string, scheme: string): Promise<Finding[]> {
+	await animationsSettled(page);
 	const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
 	const undecided = result.incomplete
 		.filter((r) => r.id === 'color-contrast')

@@ -539,10 +539,10 @@
 	}
 	html {
 		@apply font-sans;
-		/* Scrolled-to targets (focusAndReveal, #anchors) clear the sticky header and bottom bar
-		 * (WCAG 2.4.11, design §B.2). */
+		/* Scrolled-to targets (focusAndReveal, #anchors) clear the sticky header, the bottom bar
+		 * and, while it shows, the compact FAB (--fab-clearance; WCAG 2.4.11, design §B.2). */
 		scroll-padding-top: calc(var(--header-h) + 1rem);
-		scroll-padding-bottom: calc(var(--bottom-bar-h) + 16px);
+		scroll-padding-bottom: calc(var(--bottom-bar-h) + var(--fab-clearance, 16px));
 	}
 }
 
@@ -594,5 +594,60 @@
 	}
 	html {
 		scroll-behavior: auto;
+	}
+}
+
+/* U2 view transitions */
+/*
+ * Page transition (UI-19, TDD §7.8, §A.6 "Fade through"), started by setupViewTransitions() in
+ * #lib/components/shell/view-transitions. The outgoing page fades out in 90 ms; the incoming
+ * page fades in and scales from 0.92 in 210 ms after a 40 ms delay, 250 ms in all. Under
+ * reduced motion no view transition starts (the JS skips it), so the browser default never runs.
+ */
+@media (prefers-reduced-motion: no-preference) {
+	::view-transition-group(root) {
+		animation-duration: 250ms;
+	}
+	::view-transition-old(root) {
+		animation-name: vt-fade-out;
+		animation-duration: 90ms;
+		animation-delay: 0ms;
+		animation-timing-function: var(--ease-standard-accel);
+		animation-fill-mode: both;
+	}
+	::view-transition-new(root) {
+		animation-name: vt-fade-through-in;
+		animation-duration: 210ms;
+		animation-delay: 40ms;
+		animation-timing-function: var(--ease-standard-decel);
+		animation-fill-mode: both;
+	}
+}
+
+/*
+ * The top app bar and the role navigation (rail or bottom bar) are the same on both pages:
+ * their fixed names lift them out of the root snapshot and they do not animate, so the chrome
+ * stays still while only the page content fades through (ADR-0037 decision 9; 2 of the 3
+ * names a page may carry).
+ */
+::view-transition-group(app-header),
+::view-transition-group(app-nav),
+::view-transition-old(app-header),
+::view-transition-old(app-nav),
+::view-transition-new(app-header),
+::view-transition-new(app-nav) {
+	animation: none;
+}
+
+@keyframes vt-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes vt-fade-through-in {
+	from {
+		opacity: 0;
+		transform: scale(0.92);
 	}
 }
