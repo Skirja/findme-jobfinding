@@ -106,6 +106,17 @@ jobs:
           for dir in $(go list -m -f '{{.Dir}}'); do
             (cd "$dir" && go test -race -tags=integration ./...)
           done
+      # The hosted runner has only ~14 GB free. The integration tests' containers, the Go and
+      # Playwright caches and 8 image builds exhausted it (main run 45580277280 died with
+      # "No space left on device"). Drop preinstalled toolchains this repository never uses
+      # and the testcontainers leftovers before the image builds.
+      - name: Free runner disk space for the image builds
+        if: hashFiles('services/*/Dockerfile', 'apps/web/Dockerfile') != ''
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune -af --volumes
+          df -h /
       - name: Set up Trivy
         if: hashFiles('services/*/Dockerfile', 'apps/web/Dockerfile') != ''
         uses: aquasecurity/setup-trivy@v0.3.1
@@ -117,6 +128,9 @@ jobs:
             name=$(basename "$(dirname "$df")")
             docker build -f "$df" -t "findme-${name}:ci" --build-arg FINDME_WEB_ORIGIN=http://localhost:8080 --build-arg FINDME_S3_PUBLIC_ENDPOINT=http://localhost:3900 .
             trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "findme-${name}:ci"
+            # Each image is only needed for its own scan; keep a bounded layer cache for the next build.
+            docker image rm "findme-${name}:ci"
+            docker builder prune -f --keep-storage 5GB
           done
 
       # cheap security checks on every run
