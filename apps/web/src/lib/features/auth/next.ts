@@ -1,5 +1,5 @@
 import type { Role } from '#lib/session.svelte.js';
-import { selfServiceRoles, type SelfServiceRole } from './schemas';
+import { selfServiceRoles, type SelfServiceRole } from './roles';
 
 /** Auth pages that must never be the target of a post-login redirect. */
 const AUTH_PAGES = /^(?:\/en)?\/(?:login|register|oauth\/callback)(?:[/?#]|$)/;

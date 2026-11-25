@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { m } from '#lib/paraglide/messages.js';
 import { passwordFits, passwordRules } from './password';
+import { selfServiceRoles, type SelfServiceRole } from './roles';
 
 /**
  * Zod schemas mirroring `contracts/openapi/auth` (API §4). The password policy is FR-102 and
@@ -27,8 +28,7 @@ const required = (max: number) =>
 		.min(1, { error: () => m.auth_v_required() })
 		.max(max, { error: () => m.auth_v_too_long() });
 
-export const selfServiceRoles = ['seeker', 'employer', 'campus'] as const;
-export type SelfServiceRole = (typeof selfServiceRoles)[number];
+export { selfServiceRoles, type SelfServiceRole };
 
 export const registerSchema = z.object({
 	email,
