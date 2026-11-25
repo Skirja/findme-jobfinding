@@ -20,6 +20,16 @@ type View struct {
 	// SkillBadges are the skills verified by an AI assessment, newest
 	// first (FR-638).
 	SkillBadges []SkillBadge
+	// CompletenessItems are the FR-203 components behind Completeness.
+	CompletenessItems []domain.CompletenessItem
+}
+
+// withCompleteness sets the FR-203 items of the view from its profile and
+// the list sizes c, and the score from those items, so the response always
+// holds sum(completed weights) == completeness.
+func (v *View) withCompleteness(c domain.Counts) {
+	v.CompletenessItems = domain.CompletenessItems(v.Profile, c)
+	v.Completeness = domain.CompletenessScore(v.CompletenessItems)
 }
 
 // Registration is the payload of findme.user.registered.v1 the profile
@@ -54,13 +64,17 @@ func (s *Service) OnUserRegistered(ctx context.Context, tx Tx, r Registration) e
 // GetMine returns the caller's profile (FR-201, FR-203).
 func (s *Service) GetMine(ctx context.Context, a Actor) (View, error) {
 	var (
-		out  View
-		refs []VerifiedCampusRef
+		out    View
+		refs   []VerifiedCampusRef
+		counts domain.Counts
 	)
 	err := s.read(ctx, a, profileOwners, func(ctx context.Context, tx Tx, p domain.Profile) error {
 		v, err := s.profileView(ctx, p)
 		out = v
 		if err != nil {
+			return err
+		}
+		if counts, err = tx.Counts(ctx, p.ID); err != nil {
 			return err
 		}
 		refs, err = tx.VerifiedCampuses(ctx, p.UserID)
@@ -69,6 +83,7 @@ func (s *Service) GetMine(ctx context.Context, a Actor) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
+	out.withCompleteness(counts)
 	out.VerifiedCampuses = s.nameCampuses(ctx, refs)
 	return out, nil
 }
@@ -77,12 +92,18 @@ func (s *Service) GetMine(ctx context.Context, a Actor) (View, error) {
 // FR-1202) and validates the result.
 func (s *Service) UpdateMine(ctx context.Context, a Actor, edit func(*domain.ProfileFields)) (View, error) {
 	var (
-		out  *domain.Profile
-		refs []VerifiedCampusRef
+		out    *domain.Profile
+		refs   []VerifiedCampusRef
+		counts domain.Counts
 	)
-	err := s.mutate(ctx, a, profileOwners, func(ctx context.Context, tx Tx, p *domain.Profile, _ *counter) error {
+	err := s.mutate(ctx, a, profileOwners, func(ctx context.Context, tx Tx, p *domain.Profile, k *counter) error {
 		var err error
 		if refs, err = tx.VerifiedCampuses(ctx, p.UserID); err != nil {
+			return err
+		}
+		// An edit of the fields changes no list, so these counts are also
+		// the ones the completeness refresh uses.
+		if counts, err = k.get(ctx); err != nil {
 			return err
 		}
 		f := p.Fields()
@@ -112,6 +133,7 @@ func (s *Service) UpdateMine(ctx context.Context, a Actor, edit func(*domain.Pro
 	if err != nil {
 		return View{}, err
 	}
+	v.withCompleteness(counts)
 	v.VerifiedCampuses = s.nameCampuses(ctx, refs)
 	return v, nil
 }

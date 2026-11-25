@@ -86,7 +86,16 @@ func toProfile(v profile.View) gen.Profile {
 		Headline: nstr(v.Headline), Language: gen.UiLanguage(v.Language), ProfileCompleteness: domain.Int32(v.Completeness),
 		SocialLinks: toSocialLinks(v.SocialLinks), Preferences: toPreferences(v.Preferences),
 		VerifiedCampuses: toVerifiedCampuses(v.VerifiedCampuses), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
+		ProfileCompletenessItems: toCompletenessItems(v.CompletenessItems),
 	}
+}
+
+func toCompletenessItems(items []domain.CompletenessItem) []gen.ProfileCompletenessItem {
+	out := make([]gen.ProfileCompletenessItem, len(items))
+	for i, it := range items {
+		out[i] = gen.ProfileCompletenessItem{Key: gen.ProfileCompletenessItemKey(it.Key), Weight: domain.Int32(it.Weight), Completed: it.Completed}
+	}
+	return out
 }
 
 func toEducation(e domain.Education) gen.Education {
