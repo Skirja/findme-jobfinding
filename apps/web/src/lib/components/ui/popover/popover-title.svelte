@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { cn, type WithElementRef } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithElementRef } from '#lib/utils.js';
 	import type { HTMLAttributes } from 'svelte/elements';
 
 	let {
@@ -10,6 +11,11 @@
 	}: WithElementRef<HTMLAttributes<HTMLDivElement>> = $props();
 </script>
 
-<div bind:this={ref} data-slot="popover-title" class={cn('font-medium', className)} {...restProps}>
+<div
+	bind:this={ref}
+	data-slot="popover-title"
+	class={cn('text-title-sm text-on-surface', className)}
+	{...restProps}
+>
 	{@render children?.()}
 </div>

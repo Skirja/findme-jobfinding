@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as FormPrimitive from 'formsnap';
-	import { cn, type WithoutChild } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithoutChild } from '#lib/utils.js';
 
 	let {
 		ref = $bindable(null),
@@ -12,6 +13,6 @@
 <FormPrimitive.Description
 	bind:ref
 	data-slot="form-description"
-	class={cn('text-sm text-muted-foreground', className)}
+	class={cn('text-body-sm text-on-surface-variant', className)}
 	{...restProps}
 />

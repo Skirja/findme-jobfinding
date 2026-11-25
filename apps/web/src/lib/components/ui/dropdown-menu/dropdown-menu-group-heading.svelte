@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { DropdownMenu as DropdownMenuPrimitive } from 'bits-ui';
-	import { cn } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
 	import type { ComponentProps } from 'svelte';
 
 	let {
@@ -17,6 +17,6 @@
 	bind:ref
 	data-slot="dropdown-menu-group-heading"
 	data-inset={inset}
-	class={cn('px-1.5 py-1 text-xs font-medium text-muted-foreground data-inset:pl-7', className)}
+	class={cn('px-3 py-2 text-label-md text-on-surface-variant data-inset:pl-9', className)}
 	{...restProps}
 />

@@ -1,12 +1,14 @@
 <script lang="ts" module>
-	import { tv, type VariantProps } from 'tailwind-variants';
+	import type { VariantProps } from 'tailwind-variants';
+	import { tv } from '#lib/components/ui/merge.js';
 
 	export const tabsListVariants = tv({
-		base: 'rounded-lg p-[3px] group-data-horizontal/tabs:h-8 data-[variant=line]:rounded-none group/tabs-list inline-flex w-fit items-center justify-center text-muted-foreground group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col',
+		base: 'group/tabs-list inline-flex w-fit items-center justify-center text-on-surface-variant group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col',
 		variants: {
 			variant: {
-				default: 'bg-muted',
-				line: 'gap-1 bg-transparent'
+				default:
+					'gap-0.5 rounded-shape-full bg-surface-container-high p-1 group-data-horizontal/tabs:h-10 max-sm:group-data-horizontal/tabs:h-12 max-sm:p-0.5 group-data-vertical/tabs:rounded-shape-lg',
+				line: 'gap-1 rounded-none border-b border-outline-variant bg-transparent group-data-horizontal/tabs:h-12'
 			}
 		},
 		defaultVariants: {
@@ -19,7 +21,7 @@
 
 <script lang="ts">
 	import { Tabs as TabsPrimitive } from 'bits-ui';
-	import { cn } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
 
 	let {
 		ref = $bindable(null),

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { cn, type WithElementRef } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithElementRef } from '#lib/utils.js';
 	import type { HTMLAttributes } from 'svelte/elements';
 
 	let {
@@ -14,7 +15,7 @@
 	bind:this={ref}
 	data-slot="alert-title"
 	class={cn(
-		'font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground',
+		'text-title-sm group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3',
 		className
 	)}
 	{...restProps}

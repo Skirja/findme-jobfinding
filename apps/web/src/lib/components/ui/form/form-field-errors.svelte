@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as FormPrimitive from 'formsnap';
-	import { cn, type WithoutChild } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
+	import type { WithoutChild } from '#lib/utils.js';
 
 	let {
 		ref = $bindable(null),
@@ -15,7 +16,7 @@
 
 <FormPrimitive.FieldErrors
 	bind:ref
-	class={cn('text-sm font-medium text-destructive', className)}
+	class={cn('text-body-sm text-destructive', className)}
 	{...restProps}
 >
 	{#snippet children({ errors, errorProps })}

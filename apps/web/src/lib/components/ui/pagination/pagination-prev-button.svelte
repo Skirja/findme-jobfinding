@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { Pagination as PaginationPrimitive } from 'bits-ui';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
-	import { cn } from '#lib/utils.js';
+	import { cn } from '#lib/components/ui/merge.js';
 	import { buttonVariants } from '../button/index.js';
 
 	let {
@@ -14,12 +15,12 @@
 
 {#snippet Fallback()}
 	<ChevronLeftIcon class={cn('cn-rtl-flip size-4', className)} />
-	<span>Previous</span>
+	<span>{m.common_pager_prev()}</span>
 {/snippet}
 
 <PaginationPrimitive.PrevButton
 	bind:ref
-	aria-label="Go to previous page"
+	aria-label={m.common_pager_prev()}
 	class={cn(buttonVariants({ variant: 'ghost' }), 'pl-1.5!', className)}
 	{...restProps}
 >

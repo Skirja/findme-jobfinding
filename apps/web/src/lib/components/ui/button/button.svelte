@@ -1,35 +1,61 @@
 <script lang="ts" module>
-	import { type VariantProps, tv } from 'tailwind-variants';
-	import { cn, type WithElementRef } from '#lib/utils.js';
+	import type { VariantProps } from 'tailwind-variants';
+	import { cn, tv } from '#lib/components/ui/merge.js';
+	import type { WithElementRef } from '#lib/utils.js';
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
+	/**
+	 * FINDME Expressive buttons (design §A.3, §A.5): the rest shape is a pill sized per height and
+	 * morphs to a smaller corner while pressed (spring-fast). Hover and press use the `state-layer`
+	 * overlay rather than a lighter fill. Every size reaches a 44px target below `sm` (TC-UX-104).
+	 */
 	export const buttonVariants = tv({
-		base: "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-lg border border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-3 aria-invalid:ring-3 active:not-aria-[haspopup]:translate-y-px [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		base: [
+			'group/button relative isolate inline-flex shrink-0 items-center justify-center whitespace-nowrap select-none',
+			'border border-transparent bg-clip-padding text-label-lg',
+			/* Square hit area over the whole border box: rounded corners must not shrink the target. */
+			'after:absolute after:-inset-px',
+			/* The corner morph rides the fast spring; colour and shadow use effects (no overshoot, §A.6). */
+			'[transition:border-radius_var(--dur-spring-fast)_var(--ease-spring-fast),background-color_var(--dur-effects-fast)_var(--ease-effects),color_var(--dur-effects-fast)_var(--ease-effects),border-color_var(--dur-effects-fast)_var(--ease-effects),box-shadow_var(--dur-effects-fast)_var(--ease-effects)]',
+			'outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
+			'aria-invalid:border-destructive',
+			'disabled:pointer-events-none disabled:text-on-surface/38 aria-disabled:pointer-events-none aria-disabled:text-on-surface/38',
+			"[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[18px]"
+		],
 		variants: {
 			variant: {
-				default: 'bg-primary text-primary-foreground hover:bg-primary/80',
-				outline:
-					'border-border bg-background hover:bg-muted hover:text-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 aria-expanded:bg-muted aria-expanded:text-foreground',
+				default:
+					'state-layer bg-primary text-primary-foreground hover:shadow-e1 disabled:bg-on-surface/12 disabled:shadow-none aria-disabled:bg-on-surface/12',
+				tonal:
+					'state-layer bg-secondary-container text-on-secondary-container disabled:bg-on-surface/12 aria-disabled:bg-on-surface/12',
 				secondary:
-					'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+					'state-layer bg-secondary-container text-on-secondary-container disabled:bg-on-surface/12 aria-disabled:bg-on-surface/12',
+				outline:
+					'state-layer border-outline-variant bg-transparent text-on-surface-variant aria-expanded:bg-secondary-container aria-expanded:text-on-secondary-container disabled:border-on-surface/12',
 				ghost:
-					'hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 aria-expanded:bg-muted aria-expanded:text-foreground',
+					'state-layer bg-transparent text-on-surface-variant aria-expanded:bg-secondary-container aria-expanded:text-on-secondary-container',
 				destructive:
-					'bg-destructive/10 hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/20 text-destructive focus-visible:border-destructive/40 dark:hover:bg-destructive/30',
+					'state-layer bg-destructive text-destructive-foreground hover:shadow-e1 disabled:bg-on-surface/12 disabled:shadow-none aria-disabled:bg-on-surface/12',
 				link: 'text-primary underline-offset-4 hover:underline'
 			},
 			size: {
 				default:
-					'h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
-				xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-				sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-				lg: 'h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
-				icon: 'size-8',
+					'h-10 gap-2 rounded-shape-lg-plus px-4 active:not-aria-[haspopup]:rounded-shape-sm has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3 max-sm:min-h-11 max-sm:rounded-[22px]',
+				xs: "h-6 gap-1 rounded-shape-md px-2.5 text-label-md active:not-aria-[haspopup]:rounded-shape-xs has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 max-sm:min-h-11 max-sm:min-w-11 max-sm:rounded-[22px] [&_svg:not([class*='size-'])]:size-3.5",
+				sm: "h-8 gap-1.5 rounded-shape-lg px-3 active:not-aria-[haspopup]:rounded-shape-sm has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 max-sm:min-h-11 max-sm:min-w-11 max-sm:rounded-[22px] [&_svg:not([class*='size-'])]:size-4",
+				lg: "h-14 gap-2 rounded-shape-xl px-6 text-title-md active:not-aria-[haspopup]:rounded-shape-md has-data-[icon=inline-end]:pr-5 has-data-[icon=inline-start]:pl-5 [&_svg:not([class*='size-'])]:size-5",
+				xl: "h-16 gap-3 rounded-shape-xl-plus px-8 text-title-lg active:not-aria-[haspopup]:rounded-shape-lg lg:h-24 lg:rounded-shape-2xl lg:px-12 lg:text-headline-sm lg:active:not-aria-[haspopup]:rounded-shape-xl [&_svg:not([class*='size-'])]:size-6",
+				/* Icon buttons: 40px with a 48px target (§C U1); 44px pills below `sm`. */
+				icon: 'size-10 rounded-shape-lg-plus after:-inset-[5px] active:not-aria-[haspopup]:rounded-shape-md max-sm:size-11 max-sm:rounded-[22px]',
 				'icon-xs':
-					"size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
+					"size-6 rounded-shape-md active:not-aria-[haspopup]:rounded-shape-xs max-sm:size-11 max-sm:rounded-[22px] [&_svg:not([class*='size-'])]:size-3.5",
 				'icon-sm':
-					'size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg',
-				'icon-lg': 'size-9'
+					"size-8 rounded-shape-lg after:-inset-[9px] active:not-aria-[haspopup]:rounded-shape-sm max-sm:size-11 max-sm:rounded-[22px] max-sm:after:-inset-[5px] [&_svg:not([class*='size-'])]:size-4",
+				'icon-lg':
+					"size-12 rounded-shape-xl active:not-aria-[haspopup]:rounded-shape-md [&_svg:not([class*='size-'])]:size-6",
+				/* The remove "X" inside a chip: 24px at every width, 44px target (employer-14). */
+				'icon-chip':
+					"size-6 rounded-shape-full after:-inset-[11px] [&_svg:not([class*='size-'])]:size-4"
 			}
 		},
 		defaultVariants: {
