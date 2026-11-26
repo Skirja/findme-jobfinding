@@ -286,6 +286,17 @@ describe('TC-UX-601 search and paging live in the URL', () => {
 		expect(lastQuery().has('page')).toBe(false);
 	});
 
+	it('TC-UX-601 typing while a tab change lands keeps the typed text and writes it to the URL', async () => {
+		open('?status=verified');
+		await browser.getByRole('searchbox').fill('budi');
+		// The tab chosen just before typing reaches the URL while the search still waits.
+		visit(`${BASE}?status=all`, '/campus/students');
+		await expect.element(tab('all')).toHaveAttribute('aria-selected', 'true');
+		await expect.element(browser.getByRole('searchbox')).toHaveValue('budi');
+		await expect.poll(() => lastQuery().get('q')).toBe('budi');
+		expect(lastQuery().get('status')).toBe('all');
+	});
+
 	it('TC-UX-601 the pager links carry the page, and a click writes it to the URL', async () => {
 		open('?status=all');
 		const pager = browser.getByRole('navigation', { name: m.common_pager_label() });
