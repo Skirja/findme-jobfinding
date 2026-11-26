@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page as browser, userEvent } from 'vitest/browser';
+import { cdp, page as browser, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { flushSync } from 'svelte';
 import '../../../routes/layout.css';
@@ -164,6 +164,7 @@ const { fakePage, visit } = await import('#lib/components/shell/app-shell.testin
 const { leavePrompt } = await import('#lib/unsaved.svelte.js');
 const { session } = await import('#lib/session.svelte.js');
 const { m } = await import('#lib/paraglide/messages.js');
+const { REDUCED_MOTION_MAX_MS } = await import('#lib/design/motion.js');
 
 const DRAFT_ID = '0192a3b4-0000-7000-8000-0000000000b1';
 const ORIGIN = 'http://localhost';
@@ -371,6 +372,48 @@ describe('TC-UX-504 "Simpan & terbitkan" while the job has unsaved changes', () 
 		await expect.element(other.getByLabelText(m.jobs_field_salary_min())).toBeVisible();
 		await expect.element(other.getByLabelText(m.jobs_field_duration())).not.toBeInTheDocument();
 	});
+
+	it('TC-UX-504 on a compact screen the sticky action bar is only as tall as its buttons until a message shows', async () => {
+		await browser.viewport(320, 640);
+		const screen = renderNew();
+		const bar = screen.getByTestId('job-editor-actions');
+		const save = screen.getByRole('button', { name: m.jobs_create_submit() });
+		await expect.element(save).toBeVisible();
+		const barBox = bar.element().getBoundingClientRect();
+		const saveBox = save.element().getBoundingClientRect();
+		// The buttons, the bar's 12px padding on each side and its 1px border: no empty row.
+		expect(barBox.height).toBeLessThanOrEqual(saveBox.height + 2 * 12 + 2);
+
+		await save.click();
+		await expect.element(screen.getByText(m.jobs_errors_count({ count: 2 }))).toBeVisible();
+		expect(bar.element().getBoundingClientRect().height).toBeGreaterThan(barBox.height);
+	});
+
+	it('TC-UX-504 a duration left invalid on an internship never blocks a job of another type', async () => {
+		fx.update.mockImplementation(async ({ body }) =>
+			jobFixture({ id: DRAFT_ID, title: body.title ?? 'x' })
+		);
+		const screen = renderDraft({ employment_type: 'internship' });
+		const steps = screen.getByRole('navigation', { name: m.jobs_stepper_label() });
+		await steps.getByRole('button', { name: new RegExp(m.jobs_step_compensation()) }).click();
+		await userEvent.fill(screen.getByLabelText(m.jobs_field_duration()), '99');
+		await screen
+			.getByRole('button', { name: m.jobs_step_next({ step: m.jobs_step_target() }) })
+			.click();
+		await expect.element(screen.getByText(m.jobs_v_duration())).toBeVisible();
+
+		await steps.getByRole('button', { name: new RegExp(m.jobs_step_basics()) }).click();
+		await screen
+			.getByRole('combobox', { name: m.jobs_field_employment_type() })
+			.selectOptions('full_time');
+		await screen.getByRole('button', { name: m.jobs_create_submit() }).click();
+		await expect.poll(() => fx.update.mock.calls.length).toBe(1);
+		expect(fx.update.mock.calls[0][0].body).toMatchObject({
+			employment_type: 'full_time',
+			duration_months: null
+		});
+		await saveSettled();
+	});
 });
 
 describe('TC-UX-505 Enter in a picker never submits the job form', () => {
@@ -544,5 +587,45 @@ describe('TC-UX-505 the skill picker keeps keyboard focus', () => {
 			.element(screen.getByRole('button', { name: m.jobs_skill_remove({ skill: 'Go' }) }))
 			.not.toBeInTheDocument();
 		await expect.element(search).toHaveFocus();
+	});
+});
+
+// TC-UX-504 (design doc §A.6, WCAG 2.3.3): a step slides in along the shared axis; under
+// prefers-reduced-motion it only fades, within 200 ms, without travel.
+describe('TC-UX-504 the step motion under reduced motion', () => {
+	afterEach(async () => {
+		await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+	});
+
+	/** The entrance animation of the step panel that opens after a click on `stepName`. */
+	async function stepEntrance(stepName: string) {
+		const screen = renderDraft();
+		await screen
+			.getByRole('navigation', { name: m.jobs_stepper_label() })
+			.getByRole('button', { name: new RegExp(stepName) })
+			.click();
+		const heading = screen.getByRole('heading', { name: stepName, level: 2 });
+		await expect.element(heading).toBeInTheDocument();
+		const panel = heading.element().closest('section');
+		const animation = panel?.getAnimations()[0];
+		if (!animation) throw new Error('the step panel did not animate');
+		const timing = animation.effect?.getComputedTiming();
+		const frames = (animation.effect as KeyframeEffect).getKeyframes();
+		return { duration: Number(timing?.duration ?? 0), frames };
+	}
+
+	it('TC-UX-504 a step slides in from the side by default', async () => {
+		const { frames } = await stepEntrance(m.jobs_step_details());
+		expect(String(frames[0].transform)).not.toMatch(/translate\(0px, 0px\)/);
+	});
+
+	it('TC-UX-504 under reduced motion a step only fades in, within 200 ms', async () => {
+		await cdp().send('Emulation.setEmulatedMedia', {
+			features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+		});
+		expect(window.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true);
+		const { duration, frames } = await stepEntrance(m.jobs_step_details());
+		expect(duration).toBeLessThanOrEqual(REDUCED_MOTION_MAX_MS);
+		for (const frame of frames) expect(String(frame.transform)).toMatch(/translate\(0px, 0px\)/);
 	});
 });

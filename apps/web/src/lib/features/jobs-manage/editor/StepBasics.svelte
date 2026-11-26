@@ -26,10 +26,21 @@
 	}: { form: SuperForm<JobForm>; aiAllowed: boolean; companyName: string } = $props();
 
 	// The step is mounted per step with the editor's one form, which never changes.
-	const { form: formData } = untrack(() => form);
+	const { form: formData, errors } = untrack(() => form);
 	const descriptionLength = $derived($formData.description.trim().length);
 	const typeOptions = EMPLOYMENT_TYPES.map((t) => ({ value: t, label: employmentLabel(t) }));
 	const levelOptions = EXPERIENCE_LEVELS.map((l) => ({ value: l, label: levelLabel(l) }));
+
+	/**
+	 * Only an internship has a duration (employer-08), and step "Kompensasi" asks for it only
+	 * then: another type drops the value and its error, so a hidden field never holds the form.
+	 */
+	function setType(type: EmploymentType) {
+		$formData.employment_type = type;
+		if (type === 'internship') return;
+		$formData.duration_months = null;
+		errors.update((e) => ({ ...e, duration_months: undefined }));
+	}
 </script>
 
 <Form.Field {form} name="title">
@@ -56,10 +67,7 @@
 				<NativeSelect
 					{...props}
 					options={typeOptions}
-					bind:value={
-						() => $formData.employment_type,
-						(v) => ($formData.employment_type = v as EmploymentType)
-					}
+					bind:value={() => $formData.employment_type, (v) => setType(v as EmploymentType)}
 				/>
 			{/snippet}
 		</Form.Control>

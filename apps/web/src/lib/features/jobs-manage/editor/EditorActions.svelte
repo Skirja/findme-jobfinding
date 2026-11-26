@@ -47,15 +47,19 @@
 	{@attach clearStickyBar}
 	class={[
 		className,
-		'sticky bottom-[calc(var(--bottom-bar-h)+var(--fab-clearance,0px))] z-10 -mx-4 flex flex-col gap-3 border-t border-outline-variant bg-surface-container px-4 py-3 shadow-e2 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-shape-lg sm:border'
+		'sticky bottom-[calc(var(--bottom-bar-h)+var(--fab-clearance,0px))] z-10 -mx-4 flex flex-col border-t border-outline-variant bg-surface-container px-4 py-3 shadow-e2 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-shape-lg sm:border'
 	]}
 	data-testid="job-editor-actions"
 >
-	<!-- Always as tall as the buttons, so a message appearing (a blur validation while the
-		pointer is on a button) never moves them under the pointer. -->
-	<div class="flex min-h-10 min-w-0 items-center" role="status">
+	<!-- Beside the buttons (sm and up) it is always as tall as they are, so a message appearing
+		(a blur validation while the pointer is on a button) never moves them under the pointer.
+		Above them (compact) it takes no room until a message shows: the bar is pinned to the
+		bottom, so it grows upwards and the buttons stay where they are. -->
+	<div class="flex min-w-0 items-center sm:min-h-10" role="status">
 		{#if errorCount > 0 || formError}
-			<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-md text-destructive">
+			<p
+				class="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-md text-destructive max-sm:mb-3"
+			>
 				<CircleAlertIcon class="size-5 shrink-0" aria-hidden="true" />
 				<span>{formError ?? m.jobs_errors_count({ count: errorCount })}</span>
 				{#if errorCount > 0}
