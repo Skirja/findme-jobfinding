@@ -40,9 +40,15 @@ describe('TC-UX-601 evidence URL refresh', () => {
 
 	function observe() {
 		const client = createQueryClient();
+		// Like QueryClientProvider: a mounted client follows the tab's focus.
+		client.mount();
 		const options = createEvidenceQuery(() => 'aff-1') as unknown as QueryObserverOptions;
 		const observer = new QueryObserver(client, options);
-		const stop = observer.subscribe(() => {});
+		const unsubscribe = observer.subscribe(() => {});
+		const stop = () => {
+			unsubscribe();
+			client.unmount();
+		};
 		return { observer, stop };
 	}
 
