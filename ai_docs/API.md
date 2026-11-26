@@ -2363,7 +2363,7 @@ Response `200`:
 }
 ```
 
-`visibility` is `campus_only` for a campus-only job: such jobs are candidates only for students verified by the job's campus (User `CheckCampusAudienceAccess`, Job `ListActiveJobs` with `campus_organization_ids`; ADR-0025 §12). The organization carries `logo_url` (presigned for one hour, null without a logo) and `verified`; the organization slug and `verification_status` string of the original draft are not available from `GetOrganizationSummaries` (ADR-0025 §7).
+`visibility` is `campus_only` for a campus-only job: such jobs are candidates only for students verified by the job's campus (User `CheckCampusAudienceAccess`, Job `ListActiveJobs` with `campus_organization_ids`; ADR-0025 §12). The organization carries `logo_url` (presigned for one hour, null without a logo) and `verified`; the `verification_status` string of the original draft is not available from `GetOrganizationSummaries`, and the organization slug (served by that RPC since U6) is not part of this response (ADR-0025 §7).
 
 `POST /ai/recommendations/{recommendation_id}/dismiss` (Bearer: seeker): hide a recommendation; its job is never recommended to the seeker again. Idempotent. Response `200` `{success: true, data: {id, is_dismissed: true}}`; another seeker's or an unknown id is `404 NOT_FOUND`. Rate limit 60/min per user.
 
