@@ -45,9 +45,16 @@ type Client struct {
 	Summaries jobv1.JobServiceClient
 }
 
-// Dial connects to the Job gRPC server at addr with the Admin service token.
+// MaxRecvMsgSize is the largest Job answer Admin accepts. A GetAllJobs page carries the
+// moderation preview of every row (U6, H-12): at per_page 100 and the Job limits in runes
+// (title 255, description 20000, requirements 10000) written in 4-byte UTF-8 that is about
+// 12 MB, over gRPC's default 4 MB (API.md §13.2).
+const MaxRecvMsgSize = 16 << 20
+
+// Dial connects to the Job gRPC server at addr with the Admin service token, accepting
+// answers up to MaxRecvMsgSize.
 func Dial(addr, token string) (*grpc.ClientConn, error) {
-	return grpcx.Dial(addr, token)
+	return grpcx.Dial(addr, token, grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(MaxRecvMsgSize)))
 }
 
 var (
