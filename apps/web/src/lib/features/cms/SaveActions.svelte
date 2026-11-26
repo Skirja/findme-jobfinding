@@ -77,8 +77,14 @@
 	<p class="text-body-sm text-on-surface-variant">
 		{#if actions.primary.some(publishes)}{m.admin_cms_publish_hint()}{/if}
 	</p>
-	<div class="flex flex-wrap items-center justify-end gap-2">
-		<div class="flex items-center gap-0.5" role="group" aria-label={m.admin_cms_save_actions()}>
+	<!-- On a phone the buttons share the bar's width and their labels may wrap, so the split
+	     button never runs past the gutter. -->
+	<div class="flex items-center justify-end gap-2 max-sm:w-full">
+		<div
+			class="flex items-center gap-0.5 max-sm:min-w-0 max-sm:flex-1"
+			role="group"
+			aria-label={m.admin_cms_save_actions()}
+		>
 			{#each actions.primary as status, i (status)}
 				{@const first = i === 0}
 				{@const last = i === actions.primary.length - 1}
@@ -86,6 +92,7 @@
 					type="submit"
 					variant={publishes(status) || actions.primary.length === 1 ? 'default' : 'tonal'}
 					class={[
+						'max-sm:h-auto max-sm:min-h-11 max-sm:min-w-0 max-sm:flex-1 max-sm:whitespace-normal',
 						!first && 'rounded-l-shape-xs max-sm:rounded-l-shape-xs',
 						!last && 'rounded-r-shape-xs max-sm:rounded-r-shape-xs'
 					]}
@@ -122,6 +129,7 @@
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 		{/if}
-		{#if submitting}<span class="sr-only" role="status">{m.admin_saving()}</span>{/if}
+		<!-- Always in the page, so the text written into it is announced. -->
+		<span class="sr-only" role="status">{submitting ? m.admin_saving() : ''}</span>
 	</div>
 </div>

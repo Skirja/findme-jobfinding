@@ -1,9 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import PageHeader from '#lib/components/shell/PageHeader.svelte';
-	import { Empty, ErrorState, Forbidden, Loading } from '#lib/components/state/index.js';
+	import {
+		Empty,
+		ErrorState,
+		errorMessage,
+		Forbidden,
+		Loading
+	} from '#lib/components/state/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { isNotFound, isRoleRefused } from '#lib/features/admin/errors.js';
+	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { isUuid } from '#lib/features/admin/params.js';
 	import { createContentQuery } from '#lib/features/admin/queries.js';
 	import { backHref } from '#lib/url-state.svelte.js';
@@ -44,9 +51,13 @@
 		<Loading rows={8} />
 	{:else if item.isError && isRoleRefused(item.error)}
 		<Forbidden />
-	{:else if item.isError}
-		<ErrorState error={item.error} retry={() => item.refetch()} />
-	{:else}
+	{:else if item.data}
+		<!-- A failed refresh keeps the editor and its unsaved input on screen (H-10). -->
+		{#if item.isError}
+			<FormAlert message={errorMessage(item.error)} />
+		{/if}
 		<ContentEditor content={item.data} />
+	{:else}
+		<ErrorState error={item.error} retry={() => item.refetch()} />
 	{/if}
 </div>
