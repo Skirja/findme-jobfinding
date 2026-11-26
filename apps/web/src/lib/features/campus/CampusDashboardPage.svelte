@@ -60,7 +60,8 @@
 				data-testid="campus-waiting"
 			>
 				<ClipboardCheckIcon class="size-8 shrink-0" aria-hidden="true" />
-				<div class="flex min-w-0 flex-1 flex-col gap-1">
+				<!-- A minimum width, so on a phone the button wraps below instead of squeezing the text. -->
+				<div class="flex min-w-48 flex-1 flex-col gap-1">
 					<h2 id="campus-waiting" class="text-title-lg">{m.campus_dash_waiting_title()}</h2>
 					<p class="text-body-md">
 						{waiting > 0

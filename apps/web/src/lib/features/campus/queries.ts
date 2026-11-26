@@ -153,7 +153,11 @@ export function createDecideAffiliation() {
 	}));
 }
 
-/** The presigned evidence URL lives 5 minutes (API.md, S10); it is fetched again a minute before. */
+/**
+ * The presigned evidence URL lives 5 minutes (API.md, S10); it is fetched again a minute before.
+ * The interval does not tick while the tab is in the background, so a tab shown again after the
+ * URL went stale fetches it at once.
+ */
 const EVIDENCE_FRESH_MS = 4 * 60_000;
 
 /**
@@ -175,6 +179,7 @@ export function createEvidenceQuery(id: () => string) {
 				),
 			staleTime: EVIDENCE_FRESH_MS,
 			refetchInterval: EVIDENCE_FRESH_MS,
+			refetchOnWindowFocus: true,
 			gcTime: 0,
 			retry: false
 		};

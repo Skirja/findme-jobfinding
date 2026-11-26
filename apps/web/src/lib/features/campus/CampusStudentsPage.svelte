@@ -121,18 +121,45 @@
 		document.getElementById('campus-students-search')?.focus();
 	}
 
+	/**
+	 * Whether the open detail has its own history entry, pushed by "Tinjau" in this visit
+	 * (§B.13: Back closes it). Closing it in the page then takes that entry back, so Back
+	 * afterwards leaves the list instead of opening the detail again. A detail opened from a
+	 * link has no entry of its own: closing it replaces the URL.
+	 */
+	let ownEntry = false;
+	$effect(() => {
+		if (!view.values.selected) ownEntry = false;
+	});
+
 	async function review(s: CampusStudent) {
 		focusAfterClose = null;
-		await view.set({ selected: s.id }, { push: true });
+		// Another student while one is open replaces the open one: one entry per detail visit.
+		const push = !view.values.selected;
+		await view.set({ selected: s.id }, { push });
+		if (push) ownEntry = true;
 		await tick();
 		if (listDetail.current) document.getElementById('campus-student-detail')?.focus();
+	}
+
+	/** Drops `?selected`: back over the entry "Tinjau" pushed, else in place. */
+	async function dropSelection() {
+		if (!ownEntry) {
+			await view.set({ selected: undefined });
+			return;
+		}
+		ownEntry = false;
+		await new Promise<void>((done) => {
+			addEventListener('popstate', () => done(), { once: true });
+			history.back();
+		});
 	}
 
 	async function closeDetail() {
 		const id = view.values.selected;
 		if (!id) return;
 		focusAfterClose = null;
-		await view.set({ selected: undefined }, { push: true });
+		await dropSelection();
 		await tick();
 		document.querySelector<HTMLElement>(`[data-preview-id="${CSS.escape(id)}"]`)?.focus();
 	}
@@ -145,7 +172,7 @@
 	async function afterDecision(id: string) {
 		if (status === 'pending') {
 			focusAfterClose = () => document.getElementById('campus-students-results');
-			if (view.values.selected === id) await view.set({ selected: undefined });
+			if (view.values.selected === id) await dropSelection();
 			return;
 		}
 		focusAfterClose = () => {
@@ -413,21 +440,23 @@
 	<Sheet.Content
 		id="campus-student-sheet"
 		side="right"
-		class="w-full overflow-y-auto p-4 sm:max-w-md"
+		class="overflow-y-auto data-[side=right]:w-[calc(100%-2rem)] data-[side=right]:sm:max-w-md"
 		onCloseAutoFocus={restoreFocus}
 	>
 		{#if selected}
-			<Sheet.Header class="pr-10">
+			<Sheet.Header class="pr-14">
 				<Sheet.Title class="break-words">{selected.full_name}</Sheet.Title>
 				<Sheet.Description>{m.campus_preview_label()}</Sheet.Description>
 			</Sheet.Header>
-			<StudentDetail
-				student={selected}
-				showName={false}
-				busy={decide.isPending}
-				onVerify={askVerify}
-				onReject={askReject}
-			/>
+			<div class="px-4 pb-4">
+				<StudentDetail
+					student={selected}
+					showName={false}
+					busy={decide.isPending}
+					onVerify={askVerify}
+					onReject={askReject}
+				/>
+			</div>
 		{/if}
 	</Sheet.Content>
 </Sheet.Root>
