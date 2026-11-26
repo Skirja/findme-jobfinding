@@ -1,12 +1,14 @@
 # Current State
 
-**Diperbarui:** 2026-11-25 WIB (sesi 31, perbaikan e2e gate Q3)
+**Diperbarui:** 2026-11-26 WIB (sesi 33, U3 halaman publik dan funnel)
 
 ## Sedang dikerjakan
-- Seri U (redesign FINDME Expressive, U1–U7, satu PR per slice, berurutan; graf `Q3 → U1 → … → U7 → Q4`). U1 sudah di-merge (#35, `60174d0`). Berikutnya U2 (AppShell).
-- Sesi 31: `slice/Q3-e2e-gate-fixes` (di atas `main` `60174d0`) memperbaiki kegagalan e2e gate Q3; PR menunggu review.
+- Seri U (FINDME Expressive, U1–U7, satu PR per slice, berurutan). U1 (#35) dan U2 (#38) sudah di-merge. U3 selesai di `slice/U3-public-funnel` dan PR dibuka. U4 sudah di-commit di `.claude/worktrees/u4` (base tip U3 lama `c82c051`) dan menunggu rebase serta e2e stack. U5 sedang di-build di `.claude/worktrees/u5`.
 
 ## Terakhir selesai
+- **U3 (sesi 33):** landing, `/jobs` list-detail `?selected`, detail lowongan (sticky CTA, `next` untuk tamu), auth split dan PasswordInput, "Cek email kamu", 404/500, pricing, blog, help. Gate LCP lulus: `/` 1,2 s, `/jobs` 1,2–1,3 s, detail 4,78 s. Rincian di `ai_docs/steps_done/33-u3-public-funnel.md`.
+- **Kode tersentuh (U3):** `apps/web/src/routes/{(marketing),(public),(auth)}/**`, `lib/features/{auth,job-search,report,applications,saved,landing,blog,reviews}`, `lib/{session.svelte.ts,api/*,lazy.svelte.ts}`, `components/shell/{AppShell,splash}`, `static/splash.*`, `ui/{tooltip,skeleton,sonner}`, dan 19 spec e2e.
+- **U2 (sesi 32):** AppShell, nav, url-state, unsaved guard, dan view transition. Rincian di `ai_docs/steps_done/32-u2-app-shell.md`.
 - **Perbaikan e2e gate Q3 (sesi 31):** full `pnpm test:e2e` 200/200 di stack segar (`--workers=2`, Traefik 3000/1000).
   - Grafik analytics admin: sumbu di layer HTML LayerChart, label tick dengan background sendiri. Axe tidak bisa memutuskan kontras teks di atas `<svg>`.
   - Tes e2e: retry sampai cache pencarian 10 s kedaluwarsa (TC-Q1-ADMIN, TC-JOB-354); budget waktu sign-in keyboard-q3 600 s.
@@ -654,6 +656,11 @@
 - undoToast flush hanya di `beforeNavigate`; `pagehide` membuang aksi tertunda.
 - Splash di `static/splash.css` + JS eksternal (CSP); `--header-h`/`--bottom-bar-h` default 64 px, U2 mengukur dengan ResizeObserver.
 - Anggaran bundle seri U: CSS ≤ +15 KB gz, JS ≤ +20 KB gz vs `ai_docs/design/baseline.md`; U1 memakai +5,4 / +8,4 KB.
+- U3: hint sesi `findme.session.hint="1"` di localStorage. Isinya bukan token/id/email dan hanya dibaca lewat `window.localStorage`. Frame peran hanya ditahan bila hint ada. GET publik tanpa hint tidak menunggu bootstrap (daftar di `api/client.ts`). Bila sesi ditemukan, `refetchGuestReads` dijalankan (ADR-0037 Amendment U3).
+- U3: splash tamu tertunda 1 s dan bertahan minimal 400 ms setelah terlihat. Di browser ber-hint splash langsung opak.
+- U3: root layout dan route detail lowongan tidak boleh mengimpor zod/Superforms secara statis (guard `shell-imports.test.ts`, `job-detail-imports.test.ts`). Form laporan dan form lamaran dimuat on-demand lewat `lib/lazy.svelte.ts`.
+- U3: tooltip `TooltipProvider` delay hover 500 ms. Fokus keyboard membuka tooltip seketika (INP).
+- U3: register menuju "Cek email kamu" dengan tombol "Lanjutkan" yang membawa `next`. Helper e2e register mengklik "Lanjutkan".
 
 ## Temuan / blocker terbuka
 - **Perbaikan e2e Q3 (sesi 31):** PR `slice/Q3-e2e-gate-fixes` menunggu review dan merge. Kegagalan a11y-q3 campus/admin dan TC-SEC-210/205/211 yang ditemukan di U1 sudah ditangani (lihat arsip 31). TC-ORG-221 (gagal sekali di run U1) tidak terulang dalam 6 full run.
@@ -705,6 +712,7 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **U3:** radio alasan dialog laporan semuanya `tabindex=-1` saat belum ada yang dipilih (roving focus bits-ui), jadi grup tidak bisa dicapai dengan Tab. Masalah ini sudah ada sejak sebelum U3, dan perbaikannya masuk ke U7. JS gz +48,6 KB vs baseline U0, sudah melewati anggaran +20 KB (TC-UX-704, U7). Detail lowongan LCP 4,8 s masih di atas target absolut 2,5 s. TC-SEC-206 kadang hang di client Playwright/Node 26 (Traefik 413 sebelum upload selesai; curl OK); perbaikan harness di U7.
 - **U1/seri U:** header 320 px masih dua baris sampai U2; helper axe "tunggu `document.getAnimations()`" (TDD §7.8) belum diimplementasikan; screenshot baseline/after di `test-results/ux-{baseline,u1}` hanya lokal; skrip screenshot di scratchpad sesi (`shots.mjs`).
 - **Stack lokal sesi 31:**
   - Semua image `findme-*:dev` dibangun dari `slice/Q3-e2e-gate-fixes` (service dari `4c563de`, web dari branch ini di atas U1).
@@ -835,9 +843,11 @@
 
 
 ## Next action
-- Review dan merge PR `slice/Q3-e2e-gate-fixes`, lalu U2 (AppShell, navigasi, url-state, unsaved guard, View Transitions). Owner masih perlu memutuskan ADR-0020..0035 (Proposed); target Q3 yang belum tercapai tetap tercatat.
+- Merge PR U3, lalu rebase U4 (`git rebase --onto origin/main c82c051 slice/U4-seeker-area`), jalankan e2e stack penuh termasuk `u4-seeker.e2e.ts`, dan buka PR. Setelah itu U5, U6, U7. Di akhir seri, Traefik dikembalikan ke 300/100.
 
 ## Arsip terakhir
 - ai_docs/steps_done/29-q3-perf-a11y-gate.md
 - ai_docs/steps_done/30-u1-design-system.md
 - ai_docs/steps_done/31-q3-e2e-gate-fixes.md
+- ai_docs/steps_done/32-u2-app-shell.md
+- ai_docs/steps_done/33-u3-public-funnel.md
