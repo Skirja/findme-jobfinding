@@ -11,6 +11,7 @@ import {
 	register,
 	SEED_PASSWORD,
 	setApplicantStatus,
+	startChatWithApplicant,
 	stamp,
 	uniqueEmail,
 	uploadResume,
@@ -89,10 +90,7 @@ test('TC-Q1-EMPLOYER full employer journey', async ({ page, browser }) => {
 
 	// FR-401: chat with the applicant from the pipeline.
 	const text = `Jadwal wawancara ${tag}`;
-	await page
-		.getByRole('row', { name: new RegExp(applicantName) })
-		.getByTestId('start-chat')
-		.click();
+	await startChatWithApplicant(page, applicantName);
 	await expect(page).toHaveURL(/\/messages\/[0-9a-f-]{36}$/);
 	const conversation = new URL(page.url()).pathname;
 	await page.getByLabel('Tulis pesan').fill(text);

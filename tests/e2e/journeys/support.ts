@@ -269,15 +269,30 @@ export async function optInToTalentPool(page: Page) {
 }
 
 /**
- * Sets the status of the applicant named `name` from the job's pipeline page. The final
- * statuses (`offered`, `rejected`) ask for confirmation first (FR-337, ADR-0020).
+ * Sets the status of the applicant named `name` from the job's pipeline page. Every change
+ * asks for confirmation first, since it emails the applicant (FR-337, FR-338, H-08, design doc
+ * §B.10).
  */
 export async function setApplicantStatus(page: Page, name: string, status: string) {
 	const row = page.getByTestId('applicant-row').filter({ hasText: name });
 	await row.getByTestId('status-menu').click();
 	await page.locator(`[data-testid="status-option"][data-status="${status}"]`).click();
-	if (status === 'offered' || status === 'rejected') {
-		await page.getByTestId('status-confirm').click();
-	}
+	await page.getByTestId('status-confirm').click();
 	await expect(row.getByTestId('application-status')).toHaveAttribute('data-status', status);
+}
+
+/**
+ * Opens a conversation with the applicant named `name` from the job's pipeline page (FR-401).
+ * From 1280px the pipeline is a list-detail and the chat button sits in the preview pane of the
+ * applicant (design doc §B.10); below that it sits in the applicant's row.
+ */
+export async function startChatWithApplicant(page: Page, name: string) {
+	const row = page.getByRole('row', { name: new RegExp(name) });
+	await expect(row).toBeVisible();
+	if ((page.viewportSize()?.width ?? 0) >= 1280) {
+		await row.getByRole('button', { name: `Pratinjau ${name}` }).click();
+		await page.locator('#applicant-preview').getByTestId('start-chat').click();
+	} else {
+		await row.getByTestId('start-chat').click();
+	}
 }

@@ -94,7 +94,8 @@ test('TC-PAY-506 trial, credits, cancel, subscribe → webhook → active', asyn
 	);
 	expect(amount).toBeGreaterThan(0);
 	await capture(page, credits, amount);
-	await expect(page.getByText('2 kredit lowongan siap dipakai.')).toBeVisible({
+	// glossary-id.md §2 (U5, employer-17): the quota is "kuota posting" / "kredit posting".
+	await expect(page.getByText('2 kredit posting siap dipakai.')).toBeVisible({
 		timeout: 15_000
 	});
 	await page.getByRole('link', { name: 'Buka halaman tagihan' }).click();

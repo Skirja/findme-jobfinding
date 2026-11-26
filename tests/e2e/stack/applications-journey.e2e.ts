@@ -125,6 +125,8 @@ test('TC-JOB-331 apply → employer shortlists → seeker tracks and is emailed'
 	await expect(row.getByTestId('applicant-name')).toHaveText('E2E Pelamar');
 	await row.getByTestId('status-menu').click();
 	await page.locator('[data-testid="status-option"][data-status="shortlisted"]').click();
+	// Every status change is confirmed first: it emails the applicant (FR-338, H-08).
+	await page.getByTestId('status-confirm').click();
 	await expect(row.getByTestId('application-status')).toHaveAttribute('data-status', 'shortlisted');
 
 	// The seeker sees the change on the detail timeline (FR-335) and gets an email (FR-338).

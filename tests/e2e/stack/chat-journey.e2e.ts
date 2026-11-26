@@ -23,8 +23,14 @@ test("TC-CHAT-401 employer and seeker chat live", async ({ browser }) => {
   const employer = await (await browser.newContext()).newPage();
   await login(employer, "employer@findme.local", /\/employer/);
   await employer.goto(`/employer/applicants/${JOB_ID}`);
+  // From 1280px (this project's desktop viewport) the pipeline is a list-detail: the chat
+  // button sits in the applicant's preview pane (design doc §B.10).
   await employer
     .getByRole("row", { name: /Budi Santoso/ })
+    .getByRole("button", { name: "Pratinjau Budi Santoso" })
+    .click();
+  await employer
+    .locator("#applicant-preview")
     .getByTestId("start-chat")
     .click();
   await expect(employer).toHaveURL(/\/messages\/[0-9a-f-]{36}$/);
