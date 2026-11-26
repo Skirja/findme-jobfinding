@@ -16,7 +16,6 @@
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
-	import AppliedMoment from './AppliedMoment.svelte';
 	import { applyErrorMessage, isAlreadyApplied, isNoResume } from './errors';
 	import { guestLinks } from './guest-links';
 	import { newIdempotencyKey } from './idempotency';
@@ -42,8 +41,8 @@
 	 * focused element (WCAG 2.4.11); toasts rise above it (`--cta-bar-h`). From `md` a seeker has
 	 * the navigation rail (88px wide below `lg`), so the bar starts right of it.
 	 *
-	 * The apply form is loaded only once a seeker can apply, so a guest reading the job loads
-	 * no form validation code (NFR-107).
+	 * The apply form and the "application sent" moment are loaded only once a seeker can apply,
+	 * so a guest reading the job loads no form validation code and no shape morph (NFR-107).
 	 */
 	let {
 		jobId,
@@ -78,10 +77,15 @@
 	const docked = $derived(open && (guest || isSeeker));
 
 	const applyForm = lazyComponent(() => import('./ApplyForm.svelte'));
+	const appliedMoment = lazyComponent(() => import('./AppliedMoment.svelte'));
 
-	// A seeker can apply to an open job: the form is fetched ahead, so the dialog opens ready.
+	// A seeker can apply to an open job: the form and the moment after it are fetched ahead, so
+	// the dialog opens ready and a successful apply shows the moment at once.
 	$effect(() => {
-		if (isSeeker && open) applyForm.load();
+		if (isSeeker && open) {
+			applyForm.load();
+			appliedMoment.load();
+		}
 	});
 
 	const appliedPath = $derived(
@@ -128,9 +132,12 @@
 		if (!open) stage = 'form';
 	}
 
-	/** The moment moves focus to its own title; the dialog must not take it to its first button. */
+	/**
+	 * The moment moves focus to its own title; the dialog must not take it to its first button.
+	 * While the moment is still loading the dialog places focus as usual.
+	 */
 	function openFocus(event: Event) {
-		if (stage === 'sent') event.preventDefault();
+		if (stage === 'sent' && appliedMoment.current) event.preventDefault();
 	}
 
 	let appliedLink: HTMLAnchorElement | null = null;
@@ -286,7 +293,18 @@
 		data-testid="apply-dialog"
 	>
 		{#if stage === 'sent'}
-			<AppliedMoment {jobTitle} applicationHref={appliedPath} />
+			{#if appliedMoment.current}
+				<appliedMoment.current {jobTitle} applicationHref={appliedPath} />
+			{:else}
+				<Dialog.Header>
+					<Dialog.Title>{m.apps_sent_title()}</Dialog.Title>
+				</Dialog.Header>
+				{#if appliedMoment.error}
+					<ErrorState error={appliedMoment.error} retry={appliedMoment.load} />
+				{:else}
+					<Loading rows={2} />
+				{/if}
+			{/if}
 		{:else}
 			<Dialog.Header>
 				<Dialog.Title>{m.apps_apply_title()}</Dialog.Title>
