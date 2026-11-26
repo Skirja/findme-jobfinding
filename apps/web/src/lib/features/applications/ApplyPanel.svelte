@@ -12,10 +12,10 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import SaveJobButton from '#lib/features/saved/SaveJobButton.svelte';
+	import { lazyComponent } from '#lib/lazy.svelte.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
-	import type ApplyFormComponent from './ApplyForm.svelte';
 	import { applyErrorMessage, isAlreadyApplied, isNoResume } from './errors';
 	import { guestLinks } from './guest-links';
 	import { newIdempotencyKey } from './idempotency';
@@ -65,29 +65,11 @@
 	/** Only those who can act on an open job get the bar; other roles keep the card. */
 	const docked = $derived(open && (guest || isSeeker));
 
-	let ApplyForm = $state<typeof ApplyFormComponent | null>(null);
-	let applyFormError = $state<unknown>(null);
-	let loadingApplyForm = false;
-
-	function loadApplyForm() {
-		if (ApplyForm || loadingApplyForm) return;
-		loadingApplyForm = true;
-		import('./ApplyForm.svelte')
-			.then(
-				(mod) => (ApplyForm = mod.default),
-				(err: unknown) => (applyFormError = err)
-			)
-			.finally(() => (loadingApplyForm = false));
-	}
-
-	function retryApplyForm() {
-		applyFormError = null;
-		loadApplyForm();
-	}
+	const applyForm = lazyComponent(() => import('./ApplyForm.svelte'));
 
 	// A seeker can apply to an open job: the form is fetched ahead, so the dialog opens ready.
 	$effect(() => {
-		if (isSeeker && open) loadApplyForm();
+		if (isSeeker && open) applyForm.load();
 	});
 
 	const appliedHref = $derived(
@@ -255,10 +237,10 @@
 			<Dialog.Title>{m.apps_apply_title()}</Dialog.Title>
 			<Dialog.Description>{m.apps_apply_body({ title: jobTitle })}</Dialog.Description>
 		</Dialog.Header>
-		{#if ApplyForm}
-			<ApplyForm {jobId} onApplied={done} onAlreadyApplied={already} />
-		{:else if applyFormError}
-			<ErrorState error={applyFormError} retry={retryApplyForm} />
+		{#if applyForm.current}
+			<applyForm.current {jobId} onApplied={done} onAlreadyApplied={already} />
+		{:else if applyForm.error}
+			<ErrorState error={applyForm.error} retry={applyForm.load} />
 		{:else}
 			<Loading rows={3} />
 		{/if}

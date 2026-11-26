@@ -63,11 +63,16 @@
 	const length = $derived(charCount($formData.description.trim()));
 
 	/**
-	 * The dialog moves focus to its first control when it opens. When this body arrives after
-	 * that (it was still loading), focus moves to the first control here instead.
+	 * The dialog moves focus to its first control when it opens, and back to the "Report"
+	 * action when it closes. This body is usually loaded before that; when it arrives after the
+	 * dialog opened (it was still loading), the dialog has put focus on its close button, so
+	 * focus moves on to the first control here. Focus outside the dialog is left alone: the
+	 * dialog then still has to take it, and remembers where it was.
 	 */
 	const focusFirstControl: Attachment<HTMLFormElement> = (node) => {
-		if (node.contains(document.activeElement)) return;
+		const active = document.activeElement;
+		const dialog = node.closest('[role="dialog"]');
+		if (!dialog || !dialog.contains(active) || node.contains(active)) return;
 		node.querySelector<HTMLElement>('button:not([disabled]), textarea')?.focus();
 	};
 </script>

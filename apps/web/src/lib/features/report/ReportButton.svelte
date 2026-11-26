@@ -3,12 +3,12 @@
 	import { ErrorState, Loading } from '#lib/components/state/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { lazyComponent } from '#lib/lazy.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
 	import { canReport } from './errors';
 	import { targetLabel } from './labels';
 	import { createViewerOrganizationQuery } from './queries';
-	import type ReportFormComponent from './ReportForm.svelte';
 	import type { ReportTarget } from './types';
 
 	/**
@@ -39,21 +39,8 @@
 	);
 
 	let open = $state(false);
-	let ReportForm = $state<typeof ReportFormComponent | null>(null);
-	let loadError = $state<unknown>(null);
-	let loading = false;
-
-	function load() {
-		if (ReportForm || loading) return;
-		loading = true;
-		loadError = null;
-		import('./ReportForm.svelte')
-			.then(
-				(mod) => (ReportForm = mod.default),
-				(err: unknown) => (loadError = err)
-			)
-			.finally(() => (loading = false));
-	}
+	const reportForm = lazyComponent(() => import('./ReportForm.svelte'));
+	const load = reportForm.load;
 
 	function show() {
 		load();
@@ -91,10 +78,10 @@
 				<Dialog.Title>{m.report_title({ target: targetLabel(target.type) })}</Dialog.Title>
 				<Dialog.Description>{m.report_body()}</Dialog.Description>
 			</Dialog.Header>
-			{#if ReportForm}
-				<ReportForm {target} onClose={close} />
-			{:else if loadError}
-				<ErrorState error={loadError} retry={load} />
+			{#if reportForm.current}
+				<reportForm.current {target} onClose={close} />
+			{:else if reportForm.error}
+				<ErrorState error={reportForm.error} retry={load} />
 			{:else}
 				<Loading rows={4} />
 			{/if}
