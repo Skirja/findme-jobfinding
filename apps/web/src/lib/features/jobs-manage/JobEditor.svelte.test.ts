@@ -616,6 +616,7 @@ describe('TC-UX-504 the step motion under reduced motion', () => {
 
 	it('TC-UX-504 a step slides in from the side by default', async () => {
 		const { frames } = await stepEntrance(m.jobs_step_details());
+		expect(String(frames[0].transform)).toMatch(/translate\(/);
 		expect(String(frames[0].transform)).not.toMatch(/translate\(0px, 0px\)/);
 	});
 
