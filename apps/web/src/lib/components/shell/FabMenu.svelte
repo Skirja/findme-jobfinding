@@ -3,6 +3,8 @@
 	import { resolve } from '$app/paths';
 	import IconButton from '#lib/components/patterns/IconButton.svelte';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { canManage } from '#lib/features/organization/labels.js';
+	import { createMyOrganizationQuery } from '#lib/features/organization/queries.js';
 	import { localized, type NavFabAction } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -11,7 +13,10 @@
 	 * a 48px tonal button that opens the other actions as a menu of links, so the FAB itself
 	 * stays the primary action's link, one click away (NFR-308). The compact FAB places it left
 	 * of the FAB and opens the menu upwards; the rail places it beside or under its FAB and opens
-	 * the menu to the right. It needs the `Tooltip.Provider` of its host.
+	 * the menu to the right. It needs the `Tooltip.Provider` of its host. An action for managers
+	 * (`managers`) shows only once the caller's organization says they manage it (owner, and HR
+	 * of a company or the campus admin, FR-226): a recruiter is never offered an invite they
+	 * cannot send.
 	 */
 	let {
 		actions,
@@ -25,6 +30,10 @@
 		align: 'start' | 'end';
 		class?: string;
 	} = $props();
+
+	const org = createMyOrganizationQuery();
+	const manager = $derived(org.data ? canManage(org.data.type, org.data.my_role) : false);
+	const shown = $derived(actions.filter((a) => !a.managers || manager));
 </script>
 
 <DropdownMenu.Root>
@@ -44,7 +53,7 @@
 		{/snippet}
 	</DropdownMenu.Trigger>
 	<DropdownMenu.Content {side} {align} class="w-56">
-		{#each actions as action (action.href)}
+		{#each shown as action (action.href)}
 			{@const ActionIcon = action.icon}
 			<DropdownMenu.Item>
 				{#snippet child({ props })}

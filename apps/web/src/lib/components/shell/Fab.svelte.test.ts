@@ -20,6 +20,18 @@ vi.mock('$app/state', () => ({
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 vi.mock('$app/navigation', () => ({ afterNavigate: () => {} }));
 
+// "Undang rekan" is for the members who manage invitations (FR-226): the organization's role.
+const org = vi.hoisted(() => ({ role: 'owner' as string }));
+vi.mock('#lib/features/organization/queries.js', () => ({
+	createMyOrganizationQuery: () => ({
+		get data() {
+			return { id: 'o1', type: 'company', my_role: org.role };
+		},
+		isPending: false,
+		isError: false
+	})
+}));
+
 const { default: Fab } = await import('./Fab.svelte');
 const { m } = await import('#lib/paraglide/messages.js');
 
@@ -28,6 +40,7 @@ function at(path: string) {
 }
 
 beforeEach(async () => {
+	org.role = 'owner';
 	at('/employer');
 	await browser.viewport(375, 812);
 });
@@ -57,6 +70,18 @@ describe('TC-UX-510 employer FAB menu', () => {
 		await expect
 			.element(browser.getByRole('menuitem', { name: m.shell_fab_invite_teammate() }))
 			.toHaveAttribute('href', '/employer/organization#members');
+	});
+
+	it('TC-UX-510 a recruiter, who cannot invite members, is not offered "Undang rekan" (FR-226)', async () => {
+		org.role = 'recruiter';
+		const screen = await render(Fab, { role: 'employer' });
+		await screen.getByRole('button', { name: m.shell_fab_more() }).click();
+		await expect
+			.element(browser.getByRole('menuitem', { name: m.shell_fab_invite_candidate() }))
+			.toBeVisible();
+		await expect
+			.element(browser.getByRole('menuitem', { name: m.shell_fab_invite_teammate() }))
+			.not.toBeInTheDocument();
 	});
 
 	it('TC-UX-510 campus, seeker and admin get no quick-action menu', async () => {

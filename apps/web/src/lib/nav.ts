@@ -76,8 +76,12 @@ export type NavItem = {
 
 export type NavGroup = { id: string; label?: () => string; items: NavItem[] };
 
-/** A quick action of the FAB menu: a link with an icon. */
-export type NavFabAction = { href: string; icon: NavIcon; label: () => string };
+/**
+ * A quick action of the FAB menu: a link with an icon. `managers` marks an action only the
+ * members who manage the organization can take (inviting members, FR-226), so the menu offers
+ * it to them only.
+ */
+export type NavFabAction = { href: string; icon: NavIcon; label: () => string; managers?: true };
 
 /**
  * The primary action of a role: the extended FAB in the rail, the floating FAB on compact.
@@ -398,7 +402,8 @@ const FAB: Record<Role, NavFab | null> = {
 			{
 				href: '/employer/organization#members',
 				icon: UserPlusIcon,
-				label: m.shell_fab_invite_teammate
+				label: m.shell_fab_invite_teammate,
+				managers: true
 			}
 		]
 	},

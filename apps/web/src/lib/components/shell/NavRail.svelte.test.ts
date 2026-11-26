@@ -33,6 +33,18 @@ vi.mock('#lib/features/chat/queries.js', () => ({
 	})
 }));
 
+// "Undang rekan" is for the members who manage invitations (FR-226): the organization's role.
+const org = vi.hoisted(() => ({ role: 'owner' as string }));
+vi.mock('#lib/features/organization/queries.js', () => ({
+	createMyOrganizationQuery: () => ({
+		get data() {
+			return { id: 'o1', type: 'company', my_role: org.role };
+		},
+		isPending: false,
+		isError: false
+	})
+}));
+
 const { default: NavRail } = await import('./NavRail.svelte');
 const { RAIL_STORAGE_KEY } = await import('#lib/nav.js');
 const { m } = await import('#lib/paraglide/messages.js');
@@ -273,6 +285,7 @@ describe('TC-UX-203 collapsed rail labels', () => {
 describe('TC-UX-510 employer FAB menu on the rail', () => {
 	afterEach(async () => {
 		await userEvent.keyboard('{Escape}');
+		org.role = 'owner';
 	});
 
 	async function expectQuickActions(more: ReturnType<typeof browser.getByRole>) {
@@ -337,6 +350,20 @@ describe('TC-UX-510 employer FAB menu on the rail', () => {
 		).toBeTruthy();
 
 		await expectQuickActions(more);
+	});
+
+	it('TC-UX-510 the rail offers "Undang rekan" to members who manage invitations only (FR-226)', async () => {
+		org.role = 'recruiter';
+		at('/employer');
+		const screen = await render(NavRail, { role: 'employer' });
+		const nav = screen.getByRole('navigation', { name: m.shell_nav_role() });
+		await nav.getByRole('button', { name: m.shell_fab_more() }).click();
+		await expect
+			.element(browser.getByRole('menuitem', { name: m.shell_fab_invite_candidate() }))
+			.toBeVisible();
+		await expect
+			.element(browser.getByRole('menuitem', { name: m.shell_fab_invite_teammate() }))
+			.not.toBeInTheDocument();
 	});
 
 	it('TC-UX-510 campus, seeker and admin rails get no quick-action menu', async () => {
