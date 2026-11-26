@@ -545,8 +545,8 @@ Status rail diciutkan atau dibuka disimpan di `localStorage` dengan try/catch (k
   - Connected group tab yang menjadi tablist asli dengan tabpanel dan navigasi panah (campus-admin-20).
   - Total per tab dan state di URL (campus-admin-04, campus-admin-14).
   - Di ≥1024, list-detail dengan bukti verifikasi tampil inline di pane.
-    - **Deviasi U6:** list-detail mulai ≥1280, bukan ≥1024, sama dengan B.4, B.8 dan B.10. Di 1024–1279 rail masih memakan 88–264 px, sehingga tabel mahasiswa dan pane bukti tidak muat berdampingan. Di bawah 1280 detail terbuka di `Sheet` berjudul nama mahasiswa, dan `?selected` menambah entri history sehingga Back menutupnya.
-    - Bukti tampil inline sebagai gambar. Berkas yang tidak bisa ditampilkan (misalnya PDF) diberi keterangan, dan tautan "Buka bukti di tab baru" selalu ada. URL presigned di-refetch tiap 4 menit karena kedaluwarsa dalam 5 menit.
+    - **Deviasi U6:** list-detail mulai ≥1280, bukan ≥1024, sama dengan B.4, B.8 dan B.10. Di 1024–1279 rail masih memakan 88–264 px, sehingga tabel mahasiswa dan pane bukti tidak muat berdampingan. Di bawah 1280 detail terbuka di `Sheet` berjudul nama mahasiswa, dan `?selected` menambah entri history sehingga Back menutupnya. Menutup detail di halaman (X, Escape, overlay, atau keputusan di tab Menunggu) mengambil kembali entri itu, sehingga Back sesudahnya keluar dari daftar dan tidak membuka detail lagi. Detail yang dibuka dari tautan langsung tidak punya entri sendiri, jadi ditutup dengan mengganti URL.
+    - Bukti tampil inline sebagai gambar. Berkas yang tidak bisa ditampilkan (misalnya PDF) diberi keterangan, dan tautan "Buka bukti di tab baru" selalu ada. URL presigned di-refetch tiap 4 menit karena kedaluwarsa dalam 5 menit, dan langsung di-refetch saat tab kembali aktif setelah URL basi (interval tidak berjalan di tab latar).
 
 ### B.14 Admin (tabel padat + detail pane)
 
@@ -844,6 +844,7 @@ Semua slice mengikuti AGENTS §3 (kontrak → tes merah → kode → i18n → ve
     - TC-UX-603 menguji "Setujui" yang hanya ada di pratinjau (lihat deviasi B.14).
     - Tambahan dari audit: TC-ADMIN-701 untuk KPI pendapatan yang menautkan ke transaksi bulan ini (campus-admin-06), dan TC-ADMIN-718 untuk tabel billing yang bertumpuk di compact (campus-admin-19).
     - CMS: status hanya berubah lewat bar simpan sticky. Bar ini berisi split button "Simpan draf | Simpan & terbitkan" (atau "Simpan" untuk konten terbit) dan menu "Opsi simpan lainnya" ("Simpan & arsipkan", "Simpan sebagai draf"). Field status dan tombol "Terbitkan" terpisah dihapus.
+    - CMS: setelah konten dihapus, editor kembali ke daftar CMS terakhir yang dikunjungi beserta filternya (`backHref('/admin/cms')`, sama dengan link kembali `PageHeader`, campus-admin-11), bukan ke `/admin/cms` tanpa filter. TC-ADMIN-720 diperbarui untuk aturan ini.
     - Komponen CMS pindah dari `features/admin` ke `features/cms`. `features/billing/Pager.svelte` dihapus karena pemakai terakhirnya (daftar mahasiswa) beralih ke `components/patterns/Pager.svelte`. Ini perubahan minimal di luar Owns.
   - Tes IDOR/authz Q2 untuk endpoint yang berubah.
   - Migrasi Up/Down dengan roundtrip.

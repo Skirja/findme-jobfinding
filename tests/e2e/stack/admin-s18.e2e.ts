@@ -289,7 +289,7 @@ test('TC-ADMIN-720 content management', async ({ browser }) => {
 	await admin.getByTestId('cms-delete-confirm').click();
 	await expect(admin.getByText(`${title} dihapus.`)).toBeVisible();
 	// Since U6 the editor leaves to the list it came from with its filter kept (`backHref`,
-	// TDD §7.9), here the published list visited above.
+	// design doc §C U6 deviation, campus-admin-11), here the published list visited above.
 	await expect(admin).toHaveURL(/\/admin\/cms\?status=published$/);
 	await expect(admin.getByTestId('cms-row').filter({ hasText: title })).toHaveCount(0);
 });
