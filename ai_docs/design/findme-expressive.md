@@ -782,7 +782,7 @@ Semua slice mengikuti AGENTS §3 (kontrak → tes merah → kode → i18n → ve
   - TC-UX-507: sheet filter talent.
   - TC-UX-508: konfirmasi foto dan undangan.
   - TC-UX-509: tampilan papan dengan pindah lewat menu dan konfirmasi.
-  - TC-UX-510: menu FAB employer (§Z "FAB menu"): FAB tetap tautan "Buat lowongan", tombol menu di kirinya membuka aksi cepat lain, dan urutan Tab mengikuti urutan baca.
+  - TC-UX-510: menu FAB employer (§Z "FAB menu"): FAB tetap tautan "Buat lowongan", tombol menu membuka aksi cepat lain, dan urutan Tab mengikuti urutan baca. Di compact tombol menu ada di kiri FAB; dari 768 px tombol yang sama ada di rail, di samping FAB extended atau di bawah FAB rail yang diciutkan.
   - TC-UX-511: copy employer mengikuti glosarium ("kuota posting", "kredit posting") dan jamak en memakai variant (employer-17, employer-18).
 - **Selesai bila:** journey employer hijau di desktop dan mobile.
 - **Risiko:**
