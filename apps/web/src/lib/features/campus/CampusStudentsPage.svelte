@@ -66,7 +66,10 @@
 	const fmt = new Intl.NumberFormat(locale);
 
 	// The box follows the URL (Back, a link) and holds what is typed until it is written there.
-	let typed = $derived(view.values.q);
+	// It follows the search alone: another URL change (a tab written just before typing) lands
+	// with the same `q` and leaves the typed text in place.
+	const urlQuery = $derived(view.values.q);
+	let typed = $derived(urlQuery);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	onDestroy(() => clearTimeout(timer));
 
