@@ -9,6 +9,17 @@ paths:
       description: >-
         FR-721. Every admin action, newest first, page-based. `old_value` and
         `new_value` hold statuses only (no email or other personal data).
+        Each entry carries the acting admin's masked email (`actor_email`,
+        U6, campus-admin-08), read from Auth `GetUser` once per admin of the
+        page; when Auth cannot answer the entries are still listed with a
+        null `actor_email`. `admin_email` filters by the acting admin's
+        email: Auth `GetAllUsers` (role `admin`) resolves it to the admin
+        account whose email equals it, ignoring case, a soft-deleted admin
+        included (asked only when no live admin has it), and an email longer
+        than Auth's 100-character query is searched by its first 100
+        characters and still matched in full; no such admin is an empty
+        page, and Auth not answering is `503 SERVICE_UNAVAILABLE`.
+        `admin_email` and `admin_id` together must both match.
       parameters:
         - name: admin_id
           in: query
@@ -16,6 +27,14 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: admin_email
+          in: query
+          required: false
+          description: The acting admin's full email (U6, campus-admin-08).
+          schema:
+            type: string
+            format: email
+            maxLength: 254
         - name: action
           in: query
           required: false
@@ -51,6 +70,8 @@ paths:
           $ref: '../shared/components.yaml#/components/responses/UnprocessableEntity'
         '429':
           $ref: '../shared/components.yaml#/components/responses/TooManyRequests'
+        '503':
+          $ref: './schemas.yaml#/components/responses/AdminDependencyUnavailable'
 
 components:
   schemas:
@@ -71,7 +92,7 @@ components:
     ModerationLog:
       type: object
       additionalProperties: false
-      required: [id, admin_id, action, entity_type, entity_id, old_value, new_value, note, created_at]
+      required: [id, admin_id, actor_email, action, entity_type, entity_id, old_value, new_value, note, created_at]
       properties:
         id:
           type: string
@@ -79,6 +100,13 @@ components:
         admin_id:
           type: string
           format: uuid
+        actor_email:
+          type: [string, 'null']
+          description: >-
+            The acting admin's email, masked to the first character of the
+            local part and the domain (`b***@example.com`); null when Auth
+            does not know the account or cannot answer (U6,
+            campus-admin-08).
         action:
           $ref: '#/components/schemas/ModerationAction'
         entity_type:

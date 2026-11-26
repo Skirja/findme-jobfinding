@@ -69,7 +69,8 @@ type ProfileServiceClient interface {
 	// GetUserSummaries returns the display data and role of a batch of users,
 	// so Chat can show conversation participants and check that a recipient
 	// has the other role (FR-402, FR-403; caller: Chat; added in S11,
-	// ADR-0023). Users without a profile are omitted.
+	// ADR-0023), and Admin can label a report's user target (FR-714; caller:
+	// Admin; U6, H-11). Users without a profile are omitted.
 	GetUserSummaries(ctx context.Context, in *GetUserSummariesRequest, opts ...grpc.CallOption) (*GetUserSummariesResponse, error)
 }
 
@@ -195,7 +196,8 @@ type ProfileServiceServer interface {
 	// GetUserSummaries returns the display data and role of a batch of users,
 	// so Chat can show conversation participants and check that a recipient
 	// has the other role (FR-402, FR-403; caller: Chat; added in S11,
-	// ADR-0023). Users without a profile are omitted.
+	// ADR-0023), and Admin can label a report's user target (FR-714; caller:
+	// Admin; U6, H-11). Users without a profile are omitted.
 	GetUserSummaries(context.Context, *GetUserSummariesRequest) (*GetUserSummariesResponse, error)
 	mustEmbedUnimplementedProfileServiceServer()
 }

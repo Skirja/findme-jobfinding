@@ -10,8 +10,10 @@ paths:
       summary: List jobs for moderation
       description: >-
         FR-711. Jobs newest first, page-based; drafts and deleted jobs are not
-        listed. `status` filters the moderation status. `503
-        SERVICE_UNAVAILABLE` when Job cannot answer.
+        listed. `status` filters the moderation status. Each row carries the
+        job content (`description`, `requirements`) for the moderation
+        preview and the organization slug for its public page (U6, H-12).
+        `503 SERVICE_UNAVAILABLE` when Job cannot answer.
       parameters:
         - name: status
           in: query
@@ -167,8 +169,11 @@ components:
         - id
         - organization_id
         - organization_name
+        - organization_slug
         - title
         - slug
+        - description
+        - requirements
         - status
         - moderation_status
         - moderation_reason
@@ -186,10 +191,21 @@ components:
           format: uuid
         organization_name:
           type: string
+        organization_slug:
+          type: string
+          description: Slug of the organization's public page `/organizations/{slug}` (U6, campus-admin-16).
         title:
           type: string
         slug:
           type: string
+        description:
+          type: string
+          description: >-
+            The full job description, shown in the moderation preview before
+            a decision (U6, H-12).
+        requirements:
+          type: [string, 'null']
+          description: The job requirements; null when the job has none (U6, H-12).
         status:
           $ref: '#/components/schemas/AdminJobStatus'
         moderation_status:

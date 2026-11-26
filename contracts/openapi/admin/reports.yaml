@@ -51,7 +51,12 @@ paths:
       description: >-
         FR-714. Reports newest first (`created_at` descending), page-based.
         `status` and `target_type` filter the list; without them every report
-        is listed.
+        is listed. Each row carries the target's label and link, resolved
+        server-side for the whole page in one batch call per target type
+        (U6, H-11): Job `GetJobSummaries` (job) and `GetOrganizationSummaries`
+        (organization), User `GetUserSummaries` (user). Message and company
+        review targets are not looked up. A lookup that fails does not fail
+        the list: its rows have `target_resolution` `unavailable`.
       parameters:
         - name: status
           in: query
@@ -113,7 +118,9 @@ paths:
         the S17 endpoints (`404`, `409 INVALID_STATE`, `503`) and the report
         is not changed when it fails. The report update and its log rows
         (`report` with action `resolve`, `dismiss` or `review`, plus the
-        S17 row of the side action) are written in one transaction.
+        S17 row of the side action) are written in one transaction. The
+        returned report carries its target label and link like the list
+        (U6, H-11).
       requestBody:
         required: true
         content:
@@ -166,6 +173,17 @@ components:
     ReportStatus:
       type: string
       enum: [pending, reviewed, resolved, dismissed]
+
+    ReportTargetResolution:
+      type: string
+      description: >-
+        How the target's label and link were resolved (U6, H-11).
+        `resolved`: the owning service returned the target. `missing`: the
+        owning service no longer has it (deleted, or a user without a
+        profile). `generic`: the target type is not looked up (`message`,
+        `company_review`); the client shows a generic label for the type.
+        `unavailable`: the owning service could not answer; retry later.
+      enum: [resolved, missing, generic, unavailable]
 
     ReportAction:
       type: string
@@ -242,6 +260,9 @@ components:
         - resolved_at
         - created_at
         - updated_at
+        - target_label
+        - target_ref
+        - target_resolution
       properties:
         id:
           type: string
@@ -277,6 +298,26 @@ components:
         updated_at:
           type: string
           format: date-time
+        target_label:
+          type: [string, 'null']
+          description: >-
+            Display name of the target, read from the owning service when
+            the report is listed (never from the reporter): the job title,
+            the organization name or the user's full name. Null unless
+            `target_resolution` is `resolved`, and for a user whose profile
+            has no name yet.
+        target_ref:
+          type: [string, 'null']
+          description: >-
+            Path of the target's page in the web app: `/jobs/{slug}` for a
+            job that is publicly listed (listed and `public`: a
+            `campus_only` job's page answers 404 to the admin),
+            `/organizations/{slug}` for an
+            organization, `/admin/users/{user_id}` for any user target (the
+            admin account view, which Auth serves even without a profile).
+            Null otherwise.
+        target_resolution:
+          $ref: '#/components/schemas/ReportTargetResolution'
 
     AdminReportEnvelope:
       type: object

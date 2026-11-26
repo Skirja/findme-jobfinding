@@ -1,7 +1,9 @@
 // Job gRPC API: admin job moderation and platform totals (API.md §13.2,
 // TDD §4.2, ADR-0029). Defined and implemented in S17; the only caller is
 // Admin. GetDailyStats returns the live totals for the admin dashboard in
-// S17; S18 reads its daily counters in the stats aggregator.
+// S17; S18 reads its daily counters in the stats aggregator. U6 (H-12)
+// adds the job content and the organization slug to AdminJob, so the
+// moderator reads what is moderated before deciding.
 //
 // Pagination: PageRequest.page_token is the decimal offset of the first row
 // ("" or "0" for the first page) and PageRequest.page_size is capped at 100;
@@ -101,6 +103,9 @@ type AdminJob struct {
 	xxx_hidden_PostedAt         *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=posted_at,json=postedAt"`
 	xxx_hidden_CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt"`
 	xxx_hidden_ModeratedAt      *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=moderated_at,json=moderatedAt"`
+	xxx_hidden_OrganizationSlug *string                `protobuf:"bytes,14,opt,name=organization_slug,json=organizationSlug"`
+	xxx_hidden_Description      *string                `protobuf:"bytes,15,opt,name=description"`
+	xxx_hidden_Requirements     *string                `protobuf:"bytes,16,opt,name=requirements"`
 	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
 	XXX_presence                [1]uint32
 	unknownFields               protoimpl.UnknownFields
@@ -253,54 +258,84 @@ func (x *AdminJob) GetModeratedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *AdminJob) GetOrganizationSlug() string {
+	if x != nil {
+		if x.xxx_hidden_OrganizationSlug != nil {
+			return *x.xxx_hidden_OrganizationSlug
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *AdminJob) GetDescription() string {
+	if x != nil {
+		if x.xxx_hidden_Description != nil {
+			return *x.xxx_hidden_Description
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *AdminJob) GetRequirements() string {
+	if x != nil {
+		if x.xxx_hidden_Requirements != nil {
+			return *x.xxx_hidden_Requirements
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *AdminJob) SetJobId(v string) {
 	x.xxx_hidden_JobId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 16)
 }
 
 func (x *AdminJob) SetOrganizationId(v string) {
 	x.xxx_hidden_OrganizationId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 16)
 }
 
 func (x *AdminJob) SetOrganizationName(v string) {
 	x.xxx_hidden_OrganizationName = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 16)
 }
 
 func (x *AdminJob) SetTitle(v string) {
 	x.xxx_hidden_Title = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 16)
 }
 
 func (x *AdminJob) SetSlug(v string) {
 	x.xxx_hidden_Slug = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 16)
 }
 
 func (x *AdminJob) SetStatus(v string) {
 	x.xxx_hidden_Status = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 16)
 }
 
 func (x *AdminJob) SetModerationStatus(v string) {
 	x.xxx_hidden_ModerationStatus = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 16)
 }
 
 func (x *AdminJob) SetModerationReason(v string) {
 	x.xxx_hidden_ModerationReason = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 16)
 }
 
 func (x *AdminJob) SetEmploymentType(v string) {
 	x.xxx_hidden_EmploymentType = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 16)
 }
 
 func (x *AdminJob) SetLocationCity(v string) {
 	x.xxx_hidden_LocationCity = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 16)
 }
 
 func (x *AdminJob) SetPostedAt(v *timestamppb.Timestamp) {
@@ -313,6 +348,21 @@ func (x *AdminJob) SetCreatedAt(v *timestamppb.Timestamp) {
 
 func (x *AdminJob) SetModeratedAt(v *timestamppb.Timestamp) {
 	x.xxx_hidden_ModeratedAt = v
+}
+
+func (x *AdminJob) SetOrganizationSlug(v string) {
+	x.xxx_hidden_OrganizationSlug = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 16)
+}
+
+func (x *AdminJob) SetDescription(v string) {
+	x.xxx_hidden_Description = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 16)
+}
+
+func (x *AdminJob) SetRequirements(v string) {
+	x.xxx_hidden_Requirements = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 16)
 }
 
 func (x *AdminJob) HasJobId() bool {
@@ -406,6 +456,27 @@ func (x *AdminJob) HasModeratedAt() bool {
 	return x.xxx_hidden_ModeratedAt != nil
 }
 
+func (x *AdminJob) HasOrganizationSlug() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
+}
+
+func (x *AdminJob) HasDescription() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 14)
+}
+
+func (x *AdminJob) HasRequirements() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
+}
+
 func (x *AdminJob) ClearJobId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_JobId = nil
@@ -468,6 +539,21 @@ func (x *AdminJob) ClearModeratedAt() {
 	x.xxx_hidden_ModeratedAt = nil
 }
 
+func (x *AdminJob) ClearOrganizationSlug() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
+	x.xxx_hidden_OrganizationSlug = nil
+}
+
+func (x *AdminJob) ClearDescription() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 14)
+	x.xxx_hidden_Description = nil
+}
+
+func (x *AdminJob) ClearRequirements() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
+	x.xxx_hidden_Requirements = nil
+}
+
 type AdminJob_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -489,6 +575,13 @@ type AdminJob_builder struct {
 	CreatedAt      *timestamppb.Timestamp
 	// Time of the last admin decision; unset before the first one.
 	ModeratedAt *timestamppb.Timestamp
+	// Slug of the organization's public page /organizations/{slug} (U6,
+	// campus-admin-16).
+	OrganizationSlug *string
+	// The job content shown in the moderation preview (U6, H-12): the full
+	// description and the requirements (empty when the job has none).
+	Description  *string
+	Requirements *string
 }
 
 func (b0 AdminJob_builder) Build() *AdminJob {
@@ -496,48 +589,60 @@ func (b0 AdminJob_builder) Build() *AdminJob {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.JobId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 16)
 		x.xxx_hidden_JobId = b.JobId
 	}
 	if b.OrganizationId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 16)
 		x.xxx_hidden_OrganizationId = b.OrganizationId
 	}
 	if b.OrganizationName != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 16)
 		x.xxx_hidden_OrganizationName = b.OrganizationName
 	}
 	if b.Title != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 16)
 		x.xxx_hidden_Title = b.Title
 	}
 	if b.Slug != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 16)
 		x.xxx_hidden_Slug = b.Slug
 	}
 	if b.Status != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 16)
 		x.xxx_hidden_Status = b.Status
 	}
 	if b.ModerationStatus != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 16)
 		x.xxx_hidden_ModerationStatus = b.ModerationStatus
 	}
 	if b.ModerationReason != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 16)
 		x.xxx_hidden_ModerationReason = b.ModerationReason
 	}
 	if b.EmploymentType != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 16)
 		x.xxx_hidden_EmploymentType = b.EmploymentType
 	}
 	if b.LocationCity != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 16)
 		x.xxx_hidden_LocationCity = b.LocationCity
 	}
 	x.xxx_hidden_PostedAt = b.PostedAt
 	x.xxx_hidden_CreatedAt = b.CreatedAt
 	x.xxx_hidden_ModeratedAt = b.ModeratedAt
+	if b.OrganizationSlug != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 16)
+		x.xxx_hidden_OrganizationSlug = b.OrganizationSlug
+	}
+	if b.Description != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 16)
+		x.xxx_hidden_Description = b.Description
+	}
+	if b.Requirements != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 16)
+		x.xxx_hidden_Requirements = b.Requirements
+	}
 	return m0
 }
 
@@ -1527,7 +1632,7 @@ var File_findme_job_v1_moderation_proto protoreflect.FileDescriptor
 
 const file_findme_job_v1_moderation_proto_rawDesc = "" +
 	"\n" +
-	"\x1efindme/job/v1/moderation.proto\x12\rfindme.job.v1\x1a\x1efindme/common/v1/context.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x94\x04\n" +
+	"\x1efindme/job/v1/moderation.proto\x12\rfindme.job.v1\x1a\x1efindme/common/v1/context.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x87\x05\n" +
 	"\bAdminJob\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12+\n" +
@@ -1543,7 +1648,10 @@ const file_findme_job_v1_moderation_proto_rawDesc = "" +
 	"\tposted_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\bpostedAt\x129\n" +
 	"\n" +
 	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12=\n" +
-	"\fmoderated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vmoderatedAt\"\xd2\x01\n" +
+	"\fmoderated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vmoderatedAt\x12+\n" +
+	"\x11organization_slug\x18\x0e \x01(\tR\x10organizationSlug\x12 \n" +
+	"\vdescription\x18\x0f \x01(\tR\vdescription\x12\"\n" +
+	"\frequirements\x18\x10 \x01(\tR\frequirements\"\xd2\x01\n" +
 	"\x11GetAllJobsRequest\x124\n" +
 	"\x05actor\x18\x01 \x01(\v2\x1e.findme.common.v1.ActorContextR\x05actor\x12+\n" +
 	"\x11moderation_status\x18\x02 \x01(\tR\x10moderationStatus\x12'\n" +

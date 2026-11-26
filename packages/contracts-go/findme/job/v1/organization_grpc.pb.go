@@ -40,8 +40,9 @@ const (
 type OrganizationServiceClient interface {
 	// GetOrganizationSummaries returns display data for a batch of
 	// organizations (FR-402; callers: Chat, User for campus names and the
-	// campus check of a student affiliation, S10). Unknown or deleted ids are
-	// omitted.
+	// campus check of a student affiliation, S10, and Admin for the
+	// label and link of a report's organization target, U6). Unknown or
+	// deleted ids are omitted.
 	GetOrganizationSummaries(ctx context.Context, in *GetOrganizationSummariesRequest, opts ...grpc.CallOption) (*GetOrganizationSummariesResponse, error)
 	// GetOrganizationBillingInfo returns the billing identity of one
 	// organization (FR-503, FR-517; caller: Payment). The billing contact is
@@ -127,8 +128,9 @@ func (c *organizationServiceClient) ReviewOrganization(ctx context.Context, in *
 type OrganizationServiceServer interface {
 	// GetOrganizationSummaries returns display data for a batch of
 	// organizations (FR-402; callers: Chat, User for campus names and the
-	// campus check of a student affiliation, S10). Unknown or deleted ids are
-	// omitted.
+	// campus check of a student affiliation, S10, and Admin for the
+	// label and link of a report's organization target, U6). Unknown or
+	// deleted ids are omitted.
 	GetOrganizationSummaries(context.Context, *GetOrganizationSummariesRequest) (*GetOrganizationSummariesResponse, error)
 	// GetOrganizationBillingInfo returns the billing identity of one
 	// organization (FR-503, FR-517; caller: Payment). The billing contact is

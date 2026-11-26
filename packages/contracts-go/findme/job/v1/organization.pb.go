@@ -81,6 +81,7 @@ type OrganizationSummary struct {
 	xxx_hidden_Type           *string                `protobuf:"bytes,3,opt,name=type"`
 	xxx_hidden_LogoObjectKey  *string                `protobuf:"bytes,4,opt,name=logo_object_key,json=logoObjectKey"`
 	xxx_hidden_Verified       bool                   `protobuf:"varint,5,opt,name=verified"`
+	xxx_hidden_Slug           *string                `protobuf:"bytes,6,opt,name=slug"`
 	XXX_raceDetectHookData    protoimpl.RaceDetectHookData
 	XXX_presence              [1]uint32
 	unknownFields             protoimpl.UnknownFields
@@ -159,29 +160,44 @@ func (x *OrganizationSummary) GetVerified() bool {
 	return false
 }
 
+func (x *OrganizationSummary) GetSlug() string {
+	if x != nil {
+		if x.xxx_hidden_Slug != nil {
+			return *x.xxx_hidden_Slug
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *OrganizationSummary) SetOrganizationId(v string) {
 	x.xxx_hidden_OrganizationId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
 }
 
 func (x *OrganizationSummary) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
 }
 
 func (x *OrganizationSummary) SetType(v string) {
 	x.xxx_hidden_Type = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
 }
 
 func (x *OrganizationSummary) SetLogoObjectKey(v string) {
 	x.xxx_hidden_LogoObjectKey = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
 }
 
 func (x *OrganizationSummary) SetVerified(v bool) {
 	x.xxx_hidden_Verified = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+}
+
+func (x *OrganizationSummary) SetSlug(v string) {
+	x.xxx_hidden_Slug = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
 }
 
 func (x *OrganizationSummary) HasOrganizationId() bool {
@@ -219,6 +235,13 @@ func (x *OrganizationSummary) HasVerified() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
+func (x *OrganizationSummary) HasSlug() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
 func (x *OrganizationSummary) ClearOrganizationId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_OrganizationId = nil
@@ -244,6 +267,11 @@ func (x *OrganizationSummary) ClearVerified() {
 	x.xxx_hidden_Verified = false
 }
 
+func (x *OrganizationSummary) ClearSlug() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_Slug = nil
+}
+
 type OrganizationSummary_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -254,6 +282,9 @@ type OrganizationSummary_builder struct {
 	// Object key of the logo in findme-media; empty when there is none.
 	LogoObjectKey *string
 	Verified      *bool
+	// Slug of the public page /organizations/{slug}; Admin links a report's
+	// organization target to it (U6, H-11).
+	Slug *string
 }
 
 func (b0 OrganizationSummary_builder) Build() *OrganizationSummary {
@@ -261,24 +292,28 @@ func (b0 OrganizationSummary_builder) Build() *OrganizationSummary {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.OrganizationId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
 		x.xxx_hidden_OrganizationId = b.OrganizationId
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Type != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
 		x.xxx_hidden_Type = b.Type
 	}
 	if b.LogoObjectKey != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
 		x.xxx_hidden_LogoObjectKey = b.LogoObjectKey
 	}
 	if b.Verified != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
 		x.xxx_hidden_Verified = *b.Verified
+	}
+	if b.Slug != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		x.xxx_hidden_Slug = b.Slug
 	}
 	return m0
 }
@@ -2180,13 +2215,14 @@ var File_findme_job_v1_organization_proto protoreflect.FileDescriptor
 
 const file_findme_job_v1_organization_proto_rawDesc = "" +
 	"\n" +
-	" findme/job/v1/organization.proto\x12\rfindme.job.v1\x1a\x1efindme/common/v1/context.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaa\x01\n" +
+	" findme/job/v1/organization.proto\x12\rfindme.job.v1\x1a\x1efindme/common/v1/context.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbe\x01\n" +
 	"\x13OrganizationSummary\x12'\n" +
 	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x03 \x01(\tR\x04type\x12&\n" +
 	"\x0flogo_object_key\x18\x04 \x01(\tR\rlogoObjectKey\x12\x1a\n" +
-	"\bverified\x18\x05 \x01(\bR\bverified\"L\n" +
+	"\bverified\x18\x05 \x01(\bR\bverified\x12\x12\n" +
+	"\x04slug\x18\x06 \x01(\tR\x04slug\"L\n" +
 	"\x1fGetOrganizationSummariesRequest\x12)\n" +
 	"\x10organization_ids\x18\x01 \x03(\tR\x0forganizationIds\"l\n" +
 	" GetOrganizationSummariesResponse\x12H\n" +
