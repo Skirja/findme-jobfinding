@@ -17,11 +17,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/common/v1"
 	jobv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/job/v1"
+	"github.com/Skirja/findme-jobfinding/packages/go-kit/grpcx"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/rpcerr"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/moderation"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/domain"
@@ -41,6 +43,11 @@ type Client struct {
 	Reviews jobv1.CompanyReviewModerationServiceClient
 	// Summaries is JobService, for GetJobSummaries (U6).
 	Summaries jobv1.JobServiceClient
+}
+
+// Dial connects to the Job gRPC server at addr with the Admin service token.
+func Dial(addr, token string) (*grpc.ClientConn, error) {
+	return grpcx.Dial(addr, token)
 }
 
 var (

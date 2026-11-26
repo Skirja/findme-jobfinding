@@ -68,7 +68,7 @@ func serve(ctx context.Context) error {
 	// Connect now rather than on the first RPC, so the first admin request
 	// after a start does not spend its 2 s deadline on the dial.
 	authConn.Connect()
-	jobConn, err := grpcx.Dial(cfg.JobGRPCAddr, cfg.ServiceToken)
+	jobConn, err := jobadapter.Dial(cfg.JobGRPCAddr, cfg.ServiceToken)
 	if err != nil {
 		return err
 	}
