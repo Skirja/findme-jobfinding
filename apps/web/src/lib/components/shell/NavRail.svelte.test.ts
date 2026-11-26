@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { page as browser } from 'vitest/browser';
+import { page as browser, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 
@@ -262,5 +262,95 @@ describe('TC-UX-203 collapsed rail labels', () => {
 				)
 			)
 			.toBe(true);
+	});
+});
+
+// TC-UX-510 (U5, design doc §Z "FAB menu"): from md the rail carries the employer FAB, so the
+// other quick actions, "Undang kandidat" and "Undang rekan", open from a menu button that sits
+// in the rail too: beside the extended FAB, under the 56px FAB of the collapsed rail. The FAB
+// stays the "Buat lowongan" link, one click away (NFR-308); the menu button follows it in the
+// reading and Tab order (WCAG 2.4.3) and is at least 44×44 CSS px.
+describe('TC-UX-510 employer FAB menu on the rail', () => {
+	afterEach(async () => {
+		await userEvent.keyboard('{Escape}');
+	});
+
+	async function expectQuickActions(more: ReturnType<typeof browser.getByRole>) {
+		await more.click();
+		await expect
+			.element(browser.getByRole('menuitem', { name: m.shell_fab_invite_candidate() }))
+			.toHaveAttribute('href', '/employer/talent');
+		await expect
+			.element(browser.getByRole('menuitem', { name: m.shell_fab_invite_teammate() }))
+			.toHaveAttribute('href', '/employer/organization#members');
+	}
+
+	it('TC-UX-510 the expanded rail opens the other quick actions from a button beside the FAB', async () => {
+		at('/employer');
+		const screen = await render(NavRail, { role: 'employer' });
+		expect(rail().dataset.expanded).toBe('true');
+		const nav = screen.getByRole('navigation', { name: m.shell_nav_role() });
+		const fab = nav.getByRole('link', { name: m.shell_nav_create_job() });
+		await expect.element(fab).toHaveAttribute('href', '/employer/jobs/new');
+		const more = nav.getByRole('button', { name: m.shell_fab_more() });
+		await expect.element(more).toBeVisible();
+
+		const fabBox = fab.element().getBoundingClientRect();
+		const moreBox = more.element().getBoundingClientRect();
+		const railBox = rail().getBoundingClientRect();
+		expect(moreBox.width).toBeGreaterThanOrEqual(44);
+		expect(moreBox.height).toBeGreaterThanOrEqual(44);
+		expect(moreBox.left, 'the menu button sits right of the FAB').toBeGreaterThanOrEqual(
+			fabBox.right
+		);
+		expect(moreBox.top, 'on the same row').toBeLessThan(fabBox.bottom);
+		expect(moreBox.bottom, 'on the same row').toBeGreaterThan(fabBox.top);
+		expect(moreBox.right, 'inside the rail').toBeLessThanOrEqual(railBox.right);
+		expect(
+			fab.element().compareDocumentPosition(more.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
+			'Tab reaches the FAB first, then the menu button'
+		).toBeTruthy();
+
+		await expectQuickActions(more);
+	});
+
+	it('TC-UX-510 the collapsed rail (768–1023 px) shows the menu button under the FAB', async () => {
+		await browser.viewport(800, 800);
+		at('/employer/applicants');
+		const screen = await render(NavRail, { role: 'employer' });
+		expect(rail().dataset.expanded).toBe('false');
+		const nav = screen.getByRole('navigation', { name: m.shell_nav_role() });
+		const fab = nav.getByRole('link', { name: m.shell_nav_create_job() });
+		const more = nav.getByRole('button', { name: m.shell_fab_more() });
+		await expect.element(more).toBeVisible();
+
+		const fabBox = fab.element().getBoundingClientRect();
+		const moreBox = more.element().getBoundingClientRect();
+		const railBox = rail().getBoundingClientRect();
+		expect(moreBox.width).toBeGreaterThanOrEqual(44);
+		expect(moreBox.height).toBeGreaterThanOrEqual(44);
+		expect(moreBox.top, 'the menu button sits under the FAB').toBeGreaterThanOrEqual(
+			fabBox.bottom
+		);
+		expect(moreBox.left, 'inside the rail').toBeGreaterThanOrEqual(railBox.left);
+		expect(moreBox.right, 'inside the rail').toBeLessThanOrEqual(railBox.right);
+		expect(
+			fab.element().compareDocumentPosition(more.element()) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+
+		await expectQuickActions(more);
+	});
+
+	it('TC-UX-510 campus, seeker and admin rails get no quick-action menu', async () => {
+		for (const [role, path] of [
+			['campus', '/campus'],
+			['seeker', '/seeker'],
+			['admin', '/admin']
+		] as const) {
+			at(path);
+			const screen = await render(NavRail, { role });
+			expect(rail().querySelector('[data-testid="nav-fab-more"]'), role).toBeNull();
+			screen.unmount();
+		}
 	});
 });
