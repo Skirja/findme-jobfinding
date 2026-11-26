@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /** WCAG 2.2 AA (NFR-302): every A and AA rule set axe-core ships, up to 2.2. */
 export const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
@@ -39,7 +39,12 @@ export async function submitSignIn(page: Page, home: RegExp, submit: () => Promi
 		const text = (await limited.textContent({ timeout: 1_000 }).catch(() => null)) ?? '';
 		const seconds = Number(/(\d+) detik/.exec(text)?.[1] ?? 0);
 		expect(seconds, 'sign-in failed without a rate-limit message').toBeGreaterThan(0);
-		await page.waitForTimeout((seconds + 1) * 1000);
+		// The documented limit is not the journey under test: the wait comes on top of the
+		// test's timeout, as in support/ratelimit.ts (a timeout of 0 stays unlimited).
+		const wait = (seconds + 1) * 1000;
+		const info = test.info();
+		if (info.timeout > 0) info.setTimeout(info.timeout + wait);
+		await page.waitForTimeout(wait);
 	}
 	await expect(page).toHaveURL(home);
 }

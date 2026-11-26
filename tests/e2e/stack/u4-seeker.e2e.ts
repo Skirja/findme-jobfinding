@@ -686,9 +686,12 @@ test('TC-UX-408 "Unggah CV" from the apply dialog opens #resumes and the first u
 		mimeType: 'application/pdf',
 		buffer: makePdf(['E2E U4 Unggah', 'Skills', 'Go'])
 	});
-	await expect(page.locator('#resumes').getByText('cv-u4-next.pdf')).toBeVisible({
-		timeout: 20_000
-	});
+	// The CV lands. The profile may already have returned to the job (the "Unggah CV" hint
+	// promises it, profile_resume_next_hint), so the CV is named in #resumes or, on the job, in
+	// the quick-apply note; the job is checked again below.
+	await expect(
+		page.getByRole('main').getByText('cv-u4-next.pdf', { exact: false }).first()
+	).toBeVisible({ timeout: 20_000 });
 
 	// The profile honours `next` after the first resume: it returns to the job, or offers to.
 	const onward = page.getByRole('main').locator(`a[href="${jobPath}"]`);
@@ -700,4 +703,6 @@ test('TC-UX-408 "Unggah CV" from the apply dialog opens #resumes and the first u
 	if (pathname(page) !== jobPath) await onward.first().click();
 	await expect.poll(() => pathname(page)).toBe(jobPath);
 	await expect(page.getByTestId('apply-button').first()).toBeEnabled();
+	// Back on the job, quick apply names the CV just uploaded.
+	await expect(page.getByRole('main').getByText(/cv-u4-next\.pdf/).first()).toBeVisible();
 });
