@@ -767,6 +767,9 @@ Semua slice mengikuti AGENTS §3 (kontrak → tes merah → kode → i18n → ve
   - Talent: panel filter berubah menjadi sheet di bawah lg, dengan model "Terapkan" yang konsisten (employer-13).
   - Billing: dialog ringkasan dampak saat ganti paket, dialog batal langganan yang spesifik, dan "Coba bayar lagi" (employer-10, employer-11).
   - Organisasi: konfirmasi hapus foto dan batal undangan, dialog keluarkan anggota yang menyebut email, penjelasan hak HR vs Rekruter, badge owner tunggal (employer-15, employer-16).
+  - Pager (employer-20): halaman billing, lowongan, pelamar, dan talent memakai `Pager` bersama dengan fokus dan scroll ke daftar.
+    - **Deviasi U5:** `features/billing/Pager.svelte` yang lama belum dihapus, karena `CampusStudentsPage` (U6, di luar Owns U5) masih memakainya. U6 menggantinya dengan `Pager` bersama.
+  - Bulk bar ATS (§Z "floating toolbar"): kontrak punya `bulkUpdateApplicationStatus` (FR-339), jadi toolbar mengambang untuk pelamar terpilih dipakai, dan perubahannya juga melewati `StatusConfirmDialog` (TC-UX-502).
   - Funnel chart dengan label nilai dan persen konversi, serta penjelasan "—" (employer-19). Undangan kandidat menampilkan judul, kota, dan status lowongan (employer-22).
     - **Deviasi U5:** persen pada funnel adalah porsi dari total lamaran menurut status saat ini, bukan konversi antartahap. Kontrak analitik hanya memberi jumlah per status saat ini dan tidak menyimpan riwayat tahap, jadi konversi tahap ke tahap akan menjadi angka tebakan.
   - Copy employer mengikuti glosarium. Plural en memakai variant paraglide (employer-17, employer-18).
