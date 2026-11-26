@@ -329,9 +329,7 @@ describe('TC-UX-510 employer FAB menu on the rail', () => {
 		const railBox = rail().getBoundingClientRect();
 		expect(moreBox.width).toBeGreaterThanOrEqual(44);
 		expect(moreBox.height).toBeGreaterThanOrEqual(44);
-		expect(moreBox.top, 'the menu button sits under the FAB').toBeGreaterThanOrEqual(
-			fabBox.bottom
-		);
+		expect(moreBox.top, 'the menu button sits under the FAB').toBeGreaterThanOrEqual(fabBox.bottom);
 		expect(moreBox.left, 'inside the rail').toBeGreaterThanOrEqual(railBox.left);
 		expect(moreBox.right, 'inside the rail').toBeLessThanOrEqual(railBox.right);
 		expect(
