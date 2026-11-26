@@ -68,3 +68,27 @@ Reading the numbers:
 - Whole-app JS is +48.6 KB gz against the U0 baseline, beyond the series budget of +20 KB (TC-UX-704, checked in U7). Most of it is U3's new feature code; the measurements above are per page.
 - The review-fix build measured the job detail at 5 312 ms and then 1 912 ms. Two more runs of the same build gave 5 313 and 5 313 ms. In the 1 912 ms run the description was already in the first contentful paint of the observed load, so Lantern used its first-paint estimate; that is run-to-run variance of the observed trace, not an improvement. The other pages match the fixed build (`/` 1 204–1 206 ms, `/jobs` 1 204–1 340 ms over four runs).
 - TBT varies between runs on this machine. For example, the detail page measured 327 and then 1 023 ms on the previous build of the same fix (`50c545c`).
+
+## After U4 (2026-11-26, branch `slice/U4-seeker-area`)
+
+Same stack, method and seed as U3: the user, ai and web images built from the branch, `pnpm db:reset` and `FLUSHALL` before each run set. Two builds were measured. `57bb0bd` is the branch after the e2e fixes (2 runs). `bf66e1c` is the build after the performance fix (5 runs): the "application sent" moment (`AppliedMoment`, with the shape morph and its spring) was a static import of the apply panel, so every guest's job detail loaded it before its LCP. It now loads on demand with the apply form for a seeker on an open job (guard `applications/apply-panel-imports.test.ts`, TC-NFR-807). Bundle sizes are the gzip (zlib default level) of every `.css` and `.js` file in `_app/immutable` of a local `vite build` of `bf66e1c`.
+
+| Measure | Pre-U baseline | U3 (lazy forms, review fix) | U4 `57bb0bd` | U4 `bf66e1c` (5 runs) |
+|---|---|---|---|---|
+| CSS gz (all files) | 23.2 KB | 31.7 KB (12 files) | — | 32.6 KB (14 files) |
+| JS gz (all files) | 773.7 KB | 822.3 KB (348 files) | — | 872.3 KB (373 files) |
+| `/` LCP | 3 758 ms | 1 205 / 1 205 ms | 1 205 / 1 205 ms | 1 207 / 1 218 / 1 209 / 1 213 / 1 206 ms |
+| `/` TBT / perf | 435 ms, 78 | — | 501 / 232 ms, 87 / 96 | 371 / 597 / 516 / 355 / 354 ms, 91 / 85 / 87 / 92 / 92 |
+| `/jobs` LCP | 1 250 ms | 1 329 / 1 205 ms | 1 362 / 1 330 ms | 1 415 / 1 369 / 1 333 / 1 337 / 1 206 ms |
+| `/jobs` TBT / perf | 2 060 ms, 72 | — | 712 / 775 ms, 82 / 81 | 1 013 / 744 / 735 / 706 / 651 ms, 77 / 82 / 82 / 82 / 84 |
+| `/jobs/<slug>` LCP | 4 784 ms | 4 776 / 4 777 ms | 1 936 / 5 263 ms | 5 167 / 1 207 / 1 995 / 1 958 / 5 156 ms |
+| `/jobs/<slug>` TBT / perf | 480 ms, 71 | 252 / 255 ms, 78 / 77 | 335 / 465 ms, 90 / 68 | 471 / 515 / 433 / 394 / 417 ms, 67 / 87 / 87 / 88 / 70 |
+| Script before LCP (`/`, `/jobs`, detail) | — | 274 / 361 / 298 KB | 281 / 370 / 319 KB (detail 122 requests) | 281 / 370 / 312 KB (96 / 125 / 119 requests) |
+| CLS (all pages) | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 |
+| Accessibility (Lighthouse) | 100 | 100 | 100 | 100 |
+
+Gate (no page more than 10 % worse than the pre-U baseline: `/` ≤ 4 134 ms, `/jobs` ≤ 1 375 ms, detail ≤ 5 262 ms):
+- `/` passes. It stays on the shared first-paint floor that U3 measured (1 205 ms), set by the root stylesheet, which U4 leaves at the same 30.0 KB transfer.
+- The job detail passes on all five runs of `bf66e1c` (worst 5 167 ms, 95 ms under the gate). The same Lantern bimodality as U3 shows: the 1.2–2.0 s runs had the description in the observed first paint. `57bb0bd` measured 5 263 ms once, 1 ms over the gate. The lazy moment removed 7 KB and 3 requests from the detail. The remaining +14 KB against U3 is U4 code shared with other pages, such as the focus wrap of dialogs and sheets (`components/patterns/focus-wrap.ts`), the larger notification bell and the quick-apply CV line.
+- `/jobs` has a median of 1 337 ms over the five runs, within the gate. One run (1 415 ms) is 40 ms (3 %) over it. The page sat on the gate at U3 already (1 205–1 342 ms over nine runs). U4 adds 9 KB of script there (the focus wrap of the filter sheet and the save button). Treat it as on the gate, not safely under it; U7 re-runs it.
+- Whole-app JS is +50.0 KB gz against U3 (+98.6 KB against the pre-U baseline), beyond the series budget of +20 KB (TC-UX-704, checked in U7). Most of it is the seeker area's own routes (dashboard, profile, applications, assessments, chat, notifications), which load per page.
