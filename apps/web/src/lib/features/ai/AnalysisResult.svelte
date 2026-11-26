@@ -45,7 +45,7 @@
 						})}
 					</p>
 				</div>
-				<h3 class="text-sm font-semibold">{m.ai_breakdown_title()}</h3>
+				<h2 class="text-sm font-semibold">{m.ai_breakdown_title()}</h2>
 				<dl class="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="score-breakdown">
 					{#each breakdown as b (b.label)}
 						<div class="flex flex-col gap-1">
@@ -67,16 +67,16 @@
 	</Card.Root>
 
 	<Card.Root>
-		<Card.Header><Card.Title>{m.ai_suggestions_title()}</Card.Title></Card.Header>
+		<Card.Header><Card.Title><h2>{m.ai_suggestions_title()}</h2></Card.Title></Card.Header>
 		<Card.Content class="flex flex-col gap-4" data-testid="suggestions">
 			{#if groups.length === 0}
 				<p class="text-sm text-muted-foreground">{m.ai_suggestions_empty()}</p>
 			{/if}
 			{#each groups as g (g.severity)}
 				<div class="flex flex-col gap-2">
-					<h4 class="text-sm font-semibold">
+					<h3 class="text-sm font-semibold">
 						{m.ai_priority_group({ priority: priorityLabel(g.severity) })}
-					</h4>
+					</h3>
 					<ul class="flex flex-col gap-2">
 						{#each g.items as s, i (`${g.severity}-${i}`)}
 							<li
@@ -99,10 +99,10 @@
 
 	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 		<Card.Root>
-			<Card.Header><Card.Title>{m.ai_keywords_title()}</Card.Title></Card.Header>
+			<Card.Header><Card.Title><h2>{m.ai_keywords_title()}</h2></Card.Title></Card.Header>
 			<Card.Content class="flex flex-col gap-3">
 				<div class="flex flex-col gap-2">
-					<h4 class="text-sm font-semibold">{m.ai_keywords_found()}</h4>
+					<h3 class="text-sm font-semibold">{m.ai_keywords_found()}</h3>
 					<div class="flex flex-wrap gap-1.5" data-testid="keywords-found">
 						{#each analysis.keywords_found as k (k)}
 							<Badge>{k}</Badge>
@@ -112,7 +112,7 @@
 					</div>
 				</div>
 				<div class="flex flex-col gap-2">
-					<h4 class="text-sm font-semibold">{m.ai_keywords_missing()}</h4>
+					<h3 class="text-sm font-semibold">{m.ai_keywords_missing()}</h3>
 					<div class="flex flex-wrap gap-1.5" data-testid="keywords-missing">
 						{#each analysis.keywords_missing as k (k)}
 							<Badge variant="outline">{k}</Badge>
@@ -125,7 +125,7 @@
 		</Card.Root>
 
 		<Card.Root>
-			<Card.Header><Card.Title>{m.ai_format_title()}</Card.Title></Card.Header>
+			<Card.Header><Card.Title><h2>{m.ai_format_title()}</h2></Card.Title></Card.Header>
 			<Card.Content>
 				{#if analysis.format_issues.length === 0}
 					<p class="text-sm text-muted-foreground">{m.ai_format_none()}</p>

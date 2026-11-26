@@ -6,6 +6,7 @@ export type Conversation = S['Conversation'];
 export type ConversationStatus = S['ConversationStatus'];
 export type Message = S['Message'];
 export type PresenceStatus = S['PresenceStatus'];
+export type Presence = S['Presence'];
 export type Participant = S['Participant'];
 export type CursorMeta = S['CursorMeta'];
 

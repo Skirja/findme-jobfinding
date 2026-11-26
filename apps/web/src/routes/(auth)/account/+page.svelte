@@ -2,6 +2,7 @@
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { toast } from 'svelte-sonner';
 	import { api } from '#lib/api/index.js';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import ChangePasswordForm from '#lib/features/auth/ChangePasswordForm.svelte';
@@ -34,12 +35,10 @@
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.auth_account_title()}</h1>
-		{#if session.user}
-			<p class="text-muted-foreground">{m.auth_account_email({ email: session.user.email })}</p>
-		{/if}
-	</div>
+	<PageHeader
+		title={m.auth_account_title()}
+		description={session.user ? m.auth_account_email({ email: session.user.email }) : undefined}
+	/>
 
 	{#if session.user && !session.user.email_verified}
 		<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -52,7 +51,7 @@
 
 	<Card.Root>
 		<Card.Header>
-			<h2 class="text-lg font-semibold">{m.auth_change_password_title()}</h2>
+			<h2 class="text-title-lg text-on-surface">{m.auth_change_password_title()}</h2>
 			<Card.Description>{m.auth_change_password_body()}</Card.Description>
 		</Card.Header>
 		<Card.Content>
@@ -64,7 +63,7 @@
 
 	<Card.Root>
 		<Card.Header>
-			<h2 class="text-lg font-semibold">{m.auth_sessions_title()}</h2>
+			<h2 class="text-title-lg text-on-surface">{m.auth_sessions_title()}</h2>
 			<Card.Description>{m.auth_sessions_body()}</Card.Description>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-4">

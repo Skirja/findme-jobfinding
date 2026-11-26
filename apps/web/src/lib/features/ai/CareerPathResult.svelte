@@ -58,7 +58,7 @@
 
 	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 		<Card.Root>
-			<Card.Header><Card.Title>{m.ai_career_current()}</Card.Title></Card.Header>
+			<Card.Header><Card.Title><h3>{m.ai_career_current()}</h3></Card.Title></Card.Header>
 			<Card.Content>
 				<div class="flex flex-wrap gap-1.5" data-testid="career-current">
 					{#each path.current_skills as s (s.name)}
@@ -71,7 +71,7 @@
 		</Card.Root>
 
 		<Card.Root>
-			<Card.Header><Card.Title>{m.ai_career_gap()}</Card.Title></Card.Header>
+			<Card.Header><Card.Title><h3>{m.ai_career_gap()}</h3></Card.Title></Card.Header>
 			<Card.Content>
 				{#if path.gap_skills.length === 0}
 					<p class="text-sm text-muted-foreground">{m.ai_career_gap_none()}</p>
@@ -95,7 +95,7 @@
 	</div>
 
 	<Card.Root>
-		<Card.Header><Card.Title>{m.ai_career_path()}</Card.Title></Card.Header>
+		<Card.Header><Card.Title><h3>{m.ai_career_path()}</h3></Card.Title></Card.Header>
 		<Card.Content>
 			<ol class="flex flex-col gap-4" data-testid="career-steps">
 				{#each path.suggested_path as s (s.step)}
@@ -105,9 +105,9 @@
 							aria-hidden="true">{s.step}</span
 						>
 						<div class="flex min-w-0 flex-col gap-1">
-							<h3 class="font-semibold break-words">
+							<h4 class="font-semibold break-words">
 								<span class="sr-only">{m.ai_career_step({ step: s.step })}: </span>{s.title}
-							</h3>
+							</h4>
 							<p class="text-sm break-words text-muted-foreground">{s.description}</p>
 							<p class="text-xs">{m.ai_career_estimate({ time: s.estimated_time })}</p>
 							{#if s.resources.length > 0}
@@ -125,7 +125,7 @@
 	</Card.Root>
 
 	<Card.Root>
-		<Card.Header><Card.Title>{m.ai_career_resources()}</Card.Title></Card.Header>
+		<Card.Header><Card.Title><h3>{m.ai_career_resources()}</h3></Card.Title></Card.Header>
 		<Card.Content>
 			{#if path.resources.length === 0}
 				<p class="text-sm text-muted-foreground">{m.ai_career_resources_none()}</p>

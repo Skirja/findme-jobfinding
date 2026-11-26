@@ -192,7 +192,7 @@ components:
     Assessment:
       type: object
       additionalProperties: false
-      required: [id, skill, title, max_attempts, attempts_used, passed, best_score, active_session_expires_at, active_session_remaining_seconds]
+      required: [id, skill, title, duration_seconds, question_count, pass_score, max_attempts, attempts_used, passed, best_score, active_session_expires_at, active_session_remaining_seconds]
       properties:
         id:
           type: string
@@ -201,6 +201,24 @@ components:
           $ref: '#/components/schemas/AssessmentSkill'
         title:
           type: string
+        duration_seconds:
+          type: integer
+          format: int32
+          minimum: 1
+          description: >-
+            Length of a session in seconds (the configured time limit, FR-632),
+            shown before the seeker starts.
+        question_count:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Number of questions of a session (FR-632).
+        pass_score:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: Lowest passing score (FR-634 threshold, default 70).
         max_attempts:
           type: integer
           format: int32

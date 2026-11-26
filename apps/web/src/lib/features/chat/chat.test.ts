@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contentSchema, parseFrame } from './frames';
-import { applyReceipt, chatKeys, upsertMessage, type MessagePages } from './queries';
+import { applyPresence, applyReceipt, chatKeys, upsertMessage, type MessagePages } from './queries';
 import { CLOSE_SESSION_ENDED, ChatSocket, FrameError, backoffMs } from './socket.svelte';
 import { checkAttachment } from './upload';
 import type { Message } from './types';
@@ -228,5 +228,29 @@ describe('ChatSocket fatal ticket', () => {
 		await vi.advanceTimersByTimeAsync(120_000);
 		expect(calls).toBe(1);
 		expect(s.state).toBe('closed');
+	});
+});
+
+// TC-CHAT-409 (web, U4): a presence frame updates the partner's cached presence with its
+// last_seen, so the header's "Terakhir dilihat" follows without a refetch.
+describe('applyPresence last_seen', () => {
+	it('updates the cached presence and keeps the last_seen a frame leaves out', () => {
+		const client = new QueryClient();
+		client.setQueryData(chatKeys.presence(YOU), {
+			user_id: YOU,
+			status: 'online',
+			last_seen: null
+		});
+		applyPresence(client, YOU, 'offline', '2026-11-11T09:00:00Z');
+		expect(client.getQueryData(chatKeys.presence(YOU))).toEqual({
+			user_id: YOU,
+			status: 'offline',
+			last_seen: '2026-11-11T09:00:00Z'
+		});
+		applyPresence(client, YOU, 'online', null);
+		expect(client.getQueryData(chatKeys.presence(YOU))).toMatchObject({
+			status: 'online',
+			last_seen: '2026-11-11T09:00:00Z'
+		});
 	});
 });

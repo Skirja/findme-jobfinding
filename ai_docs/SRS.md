@@ -846,7 +846,7 @@ graph TB
 | Aspect | Description |
 |---|---|
 | **Actor** | Job Seeker |
-| **Precondition** | Seeker is logged in, profile completeness > 60%, has a resume |
+| **Precondition** | Seeker is logged in and has a resume. Profile completeness above 60% (tier "Siap Melamar", UI-27) is advice shown to the seeker, never a condition of applying (owner decision F.1, 2026-11-25; ADR-0038) |
 | **Main flow** | 1. Seeker opens the job detail → 2. Clicks "Apply" → 3. Selects a resume (or quick apply) → 4. Writes a cover letter (optional) → 5. Submits → 6. System creates the application (status: submitted) and publishes the `findme.application.submitted.v1` event to NATS JetStream through the transactional outbox → 7. Notification Service notifies the employer → 8. System returns success |
 | **Alternate flow** | A1: Seeker has no resume → redirect to resume upload. A2: Seeker already applied to this job → show "Already applied". A3: Job is closed → show "Job no longer accepting applications" |
 | **Postcondition** | Application record created, employer notified |
@@ -925,6 +925,7 @@ graph TB
 | UI-24 | Server data is fetched through a typed client generated from OpenAPI (openapi-typescript + openapi-fetch) and cached with `@tanstack/svelte-query` |
 | UI-25 | Rendering: the marketing pages (landing, about, pricing, help/FAQ, static legal pages) are prerendered in both locales; all other routes, including the job, organization and blog pages, are SPA routes (`ssr = false`, fallback `200.html`) that set their SEO tags client-side (ADR-0004) |
 | UI-26 | Adaptive app shell: one shell for every role. The top app bar fits one row from 320px. In the seeker, employer, campus and admin areas, compact screens (< 768px) show a bottom navigation bar with at most 4 destinations plus a "More" sheet, and wider screens show a navigation rail (collapsed at 768–1023px; collapsible with the choice remembered per browser from 1024px) with grouped destinations and unread badges; a role may have one floating action button for its main creation task. The current destination is marked with `aria-current="page"`, the navigation sits outside the single `<main>`, and the public "Main" navigation stays visible at every width. A signed-in role keeps its navigation on the shared pages its navigation links to (messages, notifications, account, and job search for a seeker) (ADR-0037) |
+| UI-27 | Gamified profile progress on the seeker dashboard: a shape progress ring with the `profile_completeness` percentage as text, a tier derived from it (Mulai < 30%, Berkembang 30–60%, Siap Melamar > 60% as advice only, Bintang 100%), "next missions" built from the server's FR-203 breakdown `profile_completeness_items` (open items, heaviest first, each linking to the profile section that completes it; no breakdown is shown when it does not add up to the percentage), a 7-day activity count from real applications, and only the badges the seeker has earned. A celebration (shape morph, short CSS particles, polite live announcement) appears only when a tier threshold is crossed during the session, never on page load, without particles or morph under reduced motion. No streaks, leaderboards, countdowns or fake urgency; every gamification card can be hidden, remembered per browser (ADR-0038, design doc §B.6) |
 
 ### 6.2 Hardware Interface
 

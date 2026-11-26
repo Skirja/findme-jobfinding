@@ -839,3 +839,4 @@ All configuration comes from env vars, parsed and validated at startup (the serv
 | [0035](adr/0035-performance-and-accessibility-gate.md) | Performance and accessibility gate (Q3): NFR-1xx budgets, axe light/dark, keyboard, Web Vitals |
 | [0036](adr/0036-findme-expressive-design-language.md) | FINDME Expressive design language: M3 Expressive tokens, shapes, motion and primitives (U1) |
 | [0037](adr/0037-adaptive-app-shell-and-navigation.md) | Adaptive app shell and navigation: one shell for all roles, rail/bottom bar/FAB, nav model, URL state, unsaved guard, view transitions, CSP-safe splash (U2) |
+| [0038](adr/0038-ethical-profile-gamification.md) | Ethical gamification of profile progress: server FR-203 breakdown, client tiers, missions, earned badges, session-only celebration, no streaks or leaderboards, dismissible cards (U4) |

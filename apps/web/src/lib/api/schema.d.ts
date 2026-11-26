@@ -3544,6 +3544,20 @@ export interface components {
          * @enum {string}
          */
         UiLanguage: "id" | "en";
+        /** @description One weighted component of the profile completeness (FR-203). */
+        ProfileCompletenessItem: {
+            /**
+             * @description The FR-203 component: `full_name`, `headline`, `bio`, `phone`, `location` (city and province), `avatar`, `education` (at least one), `experience` (at least one), `skills` (at least 3) and `resume` (at least one).
+             * @enum {string}
+             */
+            key: "full_name" | "headline" | "bio" | "phone" | "location" | "avatar" | "education" | "experience" | "skills" | "resume";
+            /**
+             * Format: int32
+             * @description Percentage points this component contributes when completed.
+             */
+            weight: number;
+            completed: boolean;
+        };
         /** @description Social profile handles or URLs; every key is optional. */
         SocialLinks: {
             github?: string | null;
@@ -3597,9 +3611,11 @@ export interface components {
             language: components["schemas"]["UiLanguage"];
             /**
              * Format: int32
-             * @description Weighted completeness (FR-203, SRS §3.2 formula).
+             * @description Weighted completeness (FR-203, SRS §3.2 formula). Equals the sum of the `weight` of the completed `profile_completeness_items`.
              */
             profile_completeness: number;
+            /** @description The FR-203 components behind `profile_completeness`, one item per component in the SRS order, computed by the same rule as the score: the weights sum to 100 and the completed weights sum to `profile_completeness` (U4 dashboard missions). Employer and campus profiles carry the same list. */
+            profile_completeness_items: components["schemas"]["ProfileCompletenessItem"][];
             social_links: components["schemas"]["SocialLinks"];
             preferences: components["schemas"]["Preferences"];
             /** @description Campuses that verified the seeker's student affiliation (FR-804, "Verified Student" badge); empty for other roles. */
@@ -5888,6 +5904,21 @@ export interface components {
             id: string;
             skill: components["schemas"]["AssessmentSkill"];
             title: string;
+            /**
+             * Format: int32
+             * @description Length of a session in seconds (the configured time limit, FR-632), shown before the seeker starts.
+             */
+            duration_seconds: number;
+            /**
+             * Format: int32
+             * @description Number of questions of a session (FR-632).
+             */
+            question_count: number;
+            /**
+             * Format: int32
+             * @description Lowest passing score (FR-634 threshold, default 70).
+             */
+            pass_score: number;
             /** Format: int32 */
             max_attempts: number;
             /** Format: int32 */

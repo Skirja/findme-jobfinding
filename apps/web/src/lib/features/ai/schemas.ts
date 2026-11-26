@@ -42,3 +42,6 @@ export const analyzeSchema = z.object({
 });
 
 export type AnalyzeForm = z.infer<typeof analyzeSchema>;
+
+/** The id of an analysis or career path in the URL (`?analysis=`, `?path=`): a UUID. */
+export const HISTORY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

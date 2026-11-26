@@ -73,6 +73,10 @@ func TestTC_AI_631_ListAssessmentsAPI(t *testing.T) {
 		first["max_attempts"] != float64(3) || first["attempts_used"] != float64(0) || first["passed"] != false {
 		t.Fatalf("assessment %v", first)
 	}
+	// U4: the metadata shown before a start (default settings).
+	if first["duration_seconds"] != float64(15*60) || first["question_count"] != float64(domain.AssessmentQuestionCount) || first["pass_score"] != float64(70) {
+		t.Fatalf("metadata %v", first)
+	}
 	for _, k := range []string{"best_score", "active_session_expires_at", "active_session_remaining_seconds"} {
 		if v, ok := first[k]; !ok || v != nil {
 			t.Fatalf("%s must be null: %v", k, first)

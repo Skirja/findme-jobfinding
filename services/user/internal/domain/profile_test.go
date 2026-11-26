@@ -49,6 +49,67 @@ func TestTC_USER_203_Completeness(t *testing.T) {
 	}
 }
 
+// TC-USER-203: the completeness items are the FR-203 components in the SRS
+// order with their weights; the weights sum to 100 and the completed
+// weights sum to the completeness score (U4 dashboard missions).
+func TestTC_USER_203_CompletenessItems(t *testing.T) {
+	full := Profile{
+		FullName: "Budi", Headline: ptr("CS"), Bio: ptr("bio"), Phone: ptr("+628123456789"),
+		LocationCity: ptr("Bandung"), LocationProvince: ptr("Jawa Barat"), AvatarKey: ptr("user/avatar/x"),
+	}
+	all := Counts{Educations: 1, Experiences: 2, Skills: 3, Resumes: 1}
+	wantKeys := []CompletenessKey{
+		"full_name", "headline", "bio", "phone", "location", "avatar", "education", "experience", "skills", "resume",
+	}
+	wantWeights := []int{10, 10, 10, 5, 5, 10, 15, 10, 15, 10}
+	cases := []struct {
+		name      string
+		p         Profile
+		c         Counts
+		completed []CompletenessKey
+		score     int
+	}{
+		{"empty", Profile{}, Counts{}, nil, 0},
+		{"partial", Profile{FullName: "Budi", LocationCity: ptr("Bandung"), AvatarKey: ptr("k")},
+			Counts{Educations: 1, Skills: 2}, []CompletenessKey{"full_name", "avatar", "education"}, 35},
+		{"full", full, all, wantKeys, 100},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			items := CompletenessItems(tc.p, tc.c)
+			if len(items) != len(wantKeys) {
+				t.Fatalf("items = %+v, want %d", items, len(wantKeys))
+			}
+			total, done := 0, 0
+			var completed []CompletenessKey
+			for i, it := range items {
+				if it.Key != wantKeys[i] || it.Weight != wantWeights[i] {
+					t.Fatalf("item %d = %+v, want %s/%d", i, it, wantKeys[i], wantWeights[i])
+				}
+				total += it.Weight
+				if it.Completed {
+					done += it.Weight
+					completed = append(completed, it.Key)
+				}
+			}
+			if total != 100 {
+				t.Fatalf("weights sum to %d, want 100", total)
+			}
+			if done != tc.score || done != Completeness(tc.p, tc.c) || CompletenessScore(items) != tc.score {
+				t.Fatalf("completed weights = %d, Completeness = %d, want %d", done, Completeness(tc.p, tc.c), tc.score)
+			}
+			if len(completed) != len(tc.completed) {
+				t.Fatalf("completed = %v, want %v", completed, tc.completed)
+			}
+			for i := range completed {
+				if completed[i] != tc.completed[i] {
+					t.Fatalf("completed = %v, want %v", completed, tc.completed)
+				}
+			}
+		})
+	}
+}
+
 func fieldCodes(t *testing.T, err error) map[string]string {
 	t.Helper()
 	var ve *ValidationError

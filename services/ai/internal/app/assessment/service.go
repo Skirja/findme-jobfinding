@@ -48,6 +48,12 @@ type View struct {
 	// session is open.
 	ActiveExpiresAt *time.Time
 	ActiveRemaining *int
+	// DurationSeconds is the length of a session, QuestionCount its number
+	// of questions and PassScore the lowest passing score, so the seeker
+	// sees them before a start (U4).
+	DurationSeconds int
+	QuestionCount   int
+	PassScore       int
 }
 
 // SessionView is an open session; the transport never returns the correct
@@ -148,7 +154,10 @@ func (s *Service) List(ctx context.Context, a domain.Actor, skillID *uuid.UUID) 
 		if r.Passed && !byID[r.SkillID].Verified {
 			s.reverify(ctx, r)
 		}
-		v := View{Assessment: r, Skill: byID[r.SkillID]}
+		v := View{
+			Assessment: r, Skill: byID[r.SkillID], DurationSeconds: s.cfg.TimeLimitMinutes * 60,
+			QuestionCount: domain.AssessmentQuestionCount, PassScore: s.cfg.PassScore,
+		}
 		if r.OpenAt(now) {
 			left := remainingSeconds(*r.ExpiresAt, now)
 			v.ActiveExpiresAt, v.ActiveRemaining = r.ExpiresAt, &left

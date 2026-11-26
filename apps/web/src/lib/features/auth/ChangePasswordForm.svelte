@@ -4,10 +4,11 @@
 	import { toast } from 'svelte-sonner';
 	import { api, isApiError } from '#lib/api/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { applyValidationErrors } from '#lib/forms/validation.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import FormAlert from './FormAlert.svelte';
+	import PasswordChecklist from './PasswordChecklist.svelte';
+	import PasswordInput from './PasswordInput.svelte';
 	import { authErrorMessage, serverFieldMessage } from './errors';
 	import { changePasswordSchema } from './schemas';
 
@@ -54,9 +55,8 @@
 		<Form.Control>
 			{#snippet children({ props })}
 				<Form.Label>{m.auth_current_password()}</Form.Label>
-				<Input
+				<PasswordInput
 					{...props}
-					type="password"
 					autocomplete="current-password"
 					bind:value={$formData.current_password}
 				/>
@@ -68,27 +68,19 @@
 		<Form.Control>
 			{#snippet children({ props })}
 				<Form.Label>{m.auth_new_password()}</Form.Label>
-				<Input
-					{...props}
-					type="password"
-					autocomplete="new-password"
-					bind:value={$formData.new_password}
-				/>
+				<PasswordInput {...props} autocomplete="new-password" bind:value={$formData.new_password} />
 			{/snippet}
 		</Form.Control>
-		<Form.Description>{m.auth_password_hint()}</Form.Description>
+		<Form.Description>
+			<PasswordChecklist password={$formData.new_password} />
+		</Form.Description>
 		<Form.FieldErrors />
 	</Form.Field>
 	<Form.Field {form} name="confirm">
 		<Form.Control>
 			{#snippet children({ props })}
 				<Form.Label>{m.auth_confirm_password()}</Form.Label>
-				<Input
-					{...props}
-					type="password"
-					autocomplete="new-password"
-					bind:value={$formData.confirm}
-				/>
+				<PasswordInput {...props} autocomplete="new-password" bind:value={$formData.confirm} />
 			{/snippet}
 		</Form.Control>
 		<Form.FieldErrors />

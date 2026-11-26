@@ -1,11 +1,13 @@
 # Current State
 
-**Diperbarui:** 2026-11-26 WIB (sesi 33, U3 halaman publik dan funnel)
+**Diperbarui:** 2026-11-26 WIB (sesi 34, U4 area seeker)
 
 ## Sedang dikerjakan
-- Seri U (FINDME Expressive, U1–U7, satu PR per slice, berurutan). U1 (#35) dan U2 (#38) sudah di-merge. U3 selesai di `slice/U3-public-funnel` dan PR dibuka. U4 sudah di-commit di `.claude/worktrees/u4` (base tip U3 lama `c82c051`) dan menunggu rebase serta e2e stack. U5 sedang di-build di `.claude/worktrees/u5`.
+- Seri U (FINDME Expressive, U1–U7, satu PR per slice, berurutan). U1 (#35), U2 (#38), U3 (#39) sudah di-merge. U4 selesai di `slice/U4-seeker-area` dan PR dibuka. U5 sudah di-commit di `.claude/worktrees/u5` (base tip U4 lama `d21c2cb`) dan menunggu rebase serta e2e stack. U6 sedang di-build di `.claude/worktrees/u6`.
 
 ## Terakhir selesai
+- **U4 (sesi 34):** dasbor seeker gamifikasi etis (ADR-0038, tier "Siap Melamar" hanya saran), `profile_completeness_items` dan metadata asesmen dari server, profil scrollspy, lamaran list-detail dan timeline, momen "Lamaran terkirim" on-demand, konfirmasi dan undo, timer asesmen, chat list-detail, notifikasi berbasis URL. E2E stack 80/80, journeys 8/8, UI 300/300; Lighthouse `/jobs` median 1 337 ms (satu run lewat 3 %). Rincian di `ai_docs/steps_done/34-u4-seeker-area.md`.
+- **Kode tersentuh (U4):** `contracts/openapi/{user,ai}`, `services/{user,ai}`, `apps/web/src/lib/features/{profile,applications,assessments,ai,chat,notifications,saved,recommendations,auth}`, `components/{patterns,ui/dialog,ui/sheet}`, `routes/(app)/seeker/**`, e2e `stack/u4-seeker`.
 - **U3 (sesi 33):** landing, `/jobs` list-detail `?selected`, detail lowongan (sticky CTA, `next` untuk tamu), auth split dan PasswordInput, "Cek email kamu", 404/500, pricing, blog, help. Gate LCP lulus: `/` 1,2 s, `/jobs` 1,2–1,3 s, detail 4,78 s. Rincian di `ai_docs/steps_done/33-u3-public-funnel.md`.
 - **Kode tersentuh (U3):** `apps/web/src/routes/{(marketing),(public),(auth)}/**`, `lib/features/{auth,job-search,report,applications,saved,landing,blog,reviews}`, `lib/{session.svelte.ts,api/*,lazy.svelte.ts}`, `components/shell/{AppShell,splash}`, `static/splash.*`, `ui/{tooltip,skeleton,sonner}`, dan 19 spec e2e.
 - **U2 (sesi 32):** AppShell, nav, url-state, unsaved guard, dan view transition. Rincian di `ai_docs/steps_done/32-u2-app-shell.md`.
@@ -843,11 +845,11 @@
 
 
 ## Next action
-- Merge PR U3, lalu rebase U4 (`git rebase --onto origin/main c82c051 slice/U4-seeker-area`), jalankan e2e stack penuh termasuk `u4-seeker.e2e.ts`, dan buka PR. Setelah itu U5, U6, U7. Di akhir seri, Traefik dikembalikan ke 300/100.
+- Merge PR U4, lalu rebase U5 (`git rebase --onto origin/main d21c2cb slice/U5-employer-area`), jalankan e2e stack penuh termasuk `u5-employer.e2e.ts`, dan buka PR. Setelah itu U6, U7. Di akhir seri, Traefik dikembalikan ke 300/100.
 
 ## Arsip terakhir
-- ai_docs/steps_done/29-q3-perf-a11y-gate.md
 - ai_docs/steps_done/30-u1-design-system.md
 - ai_docs/steps_done/31-q3-e2e-gate-fixes.md
 - ai_docs/steps_done/32-u2-app-shell.md
 - ai_docs/steps_done/33-u3-public-funnel.md
+- ai_docs/steps_done/34-u4-seeker-area.md

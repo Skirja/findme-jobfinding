@@ -28,7 +28,8 @@ func toAssessment(v assessment.View) gen.Assessment {
 		expires = &t
 	}
 	return gen.Assessment{
-		Id: v.ID, Skill: toAssessmentSkill(v.Skill), Title: v.Title, MaxAttempts: toInt32(v.MaxAttempts),
+		Id: v.ID, Skill: toAssessmentSkill(v.Skill), Title: v.Title, DurationSeconds: toInt32(v.DurationSeconds),
+		QuestionCount: toInt32(v.QuestionCount), PassScore: toInt32(v.PassScore), MaxAttempts: toInt32(v.MaxAttempts),
 		AttemptsUsed: toInt32(v.AttemptsUsed), Passed: v.Passed, BestScore: optInt32(v.BestScore),
 		ActiveSessionExpiresAt: expires, ActiveSessionRemainingSeconds: optInt32(v.ActiveRemaining),
 	}

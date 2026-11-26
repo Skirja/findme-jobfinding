@@ -164,6 +164,35 @@ func TestTC_AI_631_ListAssessments(t *testing.T) {
 	}
 }
 
+// TC-AI-631, TC-AI-632, TC-AI-634: every listed assessment carries the
+// session length in seconds, the question count and the pass score of the
+// configured settings, so the seeker sees them before starting (U4).
+func TestTC_AI_632_ListedMetadata(t *testing.T) {
+	e := newEnv()
+	e.svc = assessment.New(assessment.Config{TimeLimitMinutes: 20, PassScore: 80}, assessment.Deps{
+		Profiles: e.users, Skills: e.users, Verifier: e.users, LLM: e.llm, Store: e.store, Clock: e.clock.Now,
+	})
+	s := seeker()
+	e.users.SetSkills(s.UserID, skGo, skExcel)
+	views, err := e.svc.List(t.Context(), s, nil)
+	if err != nil || len(views) != 2 {
+		t.Fatalf("list %v %v", views, err)
+	}
+	for _, v := range views {
+		if v.DurationSeconds != 20*60 || v.QuestionCount != domain.AssessmentQuestionCount || v.PassScore != 80 {
+			t.Fatalf("metadata %+v", v)
+		}
+	}
+	// The listed duration is the length of the session a start opens.
+	sess, err := e.svc.Start(t.Context(), s, views[0].ID, domain.LangID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := int(sess.ExpiresAt.Sub(sess.StartedAt).Seconds()); got != views[0].DurationSeconds || len(sess.Questions) != views[0].QuestionCount {
+		t.Fatalf("session %ds %d questions, listed %+v", got, len(sess.Questions), views[0])
+	}
+}
+
 // TC-AI-632: a start generates 10 questions of 4 options in the requested
 // language and opens a timed session; a start while it is open returns the
 // same session without using an attempt.

@@ -11,25 +11,29 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { isAlreadyApplied } from './errors';
 	import { createApply } from './queries';
-	import { applyBody, applySchema, charCount, COVER_LETTER_MAX } from './schemas';
+	import { applyBody, applySchema, charCount, COVER_LETTER_MAX, type ApplyForm } from './schemas';
 	import { submitError } from './submit';
 	import type { ApplicationCreated } from './types';
 
 	/**
 	 * The apply form (FR-331): one of the seeker's resumes (the primary one first) and an optional
 	 * cover letter. `idempotencyKey` is fixed while the dialog is open, so a double submit or a
-	 * retry replays the first application instead of failing.
+	 * retry replays the first application instead of failing. The input starts from `draft` and is
+	 * written back to it on every change, so the panel keeps it when the dialog closes
+	 * (seeker-17); a drafted resume that no longer exists falls back to the primary one.
 	 */
 	let {
 		jobId,
 		resumes,
 		idempotencyKey,
+		draft = $bindable(),
 		onApplied,
 		onAlreadyApplied
 	}: {
 		jobId: string;
 		resumes: Resume[];
 		idempotencyKey: string;
+		draft: ApplyForm;
 		onApplied: (app: ApplicationCreated) => void;
 		onAlreadyApplied: () => void;
 	} = $props();
@@ -37,30 +41,33 @@
 	const apply = createApply();
 	let formError = $state<string | null>(null);
 
-	const initialResume = untrack(() => (resumes.find((r) => r.is_primary) ?? resumes[0])?.id ?? '');
-	const form = superForm(
-		defaults({ resume_id: initialResume, cover_letter: '' }, zod4(applySchema)),
-		{
-			SPA: true,
-			resetForm: false,
-			validators: zod4(applySchema),
-			async onUpdate({ form: f }) {
-				formError = null;
-				if (!f.valid) return;
-				try {
-					onApplied(
-						await apply.mutateAsync({ jobId, key: idempotencyKey, body: applyBody(f.data) })
-					);
-				} catch (err) {
-					if (isAlreadyApplied(err)) {
-						onAlreadyApplied();
-						return;
-					}
-					formError = submitError(f, err);
+	const initial = untrack(() => ({
+		resume_id: resumes.some((r) => r.id === draft.resume_id)
+			? draft.resume_id
+			: ((resumes.find((r) => r.is_primary) ?? resumes[0])?.id ?? ''),
+		cover_letter: draft.cover_letter
+	}));
+	const form = superForm(defaults(initial, zod4(applySchema)), {
+		SPA: true,
+		resetForm: false,
+		validators: zod4(applySchema),
+		onChange() {
+			draft = { resume_id: $formData.resume_id, cover_letter: $formData.cover_letter };
+		},
+		async onUpdate({ form: f }) {
+			formError = null;
+			if (!f.valid) return;
+			try {
+				onApplied(await apply.mutateAsync({ jobId, key: idempotencyKey, body: applyBody(f.data) }));
+			} catch (err) {
+				if (isAlreadyApplied(err)) {
+					onAlreadyApplied();
+					return;
 				}
+				formError = submitError(f, err);
 			}
 		}
-	);
+	});
 	const { form: formData, enhance, submitting } = form;
 	const letterLength = $derived(charCount($formData.cover_letter));
 </script>

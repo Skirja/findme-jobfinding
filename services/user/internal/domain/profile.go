@@ -261,25 +261,62 @@ const (
 	MinSkillsComplete = 3
 )
 
-// Completeness returns the profile completeness in percent (FR-203).
-func Completeness(p Profile, c Counts) int {
+// CompletenessKey names one FR-203 component of the completeness.
+type CompletenessKey string
+
+// The FR-203 components, in the SRS order.
+const (
+	CompletenessFullName   CompletenessKey = "full_name"
+	CompletenessHeadline   CompletenessKey = "headline"
+	CompletenessBio        CompletenessKey = "bio"
+	CompletenessPhone      CompletenessKey = "phone"
+	CompletenessLocation   CompletenessKey = "location"
+	CompletenessAvatar     CompletenessKey = "avatar"
+	CompletenessEducation  CompletenessKey = "education"
+	CompletenessExperience CompletenessKey = "experience"
+	CompletenessSkills     CompletenessKey = "skills"
+	CompletenessResume     CompletenessKey = "resume"
+)
+
+// CompletenessItem is one weighted component and whether the profile
+// fills it.
+type CompletenessItem struct {
+	Key       CompletenessKey
+	Weight    int
+	Completed bool
+}
+
+// CompletenessItems returns the FR-203 components of p with the list sizes
+// c, in the SRS order. It is the single rule behind Completeness.
+func CompletenessItems(p Profile, c Counts) []CompletenessItem {
+	return []CompletenessItem{
+		{CompletenessFullName, WeightFullName, !blank(p.FullName)},
+		{CompletenessHeadline, WeightHeadline, !blankPtr(p.Headline)},
+		{CompletenessBio, WeightBio, !blankPtr(p.Bio)},
+		{CompletenessPhone, WeightPhone, !blankPtr(p.Phone)},
+		{CompletenessLocation, WeightLocation, !blankPtr(p.LocationCity) && !blankPtr(p.LocationProvince)},
+		{CompletenessAvatar, WeightAvatar, !blankPtr(p.AvatarKey)},
+		{CompletenessEducation, WeightEducation, c.Educations > 0},
+		{CompletenessExperience, WeightExperience, c.Experiences > 0},
+		{CompletenessSkills, WeightSkills, c.Skills >= MinSkillsComplete},
+		{CompletenessResume, WeightResume, c.Resumes > 0},
+	}
+}
+
+// CompletenessScore is the sum of the weights of the completed items.
+func CompletenessScore(items []CompletenessItem) int {
 	score := 0
-	add := func(ok bool, w int) {
-		if ok {
-			score += w
+	for _, it := range items {
+		if it.Completed {
+			score += it.Weight
 		}
 	}
-	add(!blank(p.FullName), WeightFullName)
-	add(!blankPtr(p.Headline), WeightHeadline)
-	add(!blankPtr(p.Bio), WeightBio)
-	add(!blankPtr(p.Phone), WeightPhone)
-	add(!blankPtr(p.LocationCity) && !blankPtr(p.LocationProvince), WeightLocation)
-	add(!blankPtr(p.AvatarKey), WeightAvatar)
-	add(c.Educations > 0, WeightEducation)
-	add(c.Experiences > 0, WeightExperience)
-	add(c.Skills >= MinSkillsComplete, WeightSkills)
-	add(c.Resumes > 0, WeightResume)
 	return score
+}
+
+// Completeness returns the profile completeness in percent (FR-203).
+func Completeness(p Profile, c Counts) int {
+	return CompletenessScore(CompletenessItems(p, c))
 }
 
 // checkDates applies the rules shared by educations and experiences:

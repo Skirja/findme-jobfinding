@@ -4,6 +4,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { focusAndReveal, type FocusTarget } from './focus';
 
 	let {
 		open = $bindable(false),
@@ -15,6 +16,7 @@
 		cancelLabel = m.common_cancel(),
 		variant = 'default',
 		onconfirm,
+		focusAfter,
 		trigger
 	}: {
 		open?: boolean;
@@ -32,6 +34,11 @@
 		variant?: 'default' | 'destructive';
 		/** Runs the action. A rejection keeps the dialog open with a humane message. */
 		onconfirm: () => unknown;
+		/**
+		 * Where focus goes once a confirmed action has closed the dialog, for an action that removes
+		 * the element that opened it (a delete). By default focus returns to that element.
+		 */
+		focusAfter?: () => FocusTarget;
 		/** An optional trigger; spread `props` onto the button that opens the dialog. */
 		trigger?: Snippet<[{ props: Record<string, unknown> }]>;
 	} = $props();
@@ -45,12 +52,15 @@
 		return null;
 	});
 	let cancelButton = $state<HTMLButtonElement | null>(null);
+	/** Set when the action succeeded, until the dialog has handed focus back. */
+	let confirmed = false;
 
 	async function confirm() {
 		pending = true;
 		failure = null;
 		try {
 			await onconfirm();
+			confirmed = true;
 			open = false;
 		} catch (err) {
 			failure = errorMessage(err, { fallback: m.state_error_action() });
@@ -83,6 +93,14 @@
 			// Never start on the action: a stray Enter must not confirm it.
 			e.preventDefault();
 			cancelButton?.focus();
+		}}
+		onCloseAutoFocus={(e) => {
+			const done = confirmed;
+			confirmed = false;
+			const target = done ? focusAfter?.() : null;
+			if (!target) return;
+			e.preventDefault();
+			focusAndReveal(target);
 		}}
 	>
 		<Dialog.Header>

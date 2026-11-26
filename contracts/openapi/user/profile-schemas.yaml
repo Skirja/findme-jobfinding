@@ -97,6 +97,7 @@ components:
         - headline
         - language
         - profile_completeness
+        - profile_completeness_items
         - social_links
         - preferences
         - verified_campuses
@@ -131,7 +132,21 @@ components:
           format: int32
           minimum: 0
           maximum: 100
-          description: Weighted completeness (FR-203, SRS §3.2 formula).
+          description: >-
+            Weighted completeness (FR-203, SRS §3.2 formula). Equals the sum of
+            the `weight` of the completed `profile_completeness_items`.
+        profile_completeness_items:
+          type: array
+          description: >-
+            The FR-203 components behind `profile_completeness`, one item per
+            component in the SRS order, computed by the same rule as the score:
+            the weights sum to 100 and the completed weights sum to
+            `profile_completeness` (U4 dashboard missions). Employer and campus
+            profiles carry the same list.
+          minItems: 10
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ProfileCompletenessItem'
         social_links:
           $ref: '#/components/schemas/SocialLinks'
         preferences:
@@ -147,6 +162,29 @@ components:
         updated_at:
           type: string
           format: date-time
+
+    ProfileCompletenessItem:
+      type: object
+      additionalProperties: false
+      required: [key, weight, completed]
+      description: One weighted component of the profile completeness (FR-203).
+      properties:
+        key:
+          type: string
+          description: >-
+            The FR-203 component: `full_name`, `headline`, `bio`, `phone`,
+            `location` (city and province), `avatar`, `education` (at least
+            one), `experience` (at least one), `skills` (at least 3) and
+            `resume` (at least one).
+          enum: [full_name, headline, bio, phone, location, avatar, education, experience, skills, resume]
+        weight:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+          description: Percentage points this component contributes when completed.
+        completed:
+          type: boolean
 
     ProfileUpdate:
       type: object

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Param } from '#lib/url-state.svelte.js';
 
 /** Contract limits of `GET /ai/recommendations` (ADR-0025 §8). */
 export const LIMIT_MAX = 50;
@@ -28,3 +29,15 @@ export function parseMinScore(raw: string | null): number {
 		? parsed.data
 		: DEFAULT_MIN_SCORE;
 }
+
+/** `?min_score=` for `urlState`: one of the offered options; anything else reads as the default. */
+export const minScoreParam: Param<number> = {
+	default: DEFAULT_MIN_SCORE,
+	parse: (raw) => {
+		const score = Number(raw);
+		return raw.trim() !== '' && (MIN_SCORE_OPTIONS as readonly number[]).includes(score)
+			? score
+			: undefined;
+	},
+	serialize: (value) => String(value)
+};

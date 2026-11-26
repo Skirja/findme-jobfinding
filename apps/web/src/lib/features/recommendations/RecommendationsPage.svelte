@@ -1,42 +1,43 @@
 <script lang="ts">
-	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
-	import { toast } from 'svelte-sonner';
+	import { EmptyJobs, EmptySearch } from '#lib/components/illustrations/index.js';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import { formatLocalDate } from '#lib/features/jobs-manage/labels.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { urlState } from '#lib/url-state.svelte.js';
 	import { recommendationErrorMessage } from './errors';
-	import { createDismissRecommendation, createRecommendationsQuery } from './queries';
+	import { createHiddenRecommendations } from './hide.svelte';
+	import { createRecommendationsQuery } from './queries';
 	import RecommendationCard from './RecommendationCard.svelte';
-	import { DEFAULT_LIMIT, MIN_SCORE_OPTIONS, parseMinScore } from './schemas';
+	import { DEFAULT_LIMIT, MIN_SCORE_OPTIONS, minScoreParam } from './schemas';
 	import type { Recommendation } from './types';
 
 	/**
 	 * The seeker's job recommendations (FR-601–FR-607): best match first, filtered by a minimum
-	 * score kept in `?min_score=`, with "load more" over the cursor pages.
+	 * score kept in `?min_score=` (TDD §7.5), with "load more" over the cursor pages. Hiding one
+	 * (FR-605) can be undone for 5 s (seeker-18).
 	 */
-	let minScore = $state(parseMinScore(page.url.searchParams.get('min_score')));
+	const view = urlState({ min_score: minScoreParam });
+	const minScore = $derived(view.values.min_score);
 	const list = createRecommendationsQuery(() => ({ limit: DEFAULT_LIMIT, min_score: minScore }));
-	const dismiss = createDismissRecommendation();
+	const hidden = createHiddenRecommendations();
 	const locale = getLocale();
 
-	const items = $derived(list.data?.pages.flatMap((p) => p.items) ?? []);
+	const items = $derived(
+		(list.data?.pages.flatMap((p) => p.items) ?? []).filter((r) => !hidden.has(r.id))
+	);
 	const updated = $derived(items[0]?.generated_at ?? null);
 
 	function setMinScore(score: number) {
-		minScore = score;
-		replaceState(resolve(localized(`/seeker/recommendations?min_score=${score}`)), {});
+		void view.set({ min_score: score });
 	}
 
 	function onDismiss(rec: Recommendation) {
-		dismiss.mutate(rec, {
-			onSuccess: () => toast.success(m.rec_dismissed()),
-			onError: (err) => toast.error(recommendationErrorMessage(err))
-		});
+		void hidden.hide(rec, items, 'h1');
 	}
 </script>
 
@@ -44,11 +45,8 @@
 	<title>{m.rec_title()} | FINDME</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.rec_title()}</h1>
-		<p class="text-muted-foreground">{m.rec_subtitle()}</p>
-	</div>
+<div class="mx-auto flex w-full max-w-5xl flex-col gap-4">
+	<PageHeader title={m.rec_title()} description={m.rec_subtitle()} />
 
 	<div
 		class="flex flex-wrap items-center gap-2"
@@ -56,12 +54,12 @@
 		aria-label={m.rec_min_score_label()}
 		data-testid="rec-min-score"
 	>
-		<span class="text-sm font-medium">{m.rec_min_score_label()}</span>
+		<span class="text-label-lg text-on-surface">{m.rec_min_score_label()}</span>
 		{#each MIN_SCORE_OPTIONS as option (option)}
 			<Button
 				variant={minScore === option ? 'default' : 'outline'}
 				size="sm"
-				class="min-h-11 sm:min-h-8"
+				class="max-sm:min-h-11"
 				aria-pressed={minScore === option}
 				onclick={() => setMinScore(option)}
 			>
@@ -71,7 +69,7 @@
 	</div>
 
 	{#if list.isPending}
-		<Loading rows={5} />
+		<Loading variant="list" rows={5} />
 	{:else if list.isError}
 		<ErrorState title={recommendationErrorMessage(list.error)} retry={() => list.refetch()} />
 	{:else if items.length === 0}
@@ -80,6 +78,7 @@
 				title={m.rec_empty_filtered_title()}
 				description={m.rec_empty_filtered({ score: minScore })}
 			>
+				{#snippet illustration()}<EmptySearch />{/snippet}
 				{#snippet action()}
 					<Button variant="outline" onclick={() => setMinScore(0)}>{m.rec_show_all_scores()}</Button
 					>
@@ -87,6 +86,7 @@
 			</Empty>
 		{:else}
 			<Empty title={m.rec_empty_title()} description={m.rec_empty_body()}>
+				{#snippet illustration()}<EmptyJobs />{/snippet}
 				{#snippet action()}
 					<a href={resolve(localized('/seeker/profile'))} class={buttonVariants()}
 						>{m.rec_complete_profile()}</a
@@ -96,22 +96,18 @@
 		{/if}
 	{:else}
 		{#if updated}
-			<p class="text-xs text-muted-foreground" data-testid="rec-updated">
+			<p class="text-body-sm text-on-surface-variant" data-testid="rec-updated">
 				{m.rec_updated({ date: formatLocalDate(updated, locale) })}
 			</p>
 		{/if}
 		<ul
-			class="flex flex-col divide-y rounded-xl border"
+			class="flex flex-col divide-y divide-outline-variant rounded-shape-lg border border-outline-variant"
 			aria-label={m.rec_title()}
 			data-testid="rec-list"
 		>
 			{#each items as rec (rec.id)}
 				<li>
-					<RecommendationCard
-						{rec}
-						{onDismiss}
-						dismissing={dismiss.isPending && dismiss.variables?.id === rec.id}
-					/>
+					<RecommendationCard {rec} {onDismiss} />
 				</li>
 			{/each}
 		</ul>
@@ -119,7 +115,7 @@
 			<div class="flex justify-center">
 				<Button
 					variant="outline"
-					class="min-h-11"
+					class="max-sm:min-h-11"
 					disabled={list.isFetchingNextPage}
 					onclick={() => list.fetchNextPage()}
 					data-testid="rec-load-more"

@@ -83,6 +83,13 @@ test("TC-AI-601 recommendations: list, explain, filter and dismiss", async ({
   await expect(page.getByTestId("rec-gap-dialog")).toHaveCount(0);
 
   const title = await cards.first().getByTestId("rec-title").innerText();
+  // U4 (TDD §7.9, design doc §Z): hiding is reversible, so the server is asked only when the
+  // undo window ends; a reload before that drops the pending action like a closed tab.
+  const dismissed = page.waitForResponse(
+    (r) =>
+      r.request().method() === "POST" && /\/recommendations\/[^/]+\/dismiss$/.test(r.url()),
+    { timeout: 20_000 },
+  );
   await cards.first().getByTestId("rec-dismiss").click();
   await expect(page.getByText("Rekomendasi disembunyikan")).toBeVisible();
   await expect(
@@ -90,6 +97,7 @@ test("TC-AI-601 recommendations: list, explain, filter and dismiss", async ({
   ).toHaveCount(0);
 
   // A reload asks the server again: the dismissed job stays hidden.
+  expect((await dismissed).ok()).toBe(true);
   await page.reload();
   await expect(cards.first()).toBeVisible({ timeout: 20_000 });
   await expect(

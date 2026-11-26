@@ -10,13 +10,13 @@
 </svelte:head>
 
 <div
-	class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,22rem)_1fr]"
+	class="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,22.5rem)_1fr]"
 >
 	<Inbox />
 	<div
-		class="hidden min-h-[60vh] flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center text-muted-foreground md:flex"
+		class="hidden min-h-[60vh] flex-col items-center justify-center gap-3 rounded-shape-lg border border-dashed border-outline-variant text-center text-on-surface-variant md:flex"
 	>
 		<MessageSquareIcon class="size-10" aria-hidden="true" />
-		<p class="text-sm">{m.chat_pick_conversation()}</p>
+		<p class="text-body-md">{m.chat_pick_conversation()}</p>
 	</div>
 </div>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { completenessItems } from './completeness.testing';
 import { toPublicProfile } from './preview';
 import type { Profile } from './types';
 
@@ -17,6 +18,14 @@ describe('toPublicProfile', () => {
 			headline: 'CS',
 			language: 'id',
 			profile_completeness: 50,
+			profile_completeness_items: completenessItems([
+				'full_name',
+				'headline',
+				'bio',
+				'phone',
+				'location',
+				'resume'
+			]),
 			social_links: { github: 'github.com/budi' },
 			preferences: {},
 			verified_campuses: [

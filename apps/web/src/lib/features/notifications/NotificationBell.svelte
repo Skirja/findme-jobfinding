@@ -30,7 +30,7 @@
 		<BellIcon class="size-5" aria-hidden="true" />
 		{#if count > 0}
 			<span
-				class="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] leading-4 font-bold text-white dark:text-background"
+				class="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] leading-4 font-bold text-destructive-foreground"
 				aria-hidden="true"
 			>
 				{badgeCount(count)}

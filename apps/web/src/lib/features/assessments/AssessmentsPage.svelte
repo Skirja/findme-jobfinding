@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import BadgeCheckIcon from '@lucide/svelte/icons/badge-check';
+	import { selectClass } from '#lib/components/patterns/index.js';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
-	import { selectClass } from '#lib/features/profile/form.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { urlState, type Param } from '#lib/url-state.svelte.js';
 	import BadgesSection from './BadgesSection.svelte';
 	import { createClock } from './clock';
 	import { assessmentErrorMessage } from './errors';
@@ -18,11 +18,18 @@
 
 	/**
 	 * The seeker's skill assessments (FR-631, FR-636): one per profile skill, with the attempts,
-	 * the best score and whether it is passed, filtered by one skill kept in `?skill_id=`; the
+	 * the best score and whether it is passed, filtered by one skill kept in `?skill_id=` (urlState); the
 	 * badges earned so far below (FR-637). The clock keeps each card's button current, so an
 	 * open session that expires while the page is open turns from resume to start.
 	 */
-	let skillId = $state(parseSkillFilter(page.url.searchParams.get('skill_id')));
+	/** `?skill_id=`: a uuid, anything else reads as no filter. */
+	const skillParam: Param<string> = {
+		default: '',
+		parse: (raw) => parseSkillFilter(raw) ?? undefined,
+		serialize: (value) => value
+	};
+	const view = urlState({ skill_id: skillParam });
+	const skillId = $derived(view.values.skill_id || null);
 	/** Every assessment: the filter's options. */
 	const all = createAssessmentsQuery(() => null);
 	const list = createAssessmentsQuery(() => skillId);
@@ -31,9 +38,7 @@
 	const skills = $derived((all.data ?? []).map((a) => a.skill));
 
 	function setSkill(id: string | null) {
-		skillId = id;
-		const q = id ? `?skill_id=${encodeURIComponent(id)}` : '';
-		replaceState(resolve(localized(`/seeker/assessments${q}`)), {});
+		void view.set({ skill_id: id ?? undefined });
 	}
 </script>
 
@@ -42,10 +47,7 @@
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.assess_title()}</h1>
-		<p class="text-muted-foreground">{m.assess_subtitle()}</p>
-	</div>
+	<PageHeader title={m.assess_title()} description={m.assess_subtitle()} />
 
 	{#if skills.length > 0}
 		<label class="flex flex-col gap-1 text-sm sm:w-72">

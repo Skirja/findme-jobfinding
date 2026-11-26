@@ -137,6 +137,26 @@ func validationField(t *testing.T, err error, field, code string) {
 
 func ptr[T any](v T) *T { return &v }
 
+// completedKeys checks the items invariant of a view (FR-203: the weights
+// sum to 100 and the completed weights to the score) and returns the keys
+// of the completed items.
+func completedKeys(t *testing.T, v profile.View) []domain.CompletenessKey {
+	t.Helper()
+	total, done := 0, 0
+	var keys []domain.CompletenessKey
+	for _, it := range v.CompletenessItems {
+		total += it.Weight
+		if it.Completed {
+			done += it.Weight
+			keys = append(keys, it.Key)
+		}
+	}
+	if len(v.CompletenessItems) != 10 || total != 100 || done != v.Completeness {
+		t.Fatalf("items %+v: %d items, weights %d, completed %d, completeness %d", v.CompletenessItems, len(v.CompletenessItems), total, done, v.Completeness)
+	}
+	return keys
+}
+
 func day(s string) time.Time {
 	d, err := time.Parse(time.DateOnly, s)
 	if err != nil {
@@ -176,6 +196,10 @@ func TestTC_USER_201_ProfileLifecycle(t *testing.T) {
 	}
 	if p.Language != "en" || p.Completeness != 30 || *p.Preferences.SalaryMax != 10_000_000 || *p.SocialLinks.GitHub != "github.com/budi" {
 		t.Fatalf("updated = %+v", p)
+	}
+	// TC-USER-203: the update answers the items of the new score.
+	if got := completedKeys(t, p); !slices.Equal(got, []domain.CompletenessKey{"full_name", "headline", "bio"}) {
+		t.Fatalf("completed after update = %v", got)
 	}
 	p, err = e.svc.UpdateMine(t.Context(), a, func(f *domain.ProfileFields) { f.Bio = nil })
 	if err != nil {
@@ -305,6 +329,9 @@ func TestTC_USER_204_ChildCRUDAndIDOR(t *testing.T) {
 	p, _ := e.svc.GetMine(ctx, a)
 	if p.Completeness != 25 {
 		t.Fatalf("completeness after education = %d", p.Completeness)
+	}
+	if got := completedKeys(t, p); !slices.Equal(got, []domain.CompletenessKey{"full_name", "education"}) {
+		t.Fatalf("completed after education = %v", got)
 	}
 	_, err = e.svc.CreateEducation(ctx, emp, domain.EducationFields{Institution: "UI", Degree: "S1", StartDate: day("2023-08-01"), IsCurrent: true})
 	mustErr(t, err, domain.ErrRoleNotAllowed)

@@ -3,18 +3,21 @@
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import { toast } from 'svelte-sonner';
+	import { NativeSelect } from '#lib/components/patterns/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { selectClass, submitError } from './form';
+	import { submitError } from './form';
 	import { createSaveEducation } from './queries';
 	import { degrees, educationSchema, orNull, type EducationForm } from './schemas';
+	import type { EntryFormControls } from './entry-form';
 	import type { Education } from './types';
 
-	let { entry, onDone }: { entry?: Education; onDone: () => void } = $props();
+	let { entry, controls }: { entry?: Education; controls: EntryFormControls } = $props();
 
 	const save = createSaveEducation();
 	let formError = $state<string | null>(null);
@@ -60,7 +63,7 @@
 						}
 					});
 					toast.success(m.profile_saved());
-					onDone();
+					controls.done();
 				} catch (err) {
 					formError = submitError(f, err);
 				}
@@ -68,6 +71,9 @@
 		}
 	);
 	const { form: formData, enhance, submitting } = form;
+	// The input as opened: closing the dialog with other input asks first (T3, seeker-23).
+	const opened = JSON.stringify($formData);
+	untrack(() => controls.track(() => JSON.stringify($formData) !== opened));
 </script>
 
 <FormAlert message={formError} />
@@ -86,11 +92,11 @@
 			<Form.Control>
 				{#snippet children({ props })}
 					<Form.Label>{m.profile_field_degree()}</Form.Label>
-					<select {...props} class={selectClass} bind:value={$formData.degree}>
+					<NativeSelect {...props} bind:value={$formData.degree}>
 						{#each degrees as d (d)}
 							<option value={d}>{d}</option>
 						{/each}
-					</select>
+					</NativeSelect>
 				{/snippet}
 			</Form.Control>
 			<Form.FieldErrors />
@@ -162,7 +168,10 @@
 		</Form.Control>
 		<Form.FieldErrors />
 	</Form.Field>
-	<Form.Button disabled={$submitting} class="self-start">
-		{$submitting ? m.profile_saving() : m.profile_save()}
-	</Form.Button>
+	<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+		<Button type="button" variant="outline" onclick={controls.cancel}>{m.profile_cancel()}</Button>
+		<Form.Button disabled={$submitting}>
+			{$submitting ? m.profile_saving() : m.profile_save()}
+		</Form.Button>
+	</div>
 </form>

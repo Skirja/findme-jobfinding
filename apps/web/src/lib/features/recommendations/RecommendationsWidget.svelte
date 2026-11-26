@@ -1,31 +1,31 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import SparklesIcon from '@lucide/svelte/icons/sparkles';
-	import { toast } from 'svelte-sonner';
 	import { ErrorState, Loading } from '#lib/components/state/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { recommendationErrorMessage } from './errors';
-	import { createDismissRecommendation, createRecommendationsQuery } from './queries';
+	import { createHiddenRecommendations } from './hide.svelte';
+	import { createRecommendationsQuery } from './queries';
 	import RecommendationCard from './RecommendationCard.svelte';
 	import { DEFAULT_MIN_SCORE } from './schemas';
 	import type { Recommendation } from './types';
 
-	/** The seeker dashboard widget: the three best recommendations (FR-601). */
+	/**
+	 * The seeker dashboard widget: the three best recommendations (FR-601); hiding one can be
+	 * undone for 5 s (seeker-18).
+	 */
 	const WIDGET_LIMIT = 3;
 	const list = createRecommendationsQuery(() => ({
 		limit: WIDGET_LIMIT,
 		min_score: DEFAULT_MIN_SCORE
 	}));
-	const dismiss = createDismissRecommendation();
-	const items = $derived(list.data?.pages[0]?.items ?? []);
+	const hidden = createHiddenRecommendations();
+	const items = $derived((list.data?.pages[0]?.items ?? []).filter((r) => !hidden.has(r.id)));
 
 	function onDismiss(rec: Recommendation) {
-		dismiss.mutate(rec, {
-			onSuccess: () => toast.success(m.rec_dismissed()),
-			onError: (err) => toast.error(recommendationErrorMessage(err))
-		});
+		void hidden.hide(rec, items, '#rec-widget-title');
 	}
 </script>
 
@@ -57,12 +57,7 @@
 		<ul class="-mx-4 flex flex-col divide-y border-t">
 			{#each items as rec (rec.id)}
 				<li>
-					<RecommendationCard
-						{rec}
-						{onDismiss}
-						compact
-						dismissing={dismiss.isPending && dismiss.variables?.id === rec.id}
-					/>
+					<RecommendationCard {rec} {onDismiss} compact />
 				</li>
 			{/each}
 		</ul>
