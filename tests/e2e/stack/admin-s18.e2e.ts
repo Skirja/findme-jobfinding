@@ -109,10 +109,12 @@ test('TC-ADMIN-714 TC-ADMIN-715 report a job and resolve the report', async ({ b
 	await expect(row.getByTestId('report-status')).toHaveText('Menunggu');
 	await expect(row).toContainText('Penipuan');
 
-	// FR-715: only the actions of a job report are offered.
+	// FR-715: only the actions of a job report are offered. The empty "Pilih tindakan" option
+	// is not an action: it stays chosen until the admin picks one (TC-UX-606, campus-admin-05).
 	await row.getByTestId('report-resolve').click();
 	const resolve = admin.getByTestId('report-resolve-dialog');
-	const options = resolve.getByTestId('resolve-action').locator('option');
+	await expect(resolve.getByTestId('resolve-action')).toHaveValue('');
+	const options = resolve.getByTestId('resolve-action').locator('option:not([value=""])');
 	await expect(options).toHaveText([
 		'Tandai ditinjau',
 		'Beri peringatan',
