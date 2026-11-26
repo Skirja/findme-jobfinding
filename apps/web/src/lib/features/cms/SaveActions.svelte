@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import SendIcon from '@lucide/svelte/icons/send';
+	import type { Attachment } from 'svelte/attachments';
 	import IconButton from '#lib/components/patterns/IconButton.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
@@ -43,12 +44,33 @@
 		return status === 'archived' ? m.admin_cms_save_archive() : m.admin_cms_save_as_draft();
 	}
 
+	/**
+	 * The toaster sits at the bottom right, where this bar is stuck: while the bar is shown it
+	 * gets the bar's height and the FAB clearance under it as `--cta-bar-h`, so the toast of a
+	 * save never covers the save buttons (the sticky CTA bar of a job does the same).
+	 */
+	const liftToasts: Attachment<HTMLElement> = (bar) => {
+		const root = document.documentElement;
+		const write = () => {
+			const height = Math.ceil(bar.getBoundingClientRect().height);
+			root.style.setProperty('--cta-bar-h', `calc(var(--fab-clearance, 0px) + ${height}px)`);
+		};
+		write();
+		const observer = new ResizeObserver(write);
+		observer.observe(bar);
+		return () => {
+			observer.disconnect();
+			root.style.removeProperty('--cta-bar-h');
+		};
+	};
+
 	/** Publishing is the main action; the button keeping the status saves. */
 	const publishes = (status: ContentStatus) => status === 'published' && current !== 'published';
 </script>
 
 <div
 	{@attach clearStickyBar}
+	{@attach liftToasts}
 	class="sticky bottom-[calc(var(--bottom-bar-h)+var(--fab-clearance,0px))] z-10 -mx-4 flex flex-col gap-2 border-t border-outline-variant bg-surface-container px-4 py-3 shadow-e2 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-shape-lg sm:border"
 	data-testid="cms-save-bar"
 >
