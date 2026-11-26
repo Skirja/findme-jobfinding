@@ -365,3 +365,106 @@ test.describe("TC-UX-601 focus after a decision", () => {
     await expect.poll(() => focused(page)).toBe(STUDENTS[0].id);
   });
 });
+
+test.describe("TC-UX-601 closing the detail", () => {
+  // §B.13: `?selected` adds a history entry so Back closes the detail. Closing it in the page
+  // takes that entry back too, so Back afterwards leaves the list instead of opening it again.
+  test("TC-UX-601 after closing the detail, Back leaves the list instead of reopening it", async ({
+    page,
+    isMobile,
+  }) => {
+    await asCampus(page);
+    await page.goto("/campus");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goto("/campus/students");
+    await page.getByRole("button", { name: "Tinjau Rina Mahasiswa" }).click();
+    await expect(page).toHaveURL(/[?&]selected=/);
+
+    if (isMobile) {
+      await expect(page.getByRole("dialog", { name: "Rina Mahasiswa" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    } else {
+      await page.getByRole("button", { name: "Tutup detail" }).click();
+    }
+    await expect(page).toHaveURL(/\/campus\/students$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/campus$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("TC-UX-601 a decision that closes the detail leaves one Back to the page before the list", async ({
+    page,
+    isMobile,
+  }) => {
+    await asCampus(page);
+    await statefulDecisions(page);
+    await page.goto("/campus");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goto("/campus/students");
+    await page.getByRole("button", { name: "Tinjau Rina Mahasiswa" }).click();
+    await expect(page).toHaveURL(/[?&]selected=/);
+    const detail = isMobile
+      ? page.getByRole("dialog", { name: "Rina Mahasiswa" })
+      : page.getByRole("region", { name: "Detail mahasiswa" });
+    await detail.getByRole("button", { name: "Verifikasi" }).click();
+    await page
+      .getByRole("dialog", { name: "Verifikasi mahasiswa ini?" })
+      .getByRole("button", { name: "Verifikasi" })
+      .click();
+    await expect(page).toHaveURL(/\/campus\/students$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/campus$/);
+  });
+});
+
+test.describe("TC-UX-601 compact layout", () => {
+  test("TC-UX-601 at 320px the waiting card wraps its button below the text", async ({
+    page,
+  }) => {
+    await asCampus(page);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/campus");
+    const waiting = page.getByTestId("campus-waiting");
+    await expect(waiting).toContainText("2");
+    const text = waiting.locator("p");
+    const cta = waiting.getByRole("link", { name: "Tinjau antrean" });
+    // The words fit their column (nothing spills under the button) ...
+    const spill = await text.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(spill, "the text spills out of its column").toBeLessThanOrEqual(0);
+    // ... and the button sits on its own line, inside the card.
+    const t = await text.boundingBox();
+    const c = await cta.boundingBox();
+    const card = await waiting.boundingBox();
+    expect(t && c && c.y >= t.y + t.height).toBe(true);
+    expect(c && card && c.x >= card.x && c.x + c.width <= card.x + card.width).toBe(true);
+  });
+
+  test("TC-UX-601 at 320px the student sheet takes the width minus the gutter and aligns its content", async ({
+    page,
+  }) => {
+    await asCampus(page);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/campus/students");
+    await page.getByRole("button", { name: "Tinjau Rina Mahasiswa" }).click();
+    const sheet = page.getByRole("dialog", { name: "Rina Mahasiswa" });
+    await expect(sheet).toBeVisible();
+    const box = await sheet.boundingBox();
+    expect(box && Math.round(box.width)).toBe(320 - 32);
+
+    // The title starts where the details below it start (one padding, not two).
+    const title = await sheet.getByRole("heading", { name: "Rina Mahasiswa" }).boundingBox();
+    const status = await sheet.getByText("Menunggu", { exact: true }).boundingBox();
+    expect(title && status && Math.abs(title.x - status.x)).toBeLessThanOrEqual(1);
+
+    // The student number is never broken in the middle.
+    const lines = await sheet.getByText("2306000001", { exact: true }).evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+    expect(lines).toBe(1);
+  });
+});
