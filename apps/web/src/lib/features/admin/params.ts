@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type {
 	AdminContentSummary,
 	AdminPaymentMethod,
@@ -239,6 +240,28 @@ export function jobQuery(f: JobFilter) {
 	};
 }
 
+/**
+ * The name on an organization filter chip (campus-admin-15): the organization's name from the
+ * listed rows, or a generic label when none of them is that organization, never its UUID.
+ */
+export function orgFilterName(
+	id: string,
+	rows: readonly { organization_id: string; organization_name?: string | null }[]
+): string | null {
+	if (!id) return null;
+	return (
+		rows.find((r) => r.organization_id === id)?.organization_name ?? m.admin_jobs_org_selected()
+	);
+}
+
+/**
+ * The public page of a job's organization (campus-admin-16): the name opens the organization,
+ * while filtering the queue by it is a separate action.
+ */
+export function jobPublicOrganizationHref(j: Pick<AdminJob, 'organization_slug'>): string | null {
+	return j.organization_slug ? `/organizations/${j.organization_slug}` : null;
+}
+
 /** Approve applies to a pending or flagged job (FR-712). */
 export function canApprove(j: Pick<AdminJob, 'moderation_status'>): boolean {
 	return j.moderation_status === 'pending' || j.moderation_status === 'flagged';
@@ -259,8 +282,17 @@ export function canFlag(j: Pick<AdminJob, 'moderation_status'>): boolean {
 
 // ---- Logs (FR-721) ----
 
+/** `admin_email` is `format: email`, at most 254 characters (U6, campus-admin-08). */
+export const ADMIN_EMAIL_MAX = 254;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Whether v is an email the log filter can send. */
+export function isAdminEmail(v: string): boolean {
+	return v.length <= ADMIN_EMAIL_MAX && EMAIL.test(v);
+}
+
 export function emptyLogFilter(): LogFilter {
-	return { action: null, entityType: null, adminId: '', entityId: '', page: 1 };
+	return { action: null, entityType: null, adminId: '', adminEmail: '', entityId: '', page: 1 };
 }
 
 export function parseLogFilter(sp: Params): LogFilter {
@@ -268,9 +300,15 @@ export function parseLogFilter(sp: Params): LogFilter {
 		action: oneOf(sp.get('action'), LOG_ACTIONS),
 		entityType: oneOf(sp.get('entity_type'), ENTITY_TYPES),
 		adminId: uuidOf(sp, 'admin_id'),
+		adminEmail: emailOf(sp, 'admin_email'),
 		entityId: uuidOf(sp, 'entity_id'),
 		page: pageOf(sp)
 	};
+}
+
+function emailOf(sp: Params, key: string): string {
+	const v = (sp.get(key) ?? '').trim();
+	return isAdminEmail(v) ? v : '';
 }
 
 export function logFilterToSearch(f: LogFilter): URLSearchParams {
@@ -278,6 +316,7 @@ export function logFilterToSearch(f: LogFilter): URLSearchParams {
 	if (f.action) sp.set('action', f.action);
 	if (f.entityType) sp.set('entity_type', f.entityType);
 	if (f.adminId) sp.set('admin_id', f.adminId);
+	if (f.adminEmail) sp.set('admin_email', f.adminEmail);
 	if (f.entityId) sp.set('entity_id', f.entityId);
 	if (f.page > 1) sp.set('page', String(f.page));
 	return sp;
@@ -289,6 +328,7 @@ export function logQuery(f: LogFilter) {
 		...(f.action ? { action: f.action } : {}),
 		...(f.entityType ? { entity_type: f.entityType } : {}),
 		...(f.adminId ? { admin_id: f.adminId } : {}),
+		...(f.adminEmail ? { admin_email: f.adminEmail } : {}),
 		...(f.entityId ? { entity_id: f.entityId } : {}),
 		page: f.page,
 		per_page: ADMIN_PER_PAGE
@@ -338,13 +378,27 @@ export const REPORT_TARGET_TYPES: ReportTargetType[] = [
 	'company_review'
 ];
 
+/**
+ * The queue opens on the reports that wait for a decision (campus-admin-07), like the review
+ * queue; every report is the explicit `status=all`.
+ */
+export const REPORT_DEFAULT_STATUS: ReportStatus = 'pending';
+/** The URL value of "every status". */
+export const REPORT_ALL = 'all';
+
 export function emptyReportFilter(): ReportFilter {
-	return { status: null, targetType: null, page: 1 };
+	return { status: REPORT_DEFAULT_STATUS, targetType: null, page: 1 };
+}
+
+function reportStatusOf(sp: Params): ReportStatus | null {
+	const v = sp.get('status');
+	if (v === REPORT_ALL) return null;
+	return oneOf(v, REPORT_STATUSES) ?? REPORT_DEFAULT_STATUS;
 }
 
 export function parseReportFilter(sp: Params): ReportFilter {
 	return {
-		status: oneOf(sp.get('status'), REPORT_STATUSES),
+		status: reportStatusOf(sp),
 		targetType: oneOf(sp.get('target_type'), REPORT_TARGET_TYPES),
 		page: pageOf(sp)
 	};
@@ -352,10 +406,19 @@ export function parseReportFilter(sp: Params): ReportFilter {
 
 export function reportFilterToSearch(f: ReportFilter): URLSearchParams {
 	const sp = new URLSearchParams();
-	if (f.status) sp.set('status', f.status);
+	if (f.status === null) sp.set('status', REPORT_ALL);
+	else if (f.status !== REPORT_DEFAULT_STATUS) sp.set('status', f.status);
 	if (f.targetType) sp.set('target_type', f.targetType);
 	if (f.page > 1) sp.set('page', String(f.page));
 	return sp;
+}
+
+/**
+ * Whether the queue is narrowed past the default: a status other than "Menunggu" or a target
+ * type. The default queue and "Semua" are not filters that "Hapus filter" could undo.
+ */
+export function reportFilterNarrowed(f: ReportFilter): boolean {
+	return f.targetType !== null || (f.status !== null && f.status !== REPORT_DEFAULT_STATUS);
 }
 
 /** `GET /admin/reports` query of the filters. */
@@ -389,6 +452,62 @@ export function reportActions(r: Pick<AdminReport, 'target_type' | 'status'>): R
 		...TARGET_ACTIONS[r.target_type],
 		'dismiss'
 	];
+}
+
+/** How a report's target shows in the queue (H-11). */
+export interface ReportTargetView {
+	label: string;
+	/** An in-app path, or null when the target has no page to open. */
+	href: string | null;
+	/** Whether the label is a placeholder rather than the target's own name. */
+	muted: boolean;
+}
+
+/** Only a path of this app is linked: never another origin or a protocol-relative URL. */
+function appPath(ref: string | null): string | null {
+	if (!ref || !ref.startsWith('/') || ref.startsWith('//') || ref.startsWith('/\\')) return null;
+	return ref;
+}
+
+const GENERIC_TARGET: Partial<Record<ReportTargetType, () => string>> = {
+	message: m.admin_report_target_message,
+	company_review: m.admin_report_target_company_review
+};
+
+/**
+ * The label and link of a report's target, resolved by the server from the owning service
+ * (never from the reporter). A message or review gets a generic label per type, a deleted
+ * target and an unanswered lookup say so, and a user without a name or a profile keeps the
+ * admin link.
+ */
+export function reportTarget(
+	r: Pick<AdminReport, 'target_type' | 'target_label' | 'target_ref' | 'target_resolution'>
+): ReportTargetView {
+	const href = appPath(r.target_ref);
+	switch (r.target_resolution) {
+		case 'resolved':
+			return r.target_label
+				? { label: r.target_label, href, muted: false }
+				: { label: m.admin_report_target_unnamed(), href, muted: true };
+		case 'generic':
+			return {
+				label: (GENERIC_TARGET[r.target_type] ?? m.admin_report_target_unavailable)(),
+				href: null,
+				muted: true
+			};
+		case 'missing':
+			// The server still links a user without a profile: the admin account view exists.
+			return {
+				label:
+					r.target_type === 'user'
+						? m.admin_report_target_no_profile()
+						: m.admin_report_target_missing(),
+				href,
+				muted: true
+			};
+		default:
+			return { label: m.admin_report_target_unavailable(), href, muted: true };
+	}
 }
 
 /** The admin page of a reported target: only accounts have one. */
@@ -427,6 +546,17 @@ function spanDays(a: string, b: string): number {
 function dayOf(sp: Params, key: string): string {
 	const v = (sp.get(key) ?? '').trim();
 	return isDay(v) ? v : '';
+}
+
+/**
+ * The transactions of this UTC month up to today (campus-admin-06): where the dashboard's
+ * "revenue this month" figure comes from.
+ */
+export function revenueTransactionsHref(today: string): string {
+	const from = `${today.slice(0, 8)}01`;
+	return `/admin/billing/transactions${queryString(
+		transactionFilterToSearch({ ...emptyTransactionFilter(), from, to: today })
+	)}`;
 }
 
 // ---- Analytics (FR-716, ADR-0030 §5) ----

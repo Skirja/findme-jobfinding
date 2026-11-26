@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ContentEditorPage from '#lib/features/admin/ContentEditorPage.svelte';
+	import ContentEditorPage from '#lib/features/cms/ContentEditorPage.svelte';
 </script>
 
 <ContentEditorPage contentId={null} />

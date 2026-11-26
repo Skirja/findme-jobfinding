@@ -6,6 +6,7 @@
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import { formatDateTime } from '#lib/features/billing/format.js';
 	import { localized } from '#lib/nav.js';
+	import { backHref } from '#lib/url-state.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { session } from '#lib/session.svelte.js';
@@ -63,7 +64,7 @@
 
 <div class="flex flex-col gap-6">
 	<a
-		href={resolve(localized('/admin/users'))}
+		href={resolve(backHref('/admin/users'))}
 		class={[buttonVariants({ variant: 'ghost', size: 'sm' }), 'self-start']}
 	>
 		<ArrowLeftIcon aria-hidden="true" />

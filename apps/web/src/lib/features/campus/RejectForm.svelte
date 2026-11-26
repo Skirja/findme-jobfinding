@@ -22,6 +22,9 @@
 		SPA: true,
 		resetForm: false,
 		validators: zod4(rejectSchema),
+		// No SvelteKit applyAction: after a success it resets focus to the page body, over the
+		// focus the closing dialog hands on (WCAG 2.4.3).
+		applyAction: false,
 		async onUpdate({ form: f }) {
 			formError = null;
 			if (!f.valid) return;
@@ -49,6 +52,8 @@
 	</Form.Field>
 	<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 		<Button type="button" variant="outline" onclick={onCancel}>{m.campus_cancel()}</Button>
-		<Button type="submit" variant="destructive" disabled={$submitting}>{m.campus_reject()}</Button>
+		<Button type="submit" variant="destructive" disabled={$submitting}>
+			{$submitting ? m.campus_rejecting() : m.campus_reject()}
+		</Button>
 	</div>
 </form>

@@ -2,10 +2,16 @@
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import { toast } from 'svelte-sonner';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import {
+		focusAndReveal,
+		resolveTarget,
+		type FocusTarget
+	} from '#lib/components/patterns/focus.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { selectClass } from '#lib/features/profile/form.js';
 	import { targetLabel } from '#lib/features/report/labels.js';
@@ -16,50 +22,67 @@
 	import { createResolveReport } from './queries';
 	import {
 		charCount,
-		DEFAULT_DURATION,
 		DURATION_MAX,
 		DURATION_MIN,
+		isDestructiveReportAction,
 		NOTE_MAX,
 		resolveReportBody,
-		resolveReportSchema,
-		type ResolveReportForm
+		resolveReportInitial,
+		resolveReportSchema
 	} from './schemas';
 	import type { AdminReport } from './types';
 
 	/**
 	 * Reviews, dismisses or resolves a report (FR-715, ADR-0030 §3). The action list holds only
 	 * what applies to the report's target type and status; suspend asks for a duration, and
-	 * suspend and ban need a note (it is the reason the account holder sees).
+	 * suspend and ban need a note (it is the reason the account holder sees). No action is
+	 * preselected, an action that removes or punishes is shown as destructive, and "Batal"
+	 * always closes it without a change (campus-admin-05, campus-admin-24). A resolve can take the
+	 * report out of the listed queue, so the owner names where focus goes then.
 	 */
-	let { report = $bindable() }: { report: AdminReport | null } = $props();
+	let {
+		report = $bindable(),
+		onResolved,
+		focusAfter
+	}: {
+		report: AdminReport | null;
+		/** The report as the server answered the resolve. */
+		onResolved?: (r: AdminReport) => void;
+		/** Where focus goes once a resolve closed the dialog; by default back to its trigger. */
+		focusAfter?: () => FocusTarget;
+	} = $props();
 
 	const resolveReport = createResolveReport();
 	let formError = $state<string | null>(null);
 	let last = $state<AdminReport | null>(null);
 	const shown = $derived(report ?? last);
 	const actions = $derived(shown ? reportActions(shown) : []);
+	/** Set when a resolve succeeded, until the dialog has handed focus on. */
+	let resolved = false;
 
-	// `warn` applies to every open report, so the dialog always starts on a valid action.
-	const initial = (): ResolveReportForm => ({
-		action: 'warn',
-		note: '',
-		duration_days: DEFAULT_DURATION
-	});
-
-	const form = superForm(defaults(initial(), zod4(resolveReportSchema)), {
+	const form = superForm(defaults(resolveReportInitial(), zod4(resolveReportSchema)), {
 		SPA: true,
 		resetForm: false,
 		validators: zod4(resolveReportSchema),
+		// No SvelteKit applyAction: after a success it resets focus to the page body, over the
+		// focus the closing dialog hands on (WCAG 2.4.3).
+		applyAction: false,
 		async onUpdate({ form: f }) {
 			formError = null;
 			const target = report;
-			if (!f.valid || !target) return;
+			const action = f.data.action;
+			if (!f.valid || !target || action === '') return;
 			try {
-				await resolveReport.mutateAsync({ id: target.id, body: resolveReportBody(f.data) });
-				toast.success(m.admin_report_done({ action: reportActionLabel(f.data.action) }));
+				const done = await resolveReport.mutateAsync({
+					id: target.id,
+					body: resolveReportBody({ ...f.data, action })
+				});
+				toast.success(m.admin_report_done({ action: reportActionLabel(action) }));
+				onResolved?.(done);
+				resolved = true;
 				close();
 			} catch (err) {
-				formError = resolveSideActionError(f.data.action, err) ?? s18SubmitError(f, err);
+				formError = resolveSideActionError(action, err) ?? s18SubmitError(f, err);
 			}
 		}
 	});
@@ -68,6 +91,7 @@
 	const needsNote = $derived(
 		$formData.action === 'suspend_user' || $formData.action === 'ban_user'
 	);
+	const destructive = $derived(isDestructiveReportAction($formData.action));
 
 	function close() {
 		last = report ?? last;
@@ -81,7 +105,7 @@
 	 */
 	export function start(r: AdminReport) {
 		formError = null;
-		const data = initial();
+		const data = resolveReportInitial();
 		form.reset({ newState: data, data });
 		report = r;
 	}
@@ -93,7 +117,18 @@
 		if (!open) close();
 	}}
 >
-	<Dialog.Content data-testid="report-resolve-dialog">
+	<Dialog.Content
+		data-testid="report-resolve-dialog"
+		onCloseAutoFocus={(e) => {
+			const done = resolved;
+			resolved = false;
+			// The trigger ("Tangani") is gone once the report is resolved.
+			const target = done ? resolveTarget(focusAfter?.()) : null;
+			if (!target) return;
+			e.preventDefault();
+			focusAndReveal(target);
+		}}
+	>
 		<Dialog.Header>
 			<Dialog.Title>{m.admin_report_resolve_title()}</Dialog.Title>
 			<Dialog.Description>
@@ -106,6 +141,7 @@
 				<Form.Control>
 					{#snippet children({ props })}
 						<Form.Label>{m.admin_report_action()}</Form.Label>
+						<!-- No option is selected until the admin picks one (campus-admin-05). -->
 						<select
 							{...props}
 							class={selectClass}
@@ -118,6 +154,9 @@
 						</select>
 					{/snippet}
 				</Form.Control>
+				{#if $formData.action === ''}
+					<Form.Description>{m.admin_report_action_hint()}</Form.Description>
+				{/if}
 				<Form.FieldErrors />
 			</Form.Field>
 
@@ -166,9 +205,23 @@
 				<Form.FieldErrors />
 			</Form.Field>
 
-			<Form.Button disabled={$submitting} class="self-end" data-testid="resolve-submit">
-				{$submitting ? m.admin_saving() : reportActionLabel($formData.action)}
-			</Form.Button>
+			<Dialog.Footer>
+				<Button variant="outline" disabled={$submitting} onclick={close}>
+					{m.admin_cancel()}
+				</Button>
+				<Form.Button
+					disabled={$submitting}
+					variant={destructive ? 'destructive' : 'default'}
+					data-variant={destructive ? 'destructive' : 'default'}
+					data-testid="resolve-submit"
+				>
+					{$submitting
+						? m.common_processing()
+						: $formData.action === ''
+							? m.admin_report_resolve()
+							: reportActionLabel($formData.action)}
+				</Form.Button>
+			</Dialog.Footer>
 		</form>
 	</Dialog.Content>
 </Dialog.Root>

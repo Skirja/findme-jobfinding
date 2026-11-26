@@ -1,7 +1,9 @@
 <script lang="ts">
 	import BriefcaseIcon from '@lucide/svelte/icons/briefcase';
+	import ClipboardCheckIcon from '@lucide/svelte/icons/clipboard-check';
 	import GraduationCapIcon from '@lucide/svelte/icons/graduation-cap';
 	import { resolve } from '$app/paths';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import OrganizationPrompt from '#lib/features/organization/OrganizationPrompt.svelte';
@@ -16,7 +18,8 @@
 
 	/**
 	 * The campus dashboard (FR-801, FR-805): the affiliation queue, the application and internship
-	 * statistics of the campus's verified students and the campus-only jobs.
+	 * statistics of the campus's verified students and the campus-only jobs. The verifications that
+	 * wait on the campus lead the page; posting an internship is the area's FAB (design doc §B.13).
 	 */
 	const org = createMyOrganizationQuery();
 	const hasOrg = $derived(!!org.data);
@@ -33,7 +36,6 @@
 		{ key: 'rejected', label: m.campus_app_rejected }
 	] as const;
 	const studentsHref = resolve(localized('/campus/students'));
-	const queueHref = resolve(localized('/campus/students?status=pending'));
 </script>
 
 <svelte:head>
@@ -41,7 +43,7 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-	<h1 class="text-3xl font-extrabold tracking-tight">{m.area_campus_title()}</h1>
+	<PageHeader title={m.area_campus_title()} />
 	<OrganizationPrompt area="campus" />
 
 	{#if org.isPending}
@@ -49,6 +51,31 @@
 	{:else if org.isError && !isNoOrganization(org.error)}
 		<ErrorState error={org.error} retry={() => org.refetch()} />
 	{:else if hasOrg}
+		{#if dashboard.data}
+			{@const waiting = dashboard.data.affiliations.pending}
+			<!-- design doc §B.13: the work that waits on the campus comes first. -->
+			<section
+				class="flex flex-wrap items-center gap-4 rounded-shape-xl bg-primary-container p-5 text-on-primary-container"
+				aria-labelledby="campus-waiting"
+				data-testid="campus-waiting"
+			>
+				<ClipboardCheckIcon class="size-8 shrink-0" aria-hidden="true" />
+				<div class="flex min-w-0 flex-1 flex-col gap-1">
+					<h2 id="campus-waiting" class="text-title-lg">{m.campus_dash_waiting_title()}</h2>
+					<p class="text-body-md">
+						{waiting > 0
+							? m.campus_dash_waiting_body({ count: n(waiting) })
+							: m.campus_dash_waiting_none()}
+					</p>
+				</div>
+				{#if waiting > 0}
+					<a href={studentsHref} class="{buttonVariants()} max-sm:min-h-11">
+						{m.campus_dash_waiting_cta()}
+					</a>
+				{/if}
+			</section>
+		{/if}
+
 		<section class="flex flex-col gap-3" aria-labelledby="campus-affiliations">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<h2 id="campus-affiliations" class="text-lg font-semibold">
@@ -72,7 +99,7 @@
 					<!-- A dl may only hold dt/dd groups in a div: the link covers the card instead. -->
 					<div class="relative rounded-xl border p-4 hover:bg-muted/50">
 						<dt class="text-sm text-muted-foreground">
-							<a href={queueHref} class="after:absolute after:inset-0 after:rounded-xl">
+							<a href={studentsHref} class="after:absolute after:inset-0 after:rounded-xl">
 								{m.campus_dash_pending()}
 							</a>
 						</dt>

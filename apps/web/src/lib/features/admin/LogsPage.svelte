@@ -1,25 +1,29 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
+	import Pager from '#lib/components/patterns/Pager.svelte';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { Empty, ErrorState, Forbidden, Loading } from '#lib/components/state/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { formatDateTime } from '#lib/features/billing/format.js';
-	import { selectClass } from '#lib/features/profile/form.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import AdminPager from './AdminPager.svelte';
 	import { isRoleRefused } from './errors';
 	import { actionLabel, entityLabel, logFieldLabel, logValueLabel } from './labels';
 	import {
+		ADMIN_EMAIL_MAX,
 		emptyLogFilter,
 		ENTITY_TYPES,
 		entityHref,
+		isAdminEmail,
 		isUuid,
 		LOG_ACTIONS,
 		logChanges,
@@ -32,19 +36,31 @@
 
 	/**
 	 * The moderation audit log (FR-721): every admin action, newest first, filtered by action,
-	 * entity and admin, with the status before and after. The filters live in the URL query.
+	 * entity and admin, with the status before and after. The acting admin shows as a masked
+	 * email and is filtered by email instead of a UUID (campus-admin-08). The filters live in
+	 * the URL query.
 	 */
 	const filter = $derived(parseLogFilter(page.url.searchParams));
 	const logs = createLogsQuery(() => filter);
 	const items = $derived(logs.data?.items ?? []);
 	const locale = $derived(getLocale());
-	// The id boxes as typed; rebuilt from the URL on every navigation.
-	let adminId = $derived(filter.adminId);
+	// The search boxes as typed; rebuilt from the URL on every navigation.
+	let adminEmail = $derived(filter.adminEmail);
 	let entityId = $derived(filter.entityId);
 	let submitted = $state(false);
-	const adminIdInvalid = $derived(submitted && adminId.trim() !== '' && !isUuid(adminId.trim()));
+	const adminEmailInvalid = $derived(
+		submitted && adminEmail.trim() !== '' && !isAdminEmail(adminEmail.trim())
+	);
 	const entityIdInvalid = $derived(submitted && entityId.trim() !== '' && !isUuid(entityId.trim()));
 	const filtered = $derived(logFilterToSearch({ ...filter, page: 1 }).size > 0);
+	const actionOptions = $derived([
+		{ value: '', label: m.admin_filter_all() },
+		...LOG_ACTIONS.map((a) => ({ value: a, label: actionLabel(a) }))
+	]);
+	const entityOptions = $derived([
+		{ value: '', label: m.admin_filter_all() },
+		...ENTITY_TYPES.map((t) => ({ value: t, label: entityLabel(t) }))
+	]);
 
 	function apply(f: LogFilter) {
 		goto(resolve(localized('/admin/logs' + queryString(logFilterToSearch(f)))), {
@@ -52,19 +68,25 @@
 		});
 	}
 
-	function searchIds(e: SubmitEvent) {
+	async function search(e: SubmitEvent) {
 		e.preventDefault();
 		submitted = true;
-		const a = adminId.trim();
+		const a = adminEmail.trim();
 		const en = entityId.trim();
-		if ((a && !isUuid(a)) || (en && !isUuid(en))) return;
+		const badEmail = a !== '' && !isAdminEmail(a);
+		if (badEmail || (en && !isUuid(en))) {
+			// Focus the first field in error once it names its message (WCAG 3.3.1).
+			await tick();
+			document.getElementById(badEmail ? 'logs-admin-email' : 'logs-entity-id')?.focus();
+			return;
+		}
 		submitted = false;
-		apply({ ...filter, adminId: a.toLowerCase(), entityId: en.toLowerCase(), page: 1 });
+		apply({ ...filter, adminEmail: a, entityId: en.toLowerCase(), page: 1 });
 	}
 
 	function reset() {
 		submitted = false;
-		adminId = '';
+		adminEmail = '';
 		entityId = '';
 		apply(emptyLogFilter());
 	}
@@ -79,23 +101,20 @@
 	<title>{m.admin_logs_title()} | FINDME</title>
 </svelte:head>
 
-<div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.admin_logs_title()}</h1>
-		<p class="text-muted-foreground">{m.admin_logs_subtitle()}</p>
-	</div>
+<div class="flex flex-col gap-4">
+	<PageHeader title={m.admin_logs_title()} description={m.admin_logs_subtitle()} />
 
 	{#if logs.isError && isRoleRefused(logs.error)}
 		<Forbidden />
 	{:else}
-		<div class="flex flex-col gap-3 rounded-xl border p-4">
+		<div class="flex flex-col gap-3 rounded-shape-lg border border-outline-variant p-4">
 			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 				<div class="flex flex-col gap-2">
 					<Label for="logs-action">{m.admin_logs_action()}</Label>
-					<select
+					<NativeSelect
 						id="logs-action"
-						class={selectClass}
 						value={filter.action ?? ''}
+						options={actionOptions}
 						onchange={(e) =>
 							apply({
 								...filter,
@@ -103,19 +122,14 @@
 								page: 1
 							})}
 						data-testid="logs-action"
-					>
-						<option value="">{m.admin_filter_all()}</option>
-						{#each LOG_ACTIONS as a (a)}
-							<option value={a}>{actionLabel(a)}</option>
-						{/each}
-					</select>
+					/>
 				</div>
 				<div class="flex flex-col gap-2">
 					<Label for="logs-entity-type">{m.admin_logs_entity_type()}</Label>
-					<select
+					<NativeSelect
 						id="logs-entity-type"
-						class={selectClass}
 						value={filter.entityType ?? ''}
+						options={entityOptions}
 						onchange={(e) =>
 							apply({
 								...filter,
@@ -123,31 +137,31 @@
 								page: 1
 							})}
 						data-testid="logs-entity-type"
-					>
-						<option value="">{m.admin_filter_all()}</option>
-						{#each ENTITY_TYPES as t (t)}
-							<option value={t}>{entityLabel(t)}</option>
-						{/each}
-					</select>
+					/>
 				</div>
 			</div>
 			<form
 				class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-start"
-				onsubmit={searchIds}
+				onsubmit={search}
 				novalidate
 			>
 				<div class="flex flex-col gap-2">
-					<Label for="logs-admin-id">{m.admin_logs_admin_id()}</Label>
+					<Label for="logs-admin-email">{m.admin_logs_admin_email()}</Label>
 					<Input
-						id="logs-admin-id"
-						bind:value={adminId}
-						placeholder={m.admin_logs_id_placeholder()}
-						aria-invalid={adminIdInvalid || undefined}
-						aria-describedby={adminIdInvalid ? 'logs-admin-id-error' : undefined}
-						data-testid="logs-admin-id"
+						id="logs-admin-email"
+						type="email"
+						autocomplete="off"
+						maxlength={ADMIN_EMAIL_MAX}
+						bind:value={adminEmail}
+						placeholder={m.admin_logs_email_placeholder()}
+						aria-invalid={adminEmailInvalid || undefined}
+						aria-describedby={adminEmailInvalid ? 'logs-admin-email-error' : undefined}
+						data-testid="logs-admin-email"
 					/>
-					{#if adminIdInvalid}
-						<p id="logs-admin-id-error" class="text-sm text-destructive">{m.admin_v_uuid()}</p>
+					{#if adminEmailInvalid}
+						<p id="logs-admin-email-error" class="text-body-sm text-destructive">
+							{m.admin_v_email()}
+						</p>
 					{/if}
 				</div>
 				<div class="flex flex-col gap-2">
@@ -161,16 +175,37 @@
 						data-testid="logs-entity-id"
 					/>
 					{#if entityIdInvalid}
-						<p id="logs-entity-id-error" class="text-sm text-destructive">{m.admin_v_uuid()}</p>
+						<p id="logs-entity-id-error" class="text-body-sm text-destructive">
+							{m.admin_v_uuid()}
+						</p>
 					{/if}
 				</div>
-				<Button type="submit" class="sm:mt-6" data-testid="logs-apply"
-					>{m.admin_filter_apply()}</Button
-				>
+				<Button type="submit" class="sm:mt-7" data-testid="logs-apply">
+					{m.admin_filter_apply()}
+				</Button>
 			</form>
+			{#if filter.adminId}
+				<div
+					class="flex flex-wrap items-center gap-2 text-body-md"
+					data-testid="logs-admin-id-filter"
+				>
+					<span>{m.admin_logs_admin_id_filter()}</span>
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => apply({ ...filter, adminId: '', page: 1 })}
+					>
+						{m.admin_logs_admin_id_clear()}
+					</Button>
+				</div>
+			{/if}
 		</div>
 
-		<section class="flex min-w-0 flex-col gap-4" aria-live="polite" aria-busy={logs.isFetching}>
+		<section
+			class="flex min-w-0 flex-col gap-4"
+			aria-label={m.admin_logs_title()}
+			aria-busy={logs.isFetching}
+		>
 			{#if logs.isPending}
 				<Loading rows={6} />
 			{:else if logs.isError}
@@ -199,12 +234,14 @@
 					{/snippet}
 				</Empty>
 			{:else}
-				<p class="text-sm text-muted-foreground">
+				<p class="text-body-md text-on-surface-variant" aria-live="polite">
 					{m.admin_total({ count: logs.data.meta.total })}
 				</p>
 				<ul
+					id="logs-list"
+					tabindex="-1"
 					class={[
-						'flex flex-col divide-y rounded-xl border',
+						'flex flex-col divide-y divide-outline-variant rounded-shape-lg border border-outline-variant outline-none',
 						logs.isPlaceholderData && 'opacity-60'
 					]}
 				>
@@ -214,28 +251,28 @@
 						<li class="flex min-w-0 flex-col gap-2 px-4 py-3" data-testid="log-entry">
 							<div class="flex flex-wrap items-center gap-2">
 								<Badge data-testid="log-action">{actionLabel(l.action)}</Badge>
-								<span class="text-sm font-medium">{entityLabel(l.entity_type)}</span>
+								<span class="text-title-sm">{entityLabel(l.entity_type)}</span>
 								{#if href}
 									<a
 										href={resolve(localized(href))}
-										class="font-mono text-xs break-all text-primary hover:underline"
+										class="font-mono text-body-sm break-all text-primary hover:underline"
 									>
 										{l.entity_id}
 									</a>
 								{:else}
-									<span class="font-mono text-xs break-all text-muted-foreground"
+									<span class="font-mono text-body-sm break-all text-on-surface-variant"
 										>{l.entity_id}</span
 									>
 								{/if}
-								<span class="ml-auto text-xs text-muted-foreground">
+								<span class="ml-auto text-body-sm text-on-surface-variant">
 									{formatDateTime(l.created_at, locale)}
 								</span>
 							</div>
 							{#if changes.length > 0}
-								<ul class="flex flex-col gap-0.5 text-sm" aria-label={m.admin_logs_changes()}>
+								<ul class="flex flex-col gap-0.5 text-body-md" aria-label={m.admin_logs_changes()}>
 									{#each changes as c (c.key)}
 										<li class="break-words">
-											<span class="text-muted-foreground">{logFieldLabel(c.key)}:</span>
+											<span class="text-on-surface-variant">{logFieldLabel(c.key)}:</span>
 											<span class="font-medium">{logValueLabel(c.key, c.from, locale)}</span>
 											<ArrowRightIcon class="inline size-3.5 align-[-0.125em]" aria-hidden="true" />
 											<span class="sr-only">{m.admin_logs_to()}</span>
@@ -245,21 +282,24 @@
 								</ul>
 							{/if}
 							{#if l.note}
-								<p class="text-sm break-words whitespace-pre-line">
-									<span class="text-muted-foreground">{m.admin_logs_note()}:</span>
+								<p class="text-body-md break-words whitespace-pre-line">
+									<span class="text-on-surface-variant">{m.admin_logs_note()}:</span>
 									{l.note}
 								</p>
 							{/if}
-							<p class="text-xs break-all text-muted-foreground">
-								{m.admin_logs_by({ id: l.admin_id })}
+							<p class="text-body-sm break-all text-on-surface-variant" data-testid="log-actor">
+								{l.actor_email
+									? m.admin_logs_by_email({ email: l.actor_email })
+									: m.admin_logs_by_unknown()}
 							</p>
 						</li>
 					{/each}
 				</ul>
-				<AdminPager
+				<Pager
 					page={filter.page}
 					total={logs.data.meta.total_pages}
-					onpage={(p) => apply({ ...filter, page: p })}
+					focusTarget="#logs-list"
+					onchange={(p) => apply({ ...filter, page: p })}
 				/>
 			{/if}
 		</section>

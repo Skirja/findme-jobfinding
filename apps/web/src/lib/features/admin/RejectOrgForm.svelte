@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
@@ -10,7 +12,7 @@
 	import { charCount, REASON_MAX, reasonBody, reasonSchema } from './schemas';
 	import type { AdminOrganization } from './types';
 
-	/** Rejects a pending organization with a required reason (FR-710). */
+	/** Rejects a pending organization with a required reason (FR-710); "Batal" changes nothing. */
 	let { orgId, ondone }: { orgId: string; ondone: (o: AdminOrganization) => void } = $props();
 
 	const decide = createOrganizationDecision();
@@ -56,12 +58,17 @@
 		<Form.FieldErrors />
 	</Form.Field>
 
-	<Form.Button
-		disabled={$submitting}
-		variant="destructive"
-		class="self-end"
-		data-testid="decision-submit"
-	>
-		{$submitting ? m.admin_saving() : m.admin_org_reject()}
-	</Form.Button>
+	<Dialog.Footer>
+		<Dialog.Close class={buttonVariants({ variant: 'outline' })} disabled={$submitting}>
+			{m.admin_cancel()}
+		</Dialog.Close>
+		<Form.Button
+			disabled={$submitting}
+			variant="destructive"
+			data-variant="destructive"
+			data-testid="decision-submit"
+		>
+			{$submitting ? m.admin_rejecting() : m.admin_org_reject()}
+		</Form.Button>
+	</Dialog.Footer>
 </form>

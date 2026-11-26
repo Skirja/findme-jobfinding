@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
@@ -19,7 +21,7 @@
 	} from './schemas';
 	import type { AdminUser } from './types';
 
-	/** Suspends an account for 1..365 days with a reason (FR-704). */
+	/** Suspends an account for 1..365 days with a reason (FR-704); "Batal" changes nothing. */
 	let { userId, ondone }: { userId: string; ondone: (u: AdminUser) => void } = $props();
 
 	const action = createUserAction();
@@ -92,12 +94,17 @@
 		<Form.FieldErrors />
 	</Form.Field>
 
-	<Form.Button
-		disabled={$submitting}
-		variant="destructive"
-		class="self-end"
-		data-testid="action-submit"
-	>
-		{$submitting ? m.admin_saving() : m.admin_user_suspend()}
-	</Form.Button>
+	<Dialog.Footer>
+		<Dialog.Close class={buttonVariants({ variant: 'outline' })} disabled={$submitting}>
+			{m.admin_cancel()}
+		</Dialog.Close>
+		<Form.Button
+			disabled={$submitting}
+			variant="destructive"
+			data-variant="destructive"
+			data-testid="action-submit"
+		>
+			{$submitting ? m.admin_suspending() : m.admin_user_suspend()}
+		</Form.Button>
+	</Dialog.Footer>
 </form>
