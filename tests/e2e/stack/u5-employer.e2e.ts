@@ -206,6 +206,38 @@ function query(url: string): Record<string, string> {
 	return Object.fromEntries(new URL(url).searchParams);
 }
 
+/**
+ * Job allows a user 100 requests a minute (go-kit `ratelimit.Default`, for every operation
+ * without its own `x-rate-limit`, listApplicants among them), and every test of a worker acts as
+ * that worker's one employer. The board alone asks for a page per column, so a test late in a
+ * worker can meet that documented limit (429 with Retry-After), which is not a defect of the
+ * flow under test (compare `support/ratelimit.ts`). The file keeps the times of the requests its
+ * employer pages sent to Job, and before each test waits until the last minute leaves room.
+ */
+const JOB_LIMIT = 100;
+const JOB_ROOM = 35;
+const JOB_PATHS =
+	/^\/api\/v1\/(organizations|jobs|public\/jobs|applications|saved-jobs|saved-searches|categories|talent-pool|analytics)(\/|$)/;
+const jobRequests: number[] = [];
+
+function trackJobRequests(page: Page) {
+	page.on('request', (req) => {
+		if (JOB_PATHS.test(new URL(req.url()).pathname)) jobRequests.push(Date.now());
+	});
+}
+
+async function waitForJobRoom(page: Page) {
+	const now = Date.now();
+	const recent = jobRequests.filter((t) => t > now - 60_000).sort((a, b) => a - b);
+	const excess = recent.length + JOB_ROOM - JOB_LIMIT;
+	if (excess <= 0) return;
+	const wait = recent[excess - 1] + 60_000 - now + 1_000;
+	const info = test.info();
+	// A timeout of 0 means none (`--debug`, `--timeout=0`): leave it unlimited.
+	if (info.timeout > 0) info.setTimeout(info.timeout + wait);
+	await page.waitForTimeout(wait);
+}
+
 test.beforeAll(async ({ browser }) => {
 	test.setTimeout(360_000);
 	const tag = stamp();
@@ -213,6 +245,7 @@ test.beforeAll(async ({ browser }) => {
 	const title = `Analis ${word} Magang`;
 	const employer = uniqueEmail('u5-employer');
 	const page = await newPage(browser);
+	trackJobRequests(page);
 	await register(page, 'employer', `U5 Perekrut ${tag}`, employer);
 	await createOrganization(page, 'employer', `E2E U5 Co ${tag}`);
 	await startTrial(page);
@@ -234,6 +267,11 @@ test.beforeAll(async ({ browser }) => {
 	fx = { employer, jobId, title, first: applicants[0], second: applicants[1] };
 });
 
+test.beforeEach(async ({ page }) => {
+	await waitForJobRoom(page);
+	trackJobRequests(page);
+});
+
 /**
  * Opens the dashboard with a fresh document and returns what the page was given: the status
  * counts of `GET /jobs/my` and, when the page asked for them, the entitlements.
@@ -246,11 +284,19 @@ async function openDashboard(
 		entitlements: null
 	};
 	const watch = async (res: Response) => {
+		// A body read after the page navigated on is gone; another response of the same call
+		// follows, and the poll below waits for one.
+		const json = <T>(): Promise<T | null> =>
+			res.json().then(
+				(b: T) => b,
+				() => null
+			);
 		if (isApi(res, '/jobs/my')) {
-			const body = (await res.json()) as { meta: { status_counts: StatusCounts } };
-			seen.counts = body.meta.status_counts;
+			const body = await json<{ meta: { status_counts: StatusCounts } }>();
+			if (body) seen.counts = body.meta.status_counts;
 		} else if (isApi(res, '/jobs/entitlements')) {
-			seen.entitlements = ((await res.json()) as { data: Entitlements }).data;
+			const body = await json<{ data: Entitlements }>();
+			if (body) seen.entitlements = body.data;
 		}
 	};
 	page.on('response', watch);
