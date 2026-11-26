@@ -845,6 +845,7 @@ Semua slice mengikuti AGENTS §3 (kontrak → tes merah → kode → i18n → ve
     - Tambahan dari audit: TC-ADMIN-701 untuk KPI pendapatan yang menautkan ke transaksi bulan ini (campus-admin-06), dan TC-ADMIN-718 untuk tabel billing yang bertumpuk di compact (campus-admin-19).
     - CMS: status hanya berubah lewat bar simpan sticky. Bar ini berisi split button "Simpan draf | Simpan & terbitkan" (atau "Simpan" untuk konten terbit) dan menu "Opsi simpan lainnya" ("Simpan & arsipkan", "Simpan sebagai draf"). Field status dan tombol "Terbitkan" terpisah dihapus.
     - CMS: setelah konten dihapus, editor kembali ke daftar CMS terakhir yang dikunjungi beserta filternya (`backHref('/admin/cms')`, sama dengan link kembali `PageHeader`, campus-admin-11), bukan ke `/admin/cms` tanpa filter. TC-ADMIN-720 diperbarui untuk aturan ini.
+    - Resolve laporan: select tindakan diawali opsi kosong "Pilih tindakan" (nilai `""`) yang terpilih selama belum ada tindakan (TC-UX-606, campus-admin-05). Opsi ini bukan tindakan, jadi TC-ADMIN-715 memeriksa daftar tindakan laporan lowongan tanpa opsi kosong itu, ditambah nilai awal yang kosong.
     - Komponen CMS pindah dari `features/admin` ke `features/cms`. `features/billing/Pager.svelte` dihapus karena pemakai terakhirnya (daftar mahasiswa) beralih ke `components/patterns/Pager.svelte`. Ini perubahan minimal di luar Owns.
   - Tes IDOR/authz Q2 untuk endpoint yang berubah.
   - Migrasi Up/Down dengan roundtrip.
