@@ -23,8 +23,8 @@
 	 * One applicant of the pipeline list (FR-336, FR-340): name, ATS score, skill badges, status
 	 * and the "Pindahkan ke…" menu, which every row shows without scrolling the table. The
 	 * applicant's cell carries what needs no column of its own: the applied date, the resume,
-	 * chat and letter buttons and, without `scoreColumns` (below 1024px), the ATS score and the
-	 * badges. `compact` is the list column of the ≥1280px list-detail layout (design doc §B.10):
+	 * chat and letter buttons and, without `scoreColumns` (below 1024px), the ATS score with the
+	 * status, and the badges. `compact` is the list column of the ≥1280px list-detail layout (design doc §B.10):
 	 * the row is the name, the ATS score with the status, and the badges; the letter, resume and
 	 * chat move to the preview pane, opened by a visible "Pratinjau" button (nothing is laid over
 	 * the row) or by a click on the row's own surface.
@@ -47,7 +47,7 @@
 		jobId: string;
 		area: JobArea;
 		compact: boolean;
-		/** The ATS score and the badges get columns of their own (not compact, from 1024px). */
+		/** The ATS score, badges and status get columns of their own (not compact, from 1024px). */
 		scoreColumns: boolean;
 		checked: boolean;
 		failed: boolean;
@@ -98,6 +98,13 @@
 	{:else}
 		<span class="text-body-sm text-on-surface-variant">{m.apps_no_badges()}</span>
 	{/if}
+{/snippet}
+
+{#snippet atsAndStatus()}
+	<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+		{@render ats()}
+		<StatusBadge status={a.status} />
+	</span>
 {/snippet}
 
 {#snippet ats()}
@@ -159,10 +166,7 @@
 					>
 				{/if}
 				{#if compact}
-					<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-						{@render ats()}
-						<StatusBadge status={a.status} />
-					</span>
+					{@render atsAndStatus()}
 					<div class="pt-1">{@render badges()}</div>
 				{:else}
 					<span class="text-body-sm text-on-surface-variant">
@@ -172,7 +176,7 @@
 						{/if}
 					</span>
 					{#if !scoreColumns}
-						{@render ats()}
+						{@render atsAndStatus()}
 						<div class="pt-1">{@render badges()}</div>
 					{/if}
 					<span class="text-body-sm text-on-surface-variant">
@@ -201,12 +205,16 @@
 	{#if scoreColumns}
 		<Table.Cell class="p-0 md:p-2">{@render ats()}</Table.Cell>
 		<Table.Cell class="p-0 whitespace-normal md:max-w-56 md:p-2">{@render badges()}</Table.Cell>
-	{/if}
-	{#if !compact}
 		<Table.Cell class="p-0 md:p-2"><StatusBadge status={a.status} /></Table.Cell>
 	{/if}
 	<Table.Cell class="p-0 md:p-2">
-		<div class="flex flex-wrap items-center gap-2 md:justify-end">
+		<!-- In the list column the two buttons stack, so the column is one button wide. -->
+		<div
+			class={[
+				'flex flex-wrap items-center gap-2 md:justify-end',
+				compact && 'md:flex-col md:flex-nowrap md:items-end'
+			]}
+		>
 			{#if compact}
 				<!-- The visible label starts the accessible name (WCAG 2.5.3). -->
 				<Button

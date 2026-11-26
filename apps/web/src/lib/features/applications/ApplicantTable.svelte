@@ -11,8 +11,9 @@
 	 * The applicant list of one page (FR-336, FR-339, FR-340): a table from `md`, cards below it,
 	 * with a checkbox per row and "select all on this page" for the bulk toolbar. Its columns fit
 	 * the page from 768px, so "Pindahkan ke…" never needs the table scrolled sideways: the ATS
-	 * score and the badges get columns of their own from 1024px. `compact` is the list column of
-	 * the ≥1280px list-detail layout (the status under the name, "Pratinjau" per row).
+	 * score, the badges and the status get columns of their own from 1024px, and sit under the
+	 * name below it. `compact` is the list column of the ≥1280px list-detail layout (the status
+	 * under the name, "Pratinjau" per row).
 	 */
 	let {
 		items,
@@ -73,8 +74,6 @@
 			{#if scoreColumns}
 				<Table.Head>{m.apps_col_ats()}</Table.Head>
 				<Table.Head>{m.apps_col_skills()}</Table.Head>
-			{/if}
-			{#if !compact}
 				<Table.Head>{m.apps_col_status()}</Table.Head>
 			{/if}
 			<Table.Head class="text-right">{m.apps_col_actions()}</Table.Head>
