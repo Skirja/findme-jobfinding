@@ -654,11 +654,11 @@ Delivered note (2026-11-16): owner delegated the open decisions to the agent; re
 - **Requirements:** UI-01, UI-02, UI-03, UI-09, UI-10, UI-12, NFR-107/NFR-312; themes T6, T2/T10 (public), T12 (landing copy), T13 (landing), T15 (404/500); H-03, H-04, H-05
 - **Depends on:** U2
 - **Owns:** `apps/web/src/routes/{(marketing),(public)}/**`, `apps/web/src/routes/(auth)/{login,register,forgot-password,reset-password,verify-email,oauth}/**`, `apps/web/src/routes/+error.svelte` (and its test `routes/error-page.svelte.test.ts`), `apps/web/src/lib/features/{job-search,blog,reviews,report,landing,organization/PublicOrganizationView.svelte,applications/{ApplyPanel.svelte,guest-links.ts},saved/SaveJobButton.svelte}`, the auth forms in `apps/web/src/lib/features/auth/**` (except `AccountMenu`, `SessionList`, `ChangePasswordForm`), `apps/web/messages/{id,en}.json` (the keys of these pages: `home_*`, `search_*`, `auth_*`, `blog_*`, `help_*`, `pricing_*`, `review_*`, `report_*`, `org_accept_*`, `error_page_*`, `apps_guest_*`), `tests/e2e/ui/u3-*.e2e.ts`, `tests/e2e/stack/u3-funnel.e2e.ts`; minimal touch: `components/patterns/Pager.svelte` (optional `href` for crawlable links), `components/ui/sonner/sonner.svelte` (offset above the CTA bar), `features/job-search/OrgLogo.svelte` users outside U3 unchanged, `ai_docs/glossary-id.md` (one exception), existing e2e specs whose copy changed (listed in the PR)
-- [ ] Landing (display hero, shape mosaic, search form, audience cards, how-it-works, featured jobs carousel from real data; testimonials hidden until real content exists).
-- [ ] `/jobs` list-detail with `?selected`, active filter chips, salary input `5.000.000`, shared pager, filter sheet on mobile.
-- [ ] Job detail supporting pane + sticky mobile CTA; guest apply/save keep `next` through login and register; organisation jobs clickable.
-- [ ] Auth split layout, password visibility + strength checklist, "check your email" screen, request-new-link CTAs; 404/500; pricing, blog, help, invitations copy; reviews eligibility hint and kept input.
-- [ ] Tests `TC-UX-301`…`TC-UX-310`; rerun `TC-NFR-807` and Lighthouse.
+- [x] Landing (display hero, shape mosaic, search form, audience cards, how-it-works, featured jobs carousel from real data; testimonials hidden until real content exists).
+- [x] `/jobs` list-detail with `?selected`, active filter chips, salary input `5.000.000`, shared pager, filter sheet on mobile.
+- [x] Job detail supporting pane + sticky mobile CTA; guest apply/save keep `next` through login and register; organisation jobs clickable.
+- [x] Auth split layout, password visibility + strength checklist, "check your email" screen, request-new-link CTAs; 404/500; pricing, blog, help, invitations copy; reviews eligibility hint and kept input.
+- [x] Tests `TC-UX-301`…`TC-UX-310`; rerun `TC-NFR-807` and Lighthouse.
 
 ## U4 — Seeker area and communication
 

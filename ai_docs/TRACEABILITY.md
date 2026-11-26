@@ -279,7 +279,7 @@ The U slices (TODO U1–U7) redesign the web app to *FINDME Expressive* and clos
 |---|---|---|---|---|
 | U1 | UI-16, UI-17, UI-18, UI-19 (infra), UI-20 | `TC-UX-101`…`TC-UX-111` | T4 (pattern), T7, T9, T10, T11, T12, T13, T15 | ✅ |
 | U2 | UI-04/05/06 (nav), UI-13, UI-19, UI-26, NFR-308 | `TC-UX-201`…`TC-UX-207`, `TC-NFR-308` | T1, T2, T3, T8, T13; H-01 | ✅ |
-| U3 | UI-01, UI-02, UI-03, UI-09, UI-10, UI-12, NFR-107, NFR-312 | `TC-UX-301`…`TC-UX-314` (static build: `tests/e2e/ui/u3-*.e2e.ts`, one spec per ID; seeded stack: `tests/e2e/stack/u3-funnel.e2e.ts`; `TC-UX-309` also runs inside the `TC-UX-302` funnel), rerun `TC-NFR-807` | T6, T2/T10 (public), T12 (landing copy), T13 (landing), T15; H-03, H-04, H-05 | ⬜ |
+| U3 | UI-01, UI-02, UI-03, UI-09, UI-10, UI-12, NFR-107, NFR-312 | `TC-UX-301`…`TC-UX-314` (static build: `tests/e2e/ui/u3-*.e2e.ts`, one spec per ID; seeded stack: `tests/e2e/stack/u3-funnel.e2e.ts`; `TC-UX-309` also runs inside the `TC-UX-302` funnel), rerun `TC-NFR-807` | T6, T2/T10 (public), T12 (landing copy), T13 (landing), T15; H-03, H-04, H-05 | ✅ |
 | U4 | UI-04, UI-07, UI-08, UI-27, FR-203 (display), FR-409 | `TC-UX-401`…`TC-UX-408` | T2–T5, T9, T13; H-06 | ⬜ |
 | U5 | UI-05, UI-23, FR-338 | `TC-UX-501`…`TC-UX-509` | T2–T5, T9, T10, T12; H-02, H-07, H-08, H-09 | ⬜ |
 | U6 | UI-06, UI-11, FR-711…FR-713 | `TC-UX-601`…`TC-UX-606` | T1, T2, T3, T4, T14, T15; H-10, H-11, H-12 | ⬜ |
