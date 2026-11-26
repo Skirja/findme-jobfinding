@@ -11,6 +11,16 @@ export const keepEnter: Attachment<HTMLElement> = (node) =>
 	});
 
 /**
+ * Lets the keyboard focus a region that scrolls on its own and has nothing focusable inside (the
+ * inert live preview), so it can be scrolled without a pointer (WCAG 2.1.1, axe
+ * scrollable-region-focusable). Svelte's static a11y_no_noninteractive_tabindex check rejects a
+ * tabindex on a non-interactive element, so it is set at runtime (ADR-0035 §9).
+ */
+export const scrollFocusable: Attachment<HTMLElement> = (node) => {
+	node.tabIndex = 0;
+};
+
+/**
  * Reserves the height of a bar stuck to the bottom of the viewport in the document's scroll
  * padding, next to the bottom navigation and the FAB (layout.css), so a field focused under it
  * scrolls into view instead (WCAG 2.4.11).

@@ -21,6 +21,7 @@
 	import StepDetails from './editor/StepDetails.svelte';
 	import StepReview from './editor/StepReview.svelte';
 	import StepTarget from './editor/StepTarget.svelte';
+	import { scrollFocusable } from './editor/attachments';
 	import { STEPS, invalidFields, stepOf, type JobField } from './editor/steps';
 	import { submitError } from './errors';
 	import { createCreateJob, createUpdateJob } from './queries';
@@ -321,6 +322,7 @@
 
 		{#if sideBySide.current}
 			<aside
+				{@attach scrollFocusable}
 				aria-label={m.jobs_preview_label()}
 				class="sticky top-[calc(var(--header-h)+1rem)] max-h-[calc(100dvh-var(--header-h)-2rem)] overflow-y-auto"
 			>
