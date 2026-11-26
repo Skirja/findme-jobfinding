@@ -78,7 +78,13 @@ const ORG = '0192a3b4-0000-7000-8000-0000000000aa';
 // TC-ADMIN-714: the queue filters by status and target type, newest first, page-based.
 describe('TC-ADMIN-714 report filters', () => {
 	it('sends only what is set', () => {
-		expect(reportQuery(emptyReportFilter())).toEqual({ page: 1, per_page: ADMIN_PER_PAGE });
+		// U6 (owner decision, campus-admin-07): the queue opens on "Menunggu", so the default
+		// filter asks for pending reports; every report is `status=all` (TC-UX-602).
+		expect(reportQuery(emptyReportFilter())).toEqual({
+			status: 'pending',
+			page: 1,
+			per_page: ADMIN_PER_PAGE
+		});
 		expect(reportFilterToSearch(emptyReportFilter()).toString()).toBe('');
 	});
 

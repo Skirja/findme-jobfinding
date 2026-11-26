@@ -85,6 +85,11 @@ func (f *Users) List(_ context.Context, adminID uuid.UUID, flt domain.UserFilter
 	}
 	out := make([]domain.User, 0, len(f.Accounts))
 	for _, u := range f.Accounts {
+		// Like Auth GetAllUsers: soft-deleted accounts are listed only
+		// for status "deleted", and only they are.
+		if (flt.Status == "deleted") != (u.DeletedAt != nil) {
+			continue
+		}
 		out = append(out, u)
 	}
 	return out, f.Total, nil
