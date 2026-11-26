@@ -296,8 +296,12 @@
 			{#if appliedMoment.current}
 				<appliedMoment.current {jobTitle} applicationHref={appliedPath} />
 			{:else}
+				<!-- While it loads the dialog is named after the wait, so the moment's own title is the
+				only "Lamaran terkirim"; if it cannot load, the title still says the apply went through. -->
 				<Dialog.Header>
-					<Dialog.Title>{m.apps_sent_title()}</Dialog.Title>
+					<Dialog.Title
+						>{appliedMoment.error ? m.apps_sent_title() : m.state_loading()}</Dialog.Title
+					>
 				</Dialog.Header>
 				{#if appliedMoment.error}
 					<ErrorState error={appliedMoment.error} retry={appliedMoment.load} />
