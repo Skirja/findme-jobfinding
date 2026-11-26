@@ -2724,7 +2724,7 @@ Remove request:
 }
 ```
 
-S17 rules (ADR-0029 §5–§6): the list is newest first and leaves out drafts and deleted jobs. A row is `{id, organization_id, organization_name, title, slug, status, moderation_status, moderation_reason, employment_type, location_city, posted_at, created_at, moderated_at}`. Approve sets `approved` from `pending` or `flagged` (`409` otherwise). Remove takes `action` `flag` or `remove` (default `remove`), `reason` (1–500) and `notify_employer` (default `true`): `flag` sets `flagged` from `pending` or `approved` (the job stays listed), `remove` sets `rejected` from `pending`, `approved` or `flagged` (hidden from every public listing); a `flagged` job flagged again or a `rejected` job is `409 INVALID_STATE`. With `notify_employer`, Job publishes `findme.job.moderated.v1`. Approvals send nothing.
+S17 rules (ADR-0029 §5–§6): the list is newest first and leaves out drafts and deleted jobs. A row is `{id, organization_id, organization_name, organization_slug, title, slug, description, requirements, status, moderation_status, moderation_reason, employment_type, location_city, posted_at, created_at, moderated_at}`; `description` (full text) and `requirements` (null when the job has none) feed the moderation preview and `organization_slug` the link to `/organizations/{slug}` (U6, H-12, campus-admin-16). The approve and remove answers carry the same row. Approve sets `approved` from `pending` or `flagged` (`409` otherwise). Remove takes `action` `flag` or `remove` (default `remove`), `reason` (1–500) and `notify_employer` (default `true`): `flag` sets `flagged` from `pending` or `approved` (the job stays listed), `remove` sets `rejected` from `pending`, `approved` or `flagged` (hidden from every public listing); a `flagged` job flagged again or a `rejected` job is `409 INVALID_STATE`. With `notify_employer`, Job publishes `findme.job.moderated.v1`. Approvals send nothing.
 
 ### 10.5 Reports
 
@@ -2749,7 +2749,16 @@ S17 rules (ADR-0029 §5–§6): the list is newest first and leaves out drafts a
 | `target_type` | string | `user`, `organization`, `job`, `message`, `company_review` |
 | `page`, `per_page` | int | Page-based (`per_page` ≤ 100), newest first |
 
-A row is `{id, reporter_id, target_type, target_id, reason, description, status, resolved_by, resolution_note, resolved_at, created_at, updated_at}`.
+A row is `{id, reporter_id, target_type, target_id, reason, description, status, resolved_by, resolution_note, resolved_at, created_at, updated_at, target_label, target_ref, target_resolution}`. The target fields are resolved server-side for the whole page, never taken from the reporter (U6, H-11), with one batch call per target type: Job `GetJobSummaries` (job), Job `GetOrganizationSummaries` (organization) and User `GetUserSummaries` (user).
+
+| `target_type` | `target_label` | `target_ref` |
+|---|---|---|
+| `job` | job title | `/jobs/{slug}` when the job is publicly listed (listed and `visibility` `public`; a `campus_only` job's page answers 404 to the admin), otherwise null |
+| `organization` | organization name | `/organizations/{slug}` |
+| `user` | full name (null when the profile has no name yet) | `/admin/users/{user_id}`, always |
+| `message`, `company_review` | null | null |
+
+`target_resolution` is `resolved` (the owning service returned the target), `missing` (deleted, or a user without a profile), `generic` (`message` and `company_review` are not looked up; the client shows a generic label for the type) or `unavailable` (the owning service did not answer; the list is still `200`). The resolve answer carries the same fields.
 
 `POST /admin/reports/{report_id}/resolve` (FR-715):
 
@@ -2916,12 +2925,13 @@ S20 rules ([ADR-0032](adr/0032-company-reviews.md) §5, Proposed): the list is o
 | Param | Type | Description |
 |---|---|---|
 | `admin_id` | uuid | Admin |
+| `admin_email` | email | The acting admin's full email, compared ignoring case (U6, campus-admin-08) |
 | `action` | string | `approve`, `reject`, `suspend`, `ban`, `verify`, `delete`, `restore`, `flag`, `review`, `dismiss`, `resolve` (the last three on `report`, S18) |
 | `entity_type` | string | `user`, `organization`, `job`, `report`, `company_review` (S20) |
 | `entity_id` | uuid | Entity |
 | `page`, `per_page` | int | Page-based, newest first |
 
-Each entry is `{id, admin_id, action, entity_type, entity_id, old_value, new_value, note, created_at}`; `old_value`/`new_value` hold statuses only (ADR-0029 §7).
+Each entry is `{id, admin_id, actor_email, action, entity_type, entity_id, old_value, new_value, note, created_at}`; `old_value`/`new_value` hold statuses only (ADR-0029 §7). `actor_email` is the acting admin's email masked to the first character and the domain (`b***@example.com`), read from Auth `GetUser` once per admin of the page; it is null when Auth does not know the account or does not answer (U6, campus-admin-08). `admin_email` is resolved through Auth `GetAllUsers` (role `admin`) to the admin whose email equals it, ignoring case. Live accounts are asked first and soft-deleted ones (status `deleted`) only when none matches, so a removed admin's entries can still be found by email. An email longer than Auth's 100-character query (`q`, §10.2) is searched by its first 100 characters and still matched in full. No such admin is an empty page, a different `admin_id` given with it is an empty page, and Auth not answering is `503 SERVICE_UNAVAILABLE`.
 
 ---
 
@@ -3130,16 +3140,16 @@ The transport identity is a per-service bearer token: the caller sends `FINDME_<
 | User | `GetSkills` | Job, AI | Request: `skill_ids` (at most 100). Response: per known skill `skill_id`, `name`, `category`; unknown ids are omitted (S6; AI names the gap skills of recommendations, S13, ADR-0025 §9) | FR-301, FR-604 |
 | User | `CheckCampusAudienceAccess` | Job, AI | `user_id`, `audience_organization_id` (may be empty); response `allowed` and `verified_organization_ids` (every campus that verified the user, S10; AI reads it for campus-only recommendations, S13, ADR-0025 §12) | FR-802, FR-601 |
 | User | `ListCampusStudentIDs` | Job | Request: `campus_organization_id`, page token. Response: page of `user_id`s with a `verified` affiliation to that campus, next page token | FR-801, FR-805 |
-| User | `GetUserSummaries` | Chat | Request: `user_ids` (batch, at most 100). Response: per live profile `user_id`, `full_name`, `avatar_object_key`, `role`; unknown users are omitted; Chat caches results in Redis for 10 minutes (S11) | FR-402, FR-403 |
+| User | `GetUserSummaries` | Chat, Admin | Request: `user_ids` (batch, at most 100). Response: per live profile `user_id`, `full_name`, `avatar_object_key`, `role`; unknown users are omitted; Chat caches results in Redis for 10 minutes (S11); Admin labels a report's user target (U6, H-11) | FR-402, FR-403, FR-714 |
 | User | `GetResumeForAnalysis` | AI | `user_id`, `resume_id`; owner-checked metadata + short-lived download URL | FR-611 |
 | User | `MarkUserSkillVerified` | AI | `user_id`, `skill_id`, `assessment_id`, `score`, `idempotency_key`; idempotent skill verification | FR-635 |
 | Job (`findme.job.v1`) | `ListActiveJobs` | AI | `posted_since`, `page`, `campus_organization_ids` (at most 50); active public jobs, plus the campus-only jobs of the named campuses, with `visibility` and `audience_organization_id`, for matching at recommendation (re)generation time (S13, ADR-0025 §12) | FR-601 |
 | Job | `GetApplications` | AI | `user_id`; the seeker's applications, used to exclude already-applied jobs from recommendations | FR-601 |
-| Job | `GetJobSummaries` | Chat, AI | Request: `job_ids` (batch, at most 100). Response: per live job `job_id`, `organization_id`, `title`, `slug`, `status`, `required_skill_ids`, `nice_to_have_skill_ids`, `visibility`, `audience_organization_id`, `listed` (active, not rejected by moderation, organization live); unknown or deleted jobs are omitted (S11, ADR-0023; AI also reads a job's skills for a skill gap, S13; AI drops recommended jobs that are no longer active, S13, ADR-0025 §6) | FR-402, FR-403, FR-601 |
-| Job | `GetOrganizationSummaries` | Chat, User, AI | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`; unknown ids are omitted | FR-402 |
+| Job | `GetJobSummaries` | Chat, AI, Admin | Request: `job_ids` (batch, at most 100). Response: per live job `job_id`, `organization_id`, `title`, `slug`, `status`, `required_skill_ids`, `nice_to_have_skill_ids`, `visibility`, `audience_organization_id`, `listed` (active, not rejected by moderation, organization live); unknown or deleted jobs are omitted (S11, ADR-0023; AI also reads a job's skills for a skill gap, S13; AI drops recommended jobs that are no longer active, S13, ADR-0025 §6; Admin labels and links a report's job target, U6, H-11) | FR-402, FR-403, FR-601, FR-714 |
+| Job | `GetOrganizationSummaries` | Chat, User, AI, Admin | Request: `organization_ids` (batch, at most 100). Response: per live organization `organization_id`, `name`, `type`, `logo_object_key`, `verified`, `slug` (U6); unknown ids are omitted; Admin labels and links a report's organization target (U6, H-11) | FR-402, FR-714 |
 | Job | `GetOrganizationBillingInfo` | Payment | `organization_id`; returns `organization_name`, `billing_contact_user_id` (the owner), `type`, `verification_status` | FR-517 |
 | Job | `GetMemberOrganization` | Payment, User, Chat | Request: `user_id`. Response: the user's live organization `organization_id`, `organization_name`, `type`, `member_role`, `can_manage` (billing permission: owner or hr, owner or campus_admin), `verification_status`; no organization is `NotFound` (owner decision 2026-11-10, S5) | FR-502, FR-508 |
-| Job | `GetAllJobs` | Admin | `actor` (admin), `moderation_status`, `organization_id`, page (token = decimal offset); moderation queue with `total` (`JobModerationService`, S17) | FR-711 |
+| Job | `GetAllJobs` | Admin | `actor` (admin), `moderation_status`, `organization_id`, page (token = decimal offset); moderation queue with `total` (`JobModerationService`, S17); each `AdminJob` (also in the `ModerateJob` answer) carries `organization_slug`, `description` and `requirements` for the moderation preview (U6, H-12) | FR-711 |
 | Job | `ListOrganizationsForAdmin` | Admin | `actor` (admin), filters, page (token = decimal offset); verification queue with review material and `total` | FR-708 |
 | Job | `ModerateJob` | Admin | Request: `actor` (admin), `job_id`, action (`approve`, `flag`, `remove`), `reason`, `notify_employer`. Response: the job after the decision and `previous_moderation_status` (read in the same transaction, logged as `old_value`); publishes `findme.job.moderated.v1` when notifying (`JobModerationService`, S17) | FR-712, FR-713 |
 | Job | `ReviewOrganization` | Admin | `admin_user_id`, `organization_id`, decision, note/reason; publishes `findme.organization.verification_updated.v1` | FR-709, FR-710 |
