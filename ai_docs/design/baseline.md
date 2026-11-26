@@ -115,3 +115,26 @@ Gate (no page more than 10 % worse than the pre-U baseline: `/` ≤ 4 134 ms, `/
 - `/` and `/jobs` sit on the shared first-paint floor (≈1 205 ms). The script the public pages load before their LCP is within 4 KB of U4: U5's code is the employer area, which loads per route.
 - The job detail shows the same Lantern bimodality as U3 and U4: one run with the description in the observed first paint (1 949 ms), one without (5 165 ms, 97 ms under the gate and 2 ms under U4's worst run). The runner's own 2.5 s LCP check reports FAIL on that second run, as it did for U3 and U4; the gate of this table is the 10 % rule.
 - Whole-app JS is +24.2 KB gz against U4 (+122.8 KB against the pre-U baseline) and CSS +0.6 KB, still beyond the series budget of +20 KB JS (TC-UX-704, checked in U7). The growth is the employer routes (dashboard, ATS list-detail and board, job editor stepper, talent filter sheet, billing dialogs, organisation member flows), which load per page.
+
+## After U6 (2026-11-27, branch `slice/U6-campus-admin`)
+
+Same stack, method and seed as U5. The `web`, `admin`, `job` and `user` images are built from the branch at `3db05ea` (after the campus search and CMS toast fixes, which touch no public page). Lighthouse ran six times on U6, in three pairs, each pair after `pnpm db:reset` and `FLUSHALL`. Because the first pair already showed outliers on `/` and `/jobs`, the `main` web image (U5 `738c261`) was built and measured four times on the same backend right after (one reset), then the U6 image was put back. Bundle sizes are the gzip (zlib default level) of every `.css` and `.js` file in `_app/immutable` of a local `vite build`. *Script* is the transfer size of every script in the Lighthouse network log of the page.
+
+| Measure | U5 `8088581` (2 runs, 2026-11-27) | `main` `738c261` today (4 runs) | U6 (6 runs) |
+|---|---|---|---|
+| CSS gz (all files) | 33.2 KB (14 files) | — | 33.3 KB (14 files) |
+| JS gz (all files) | 896.5 KB (380 files) | — | 908.9 KB (384 files) |
+| `/` LCP | 1 205 / 1 205 ms | 1 206, 1 205, 1 205, **4 241** ms | 1 206, 1 205, 1 204, **4 243**, **4 545**, 1 205 ms |
+| `/` TBT / perf | 361 / 336 ms, 92 / 92 | 268–292 ms, 80–95 | 264–376 ms, 75–95 |
+| `/jobs` LCP | 1 206 / 1 206 ms | 1 337, 1 205, **5 694**, 1 205 ms | **5 884**, 1 206, 1 318, 1 205, **5 751**, 1 206 ms |
+| `/jobs` TBT / perf | 587 / 619 ms, 85 / 84 | 420–484 ms, 67–90 | 493–698 ms (median 550), 61–87 |
+| `/jobs/<slug>` LCP | 1 949 / 5 165 ms | 5 159–5 160 ms | 5 165, 1 205, 5 159, 5 159, 5 160, 5 163 ms |
+| `/jobs/<slug>` TBT / perf | 407 / 427 ms, 87 / 70 | 289–337 ms, 73–74 | 294–347 ms, 71–93 |
+| Script (`/`, `/jobs`, detail) | 285 / 374 / 315 KB | 285.3 / 373.7 / 314.6 KB | 285.5 / 374.6 / 314.7 KB |
+| CLS (all pages) | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 |
+| Accessibility (Lighthouse) | 100 | 100 | 100 |
+
+Gate (no page more than 10 % worse than the pre-U baseline: `/` ≤ 4 134 ms, `/jobs` ≤ 1 375 ms, detail ≤ 5 262 ms): the job detail passes on all six runs. `/` and `/jobs` pass on four of six runs each, and no U6 pair passes on both of its runs (the bold values fail). `main` fails in the same way on the same day: `/jobs` 5 694 ms and `/` 4 241 ms, against 5 751–5 884 ms and 4 243–4 545 ms on U6.
+- The outliers are the Lantern bimodality already seen on the job detail since U3, now on `/` and `/jobs` too. The observed LCP of the outlier runs (272–323 ms on `/`, 707–813 ms on `/jobs`) is the same as in the passing runs, and on `/jobs` the requests that start before it are the same set; only the simulated graph differs. A cold Valkey after the reset does not explain it (run 3, right after a reset, passed).
+- The public pages load the same scripts as on `main`: within 0.9 KB and one chunk (`/jobs`, 128 against 127 scripts). U6's code is the campus and admin area, which loads per route. `/jobs` TBT is about 90 ms higher than on `main` today (median 550 against 460 ms) but inside U5's own measurement (587 / 619 ms).
+- Whole-app JS is +12.4 KB gz against U5 (+135.2 KB against the pre-U baseline) and CSS +0.1 KB, still beyond the series budget of +20 KB JS (TC-UX-704, checked in U7). The growth is the campus students list-detail, the admin detail sheets and moderation preview, and the CMS editor (parent picker, save bar), which load per page.
