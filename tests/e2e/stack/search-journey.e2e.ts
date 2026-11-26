@@ -43,6 +43,9 @@ async function publishJob(page: Page, title: string) {
       "Menganalisis data pencarian kerja bersama tim produk setiap minggu.\n- SQL\n- Dashboard",
     );
   await page.getByLabel("Kota").fill("Jakarta");
+  // The salary sits on the "Kompensasi" step of the editor stepper (design doc §B.11).
+  await page.getByRole("button", { name: "Lanjut: Detail" }).click();
+  await page.getByRole("button", { name: "Lanjut: Kompensasi" }).click();
   await page.getByLabel("Gaji minimum").fill("4000000");
   await page.getByRole("button", { name: "Simpan draf" }).click();
   await expect(page.getByText("Draf lowongan dibuat")).toBeVisible();

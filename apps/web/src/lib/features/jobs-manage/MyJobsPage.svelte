@@ -1,37 +1,61 @@
 <script lang="ts">
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { resolve } from '$app/paths';
-	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { toast } from 'svelte-sonner';
+	import ConfirmAction from '#lib/components/patterns/ConfirmAction.svelte';
+	import { EmptyJobs } from '#lib/components/illustrations/index.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
+	import Pager from '#lib/components/patterns/Pager.svelte';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
+	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
-	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { formatDate } from '#lib/features/billing/format.js';
-	import { formatLocalDate } from './labels';
-	import Pager from '#lib/features/billing/Pager.svelte';
 	import {
 		createMyOrganizationQuery,
 		isNoOrganization
 	} from '#lib/features/organization/queries.js';
-	import { selectClass } from '#lib/features/profile/form.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { urlState } from '#lib/url-state.svelte.js';
 	import JobActions from './JobActions.svelte';
-	import { employmentLabel, statusLabel, statusVariant } from './labels';
+	import JobStatusTabs from './JobStatusTabs.svelte';
+	import { employmentLabel, formatLocalDate, statusLabel, statusVariant } from './labels';
+	import { myJobsParams } from './list-params';
 	import PublishDialog from './PublishDialog.svelte';
-	import { createMyJobsQuery } from './queries';
+	import { createCloseJob, createDeleteJob, createMyJobsQuery } from './queries';
 	import type { JobArea, JobStatus, MyJobsMeta, MyJobsSort } from './types';
 
-	/** My organization's jobs (FR-306): status tabs with counts, sort, paging and actions. */
+	/**
+	 * My organization's jobs (FR-306): status tabs with counts, sort, paging and actions. The tab,
+	 * sort and page live in the URL query (H-02, TDD §7.5), so a reload, a shared link and the back
+	 * button keep them, and the editor's back link returns to this filtered list.
+	 */
 	let { area = 'employer' }: { area?: JobArea } = $props();
+	const view = urlState(myJobsParams);
+	const status = $derived(view.values.status === 'all' ? null : view.values.status);
 	const org = createMyOrganizationQuery();
-	let status = $state<JobStatus | null>(null);
-	let sort = $state<MyJobsSort>('posted_at:desc');
-	let page = $state(1);
-	const jobs = createMyJobsQuery(() => ({ status, sort, page }));
+	const jobs = createMyJobsQuery(() => ({
+		status,
+		sort: view.values.sort,
+		page: view.values.page
+	}));
 	let publishing = $state<{ id: string; title: string } | null>(null);
+	// Close and delete are confirmed here, outside the rows: a row can go away with its job (a
+	// delete, or a close in the "Aktif" tab) while its dialog still hands focus on.
+	const closeJob = createCloseJob();
+	const remove = createDeleteJob();
+	let asked = $state<{ id: string; title: string }>({ id: '', title: '' });
+	let confirmClose = $state(false);
+	let confirmDelete = $state(false);
 	const locale = getLocale();
+	const newHref = $derived(resolve(localized(`/${area}/jobs/new`)));
+	const sortOptions = $derived([
+		{ value: 'posted_at:desc', label: m.jobs_sort_posted() },
+		{ value: 'application_count:desc', label: m.jobs_sort_applications() }
+	]);
 
-	const tabs: (JobStatus | null)[] = [null, 'draft', 'active', 'closed', 'expired'];
 	// The counts do not depend on the filter, so the last known ones stay on the tabs while
 	// another status or sort loads.
 	let knownCounts: MyJobsMeta['status_counts'] | undefined;
@@ -40,28 +64,47 @@
 		if (c) knownCounts = c;
 		return c ?? knownCounts;
 	});
-	const allCount = $derived(
-		counts ? counts.draft + counts.active + counts.closed + counts.expired : 0
-	);
 	const totalPages = $derived(jobs.data?.meta.total_pages ?? 0);
 
-	// A page past the end (after a delete) moves back to the last one.
+	// A page past the end (a stale link, or a delete) shows the last page.
 	$effect(() => {
-		if (totalPages > 0 && page > totalPages) page = totalPages;
+		if (totalPages > 0 && view.values.page > totalPages) void view.set({ page: totalPages });
 	});
 
+	/** A status tab is a place in the list: it adds a history entry, so Back returns to it (H-02). */
 	function choose(s: JobStatus | null) {
-		status = s;
-		page = 1;
+		void view.set({ status: s ?? 'all', page: undefined }, { push: true });
 	}
 
-	function tabLabel(s: JobStatus | null): string {
-		return s === null ? m.jobs_tab_all() : statusLabel(s);
+	function sortBy(e: Event & { currentTarget: HTMLSelectElement }) {
+		void view.set({ sort: e.currentTarget.value as MyJobsSort, page: undefined });
 	}
 
-	function tabCount(s: JobStatus | null): number {
-		if (!counts) return 0;
-		return s === null ? allCount : counts[s];
+	function ask(job: { id: string; title: string }, action: 'close' | 'delete') {
+		asked = { id: job.id, title: job.title };
+		if (action === 'close') confirmClose = true;
+		else confirmDelete = true;
+	}
+
+	/**
+	 * After an action on a row: its actions button when the row is still listed, else the list,
+	 * else the state that replaced it (no job left in this tab).
+	 */
+	function focusAfterRow(id: string): () => HTMLElement | null {
+		return () =>
+			document.querySelector<HTMLElement>(`[data-job-actions="${CSS.escape(id)}"]`) ??
+			document.getElementById('my-jobs-list') ??
+			document.querySelector<HTMLElement>('#my-jobs-results :is(h2, h3)');
+	}
+
+	async function doClose() {
+		await closeJob.mutateAsync(asked.id);
+		toast.success(m.jobs_closed());
+	}
+
+	async function doDelete() {
+		await remove.mutateAsync(asked.id);
+		toast.success(m.jobs_deleted());
 	}
 </script>
 
@@ -69,137 +112,163 @@
 	<title>{m.jobs_title()} | FINDME</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-	<div class="flex flex-wrap items-end justify-between gap-3">
-		<div class="flex flex-col gap-1">
-			<h1 class="text-3xl font-extrabold tracking-tight">{m.jobs_title()}</h1>
-			<p class="text-muted-foreground">{m.jobs_subtitle()}</p>
-		</div>
-		{#if org.isSuccess}
-			<a href={resolve(localized(`/${area}/jobs/new`))} class={buttonVariants()}>
-				<PlusIcon aria-hidden="true" />
-				{m.jobs_new()}
-			</a>
-		{/if}
-	</div>
+<div class="mx-auto flex w-full max-w-5xl flex-col gap-4">
+	<PageHeader title={m.jobs_title()} description={m.jobs_subtitle()}>
+		{#snippet actions()}
+			{#if org.isSuccess}
+				<a href={newHref} class={buttonVariants()}>
+					<PlusIcon aria-hidden="true" />
+					{m.jobs_new()}
+				</a>
+			{/if}
+		{/snippet}
+	</PageHeader>
 
 	{#if org.isPending}
-		<Loading rows={5} />
+		<Loading variant="list" rows={5} />
 	{:else if org.isError && isNoOrganization(org.error)}
-		<div class="flex flex-col items-start gap-3 rounded-xl border px-6 py-8">
-			<p>{m.jobs_err_no_organization()}</p>
-			<a
-				href={resolve(localized(`/${area}/organization`))}
-				class={buttonVariants({ variant: 'default' })}
-			>
+		<div
+			class="flex flex-col items-start gap-3 rounded-shape-lg border border-outline-variant px-6 py-8"
+		>
+			<p class="text-body-lg text-on-surface">{m.jobs_err_no_organization()}</p>
+			<a href={resolve(localized(`/${area}/organization`))} class={buttonVariants()}>
 				{m.jobs_create_organization()}
 			</a>
 		</div>
 	{:else if org.isError}
 		<ErrorState error={org.error} retry={() => org.refetch()} />
 	{:else}
-		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-			<div
-				class="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1"
-				role="group"
-				aria-label={m.jobs_filter_status()}
-			>
-				{#each tabs as s (s ?? 'all')}
-					<button
-						type="button"
-						class={[
-							'shrink-0 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap',
-							status === s ? 'bg-background shadow-sm' : 'text-muted-foreground'
-						]}
-						aria-pressed={status === s}
-						onclick={() => choose(s)}
-					>
-						{tabLabel(s)}
-						{#if counts}<span class="ml-1 text-xs text-muted-foreground">{tabCount(s)}</span>{/if}
-					</button>
-				{/each}
-			</div>
-			<label class="flex items-center gap-2 text-sm">
-				<span class="shrink-0 text-muted-foreground">{m.jobs_sort()}</span>
-				<select class={[selectClass, 'sm:w-52']} bind:value={sort} onchange={() => (page = 1)}>
-					<option value="posted_at:desc">{m.jobs_sort_posted()}</option>
-					<option value="application_count:desc">{m.jobs_sort_applications()}</option>
-				</select>
+		<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+			<JobStatusTabs value={status} {counts} onChoose={choose} />
+			<label class="flex items-center gap-2 text-body-md">
+				<span class="shrink-0 text-on-surface-variant">{m.jobs_sort()}</span>
+				<NativeSelect
+					class="sm:w-52"
+					value={view.values.sort}
+					options={sortOptions}
+					onchange={sortBy}
+				/>
 			</label>
 		</div>
 
-		{#if jobs.isPending}
-			<Loading rows={5} />
-		{:else if jobs.isError}
-			<ErrorState error={jobs.error} retry={() => jobs.refetch()} />
-		{:else if jobs.data && jobs.data.items.length === 0}
-			<Empty
-				title={status === null ? m.jobs_empty_title() : m.jobs_empty_filtered()}
-				description={status === null ? m.jobs_empty_body() : undefined}
-			>
-				{#snippet action()}
-					{#if status === null}
-						<a href={resolve(localized(`/${area}/jobs/new`))} class={buttonVariants()}>
-							{m.jobs_new()}
-						</a>
-					{/if}
-				{/snippet}
-			</Empty>
-		{:else if jobs.data}
-			<ul class="flex flex-col divide-y rounded-xl border" aria-label={m.jobs_title()}>
-				{#each jobs.data.items as j (j.id)}
-					<li class="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:gap-4">
-						<div class="flex min-w-0 flex-1 flex-col gap-1">
-							<div class="flex flex-wrap items-center gap-2">
-								<a
-									class="truncate font-semibold hover:underline"
-									href={resolve(localized(`/${area}/jobs/${j.id}`))}>{j.title}</a
-								>
-								<Badge variant={statusVariant(j.status)}>{statusLabel(j.status)}</Badge>
-								{#if j.is_featured}<Badge variant="outline">{m.jobs_badge_featured()}</Badge>{/if}
-								{#if j.is_sponsored}<Badge variant="outline">{m.jobs_badge_sponsored()}</Badge>{/if}
-							</div>
-							<p class="text-sm text-muted-foreground">
-								{employmentLabel(j.employment_type)} ·
-								{j.is_remote ? m.jobs_remote() : (j.location_city ?? m.jobs_location_unset())}
-								· {j.posted_at
-									? m.jobs_posted_on({ date: formatLocalDate(j.posted_at, locale) })
-									: m.jobs_not_posted()}
-								{#if j.application_deadline}
-									· {m.jobs_deadline_on({ date: formatDate(j.application_deadline, locale) })}
-								{/if}
-							</p>
-						</div>
-						<dl class="flex gap-4 text-sm">
-							<div class="flex gap-1">
-								<dt class="text-muted-foreground">{m.jobs_views()}</dt>
-								<dd class="font-medium">{j.view_count}</dd>
-							</div>
-							<div class="flex gap-1">
-								<dt class="text-muted-foreground">{m.jobs_applications()}</dt>
-								<dd class="font-medium">{j.application_count}</dd>
-							</div>
-						</dl>
-						{#if j.status !== 'draft'}
+		<div id="my-jobs-results" class="flex flex-col gap-4">
+			{#if jobs.isPending}
+				<Loading variant="list" rows={5} />
+			{:else if jobs.isError}
+				<ErrorState error={jobs.error} retry={() => jobs.refetch()} />
+			{:else if jobs.data.items.length === 0}
+				<Empty
+					title={status === null ? m.jobs_empty_title() : m.jobs_empty_filtered()}
+					description={status === null ? m.jobs_empty_body() : undefined}
+				>
+					{#snippet illustration()}<EmptyJobs />{/snippet}
+					{#snippet action()}
+						{#if status === null}
+							<a href={newHref} class={buttonVariants()}>{m.jobs_new()}</a>
+						{:else}
 							<a
-								class={buttonVariants({ variant: 'outline', size: 'sm' })}
-								href={resolve(localized(`/${area}/applicants/${j.id}`))}
-								data-testid="applicants-link"
+								href={view.href({ status: undefined, page: undefined })}
+								class={buttonVariants({ variant: 'outline' })}
 							>
-								{m.apps_applicants_link({ count: j.application_count })}
+								{m.jobs_empty_filtered_reset()}
 							</a>
 						{/if}
-						<JobActions
-							job={j}
-							{area}
-							onPublish={() => (publishing = { id: j.id, title: j.title })}
-						/>
-					</li>
-				{/each}
-			</ul>
-			<Pager bind:page total={totalPages} />
-		{/if}
+					{/snippet}
+				</Empty>
+			{:else}
+				<ul
+					id="my-jobs-list"
+					class={[
+						'flex flex-col divide-y divide-outline-variant rounded-shape-lg border border-outline-variant outline-none',
+						jobs.isPlaceholderData && 'opacity-60'
+					]}
+					aria-label={m.jobs_title()}
+					data-testid="my-jobs"
+				>
+					{#each jobs.data.items as j (j.id)}
+						<li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
+							<div class="flex min-w-0 flex-1 flex-col gap-1">
+								<div class="flex flex-wrap items-center gap-2">
+									<a
+										class="inline-block max-w-full text-title-md break-words text-on-surface hover:underline"
+										href={resolve(localized(`/${area}/jobs/${j.id}`))}>{j.title}</a
+									>
+									<Badge variant={statusVariant(j.status)}>{statusLabel(j.status)}</Badge>
+									{#if j.is_featured}<Badge variant="outline">{m.jobs_badge_featured()}</Badge>{/if}
+									{#if j.is_sponsored}<Badge variant="outline">{m.jobs_badge_sponsored()}</Badge
+										>{/if}
+								</div>
+								<p class="text-body-md text-on-surface-variant">
+									{employmentLabel(j.employment_type)} ·
+									{j.is_remote ? m.jobs_remote() : (j.location_city ?? m.jobs_location_unset())}
+									· {j.posted_at
+										? m.jobs_posted_on({ date: formatLocalDate(j.posted_at, locale) })
+										: m.jobs_not_posted()}
+									{#if j.application_deadline}
+										· {m.jobs_deadline_on({ date: formatDate(j.application_deadline, locale) })}
+									{/if}
+								</p>
+							</div>
+							<dl class="flex gap-4 text-body-md">
+								<div class="flex gap-1">
+									<dt class="text-on-surface-variant">{m.jobs_views()}</dt>
+									<dd class="font-medium tabular-nums">{j.view_count}</dd>
+								</div>
+								<div class="flex gap-1">
+									<dt class="text-on-surface-variant">{m.jobs_applications()}</dt>
+									<dd class="font-medium tabular-nums">{j.application_count}</dd>
+								</div>
+							</dl>
+							<div class="flex items-center gap-2 self-start sm:self-center">
+								{#if j.status !== 'draft'}
+									<a
+										class={buttonVariants({ variant: 'outline', size: 'sm' })}
+										href={resolve(localized(`/${area}/applicants/${j.id}`))}
+										data-testid="applicants-link"
+									>
+										{m.apps_applicants_link({ count: j.application_count })}
+									</a>
+								{/if}
+								<JobActions
+									job={j}
+									{area}
+									onPublish={() => (publishing = { id: j.id, title: j.title })}
+									onAsk={(action) => ask(j, action)}
+								/>
+							</div>
+						</li>
+					{/each}
+				</ul>
+				<Pager
+					page={view.values.page}
+					total={totalPages}
+					focusTarget="#my-jobs-list"
+					href={(p) => view.href({ page: p })}
+					onchange={(p) => view.set({ page: p }, { push: true })}
+				/>
+			{/if}
+		</div>
 	{/if}
 </div>
 
-<PublishDialog bind:job={publishing} />
+<PublishDialog bind:job={publishing} {area} focusAfter={(j) => focusAfterRow(j.id)} />
+<ConfirmAction
+	bind:open={confirmClose}
+	title={m.jobs_close_title()}
+	objectName={asked.title}
+	description={m.jobs_close_body({ title: asked.title })}
+	confirmLabel={m.jobs_close()}
+	onconfirm={doClose}
+	focusAfter={() => focusAfterRow(asked.id)}
+/>
+<ConfirmAction
+	bind:open={confirmDelete}
+	title={m.jobs_delete_title()}
+	objectName={asked.title}
+	description={m.jobs_delete_body({ title: asked.title })}
+	confirmLabel={m.jobs_delete()}
+	pendingLabel={m.common_deleting()}
+	variant="destructive"
+	onconfirm={doDelete}
+	focusAfter={() => focusAfterRow(asked.id)}
+/>

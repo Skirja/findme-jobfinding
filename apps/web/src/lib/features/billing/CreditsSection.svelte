@@ -5,13 +5,15 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import Pager from '#lib/components/patterns/Pager.svelte';
 	import { ErrorState, Loading } from '#lib/components/state/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { submitError } from '#lib/forms/submit.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import Pager from './Pager.svelte';
-	import { billingErrorMessage, formatDateTime, formatIDR, safeCheckoutUrl } from './format';
+	import { param, urlState } from '#lib/url-state.svelte.js';
+	import { billingErrorMessage, formatDateTime, formatIDR } from './format';
+	import { purchaseFlow } from './pay';
 	import { createPricingQuery, createPurchaseCredits, createPurchasesQuery } from './queries';
 	import { creditsSchema, MAX_CREDITS } from './schemas';
 	import type { PostPurchase } from './types';
@@ -24,12 +26,13 @@
 
 	const locale = $derived(getLocale());
 	const pricing = createPricingQuery();
-	let page = $state(1);
+	// The history page lives in the URL (H-02), next to the invoice list's own page.
+	const view = urlState({ credit_page: param.number(1, { min: 1, integer: true }) });
+	const page = $derived(view.values.credit_page);
 	const purchases = createPurchasesQuery(() => page);
 	const purchase = createPurchaseCredits();
+	const pay = purchaseFlow(purchase);
 	let formError = $state<string | null>(null);
-	/** One key per purchase intent, kept across retries of the same quantity (API §8.3). */
-	let intent: { quantity: number; key: string } | null = null;
 
 	const form = superForm(defaults({ quantity: 1 }, zod4(creditsSchema)), {
 		SPA: true,
@@ -38,15 +41,8 @@
 		async onUpdate({ form: f }) {
 			formError = null;
 			if (!f.valid || f.data.quantity === null) return;
-			const quantity = f.data.quantity;
-			if (intent?.quantity !== quantity) intent = { quantity, key: crypto.randomUUID() };
-			const request = intent;
 			try {
-				const c = await purchase.mutateAsync(request);
-				intent = null;
-				const url = safeCheckoutUrl(c.checkout_url);
-				if (url) window.location.assign(url);
-				else formError = m.billing_err_generic();
+				await pay(f.data.quantity);
 			} catch (err) {
 				formError = submitError(f, err, {
 					field: () => m.billing_v_quantity({ max: MAX_CREDITS }),
@@ -62,6 +58,10 @@
 		const valid = typeof q === 'number' && Number.isInteger(q) && q >= 1 && q <= MAX_CREDITS;
 		return pricing.data && valid ? pricing.data.unit_price_idr * q : null;
 	});
+
+	function creditVariant(p: PostPurchase): 'success' | 'neutral' | 'warning' {
+		return p.status === 'active' ? 'success' : p.status === 'pending' ? 'warning' : 'neutral';
+	}
 
 	function statusLabel(p: PostPurchase): string {
 		switch (p.status) {
@@ -79,17 +79,21 @@
 
 <Card.Root>
 	<Card.Header>
-		<Card.Title><h2 class="text-xl font-bold">{m.billing_credits_title()}</h2></Card.Title>
+		<Card.Title>
+			<h2 id="billing-credits" class="text-title-lg text-on-surface">
+				{m.billing_credits_title()}
+			</h2>
+		</Card.Title>
 		<Card.Description>{m.billing_credits_body()}</Card.Description>
 	</Card.Header>
 	<Card.Content class="flex flex-col gap-6">
 		{#if pricing.data}
-			<p class="text-sm">
+			<p class="text-body-md">
 				{m.billing_credits_price({ price: formatIDR(pricing.data.unit_price_idr, locale) })}
 			</p>
 		{/if}
 		{#if purchases.data}
-			<p class="text-lg font-semibold">
+			<p class="text-title-md text-on-surface">
 				{m.billing_credits_remaining({ count: purchases.data.meta.credits_remaining })}
 			</p>
 		{/if}
@@ -133,28 +137,35 @@
 		{:else if purchases.isError}
 			<ErrorState error={purchases.error} retry={() => purchases.refetch()} />
 		{:else if purchases.data && purchases.data.items.length === 0}
-			<p class="text-sm text-muted-foreground">{m.billing_credits_empty()}</p>
+			<p class="text-body-md text-on-surface-variant">{m.billing_credits_empty()}</p>
 		{:else if purchases.data}
 			{@const meta = purchases.data.meta}
-			<ul class="flex flex-col divide-y rounded-lg border">
+			<ul
+				class="flex flex-col divide-y divide-outline-variant rounded-shape-md border border-outline-variant"
+			>
 				{#each purchases.data.items as p (p.id)}
-					<li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+					<li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-body-md">
 						<div class="flex flex-col">
 							<span class="font-medium">
 								{m.billing_credits_row({ quantity: p.quantity, remaining: p.remaining })}
 							</span>
-							<span class="text-muted-foreground">{formatDateTime(p.created_at, locale)}</span>
+							<span class="text-on-surface-variant">{formatDateTime(p.created_at, locale)}</span>
 						</div>
 						<div class="flex items-center gap-2">
 							<span>{formatIDR(p.total_amount_idr, locale)}</span>
-							<Badge variant={p.status === 'active' ? 'default' : 'secondary'}
-								>{statusLabel(p)}</Badge
-							>
+							<Badge variant={creditVariant(p)}>{statusLabel(p)}</Badge>
 						</div>
 					</li>
 				{/each}
 			</ul>
-			<Pager bind:page total={meta.total_pages} />
+			<Pager
+				{page}
+				total={meta.total_pages}
+				label={m.billing_credits_pager()}
+				focusTarget="#billing-credits"
+				href={(p) => view.href({ credit_page: p })}
+				onchange={(p) => view.set({ credit_page: p }, { push: true })}
+			/>
 		{/if}
 	</Card.Content>
 </Card.Root>

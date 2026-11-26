@@ -26,6 +26,14 @@ vi.mock('#lib/features/chat/queries.js', () => ({
 	createConversationsQuery: () => ({ data: { pages: [{ items: [{ unread_count: 120 }] }] } })
 }));
 
+// The employer FAB menu reads the organization role (FR-226).
+vi.mock('#lib/features/organization/queries.js', () => ({
+	createMyOrganizationQuery: () => ({
+		data: { id: 'o1', type: 'company', my_role: 'owner' },
+		isPending: false,
+		isError: false
+	})
+}));
 const { default: NavBar } = await import('./NavBar.svelte');
 const { default: Fab } = await import('./Fab.svelte');
 const { barItemsFor, moreGroupsFor } = await import('#lib/nav.js');

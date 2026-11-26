@@ -3,11 +3,11 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { toast } from 'svelte-sonner';
+	import Pager from '#lib/components/patterns/Pager.svelte';
 	import { ErrorState, Loading } from '#lib/components/state/index.js';
 	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import Pager from '#lib/features/billing/Pager.svelte';
 	import { formatLocalDate } from '#lib/features/jobs-manage/labels.js';
 	import { initialsOf } from '#lib/features/profile/form.js';
 	import { localized } from '#lib/nav.js';
@@ -155,6 +155,11 @@
 				</li>
 			{/each}
 		</ul>
-		<Pager bind:page total={totalPages} />
+		<Pager
+			{page}
+			total={totalPages}
+			onchange={(p) => (page = p)}
+			focusTarget="#invitations-title"
+		/>
 	{/if}
 </section>

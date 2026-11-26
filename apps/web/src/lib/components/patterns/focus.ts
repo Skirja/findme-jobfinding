@@ -1,7 +1,8 @@
 /** Where focus goes after an in-page change: a selector, an element, or a getter for one. */
 export type FocusTarget = string | HTMLElement | null | undefined | (() => HTMLElement | null);
 
-function resolveTarget(target: FocusTarget): HTMLElement | null {
+/** The element a focus target names now, or null when it is not on the page. */
+export function resolveTarget(target: FocusTarget): HTMLElement | null {
 	if (!target) return null;
 	if (typeof target === 'string') return document.querySelector<HTMLElement>(target);
 	if (typeof target === 'function') return target();

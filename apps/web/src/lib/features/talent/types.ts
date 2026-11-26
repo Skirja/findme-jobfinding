@@ -41,3 +41,16 @@ export interface InvitationPage {
 	items: CandidateInvitation[];
 	meta: PageMeta;
 }
+
+/**
+ * The filter panel's edits before they are applied (employer-13): the filters without the
+ * keyword and the page. A cleared number input binds as null or undefined.
+ */
+export interface TalentDraft {
+	city: string;
+	minAtsScore: number | null | undefined;
+	employmentType: EmploymentType | null;
+	experienceLevel: ExperienceLevel | null;
+	skill: FilterSkill | null;
+	badgeSkill: FilterSkill | null;
+}

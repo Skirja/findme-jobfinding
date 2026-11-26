@@ -54,6 +54,9 @@ test("TC-JOB-304 draft → publish with quota → close → duplicate → delete
       "Membangun antarmuka web dengan Svelte bersama tim produk.\n- Komponen\n- Tes",
     );
   await page.getByLabel("Kota").fill("Jakarta");
+  // The salary sits on the "Kompensasi" step of the editor stepper (design doc §B.11).
+  await page.getByRole("button", { name: "Lanjut: Detail" }).click();
+  await page.getByRole("button", { name: "Lanjut: Kompensasi" }).click();
   await page.getByLabel("Gaji minimum").fill("3000000");
   await page.getByLabel("Gaji maksimum").fill("5000000");
   await page.getByRole("button", { name: "Simpan draf" }).click();

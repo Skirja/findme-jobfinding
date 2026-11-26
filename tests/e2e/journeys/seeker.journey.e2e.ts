@@ -8,6 +8,7 @@ import {
 	publishJob,
 	register,
 	setApplicantStatus,
+	startChatWithApplicant,
 	stamp,
 	startTrial,
 	uniqueEmail,
@@ -99,10 +100,7 @@ test('TC-Q1-SEEKER full seeker journey', async ({ page, browser }) => {
 	await expect(employer.getByTestId('applicant-row')).toHaveCount(1);
 	await setApplicantStatus(employer, seekerName, 'shortlisted');
 	const hello = `Halo ${seekerName}, kapan bisa wawancara?`;
-	await employer
-		.getByRole('row', { name: new RegExp(seekerName) })
-		.getByTestId('start-chat')
-		.click();
+	await startChatWithApplicant(employer, seekerName);
 	await expect(employer).toHaveURL(/\/messages\/[0-9a-f-]{36}$/);
 	await employer.getByLabel('Tulis pesan').fill(hello);
 	await employer.getByRole('button', { name: 'Kirim' }).click();

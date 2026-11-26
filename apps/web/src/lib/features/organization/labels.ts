@@ -38,6 +38,20 @@ export function inviteRolesFor(type: OrganizationType): InviteRole[] {
 	return type === 'company' ? ['hr', 'recruiter'] : ['campus_admin', 'staff'];
 }
 
+/** What an invited role may do, shown next to the role choice (employer-16). */
+export function roleDescription(role: InviteRole): string {
+	switch (role) {
+		case 'hr':
+			return m.org_role_desc_hr();
+		case 'recruiter':
+			return m.org_role_desc_recruiter();
+		case 'campus_admin':
+			return m.org_role_desc_campus_admin();
+		default:
+			return m.org_role_desc_staff();
+	}
+}
+
 /** Whether a member role edits the profile and manages members and invitations. */
 export function canManage(type: OrganizationType, role: MemberRole): boolean {
 	return role === 'owner' || role === (type === 'company' ? 'hr' : 'campus_admin');

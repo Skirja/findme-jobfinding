@@ -92,3 +92,26 @@ Gate (no page more than 10 % worse than the pre-U baseline: `/` ≤ 4 134 ms, `/
 - The job detail passes on all five runs of `bf66e1c` (worst 5 167 ms, 95 ms under the gate). The same Lantern bimodality as U3 shows: the 1.2–2.0 s runs had the description in the observed first paint. `57bb0bd` measured 5 263 ms once, 1 ms over the gate. The lazy moment removed 7 KB and 3 requests from the detail. The remaining +14 KB against U3 is U4 code shared with other pages, such as the focus wrap of dialogs and sheets (`components/patterns/focus-wrap.ts`), the larger notification bell and the quick-apply CV line.
 - `/jobs` has a median of 1 337 ms over the five runs, within the gate. One run (1 415 ms) is 40 ms (3 %) over it. The page sat on the gate at U3 already (1 205–1 342 ms over nine runs). U4 adds 9 KB of script there (the focus wrap of the filter sheet and the save button). Treat it as on the gate, not safely under it; U7 re-runs it.
 - Whole-app JS is +50.0 KB gz against U3 (+98.6 KB against the pre-U baseline), beyond the series budget of +20 KB (TC-UX-704, checked in U7). Most of it is the seeker area's own routes (dashboard, profile, applications, assessments, chat, notifications), which load per page.
+
+## After U5 (2026-11-26, remeasured 2026-11-27, branch `slice/U5-employer-area`)
+
+Same stack, method and seed as U4, remeasured after the last review refix: the `web` image rebuilt from the branch at `8088581` (only `web` carries U5 code; the service images are the branch builds of the earlier U5 runs), `pnpm db:reset` and `FLUSHALL` once before the two runs. The column replaces the first U5 measurement at `e1f77a8`: LCP, CLS and bundle sizes are within 1.3 KB and 20 ms of it except the bimodal detail page; TBT is 60–250 ms higher on these two runs and stays inside U4's range. Bundle sizes are the gzip (zlib default level) of every `.css` and `.js` file in `_app/immutable` of a local `vite build` of the same commit. Script before LCP is the transfer size of the scripts that finished before the LCP time in the Lighthouse network log.
+
+| Measure | Pre-U baseline | U4 `bf66e1c` (5 runs) | U5 `8088581` (2 runs) |
+|---|---|---|---|
+| CSS gz (all files) | 23.2 KB | 32.6 KB (14 files) | 33.2 KB (14 files) |
+| JS gz (all files) | 773.7 KB | 872.3 KB (373 files) | 896.5 KB (380 files) |
+| `/` LCP | 3 758 ms | 1 206–1 218 ms | 1 205 / 1 205 ms |
+| `/` TBT / perf | 435 ms, 78 | 354–597 ms, 85–92 | 361 / 336 ms, 92 / 92 |
+| `/jobs` LCP | 1 250 ms | median 1 337 ms (1 206–1 415) | 1 206 / 1 206 ms |
+| `/jobs` TBT / perf | 2 060 ms, 72 | 651–1 013 ms, 77–84 | 587 / 619 ms, 85 / 84 |
+| `/jobs/<slug>` LCP | 4 784 ms | 1 207–5 167 ms | 1 949 / 5 165 ms |
+| `/jobs/<slug>` TBT / perf | 480 ms, 71 | 394–515 ms, 67–88 | 407 / 427 ms, 87 / 70 |
+| Script before LCP (`/`, `/jobs`, detail) | — | 281 / 370 / 312 KB | 285 / 374 / 315 KB |
+| CLS (all pages) | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 |
+| Accessibility (Lighthouse) | 100 | 100 | 100 |
+
+Gate (no page more than 10 % worse than the pre-U baseline: `/` ≤ 4 134 ms, `/jobs` ≤ 1 375 ms, detail ≤ 5 262 ms): all three pages pass on both runs.
+- `/` and `/jobs` sit on the shared first-paint floor (≈1 205 ms). The script the public pages load before their LCP is within 4 KB of U4: U5's code is the employer area, which loads per route.
+- The job detail shows the same Lantern bimodality as U3 and U4: one run with the description in the observed first paint (1 949 ms), one without (5 165 ms, 97 ms under the gate and 2 ms under U4's worst run). The runner's own 2.5 s LCP check reports FAIL on that second run, as it did for U3 and U4; the gate of this table is the 10 % rule.
+- Whole-app JS is +24.2 KB gz against U4 (+122.8 KB against the pre-U baseline) and CSS +0.6 KB, still beyond the series budget of +20 KB JS (TC-UX-704, checked in U7). The growth is the employer routes (dashboard, ATS list-detail and board, job editor stepper, talent filter sheet, billing dialogs, organisation member flows), which load per page.

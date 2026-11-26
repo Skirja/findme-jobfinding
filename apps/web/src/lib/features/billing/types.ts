@@ -12,6 +12,7 @@ export type InvoiceSummary = S['InvoiceSummary'];
 export type InvoiceDetail = S['InvoiceDetail'];
 export type InvoiceStatus = S['InvoiceStatus'];
 export type Transaction = S['Transaction'];
+export type PaymentMethod = Transaction['payment_method'];
 export type PageMeta = S['PageMeta'];
 export type PostCreditPricing = S['PostCreditPricing'];
 export type PostPurchase = S['PostPurchase'];

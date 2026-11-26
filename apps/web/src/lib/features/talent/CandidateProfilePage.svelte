@@ -6,8 +6,8 @@
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import PublicProfileView from '#lib/features/profile/PublicProfileView.svelte';
 	import { createSeekerProfileQuery } from '#lib/features/profile/queries.js';
-	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { backHref as listHref } from '#lib/url-state.svelte.js';
 	import InviteDialog from './InviteDialog.svelte';
 
 	/**
@@ -18,7 +18,8 @@
 	let { userId }: { userId: string } = $props();
 
 	const profile = createSeekerProfileQuery(() => userId);
-	const backHref = $derived(resolve(localized('/employer/talent')));
+	// Back to the talent pool with the filters and page it was left with (H-02).
+	const backHref = resolve(listHref('/employer/talent'));
 	const notFound = $derived(isApiError(profile.error) && profile.error.status === 404);
 	const forbidden = $derived(isApiError(profile.error) && profile.error.status === 403);
 	let inviting = $state<{ user_id: string; full_name: string } | null>(null);
@@ -31,10 +32,10 @@
 <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
 	<a
 		href={backHref}
-		class="flex items-center gap-1 text-sm text-muted-foreground hover:underline"
+		class="state-layer -ml-3 inline-flex min-h-10 w-fit items-center gap-2 rounded-shape-full px-3 text-label-lg text-primary max-sm:min-h-11"
 		data-testid="talent-profile-back"
 	>
-		<ArrowLeftIcon class="size-4" aria-hidden="true" />
+		<ArrowLeftIcon class="size-[18px]" aria-hidden="true" />
 		{m.talent_back()}
 	</a>
 

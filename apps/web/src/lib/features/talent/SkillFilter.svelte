@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import XIcon from '@lucide/svelte/icons/x';
-	import { Badge } from '#lib/components/ui/badge/index.js';
+	import IconButton from '#lib/components/patterns/IconButton.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { createSkillSearch } from '#lib/features/profile/queries.js';
@@ -49,22 +49,24 @@
 
 <div class="flex flex-col gap-2">
 	{#if value}
-		<span id="{id}-label" class="text-sm font-medium">{label}</span>
+		<span id="{id}-label" class="text-label-lg text-on-surface">{label}</span>
 		<div role="group" aria-labelledby="{id}-label">
-			<Badge variant="secondary" class="gap-1 pr-1">
-				{value.name}
-				<button
-					type="button"
-					class="rounded-sm p-0.5 hover:bg-muted"
-					aria-label={m.talent_filter_skill_remove({ skill: value.name })}
+			<span
+				class="inline-flex min-h-8 max-w-full min-w-0 items-center gap-1 rounded-shape-sm bg-secondary-container py-1 pr-1 pl-3 text-label-lg text-on-secondary-container"
+			>
+				<span class="min-w-0 wrap-anywhere">{value.name}</span>
+				<IconButton
+					size="icon-chip"
+					class="text-on-secondary-container"
+					label={m.talent_filter_skill_remove({ skill: value.name })}
 					onclick={() => onchange(null)}
 				>
-					<XIcon class="size-3" aria-hidden="true" />
-				</button>
-			</Badge>
+					<XIcon aria-hidden="true" />
+				</IconButton>
+			</span>
 		</div>
 	{:else}
-		<label for={id} class="text-sm font-medium">{label}</label>
+		<label for={id} class="text-label-lg text-on-surface">{label}</label>
 		<Input
 			{id}
 			type="search"
@@ -75,11 +77,11 @@
 		/>
 		{#if debounced.trim() !== ''}
 			{#if search.isPending}
-				<p class="text-sm text-muted-foreground">{m.jobs_skills_searching()}</p>
+				<p class="text-body-sm text-on-surface-variant">{m.jobs_skills_searching()}</p>
 			{:else if search.isError}
-				<p class="text-sm text-destructive">{m.jobs_skills_error()}</p>
+				<p class="text-body-sm text-destructive">{m.jobs_skills_error()}</p>
 			{:else if results.length === 0}
-				<p class="text-sm text-muted-foreground">{m.jobs_skills_no_match()}</p>
+				<p class="text-body-sm text-on-surface-variant">{m.jobs_skills_no_match()}</p>
 			{:else}
 				<ul class="flex flex-wrap gap-2" aria-label={m.jobs_skills_results({ label })}>
 					{#each results as s (s.id)}

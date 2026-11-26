@@ -7,13 +7,14 @@
 	import type { JobArea } from '#lib/features/jobs-manage/types.js';
 	import PublicProfileView from '#lib/features/profile/PublicProfileView.svelte';
 	import { createSeekerProfileQuery } from '#lib/features/profile/queries.js';
-	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { backHref } from '#lib/url-state.svelte.js';
 
 	/**
 	 * An applicant's public profile as the job's organization sees it (FR-212, FR-638): the
 	 * authorized read `GET /users/{user_id}` with skills, experience and the skill badges earned
-	 * in AI assessments. Opened from the applicant list of one job.
+	 * in AI assessments. Opened from the applicant list of one job; the back link returns to that
+	 * list with the filters, page and view it was left on (`backHref`, H-02, TC-UX-503).
 	 */
 	let {
 		jobId,
@@ -22,7 +23,7 @@
 	}: { jobId: string; userId: string; area?: JobArea } = $props();
 
 	const profile = createSeekerProfileQuery(() => userId);
-	const backHref = $derived(resolve(localized(`/${area}/applicants/${jobId}`)));
+	const back = $derived(resolve(backHref(`/${area}/applicants/${jobId}`)));
 	const notFound = $derived(isApiError(profile.error) && profile.error.status === 404);
 	const forbidden = $derived(isApiError(profile.error) && profile.error.status === 403);
 </script>
@@ -33,11 +34,11 @@
 
 <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
 	<a
-		href={backHref}
-		class="flex items-center gap-1 text-sm text-muted-foreground hover:underline"
+		href={back}
+		class="state-layer -ml-3 inline-flex min-h-10 w-fit items-center gap-2 rounded-shape-full px-3 text-label-lg text-primary max-sm:min-h-11"
 		data-testid="applicant-profile-back"
 	>
-		<ArrowLeftIcon class="size-4" aria-hidden="true" />
+		<ArrowLeftIcon class="size-[18px]" aria-hidden="true" />
 		{m.apps_back_to_applicants()}
 	</a>
 
@@ -46,9 +47,13 @@
 	{:else if forbidden}
 		<Forbidden asPageHeading />
 	{:else if notFound}
-		<Empty title={m.apps_profile_not_found()} description={m.apps_profile_not_found_body()}>
+		<Empty
+			title={m.apps_profile_not_found()}
+			description={m.apps_profile_not_found_body()}
+			headingLevel={1}
+		>
 			{#snippet action()}
-				<a href={backHref} class={buttonVariants({ variant: 'outline' })}
+				<a href={back} class={buttonVariants({ variant: 'outline' })}
 					>{m.apps_back_to_applicants()}</a
 				>
 			{/snippet}

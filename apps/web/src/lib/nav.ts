@@ -26,6 +26,7 @@ import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
 import SparklesIcon from '@lucide/svelte/icons/sparkles';
 import StarIcon from '@lucide/svelte/icons/star';
 import UserIcon from '@lucide/svelte/icons/user';
+import UserPlusIcon from '@lucide/svelte/icons/user-plus';
 import UserRoundSearchIcon from '@lucide/svelte/icons/user-round-search';
 import UsersIcon from '@lucide/svelte/icons/users';
 import { m } from '#lib/paraglide/messages.js';
@@ -75,8 +76,19 @@ export type NavItem = {
 
 export type NavGroup = { id: string; label?: () => string; items: NavItem[] };
 
-/** The primary action of a role: the extended FAB in the rail, the floating FAB on compact. */
-export type NavFab = { href: string; icon: NavIcon; label: () => string };
+/**
+ * A quick action of the FAB menu: a link with an icon. `managers` marks an action only the
+ * members who manage the organization can take (inviting members, FR-226), so the menu offers
+ * it to them only.
+ */
+export type NavFabAction = { href: string; icon: NavIcon; label: () => string; managers?: true };
+
+/**
+ * The primary action of a role: the extended FAB in the rail, the floating FAB on compact.
+ * `more` lists the other quick actions the compact FAB opens as a menu beside it (design doc
+ * §Z "FAB menu", employer only).
+ */
+export type NavFab = { href: string; icon: NavIcon; label: () => string; more?: NavFabAction[] };
 
 const messages: NavItem = {
 	id: 'messages',
@@ -381,7 +393,20 @@ const NAV: Record<Role, NavGroup[]> = {
 
 const FAB: Record<Role, NavFab | null> = {
 	seeker: null,
-	employer: { href: '/employer/jobs/new', icon: PlusIcon, label: m.shell_nav_create_job },
+	employer: {
+		href: '/employer/jobs/new',
+		icon: PlusIcon,
+		label: m.shell_nav_create_job,
+		more: [
+			{ href: '/employer/talent', icon: UserRoundSearchIcon, label: m.shell_fab_invite_candidate },
+			{
+				href: '/employer/organization#members',
+				icon: UserPlusIcon,
+				label: m.shell_fab_invite_teammate,
+				managers: true
+			}
+		]
+	},
 	campus: { href: '/campus/jobs/new', icon: PlusIcon, label: m.shell_nav_post_internship },
 	admin: null
 };

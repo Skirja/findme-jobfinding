@@ -12,6 +12,7 @@
 	import { localized } from '#lib/nav.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { backHref } from '#lib/url-state.svelte.js';
 	import {
 		formatDate,
 		formatDateTime,
@@ -19,11 +20,18 @@
 		invoiceStatusLabel,
 		safeCheckoutUrl
 	} from './format';
+	import { canPayAgain, invoiceStatusVariant, paymentMethodLabel } from './impact';
 	import { createInvoiceQuery, RESULT_POLL_LIMIT_MS } from './queries';
+	import RetryPayment from './RetryPayment.svelte';
+	import { recallReturn } from './return-to';
+	import type { Transaction } from './types';
 
 	/**
 	 * One invoice with its transactions (FR-510). As the payment result page (`result`), it polls
-	 * a pending invoice until the provider webhook settles it (API §8.3).
+	 * a pending invoice until the provider webhook settles it (API §8.3). A failed or expired
+	 * payment offers "Coba bayar lagi" (employer-10); payment methods read as words (employer-21).
+	 * A paid result leads back to the job draft billing was opened from, when there is one
+	 * (employer-09).
 	 */
 	let { invoiceId, result = false }: { invoiceId: string; result?: boolean } = $props();
 
@@ -43,6 +51,15 @@
 	const checkout = $derived(
 		invoice.data?.checkout_url ? safeCheckoutUrl(invoice.data.checkout_url) : null
 	);
+	/** The job draft this tab came to billing from (`?next=` of the publish dialog). */
+	const draft = $derived(result ? recallReturn() : null);
+	// Back to the billing page with the invoice page it was left on (H-02).
+	const billingHref = resolve(backHref('/employer/billing'));
+
+	function txVariant(s: Transaction['status']): 'success' | 'destructive' | 'warning' {
+		return s === 'success' ? 'success' : s === 'failed' ? 'destructive' : 'warning';
+	}
+
 	const notFound = $derived(
 		invoice.isError &&
 			isApiError(invoice.error) &&
@@ -55,7 +72,10 @@
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-	<a href={resolve(localized('/employer/billing'))} class="text-sm underline underline-offset-4">
+	<a
+		href={billingHref}
+		class="state-layer -ml-3 inline-flex min-h-10 w-fit items-center rounded-shape-full px-3 text-label-lg text-primary max-sm:min-h-11"
+	>
 		{m.billing_back()}
 	</a>
 	{#if invoiceId === '' || notFound}
@@ -69,57 +89,68 @@
 		{#if result}
 			<div
 				role="status"
-				class="flex flex-col items-center gap-3 rounded-xl border px-6 py-10 text-center"
+				class="flex flex-col items-center gap-3 rounded-shape-xl border border-outline-variant px-6 py-10 text-center"
 			>
 				{#if inv.status === 'paid'}
 					<CircleCheckIcon class="size-12 text-primary" aria-hidden="true" />
-					<h1 class="text-2xl font-bold">{m.billing_result_paid()}</h1>
-					<p class="text-muted-foreground">
+					<h1 class="text-headline-md text-on-surface">{m.billing_result_paid()}</h1>
+					<p class="text-body-lg text-on-surface-variant">
 						{inv.purpose === 'subscription'
 							? m.billing_result_paid_plan({ plan: inv.subscription?.plan_name ?? '-' })
 							: m.billing_result_paid_credits({ count: inv.post_purchase?.quantity ?? 0 })}
 					</p>
 				{:else if inv.status === 'pending' && !timedOut}
-					<LoaderIcon class="size-12 animate-spin text-muted-foreground" aria-hidden="true" />
-					<h1 class="text-2xl font-bold">{m.billing_result_waiting()}</h1>
-					<p class="text-muted-foreground">{m.billing_result_waiting_body()}</p>
+					<LoaderIcon
+						class="size-12 text-on-surface-variant motion-safe:animate-spin"
+						aria-hidden="true"
+					/>
+					<h1 class="text-headline-md text-on-surface">{m.billing_result_waiting()}</h1>
+					<p class="text-body-lg text-on-surface-variant">{m.billing_result_waiting_body()}</p>
 				{:else if inv.status === 'pending'}
-					<LoaderIcon class="size-12 text-muted-foreground" aria-hidden="true" />
-					<h1 class="text-2xl font-bold">{m.billing_result_slow()}</h1>
-					<p class="text-muted-foreground">{m.billing_result_slow_body()}</p>
+					<LoaderIcon class="size-12 text-on-surface-variant" aria-hidden="true" />
+					<h1 class="text-headline-md text-on-surface">{m.billing_result_slow()}</h1>
+					<p class="text-body-lg text-on-surface-variant">{m.billing_result_slow_body()}</p>
 				{:else}
 					<CircleXIcon class="size-12 text-destructive" aria-hidden="true" />
-					<h1 class="text-2xl font-bold">{m.billing_result_failed()}</h1>
-					<p class="text-muted-foreground">{m.billing_result_failed_body()}</p>
+					<h1 class="text-headline-md text-on-surface">{m.billing_result_failed()}</h1>
+					<p class="text-body-lg text-on-surface-variant">{m.billing_result_failed_body()}</p>
+					<RetryPayment invoice={inv} primary />
+				{/if}
+				{#if inv.status === 'paid' && draft}
+					<a href={resolve(localized(draft))} class={buttonVariants({ variant: 'default' })}>
+						{m.billing_return_draft()}
+					</a>
 				{/if}
 				<a
 					href={resolve(localized('/employer/billing'))}
-					class={buttonVariants({ variant: inv.status === 'paid' ? 'default' : 'outline' })}
+					class={buttonVariants({
+						variant: inv.status === 'paid' && !draft ? 'default' : 'outline'
+					})}
 				>
 					{m.billing_result_dashboard()}
 				</a>
 			</div>
 		{:else}
-			<h1 class="text-3xl font-extrabold tracking-tight">{inv.invoice_number}</h1>
+			<h1 class="text-headline-lg text-on-surface">{inv.invoice_number}</h1>
 		{/if}
 
 		<Card.Root>
 			<Card.Header>
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<Card.Title>
-						<h2 class="text-lg font-bold">
+						<h2 class="text-title-lg text-on-surface">
 							{result ? inv.invoice_number : m.billing_invoice_title()}
 						</h2>
 					</Card.Title>
-					<Badge variant={inv.status === 'paid' ? 'default' : 'secondary'}>
+					<Badge variant={invoiceStatusVariant(inv.status)}>
 						{invoiceStatusLabel(inv.status)}
 					</Badge>
 				</div>
 			</Card.Header>
 			<Card.Content class="flex flex-col gap-4">
-				<dl class="grid gap-3 text-sm sm:grid-cols-2">
+				<dl class="grid gap-3 text-body-md sm:grid-cols-2">
 					<div>
-						<dt class="text-muted-foreground">{m.billing_invoice_item()}</dt>
+						<dt class="text-on-surface-variant">{m.billing_invoice_item()}</dt>
 						<dd>
 							{inv.purpose === 'subscription'
 								? m.billing_invoice_for_plan({ plan: inv.subscription?.plan_name ?? '-' })
@@ -127,15 +158,15 @@
 						</dd>
 					</div>
 					<div>
-						<dt class="text-muted-foreground">{m.billing_invoice_amount()}</dt>
+						<dt class="text-on-surface-variant">{m.billing_invoice_amount()}</dt>
 						<dd class="font-semibold">{formatIDR(inv.amount_idr, locale)}</dd>
 					</div>
 					<div>
-						<dt class="text-muted-foreground">{m.billing_invoice_due()}</dt>
+						<dt class="text-on-surface-variant">{m.billing_invoice_due()}</dt>
 						<dd>{formatDate(inv.due_date, locale)}</dd>
 					</div>
 					<div>
-						<dt class="text-muted-foreground">{m.billing_invoice_paid_at()}</dt>
+						<dt class="text-on-surface-variant">{m.billing_invoice_paid_at()}</dt>
 						<dd>{formatDateTime(inv.paid_at, locale)}</dd>
 					</div>
 				</dl>
@@ -143,22 +174,28 @@
 					<a href={checkout} rel="external noopener" class={buttonVariants({ variant: 'default' })}>
 						{m.billing_invoice_pay()}
 					</a>
+				{:else if !result && canPayAgain(inv)}
+					<div class="flex">
+						<RetryPayment invoice={inv} primary />
+					</div>
 				{/if}
 				<div class="flex flex-col gap-2">
-					<h3 class="font-semibold">{m.billing_tx_title()}</h3>
+					<h3 class="text-title-sm text-on-surface">{m.billing_tx_title()}</h3>
 					{#if inv.transactions.length === 0}
-						<p class="text-sm text-muted-foreground">{m.billing_tx_empty()}</p>
+						<p class="text-body-md text-on-surface-variant">{m.billing_tx_empty()}</p>
 					{:else}
-						<ul class="flex flex-col divide-y rounded-lg border text-sm">
+						<ul
+							class="flex flex-col divide-y divide-outline-variant rounded-shape-md border border-outline-variant text-body-md"
+						>
 							{#each inv.transactions as tx (tx.id)}
 								<li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-									<span
-										>{tx.payment_method.toUpperCase()} · {formatDateTime(
+									<span>
+										{paymentMethodLabel(tx.payment_method)} · {formatDateTime(
 											tx.processed_at,
 											locale
-										)}</span
-									>
-									<Badge variant={tx.status === 'success' ? 'default' : 'secondary'}>
+										)}
+									</span>
+									<Badge variant={txVariant(tx.status)}>
 										{tx.status === 'success'
 											? m.billing_tx_success()
 											: tx.status === 'failed'

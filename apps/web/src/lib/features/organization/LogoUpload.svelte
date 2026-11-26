@@ -1,14 +1,17 @@
 <script lang="ts">
 	import BuildingIcon from '@lucide/svelte/icons/building-2';
 	import { toast } from 'svelte-sonner';
-	import { Button } from '#lib/components/ui/button/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { imageProblemMessage, orgErrorMessage } from './errors';
+	import FilePickButton from './FilePickButton.svelte';
 	import { createImageUpload } from './queries';
 	import { IMAGE_ACCEPT, checkImage } from './upload';
 
-	/** Logo upload (FR-222): presign, PUT to storage, confirm; replaces the previous logo. */
+	/**
+	 * Logo upload (FR-222): presign, PUT to storage, confirm; replaces the previous logo. The
+	 * picker is one tab stop (employer-14).
+	 */
 	let {
 		url,
 		name,
@@ -17,7 +20,6 @@
 
 	const upload = createImageUpload('logo');
 	let progress = $state<number | null>(null);
-	let input = $state<HTMLInputElement | null>(null);
 
 	async function picked(event: Event & { currentTarget: HTMLInputElement }) {
 		const file = event.currentTarget.files?.[0];
@@ -52,22 +54,12 @@
 	</div>
 	{#if !disabled}
 		<div class="flex flex-col gap-2">
-			<input
-				bind:this={input}
-				type="file"
+			<FilePickButton
 				accept={IMAGE_ACCEPT}
-				class="sr-only"
-				aria-label={m.org_logo_change()}
+				label={m.org_logo_change()}
+				disabled={progress !== null}
 				onchange={picked}
 			/>
-			<Button
-				variant="outline"
-				size="sm"
-				disabled={progress !== null}
-				onclick={() => input?.click()}
-			>
-				{m.org_logo_change()}
-			</Button>
 			{#if progress !== null}
 				<Progress value={progress} max={100} class="w-40" aria-label={m.org_uploading()} />
 			{:else}

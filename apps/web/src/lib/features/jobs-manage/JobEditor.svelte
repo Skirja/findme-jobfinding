@@ -1,71 +1,73 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { resolve } from '$app/paths';
+	import { tick, untrack } from 'svelte';
+	import { fromAction } from 'svelte/attachments';
+	import { fly } from 'svelte/transition';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import { toast } from 'svelte-sonner';
+	import { focusAndReveal } from '#lib/components/patterns/focus.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import * as Form from '#lib/components/ui/form/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import FormAlert from '#lib/features/auth/FormAlert.svelte';
-	import { selectClass } from '#lib/features/profile/form.js';
-	import { localized } from '#lib/nav.js';
+	import { durations, easings, motionParams } from '#lib/design/motion.js';
+	import type { JobOrganization } from '#lib/features/job-search/types.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { listErrors, submitError } from './errors';
-	import JobDescription from './JobDescription.svelte';
-	import { employmentLabel, levelLabel, visibilityLabel } from './labels';
-	import {
-		createCategoriesQuery,
-		createCreateJob,
-		createEntitlementsQuery,
-		createUpdateJob
-	} from './queries';
-	import {
-		createBody,
-		EMPLOYMENT_TYPES,
-		EXPERIENCE_LEVELS,
-		jakartaToday,
-		jobInitial,
-		jobSchema,
-		LIMITS,
-		updateBody,
-		VISIBILITIES,
-		type Audience
-	} from './schemas';
-	import CampusPicker from '#lib/features/campus/CampusPicker.svelte';
 	import { session } from '#lib/session.svelte.js';
-	import AiGenerate from './ai-generate.svelte';
-	import SkillPicker from './SkillPicker.svelte';
+	import { unsavedGuard } from '#lib/unsaved.svelte.js';
+	import EditorActions, { type EditorMode, type SaveIntent } from './editor/EditorActions.svelte';
+	import EditorStepper from './editor/EditorStepper.svelte';
+	import LivePreview from './editor/LivePreview.svelte';
+	import StepBasics from './editor/StepBasics.svelte';
+	import StepCompensation from './editor/StepCompensation.svelte';
+	import StepDetails from './editor/StepDetails.svelte';
+	import StepReview from './editor/StepReview.svelte';
+	import StepTarget from './editor/StepTarget.svelte';
+	import { scrollFocusable } from './editor/attachments';
+	import { STEPS, invalidFields, stepOf, type JobField } from './editor/steps';
+	import { submitError } from './errors';
+	import { createCreateJob, createUpdateJob } from './queries';
+	import { createBody, jobInitial, jobSchema, updateBody, type Audience } from './schemas';
 	import type { Job } from './types';
 
 	/**
-	 * The job editor (FR-301, FR-302, FR-310): content, type and level, category, location,
-	 * salary range, internship duration and dates, skills and the premium flags the plan allows.
-	 * Without `job` it creates a draft; with it, it edits that job.
+	 * The job editor (FR-301, FR-302, FR-310; design doc §B.11): one Superforms form in five steps
+	 * (Dasar, Detail, Kompensasi, Target, Tinjau) with a shared-axis move between them (a fade
+	 * under reduced motion). A step opens once the steps before it are valid. Next to it, from
+	 * 1280px, the live preview shows the job as job seekers will see it; below that the preview is
+	 * a tab. The action bar at the bottom saves the draft or, with unsaved input, saves and then
+	 * asks to publish (H-09); a failed save opens the step of the first invalid field and focuses
+	 * it. Unsaved input asks before leaving the page. Without `job` it creates a draft.
 	 */
 	let {
 		job,
 		campus,
 		companyName = '',
-		onSaved
+		organization,
+		onSaved,
+		onPublish
 	}: {
 		job?: Job;
 		/** Fixes a new job to campus_only for this campus (a campus organization, FR-802). */
 		campus?: Audience;
 		/** The caller's organization name, named in an AI draft (FR-641). */
 		companyName?: string;
-		onSaved: (job: Job, created: boolean) => void;
+		/** The caller's organization as job seekers see it, for the preview. */
+		organization: JobOrganization;
+		/** After a successful save; `publish` when the employer chose "Simpan & terbitkan". */
+		onSaved: (job: Job, created: boolean, publish: boolean) => void;
+		/** Opens the publish confirmation of the saved, unchanged draft. */
+		onPublish: (job: { id: string; title: string }) => void;
 	} = $props();
 
 	const create = createCreateJob();
 	const update = createUpdateJob();
-	const categories = createCategoriesQuery();
-	const entitlements = createEntitlementsQuery();
+	const sideBySide = new MediaQuery('min-width: 1280px');
 	let formError = $state<string | null>(null);
-	let preview = $state(false);
-	const today = jakartaToday();
+	let step = $state(0);
+	/** +1 when moving forward, -1 back: the direction of the shared-axis move. */
+	let direction = $state(1);
+	let view = $state<'form' | 'preview'>('form');
+	let intent: SaveIntent = 'save';
+	let panel = $state<HTMLElement | null>(null);
 
 	// The form is seeded once from the job loaded by the page.
 	const form = superForm(
@@ -78,449 +80,265 @@
 			resetForm: false,
 			dataType: 'json',
 			validators: zod4(jobSchema),
+			// The first invalid field may be on another step: the editor opens it and focuses it.
+			scrollToError: 'off',
+			autoFocusOnError: false,
 			async onUpdate({ form: f }) {
 				formError = null;
-				if (!f.valid) return;
+				const publish = intent === 'publish';
+				intent = 'save';
+				if (!f.valid) {
+					await showFirstError();
+					return;
+				}
 				try {
-					if (job) {
-						const saved = await update.mutateAsync({ id: job.id, body: updateBody(f.data) });
-						toast.success(m.jobs_saved());
-						onSaved(saved, false);
-					} else {
-						const saved = await create.mutateAsync(createBody(f.data));
-						toast.success(m.jobs_created());
-						onSaved(saved, true);
-					}
+					const saved = job
+						? await update.mutateAsync({ id: job.id, body: updateBody(f.data) })
+						: await create.mutateAsync(createBody(f.data));
+					savedInput = snapshot(f.data);
+					if (!publish) toast.success(job ? m.jobs_saved() : m.jobs_created());
+					onSaved(saved, !job, publish);
 				} catch (err) {
 					formError = submitError(f, err);
+					await showFirstError();
 				}
 			}
 		}
 	);
-	const { form: formData, enhance, submitting, errors } = form;
+	const { form: formData, enhance, submitting, errors, allErrors } = form;
 
+	// The input as last saved: Superforms clears its tainted state after every submit, a failed
+	// one included, so unsaved input is a difference from this snapshot (T3, H-09). Salary text
+	// that is not an amount reaches the form as NaN, which JSON writes as null: it is kept apart,
+	// so typing it into an empty salary still counts as unsaved.
+	function snapshot(data: unknown): string {
+		return JSON.stringify(data, (_, v: unknown) =>
+			typeof v === 'number' && Number.isNaN(v) ? 'NaN' : v
+		);
+	}
+	let savedInput = $state(snapshot(untrack(() => $formData)));
+	const dirty = $derived(snapshot($formData) !== savedInput);
+	unsavedGuard(() => dirty, { message: m.jobs_unsaved() });
+
+	const mode = $derived<EditorMode>(!job ? 'new' : job.status === 'draft' ? 'draft' : 'active');
 	// Only employers generate job descriptions with AI (ADR-0027 §1).
 	const aiAllowed = $derived(session.role === 'employer');
-	const featuredAllowed = $derived(entitlements.data?.featured ?? false);
-	const sponsoredAllowed = $derived(entitlements.data?.sponsored ?? false);
-	const descriptionLength = $derived($formData.description.trim().length);
 	// The audience is chosen once, on a new job of a company; a campus's job is fixed to it.
 	const audienceEditable = $derived(!job && !campus);
-	const picked = $derived(
-		$formData.audience_organization_id
-			? { id: $formData.audience_organization_id, name: $formData.audience_name }
-			: null
+	const invalid = $derived(invalidFields($formData));
+	const errorFields = $derived(
+		new Set($allErrors.map((e) => e.path.split(/[.[]/)[0]).filter((p) => p !== '_errors'))
 	);
+	const motion = $derived(
+		motionParams({
+			x: 30 * direction,
+			duration: durations.medium2,
+			easing: easings.emphDecel
+		})
+	);
+
+	async function go(next: number) {
+		if (next === step || next < 0 || next >= STEPS.length) return;
+		direction = next > step ? 1 : -1;
+		step = next;
+		view = 'form';
+		await tick();
+		focusAndReveal(() => panel?.querySelector<HTMLElement>('h2') ?? null);
+	}
+
+	/** Shows the errors of the current step; moves on only when it has none. */
+	async function next() {
+		const result = await form.validateForm({ update: false });
+		const found = result.errors as Record<string, unknown>;
+		const fields = STEPS[step].fields;
+		errors.update((current) => {
+			const merged: Record<string, unknown> = { ...current };
+			for (const f of fields) merged[f] = found[f];
+			return merged as typeof current;
+		});
+		if (fields.some((f) => found[f] !== undefined)) {
+			await focusInvalid();
+			return;
+		}
+		await go(step + 1);
+	}
+
+	/** Opens the step of the first field with an error and focuses that field. */
+	async function showFirstError() {
+		await tick();
+		const first = [...errorFields]
+			.filter((f): f is JobField => stepOf(f as JobField) >= 0)
+			.sort((a, b) => stepOf(a) - stepOf(b))[0];
+		if (first !== undefined && stepOf(first) !== step) {
+			direction = stepOf(first) > step ? 1 : -1;
+			step = stepOf(first);
+			view = 'form';
+		}
+		await focusInvalid();
+	}
+
+	async function focusInvalid() {
+		await tick();
+		focusAndReveal(
+			() =>
+				panel?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+				panel?.querySelector<HTMLElement>('h2') ??
+				null
+		);
+	}
+
+	const keepPanel = (node: HTMLElement) => {
+		panel = node;
+		return () => {
+			if (panel === node) panel = null;
+		};
+	};
+
+	function onTabKey(event: KeyboardEvent) {
+		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+		event.preventDefault();
+		view = view === 'form' ? 'preview' : 'form';
+		document.getElementById(`job-editor-tab-${view}`)?.focus();
+	}
 </script>
 
-<FormAlert message={formError ?? listErrors($errors._errors)[0] ?? null} />
-<form method="POST" use:enhance class="flex flex-col gap-6" novalidate>
-	<section class="flex flex-col gap-4" aria-labelledby="job-basics">
-		<h2 id="job-basics" class="text-lg font-semibold">{m.jobs_section_basics()}</h2>
-		<Form.Field {form} name="title">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>{m.jobs_field_title()}</Form.Label>
-					<Input {...props} maxlength={LIMITS.titleMax} bind:value={$formData.title} />
-				{/snippet}
-			</Form.Control>
-			<Form.Description>{m.jobs_field_title_hint({ min: LIMITS.titleMin })}</Form.Description>
-			<Form.FieldErrors />
-		</Form.Field>
-		<div class="grid gap-4 sm:grid-cols-2">
-			<Form.Field {form} name="employment_type">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_employment_type()}</Form.Label>
-						<select {...props} class={selectClass} bind:value={$formData.employment_type}>
-							{#each EMPLOYMENT_TYPES as t (t)}
-								<option value={t}>{employmentLabel(t)}</option>
-							{/each}
-						</select>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-			<Form.Field {form} name="experience_level">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_experience_level()}</Form.Label>
-						<select {...props} class={selectClass} bind:value={$formData.experience_level}>
-							{#each EXPERIENCE_LEVELS as l (l)}
-								<option value={l}>{levelLabel(l)}</option>
-							{/each}
-						</select>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-			<Form.Field {form} name="category_id">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_category()}</Form.Label>
-						<select
-							{...props}
-							class={selectClass}
-							bind:value={$formData.category_id}
-							disabled={categories.isPending}
-						>
-							<option value="">{m.jobs_field_category_none()}</option>
-							{#each categories.data ?? [] as c (c.id)}
-								<optgroup label={c.name}>
-									<option value={c.id}>{c.name}</option>
-									{#each c.children as child (child.id)}
-										<option value={child.id}>{child.name}</option>
-									{/each}
-								</optgroup>
-							{/each}
-						</select>
-					{/snippet}
-				</Form.Control>
-				{#if categories.isError}
-					<p class="text-sm text-destructive">{m.jobs_categories_error()}</p>
-				{/if}
-				<Form.FieldErrors />
-			</Form.Field>
-			<Form.Field {form} name="experience_years_min">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_experience_years()}</Form.Label>
-						<Input
-							{...props}
-							type="number"
-							min="0"
-							max="50"
-							inputmode="numeric"
-							bind:value={$formData.experience_years_min}
-						/>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-		</div>
-	</section>
+<div class="flex flex-col gap-4">
+	<EditorStepper current={step} {invalid} onGo={go} />
 
-	<section class="flex flex-col gap-4" aria-labelledby="job-audience">
-		<h2 id="job-audience" class="text-lg font-semibold">{m.jobs_section_audience()}</h2>
-		{#if audienceEditable}
-			<Form.Field {form} name="visibility">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_visibility()}</Form.Label>
-						<select
-							{...props}
-							class={selectClass}
-							bind:value={$formData.visibility}
-							onchange={() => {
-								if ($formData.visibility === 'public') {
-									$formData.audience_organization_id = '';
-									$formData.audience_name = '';
-								}
-							}}
-						>
-							{#each VISIBILITIES as v (v)}
-								<option value={v}>{visibilityLabel(v)}</option>
-							{/each}
-						</select>
-					{/snippet}
-				</Form.Control>
-				<Form.Description>{m.jobs_field_visibility_hint()}</Form.Description>
-				<Form.FieldErrors />
-			</Form.Field>
-			{#if $formData.visibility === 'campus_only'}
-				<Form.Field {form} name="audience_organization_id">
-					<Form.Control>
-						{#snippet children({ props })}
-							<Form.Label>{m.jobs_field_audience()}</Form.Label>
-							<CampusPicker
-								id={props.id}
-								value={picked}
-								invalid={!!$errors.audience_organization_id}
-								onSelect={(c) => {
-									$formData.audience_organization_id = c?.id ?? '';
-									$formData.audience_name = c?.name ?? '';
-								}}
-							/>
-						{/snippet}
-					</Form.Control>
-					<Form.FieldErrors />
-				</Form.Field>
-			{/if}
-		{:else if $formData.visibility === 'campus_only'}
-			<p class="rounded-lg border bg-muted/50 px-4 py-3 text-sm" data-testid="job-audience">
-				{campus ? m.jobs_audience_fixed({ campus: campus.name }) : m.jobs_audience_campus_only()}
-			</p>
-		{:else}
-			<p class="text-sm text-muted-foreground" data-testid="job-audience">
-				{visibilityLabel('public')}
-			</p>
-		{/if}
-	</section>
-
-	<section class="flex flex-col gap-4" aria-labelledby="job-content">
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<h2 id="job-content" class="text-lg font-semibold">{m.jobs_section_content()}</h2>
-			<div class="flex flex-wrap gap-2">
-				{#if aiAllowed}
-					<AiGenerate
-						title={$formData.title}
-						skills={[...$formData.required_skills, ...$formData.nice_to_have_skills]}
-						employmentType={$formData.employment_type}
-						experienceLevel={$formData.experience_level}
-						{companyName}
-						hasContent={$formData.description.trim() !== '' || $formData.requirements.trim() !== ''}
-						onApply={(draft, title) => {
-							// The job takes the title the draft was written for (the dialog warns).
-							$formData.title = title;
-							$formData.description = draft.description;
-							$formData.requirements = draft.requirements;
-							toast.success(m.jobs_ai_applied());
-						}}
-					/>
-				{/if}
-				<Button variant="outline" size="sm" onclick={() => (preview = !preview)}>
-					{preview ? m.jobs_preview_hide() : m.jobs_preview_show()}
-				</Button>
-			</div>
-		</div>
-		<Form.Field {form} name="description">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>{m.jobs_field_description()}</Form.Label>
-					<Textarea
-						{...props}
-						rows={10}
-						maxlength={LIMITS.descriptionMax}
-						bind:value={$formData.description}
-					/>
-				{/snippet}
-			</Form.Control>
-			<Form.Description>
-				{m.jobs_field_description_hint({
-					min: LIMITS.descriptionMin,
-					count: descriptionLength
-				})}
-			</Form.Description>
-			<Form.FieldErrors />
-		</Form.Field>
-		<Form.Field {form} name="requirements">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>{m.jobs_field_requirements()}</Form.Label>
-					<Textarea
-						{...props}
-						rows={6}
-						maxlength={LIMITS.requirementsMax}
-						bind:value={$formData.requirements}
-					/>
-				{/snippet}
-			</Form.Control>
-			<Form.Description>{m.jobs_field_requirements_hint()}</Form.Description>
-			<Form.FieldErrors />
-		</Form.Field>
-		{#if preview}
-			<div class="flex flex-col gap-4 rounded-xl border bg-muted/30 p-4" aria-live="polite">
-				<h3 class="font-semibold">{m.jobs_preview_title()}</h3>
-				<JobDescription text={$formData.description} />
-				{#if $formData.requirements.trim() !== ''}
-					<h4 class="font-medium">{m.jobs_field_requirements()}</h4>
-					<JobDescription text={$formData.requirements} />
-				{/if}
-			</div>
-		{/if}
-	</section>
-
-	<section class="flex flex-col gap-4" aria-labelledby="job-where">
-		<h2 id="job-where" class="text-lg font-semibold">{m.jobs_section_location()}</h2>
-		<div class="grid gap-4 sm:grid-cols-2">
-			<Form.Field {form} name="location_city">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_city()}</Form.Label>
-						<Input {...props} maxlength={LIMITS.locationMax} bind:value={$formData.location_city} />
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-			<Form.Field {form} name="location_province">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_province()}</Form.Label>
-						<Input
-							{...props}
-							maxlength={LIMITS.locationMax}
-							bind:value={$formData.location_province}
-						/>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-		</div>
-		<Form.Field {form} name="is_remote" class="flex flex-row items-center gap-2">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Checkbox {...props} bind:checked={$formData.is_remote} />
-					<Form.Label class="font-normal">{m.jobs_field_remote()}</Form.Label>
-				{/snippet}
-			</Form.Control>
-		</Form.Field>
-	</section>
-
-	<section class="flex flex-col gap-4" aria-labelledby="job-terms">
-		<h2 id="job-terms" class="text-lg font-semibold">{m.jobs_section_terms()}</h2>
-		<div class="grid gap-4 sm:grid-cols-3">
-			<Form.Field {form} name="salary_min">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_salary_min()}</Form.Label>
-						<Input
-							{...props}
-							type="number"
-							min="0"
-							step="1"
-							inputmode="numeric"
-							bind:value={$formData.salary_min}
-						/>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-			<Form.Field {form} name="salary_max">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_salary_max()}</Form.Label>
-						<Input
-							{...props}
-							type="number"
-							min="0"
-							step="1"
-							inputmode="numeric"
-							bind:value={$formData.salary_max}
-						/>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-			<Form.Field {form} name="currency">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_currency()}</Form.Label>
-						<Input
-							{...props}
-							maxlength={3}
-							autocapitalize="characters"
-							bind:value={$formData.currency}
-						/>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-			<Form.Field {form} name="duration_months">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_duration()}</Form.Label>
-						<Input
-							{...props}
-							type="number"
-							min="1"
-							max="60"
-							inputmode="numeric"
-							bind:value={$formData.duration_months}
-						/>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-			<Form.Field {form} name="start_date">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_start_date()}</Form.Label>
-						<Input {...props} type="date" bind:value={$formData.start_date} />
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-			<Form.Field {form} name="application_deadline">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>{m.jobs_field_deadline()}</Form.Label>
-						<Input {...props} type="date" min={today} bind:value={$formData.application_deadline} />
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-		</div>
-	</section>
-
-	<section class="flex flex-col gap-4" aria-labelledby="job-skills">
-		<h2 id="job-skills" class="text-lg font-semibold">{m.jobs_section_skills()}</h2>
-		<SkillPicker
-			id="required-skills"
-			label={m.jobs_field_required_skills()}
-			bind:value={$formData.required_skills}
-			exclude={$formData.nice_to_have_skills}
-			invalid={listErrors($errors.required_skills).length > 0}
-		/>
-		{#if listErrors($errors.required_skills).length > 0}
-			<p class="text-sm text-destructive">{listErrors($errors.required_skills).join(' ')}</p>
-		{/if}
-		<SkillPicker
-			id="nice-skills"
-			label={m.jobs_field_nice_skills()}
-			bind:value={$formData.nice_to_have_skills}
-			exclude={$formData.required_skills}
-			invalid={listErrors($errors.nice_to_have_skills).length > 0}
-		/>
-		{#if listErrors($errors.nice_to_have_skills).length > 0}
-			<p class="text-sm text-destructive">{listErrors($errors.nice_to_have_skills).join(' ')}</p>
-		{/if}
-	</section>
-
-	<section class="flex flex-col gap-3" aria-labelledby="job-premium">
-		<h2 id="job-premium" class="text-lg font-semibold">{m.jobs_section_premium()}</h2>
-		<Form.Field {form} name="is_featured" class="flex flex-row items-center gap-2">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Checkbox
-						{...props}
-						bind:checked={$formData.is_featured}
-						disabled={!featuredAllowed && !$formData.is_featured}
-					/>
-					<Form.Label class="font-normal">{m.jobs_field_featured()}</Form.Label>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-		<Form.Field {form} name="is_sponsored" class="flex flex-row items-center gap-2">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Checkbox
-						{...props}
-						bind:checked={$formData.is_sponsored}
-						disabled={!sponsoredAllowed && !$formData.is_sponsored}
-					/>
-					<Form.Label class="font-normal">{m.jobs_field_sponsored()}</Form.Label>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-		{#if !campus && entitlements.isSuccess && (!featuredAllowed || !sponsoredAllowed)}
-			<p class="text-sm text-muted-foreground">
-				{m.jobs_premium_locked()}
-				<a class="underline" href={resolve(localized('/employer/billing'))}
-					>{m.jobs_premium_upgrade()}</a
+	{#if !sideBySide.current}
+		<div
+			role="tablist"
+			aria-label={m.jobs_editor_view()}
+			class="flex w-fit gap-0.5 rounded-shape-full bg-surface-container-high p-1"
+		>
+			{#each [{ id: 'form', label: m.jobs_tab_form() }, { id: 'preview', label: m.jobs_tab_preview() }] as tab (tab.id)}
+				<button
+					type="button"
+					role="tab"
+					id="job-editor-tab-{tab.id}"
+					aria-selected={view === tab.id}
+					aria-controls="job-editor-panel-{tab.id}"
+					tabindex={view === tab.id ? 0 : -1}
+					class={[
+						'state-layer min-h-10 rounded-shape-full px-4 text-label-lg max-sm:min-h-11',
+						view === tab.id
+							? 'bg-secondary-container text-on-secondary-container'
+							: 'text-on-surface-variant'
+					]}
+					onclick={() => (view = tab.id as 'form' | 'preview')}
+					onkeydown={onTabKey}
 				>
-			</p>
-		{:else if entitlements.isError}
-			<p class="text-sm text-muted-foreground">{m.jobs_premium_unknown()}</p>
-		{/if}
-	</section>
+					{tab.label}
+				</button>
+			{/each}
+		</div>
+	{/if}
 
-	<Form.Button disabled={$submitting} class="self-start">
-		{#if $submitting}
-			{m.jobs_saving()}
+	<div
+		class={[
+			'grid gap-6',
+			sideBySide.current && 'grid-cols-[minmax(0,1fr)_minmax(0,30rem)] items-start'
+		]}
+	>
+		<div
+			id="job-editor-panel-form"
+			role={sideBySide.current ? undefined : 'tabpanel'}
+			aria-labelledby={sideBySide.current ? undefined : 'job-editor-tab-form'}
+			hidden={!sideBySide.current && view !== 'form'}
+			class="min-w-0"
+		>
+			<!-- At least a viewport tall, so the action bar always sits stuck to the bottom of the
+				viewport: a message appearing above it (a blur validation) never moves it. -->
+			<form
+				method="POST"
+				{@attach fromAction(enhance)}
+				class="flex min-h-[calc(100dvh-var(--header-h))] flex-col gap-4"
+				novalidate
+			>
+				{#if !audienceEditable && $formData.visibility === 'campus_only'}
+					<!-- A fixed campus audience is context for every step, so it sits above them. -->
+					<p
+						class="rounded-shape-md bg-surface-container-high px-4 py-3 text-body-md text-on-surface"
+						data-testid="job-audience"
+					>
+						{campus
+							? m.jobs_audience_fixed({ campus: campus.name })
+							: m.jobs_audience_campus_only()}
+					</p>
+				{/if}
+				<p class="text-body-sm text-on-surface-variant">{m.jobs_required_legend()}</p>
+				{#key step}
+					<section
+						{@attach keepPanel}
+						class="flex flex-col gap-4"
+						aria-labelledby="job-step-heading"
+						in:fly={motion}
+					>
+						<h2 id="job-step-heading" class="text-title-lg text-on-surface outline-none">
+							{STEPS[step].label()}
+						</h2>
+						{#if STEPS[step].id === 'basics'}
+							<StepBasics {form} {aiAllowed} {companyName} />
+						{:else if STEPS[step].id === 'details'}
+							<StepDetails {form} />
+						{:else if STEPS[step].id === 'compensation'}
+							<StepCompensation {form} />
+						{:else if STEPS[step].id === 'target'}
+							<StepTarget {form} {audienceEditable} {campus} />
+						{:else}
+							<StepReview data={$formData} onEdit={go} />
+						{/if}
+					</section>
+				{/key}
+
+				<div class="flex flex-wrap justify-between gap-2">
+					{#if step > 0}
+						<Button variant="outline" onclick={() => go(step - 1)}>
+							{m.jobs_step_prev({ step: STEPS[step - 1].label() })}
+						</Button>
+					{:else}
+						<span></span>
+					{/if}
+					{#if step < STEPS.length - 1}
+						<Button variant="tonal" onclick={next}>
+							{m.jobs_step_next({ step: STEPS[step + 1].label() })}
+						</Button>
+					{/if}
+				</div>
+
+				<EditorActions
+					class="mt-auto"
+					{mode}
+					{dirty}
+					submitting={$submitting}
+					errorCount={errorFields.size}
+					{formError}
+					onShowErrors={showFirstError}
+					onIntent={(i) => (intent = i)}
+					onPublish={() => job && onPublish({ id: job.id, title: job.title })}
+				/>
+			</form>
+		</div>
+
+		{#if sideBySide.current}
+			<aside
+				{@attach scrollFocusable}
+				aria-label={m.jobs_preview_label()}
+				class="sticky top-[calc(var(--header-h)+1rem)] max-h-[calc(100dvh-var(--header-h)-2rem)] overflow-y-auto"
+			>
+				<LivePreview data={$formData} {organization} {job} />
+			</aside>
 		{:else}
-			{job ? m.jobs_save() : m.jobs_create_submit()}
+			<div
+				id="job-editor-panel-preview"
+				role="tabpanel"
+				aria-labelledby="job-editor-tab-preview"
+				hidden={view !== 'preview'}
+			>
+				{#if view === 'preview'}
+					<LivePreview data={$formData} {organization} {job} />
+				{/if}
+			</div>
 		{/if}
-	</Form.Button>
-</form>
+	</div>
+</div>

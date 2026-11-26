@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
+	import { ErrorState, Loading } from '#lib/components/state/index.js';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import { ErrorState, Loading } from '#lib/components/state/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { canManage as managerRole } from '#lib/features/organization/labels.js';
 	import {
@@ -15,8 +17,11 @@
 	import CreditsSection from './CreditsSection.svelte';
 	import CurrentPlan from './CurrentPlan.svelte';
 	import InvoiceList from './InvoiceList.svelte';
+	import { billingErrorMessage } from './format';
+	import { subscribeFlow } from './pay';
 	import PlanCards from './PlanCards.svelte';
-	import { billingErrorMessage, safeCheckoutUrl } from './format';
+	import PlanChangeDialog from './PlanChangeDialog.svelte';
+	import { draftReturn, rememberReturn } from './return-to';
 	import {
 		createPlansQuery,
 		createStartTrial,
@@ -28,6 +33,9 @@
 	/**
 	 * The employer billing dashboard (FR-508–FR-521): current plan and usage, plans to subscribe
 	 * to or try, post credits and invoices. Members without billing permission see it read-only.
+	 * Replacing a live plan first shows its impact (employer-11); a first subscription goes
+	 * straight to checkout. Opened from the publish dialog (`?next=` a job draft), it links back to
+	 * that draft and keeps it for the payment result page (employer-09, employer-10).
 	 */
 	const org = createMyOrganizationQuery();
 	const subscription = createSubscriptionQuery();
@@ -37,8 +45,14 @@
 
 	let error = $state<string | null>(null);
 	let busy = $state<string | null>(null);
-	/** One key per subscribe intent, reused while the same plan is retried (API §8.3). */
-	let intent: { planId: string; key: string } | null = null;
+	const pay = subscribeFlow(subscribe);
+	/** The plan whose impact waits for confirmation; it stays while the dialog closes. */
+	let changeTo = $state<Plan | null>(null);
+	let changeOpen = $state(false);
+
+	const draft = $derived(draftReturn(page.url.searchParams.get('next')));
+	// Kept for this tab only, and cleared when billing is opened without a draft.
+	$effect(() => rememberReturn(draft));
 
 	const editable = $derived(org.data ? managerRole(org.data.type, org.data.my_role) : false);
 	const current = $derived(subscription.data?.subscription ?? null);
@@ -49,18 +63,15 @@
 
 	async function choose(plan: Plan) {
 		error = null;
+		if (live) {
+			changeTo = plan;
+			changeOpen = true;
+			return;
+		}
 		busy = plan.id;
-		if (intent?.planId !== plan.id) intent = { planId: plan.id, key: crypto.randomUUID() };
-		const request = intent;
 		try {
-			const c = await subscribe.mutateAsync(request);
-			intent = null;
-			const url = safeCheckoutUrl(c.checkout_url);
-			if (url) {
-				window.location.assign(url);
-				return;
-			}
-			error = m.billing_err_generic();
+			await pay(plan);
+			return;
 		} catch (err) {
 			error = billingErrorMessage(err);
 		}
@@ -86,16 +97,15 @@
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.billing_title()}</h1>
-		<p class="text-muted-foreground">{m.billing_subtitle()}</p>
-	</div>
+	<PageHeader title={m.billing_title()} description={m.billing_subtitle()} />
 
 	{#if org.isPending || subscription.isPending}
 		<Loading rows={6} />
 	{:else if org.isError && isNoOrganization(org.error)}
-		<div class="flex flex-col items-start gap-3 rounded-xl border px-6 py-8">
-			<p>{m.billing_err_no_organization()}</p>
+		<div
+			class="flex flex-col items-start gap-3 rounded-shape-lg border border-outline-variant px-6 py-8"
+		>
+			<p class="text-body-lg">{m.billing_err_no_organization()}</p>
 			<a
 				href={resolve(localized('/employer/organization'))}
 				class={buttonVariants({ variant: 'default' })}
@@ -109,15 +119,32 @@
 		<ErrorState error={subscription.error} retry={() => subscription.refetch()} />
 	{:else}
 		{#if !editable}
-			<p class="rounded-lg border bg-muted/50 px-4 py-3 text-sm">{m.billing_readonly_note()}</p>
+			<p
+				class="rounded-shape-md border border-outline-variant bg-surface-container px-4 py-3 text-body-md"
+			>
+				{m.billing_readonly_note()}
+			</p>
+		{/if}
+
+		{#if draft}
+			<div
+				class="flex flex-wrap items-center justify-between gap-3 rounded-shape-md bg-secondary-container px-4 py-3 text-on-secondary-container"
+			>
+				<p class="text-body-md">{m.billing_return_note()}</p>
+				<a href={resolve(localized(draft))} class={buttonVariants({ variant: 'outline' })}>
+					{m.billing_return_draft()}
+				</a>
+			</div>
 		{/if}
 
 		<CurrentPlan subscription={current} canManage={editable} />
 
 		<section class="flex flex-col gap-4" aria-labelledby="billing-plans">
 			<div class="flex flex-col gap-1">
-				<h2 id="billing-plans" class="text-xl font-bold">{m.billing_plans_title()}</h2>
-				<p class="text-sm text-muted-foreground">
+				<h2 id="billing-plans" class="scroll-mt-24 text-title-lg text-on-surface">
+					{m.billing_plans_title()}
+				</h2>
+				<p class="text-body-md text-on-surface-variant">
 					{live ? m.billing_plans_replace_note() : m.billing_plans_body()}
 				</p>
 			</div>
@@ -127,7 +154,7 @@
 			{:else if plans.isError}
 				<ErrorState error={plans.error} retry={() => plans.refetch()} />
 			{:else if plans.data && plans.data.length === 0}
-				<p class="text-sm text-muted-foreground">{m.billing_plans_empty()}</p>
+				<p class="text-body-md text-on-surface-variant">{m.billing_plans_empty()}</p>
 			{:else if plans.data}
 				<PlanCards plans={plans.data} currentSlug={live ? current?.plan.slug : null}>
 					{#snippet actions(plan)}
@@ -144,7 +171,7 @@
 					{/snippet}
 				</PlanCards>
 				{#if editable && trialOpen}
-					<p class="text-xs text-muted-foreground">{m.billing_trial_note()}</p>
+					<p class="text-body-sm text-on-surface-variant">{m.billing_trial_note()}</p>
 				{/if}
 				<Dialog.Root
 					open={trialPlan !== null}
@@ -169,6 +196,15 @@
 						</Dialog.Footer>
 					</Dialog.Content>
 				</Dialog.Root>
+				{#if changeTo && current}
+					<PlanChangeDialog
+						bind:open={changeOpen}
+						{current}
+						plans={plans.data}
+						plan={changeTo}
+						onconfirm={pay}
+					/>
+				{/if}
 			{/if}
 		</section>
 

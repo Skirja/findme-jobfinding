@@ -4,7 +4,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { focusAndReveal, type FocusTarget } from './focus';
+	import { focusAndReveal, resolveTarget, type FocusTarget } from './focus';
 
 	let {
 		open = $bindable(false),
@@ -97,7 +97,8 @@
 		onCloseAutoFocus={(e) => {
 			const done = confirmed;
 			confirmed = false;
-			const target = done ? focusAfter?.() : null;
+			// Only a target on the page replaces the default return to the trigger.
+			const target = done ? resolveTarget(focusAfter?.()) : null;
 			if (!target) return;
 			e.preventDefault();
 			focusAndReveal(target);

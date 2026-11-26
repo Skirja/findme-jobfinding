@@ -15,12 +15,15 @@
 		type Role
 	} from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import FabMenu from './FabMenu.svelte';
 	import NavItemLink from './NavItemLink.svelte';
 
 	/**
 	 * The navigation rail of a role (design §B.1/§B.2): from md a collapsed 88px rail with
 	 * labels, from lg a 264px rail that the viewer can collapse. The choice is kept in
-	 * localStorage; without one the rail is expanded from 1280px and collapsed below.
+	 * localStorage; without one the rail is expanded from 1280px and collapsed below. A FAB with
+	 * more quick actions (employer, design doc §Z "FAB menu") gets its menu button right after
+	 * it: beside the extended FAB, under the collapsed one.
 	 */
 	let { role }: { role: Role } = $props();
 
@@ -85,12 +88,17 @@
 
 			{#if fab}
 				{@const FabIcon = fab.icon}
-				<div class={['mb-2 flex', expanded ? 'px-1' : 'justify-center']}>
+				<div
+					class={[
+						'mb-2 flex',
+						expanded ? 'items-center gap-2 px-1' : 'flex-col items-center gap-2'
+					]}
+				>
 					{#if expanded}
 						<a
 							href={resolve(localized(fab.href))}
 							data-testid="nav-fab"
-							class="state-layer flex h-14 items-center gap-3 rounded-shape-lg bg-primary-container px-4 text-label-lg text-on-primary-container"
+							class="state-layer flex h-14 min-w-0 flex-1 items-center gap-3 rounded-shape-lg bg-primary-container px-4 text-label-lg text-on-primary-container"
 						>
 							<FabIcon class="size-6 shrink-0" aria-hidden="true" />
 							<span>{fab.label()}</span>
@@ -112,6 +120,9 @@
 							</Tooltip.Trigger>
 							<Tooltip.Content side="right">{fab.label()}</Tooltip.Content>
 						</Tooltip.Root>
+					{/if}
+					{#if fab.more?.length}
+						<FabMenu actions={fab.more} side="right" align="start" class="shrink-0" />
 					{/if}
 				</div>
 			{/if}
