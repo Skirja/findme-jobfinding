@@ -85,7 +85,9 @@ const fx = vi.hoisted(() => ({
 	items: new Map<string, AdminContent>(),
 	save: vi.fn<(v: Mutation) => Promise<AdminContent>>(),
 	remove: vi.fn<(id: string) => Promise<string>>(),
-	searched: [] as string[]
+	searched: [] as string[],
+	/** The error of a failed (re)fetch per item; the item may still have data. */
+	failed: new Map<string, unknown>()
 }));
 
 vi.mock('#lib/features/admin/queries.js', async (importOriginal) => {
@@ -102,12 +104,14 @@ vi.mock('#lib/features/admin/queries.js', async (importOriginal) => {
 				return fx.items.get(id());
 			},
 			get isPending() {
-				return !fx.items.has(id());
+				return !fx.items.has(id()) && !fx.failed.has(id());
 			},
 			get isError() {
-				return false;
+				return fx.failed.has(id());
 			},
-			error: null,
+			get error() {
+				return fx.failed.get(id()) ?? null;
+			},
 			refetch: vi.fn()
 		}),
 		createContentSave: () => mutation(fx.save as never),
@@ -229,6 +233,7 @@ beforeEach(async () => {
 	fx.remove.mockReset();
 	fx.remove.mockImplementation(async (id) => id);
 	fx.searched = [];
+	fx.failed.clear();
 	toast.success.mockClear();
 	flushSync();
 	await browser.viewport(1024, 900);
@@ -502,5 +507,33 @@ describe('TC-UX-606 the delete dialog', () => {
 		await expect.element(dialog().getByText(m.admin_cms_delete_has_children())).toBeVisible();
 		await expect.element(dialog().getByRole('button', { name: m.admin_cancel() })).toHaveFocus();
 		expect(kit.goto).not.toHaveBeenCalled();
+	});
+});
+
+describe('TC-UX-605 a failed refresh never takes the input away (H-10)', () => {
+	it('TC-UX-605 keeps the editor with its input and says the refresh failed when the item is loaded', async () => {
+		fx.failed.set(
+			SELF,
+			new ApiError({ status: 503, code: 'SERVICE_UNAVAILABLE', message: 'down' })
+		);
+		renderItem({ title: 'Artikel panjang' });
+		await expect.element(titleField()).toHaveValue('Artikel panjang');
+		await expect.element(browser.getByRole('alert')).toBeVisible();
+		await expect
+			.element(browser.getByRole('heading', { name: m.state_error_title() }))
+			.not.toBeInTheDocument();
+	});
+
+	it('TC-UX-605 shows the error state when the item never loaded', async () => {
+		fx.failed.set(
+			SELF,
+			new ApiError({ status: 503, code: 'SERVICE_UNAVAILABLE', message: 'down' })
+		);
+		visit(`/admin/cms/${SELF}`, '/admin/cms/[content_id]');
+		render(Host, { props: { component: ContentEditorPage, props: { contentId: SELF } } });
+		await expect
+			.element(browser.getByRole('heading', { name: m.state_error_title() }))
+			.toBeVisible();
+		await expect.element(titleField()).not.toBeInTheDocument();
 	});
 });
