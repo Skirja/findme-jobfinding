@@ -71,8 +71,9 @@
 		if (totalPages > 0 && view.values.page > totalPages) void view.set({ page: totalPages });
 	});
 
+	/** A status tab is a place in the list: it adds a history entry, so Back returns to it (H-02). */
 	function choose(s: JobStatus | null) {
-		void view.set({ status: s ?? 'all', page: undefined });
+		void view.set({ status: s ?? 'all', page: undefined }, { push: true });
 	}
 
 	function sortBy(e: Event & { currentTarget: HTMLSelectElement }) {
