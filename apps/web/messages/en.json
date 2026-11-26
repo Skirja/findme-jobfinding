@@ -49,6 +49,77 @@
 	"area_campus_title": "Campus dashboard",
 	"area_admin_title": "Admin panel",
 	"area_empty_body": "There is nothing to show here yet.",
+	"employer_dash_intro": "An overview of your organization's jobs, applicants and next steps.",
+	"employer_dash_verification": "Verification: {status}",
+	"employer_dash_kpi_title": "At a glance",
+	"employer_dash_kpi_active": "Active jobs",
+	"employer_dash_kpi_draft": "Drafts",
+	"employer_dash_kpi_quota": "Job posts left",
+	"employer_dash_kpi_unlimited": "Unlimited",
+	"employer_dash_kpi_applicants": "Total applicants",
+	"employer_dash_actions_title": "Needs your attention",
+	"employer_dash_action_unreviewed": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} applicant to review",
+				"countPlural=*": "{count} applicants to review"
+			}
+		}
+	],
+	"employer_dash_action_drafts": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} draft not published yet",
+				"countPlural=*": "{count} drafts not published yet"
+			}
+		}
+	],
+	"employer_dash_action_quota": "You have no job posts left. Subscribe or buy job post credits to publish.",
+	"employer_dash_action_verification_rejected": "Your organization's verification was rejected. See why, then apply again.",
+	"employer_dash_actions_none": "No new applicants in your active jobs, and nothing else needs your attention right now.",
+	"employer_dash_actions_none_partial": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "No new applicants in your busiest active job, and nothing else needs your attention right now.",
+				"countPlural=*": "No new applicants in your {count} busiest active jobs, and nothing else needs your attention right now."
+			}
+		}
+	],
+	"employer_dash_onboarding_title": "Get started on FINDME",
+	"employer_dash_onboarding_label": "Getting started steps",
+	"employer_dash_onboarding_progress": "{done} of {total} done",
+	"employer_dash_onboarding_profile": "Complete your organization profile with a description and a logo",
+	"employer_dash_onboarding_verification": "Get your organization verified",
+	"employer_dash_onboarding_first_job": "Publish your first job",
+	"employer_dash_onboarding_team": "Invite a teammate",
+	"employer_dash_step_done": "Done",
+	"employer_dash_step_todo": "Not done yet",
+	"employer_dash_onboarding_complete": "All steps done. Your organization is ready to hire.",
+	"employer_dash_onboarding_hide": "Hide",
+	"employer_dash_onboarding_show": "Show the getting started guide",
+	"employer_dash_recent_title": "Recent jobs",
+	"employer_dash_recent_all": "See all jobs",
+	"employer_dash_recent_col_job": "Job",
+	"employer_dash_recent_col_status": "Status",
+	"employer_dash_recent_col_applicants": "Applicants",
+	"employer_dash_recent_col_posted": "Published",
+	"employer_dash_recent_applicants": [
+		{
+			"declarations": ["input count", "input title", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "See {count} applicant for {title}",
+				"countPlural=*": "See {count} applicants for {title}"
+			}
+		}
+	],
+	"employer_dash_recent_empty": "No jobs yet. Create your first job to start receiving applicants.",
 	"home_meta_title": "FINDME: Internships and entry-level jobs in Indonesia",
 	"home_meta_description": "Find internships and first jobs, apply in a few clicks, analyze your resume with AI, and connect directly with companies and campuses.",
 	"home_hero_title": "Start your career with your first internship",
@@ -240,6 +311,9 @@
 	"shell_nav_internships_short": "Internships",
 	"shell_nav_organization": "Organization",
 	"shell_nav_post_internship": "Post an internship",
+	"shell_fab_more": "More quick actions",
+	"shell_fab_invite_candidate": "Invite candidates",
+	"shell_fab_invite_teammate": "Invite teammates",
 	"shell_nav_admin_reviews_short": "Reviews",
 	"shell_nav_admin_logs_short": "Log",
 	"shell_account_settings": "Settings",
@@ -650,6 +724,10 @@
 	"org_role_recruiter": "Recruiter",
 	"org_role_campus_admin": "Campus admin",
 	"org_role_staff": "Staff",
+	"org_role_desc_hr": "Manages the organization profile, members, billing & plans, and every job and applicant.",
+	"org_role_desc_recruiter": "Creates and manages jobs and applicants. Cannot change the profile, members or billing.",
+	"org_role_desc_campus_admin": "Manages the campus profile, members, billing & plans, and every job and applicant.",
+	"org_role_desc_staff": "Creates and manages jobs and applicants. Cannot change the profile, members or billing.",
 	"org_status_unverified": "Not verified",
 	"org_status_pending": "Under review",
 	"org_status_verified": "Verified",
@@ -691,6 +769,9 @@
 	"org_photos_empty": "No photos yet.",
 	"org_photo_alt": "Photo {n} of {name}",
 	"org_photo_delete": "Delete photo",
+	"org_photo_delete_n": "Delete photo {n}",
+	"org_photo_delete_title": "Delete this photo?",
+	"org_photo_delete_body": "The photo leaves your organization's public page right away and cannot be restored.",
 	"org_photo_deleted": "Photo deleted.",
 	"org_photos_full": "The gallery is full.",
 	"org_photo_added": "Photo added.",
@@ -722,10 +803,12 @@
 	"org_members_invite": "Invite member",
 	"org_members_you": "You",
 	"org_members_joined": "Joined {date}",
+	"org_owner_note": "Cannot be removed from the organization.",
 	"org_members_empty": "No members yet.",
 	"org_member_remove": "Remove",
 	"org_member_remove_title": "Remove this member?",
 	"org_member_remove_body": "They lose access to this organization right away.",
+	"org_member_removing": "Removing…",
 	"org_member_removed": "Member removed.",
 	"org_invite_title": "Invite a member",
 	"org_invite_desc": "We email a link that works once and expires after 7 days.",
@@ -737,6 +820,10 @@
 	"org_invitations_empty": "No pending invitations.",
 	"org_invitation_expires": "Expires {date}",
 	"org_invitation_revoke": "Revoke",
+	"org_invitation_revoke_title": "Revoke this invitation?",
+	"org_invitation_revoke_body": "The link in the invitation email stops working. You can invite this address again later.",
+	"org_invitation_revoke_confirm": "Revoke invitation",
+	"org_invitation_revoking": "Revoking…",
 	"org_invitation_revoked": "Invitation revoked.",
 	"org_cancel": "Cancel",
 	"org_sending": "Sending…",
@@ -869,6 +956,8 @@
 	"notif_err_rate_limited_short": "Too many requests. Try again shortly.",
 	"billing_title": "Billing & plans",
 	"billing_subtitle": "Manage your organization's subscription, job post credits and invoices.",
+	"billing_return_note": "Once your plan or credits are active, go back to your job draft to publish it.",
+	"billing_return_draft": "Back to the draft",
 	"billing_readonly_note": "Only owners and HR can change billing. You can view the plan and its usage.",
 	"billing_create_organization": "Create organization",
 	"billing_plans_title": "Choose a plan",
@@ -906,14 +995,82 @@
 	"billing_current_ended_note": "This plan is no longer active. Premium features are off until you choose a new plan.",
 	"billing_usage_label": "Job posts used",
 	"billing_usage_value": "{used} of {limit}",
-	"billing_usage_remaining": "{count} job posts left this period.",
+	"billing_usage_remaining": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} job post left this period.",
+				"countPlural=*": "{count} job posts left this period."
+			}
+		}
+	],
 	"billing_usage_unlimited": "Unlimited job posts ({used} used).",
 	"billing_cancel": "Cancel subscription",
 	"billing_cancel_title": "Cancel the subscription?",
-	"billing_cancel_body": "The plan ends at once and premium features stop. Payments are not refunded.",
 	"billing_cancel_keep": "Keep subscription",
 	"billing_cancel_confirm": "Yes, cancel",
 	"billing_cancel_done": "Subscription canceled.",
+	"billing_cancel_when": "The {plan} plan ends today instead of on {date}. Payments are not refunded.",
+	"billing_cancel_when_open": "The {plan} plan ends today. Payments are not refunded.",
+	"billing_cancel_lost_title": "What you lose",
+	"billing_cancel_lost_posts": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} remaining job post this period",
+				"countPlural=*": "{count} remaining job posts this period"
+			}
+		}
+	],
+	"billing_cancel_lost_trial": "The free trial, which cannot be started again",
+	"billing_cancel_kept": "Job post credits you bought stay usable.",
+	"billing_change_title": "Switch to the {plan} plan?",
+	"billing_change_price": [
+		{
+			"declarations": ["input days", "input price", "local daysPlural = days: plural"],
+			"selectors": ["daysPlural"],
+			"match": {
+				"daysPlural=one": "{price} for {days} day.",
+				"daysPlural=*": "{price} for {days} days."
+			}
+		}
+	],
+	"billing_change_diff_more": "{amount} more than the {plan} plan.",
+	"billing_change_diff_less": "{amount} less than the {plan} plan.",
+	"billing_change_diff_same": "The same price as the {plan} plan.",
+	"billing_change_from_trial": "Your {plan} trial is free; the new plan is paid in full.",
+	"billing_change_what": "What changes",
+	"billing_change_posts": "Job posts per period: {before} → {after}",
+	"billing_change_gained": "Features you gain",
+	"billing_change_lost": "Features you lose",
+	"billing_change_same_features": "Premium features stay the same.",
+	"billing_change_when": "When it takes effect",
+	"billing_change_when_next": [
+		{
+			"declarations": ["input days", "input next", "local daysPlural = days: plural"],
+			"selectors": ["daysPlural"],
+			"match": {
+				"daysPlural=one": "The {next} plan runs for {days} day from when its payment is confirmed.",
+				"daysPlural=*": "The {next} plan runs for {days} days from when its payment is confirmed."
+			}
+		}
+	],
+	"billing_change_when_current": "At that moment the {current} plan ends instead of on {date}.",
+	"billing_change_when_current_open": "At that moment the {current} plan ends.",
+	"billing_change_when_posts": [
+		{
+			"declarations": ["input count", "input current", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "The {count} remaining job post of the {current} plan is forfeited, and its payment is not refunded.",
+				"countPlural=*": "The {count} remaining job posts of the {current} plan are forfeited, and its payment is not refunded."
+			}
+		}
+	],
+	"billing_change_when_no_posts": "The payment for the {current} plan is not refunded.",
+	"billing_change_confirm": "Continue to payment",
 	"billing_credits_title": "Job post credits",
 	"billing_credits_body": "Pay per job post. Credits are used once the subscription quota runs out.",
 	"billing_credits_price": "Price: {price} per job post.",
@@ -922,7 +1079,20 @@
 	"billing_credits_buy": "Buy credits",
 	"billing_credits_buy_total": "Buy for {total}",
 	"billing_credits_empty": "No credit purchases yet.",
-	"billing_credits_row": "{quantity} credits · {remaining} left",
+	"billing_credits_row": [
+		{
+			"declarations": [
+				"input quantity",
+				"input remaining",
+				"local quantityPlural = quantity: plural"
+			],
+			"selectors": ["quantityPlural"],
+			"match": {
+				"quantityPlural=one": "{quantity} credit · {remaining} left",
+				"quantityPlural=*": "{quantity} credits · {remaining} left"
+			}
+		}
+	],
 	"billing_credit_active": "Active",
 	"billing_credit_exhausted": "Used up",
 	"billing_credit_pending": "Awaiting payment",
@@ -932,22 +1102,44 @@
 	"billing_page": "Page {page} of {total}",
 	"billing_invoices_title": "Invoices",
 	"billing_invoices_empty": "No invoices yet.",
+	"billing_invoices_pager": "Invoice pages",
+	"billing_credits_pager": "Credit history pages",
 	"billing_invoice_for_plan": "{plan} plan",
-	"billing_invoice_for_credits": "{count} job post credits",
+	"billing_invoice_for_credits": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} job post credit",
+				"countPlural=*": "{count} job post credits"
+			}
+		}
+	],
 	"billing_result_title": "Payment status",
 	"billing_invoice_title": "Invoice details",
 	"billing_back": "Back to billing",
 	"billing_invoice_not_found": "Invoice not found",
 	"billing_result_paid": "Payment received",
 	"billing_result_paid_plan": "The {plan} plan is now active.",
-	"billing_result_paid_credits": "{count} job post credits are ready to use.",
+	"billing_result_paid_credits": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} job post credit is ready to use.",
+				"countPlural=*": "{count} job post credits are ready to use."
+			}
+		}
+	],
 	"billing_result_waiting": "Waiting for the payment confirmation",
 	"billing_result_waiting_body": "This page updates by itself once the payment provider confirms.",
 	"billing_result_slow": "No confirmation yet",
 	"billing_result_slow_body": "A payment can take a few minutes. Check the billing page later; we also email you once it is paid.",
 	"billing_result_failed": "Payment not completed",
-	"billing_result_failed_body": "The payment failed or expired. Nothing was charged; try again from the billing page.",
+	"billing_result_failed_body": "The payment failed or expired. Nothing was charged, so you can try paying again.",
 	"billing_result_dashboard": "Open billing",
+	"billing_retry_pay": "Try paying again",
+	"billing_retry_choose": "Choose a plan again",
 	"billing_invoice_item": "For",
 	"billing_invoice_amount": "Amount",
 	"billing_invoice_due": "Due",
@@ -958,6 +1150,10 @@
 	"billing_tx_success": "Succeeded",
 	"billing_tx_failed": "Failed",
 	"billing_tx_pending": "Processing",
+	"billing_method_qris": "QRIS",
+	"billing_method_va": "Virtual account transfer",
+	"billing_method_card": "Credit or debit card",
+	"billing_method_ewallet": "E-wallet",
 	"billing_err_generic": "The billing request failed. Try again.",
 	"billing_err_gateway": "The payment provider is unavailable. Try again in a moment.",
 	"billing_err_trial_used": "Your organization has already used its free trial.",
@@ -1024,6 +1220,7 @@
 	"jobs_empty_title": "No jobs yet",
 	"jobs_empty_body": "Create your first job to start receiving applicants.",
 	"jobs_empty_filtered": "No jobs with this status",
+	"jobs_empty_filtered_reset": "See all jobs",
 	"jobs_status_draft": "Draft",
 	"jobs_status_active": "Active",
 	"jobs_status_closed": "Closed",
@@ -1065,6 +1262,8 @@
 	"jobs_publish_body": "“{title}” will be visible to job seekers and uses one job post.",
 	"jobs_publish_confirm": "Publish now",
 	"jobs_publishing": "Publishing…",
+	"jobs_retry": "Try again",
+	"jobs_quota_return_note": "After buying, you can come back to this draft to publish it.",
 	"jobs_quota_loading": "Checking your job posts…",
 	"jobs_quota_error": "Your job posts could not be loaded.",
 	"jobs_quota_unlimited": "Campus partnership plan: unlimited posts.",
@@ -1078,12 +1277,30 @@
 	"jobs_quota_buy": "Subscribe or buy credits",
 	"jobs_draft_note": "Drafts are not visible to job seekers until published.",
 	"jobs_readonly_note": "Closed or expired jobs cannot be edited. Duplicate it to create a new job.",
-	"jobs_section_basics": "Basics",
-	"jobs_section_content": "Description",
 	"jobs_section_location": "Location",
-	"jobs_section_terms": "Salary and dates",
-	"jobs_section_skills": "Skills",
 	"jobs_section_premium": "Promotion",
+	"jobs_stepper_label": "Job steps",
+	"jobs_step_basics": "Basics",
+	"jobs_step_details": "Details",
+	"jobs_step_compensation": "Compensation",
+	"jobs_step_target": "Audience",
+	"jobs_step_review": "Review",
+	"jobs_step_of": "Step {current} of {total}",
+	"jobs_step_done": "complete",
+	"jobs_step_locked": "Complete the earlier steps first.",
+	"jobs_step_next": "Next: {step}",
+	"jobs_step_prev": "Back: {step}",
+	"jobs_editor_view": "Editor view",
+	"jobs_tab_form": "Form",
+	"jobs_tab_preview": "Preview",
+	"jobs_preview_label": "Job preview",
+	"jobs_preview_note": "This is how job seekers see this job. The preview follows your input.",
+	"jobs_review_intro": "Check your input before saving. Choose Edit to go back to its step.",
+	"jobs_review_edit": "Edit {step}",
+	"jobs_review_none": "Not filled in",
+	"jobs_salary_hint": "For example 5,000,000. Leave empty to not state it.",
+	"jobs_duration_hint": "For internships only.",
+	"jobs_v_amount": "Enter an amount like 5,000,000.",
 	"jobs_field_title": "Job title",
 	"jobs_field_title_hint": "At least {min} characters.",
 	"jobs_field_employment_type": "Employment type",
@@ -1095,9 +1312,6 @@
 	"jobs_field_description_hint": "At least {min} characters ({count} now). A blank line starts a paragraph; start a line with “- ” for a bullet.",
 	"jobs_field_requirements": "Requirements",
 	"jobs_field_requirements_hint": "Optional. Start a line with “- ” for a bullet.",
-	"jobs_preview_show": "Preview",
-	"jobs_preview_hide": "Hide preview",
-	"jobs_preview_title": "Description preview",
 	"jobs_field_city": "City",
 	"jobs_field_province": "Province",
 	"jobs_field_remote": "Remote work possible",
@@ -1125,6 +1339,21 @@
 	"jobs_skill_unknown": "Skill",
 	"jobs_save": "Save changes",
 	"jobs_create_submit": "Save draft",
+	"jobs_save_publish": "Save & publish",
+	"jobs_save_actions": "Save the job",
+	"jobs_unsaved": "Your changes to this job are not saved yet.",
+	"jobs_errors_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} field needs fixing",
+				"countPlural=*": "{count} fields need fixing"
+			}
+		}
+	],
+	"jobs_errors_show": "Show",
+	"jobs_required_legend": "Fields marked * are required.",
 	"jobs_saving": "Saving…",
 	"jobs_err_generic": "Something went wrong. Please try again.",
 	"jobs_err_entitlement": "You have no job posts left. Subscribe or buy post credits to publish.",
@@ -1416,10 +1645,45 @@
 	"apps_answers": "Answers",
 	"apps_applicants_title": "Applicants",
 	"apps_applicants_for": "Applicants: {title}",
-	"apps_applicants_total": "{count} applicants in total",
+	"apps_applicants_total": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} applicant in total",
+				"countPlural=*": "{count} applicants in total"
+			}
+		}
+	],
 	"apps_applicants_link": "Applicants ({count})",
 	"apps_applicants_empty_title": "No applicants yet",
 	"apps_applicants_empty_body": "Applications to this job will appear here.",
+	"apps_empty_filtered_body": "Change or reset the filters to see other applicants.",
+	"apps_filters_reset": "Reset filters",
+	"apps_filtered_total": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} matching applicant",
+				"countPlural=*": "{count} matching applicants"
+			}
+		}
+	],
+	"apps_view_label": "View",
+	"apps_view_list": "List",
+	"apps_view_board": "Board",
+	"apps_board_label": "Applicants by status",
+	"apps_board_column_empty": "No applicants here",
+	"apps_board_shown": "Showing {shown} of {total}",
+	"apps_board_see_all": "See all in the list",
+	"apps_preview_applicant_open": "Preview {name}",
+	"apps_preview_applicant_label": "Applicant preview",
+	"apps_preview_applicant_empty_title": "Choose an applicant",
+	"apps_preview_applicant_empty_body": "Choose “Preview” in the list to see the applicant’s cover letter, resume and skill badges.",
+	"apps_preview_applicant_gone_title": "This applicant is not on this page",
+	"apps_preview_applicant_gone_body": "Their status may have changed or a filter hides them. Choose another applicant in the list.",
+	"apps_view_profile": "View profile",
 	"apps_job_not_found": "Job not found",
 	"apps_choose_job_title": "Choose a job",
 	"apps_choose_job_body": "Applicants are listed per job. Open a job from your job list to see its applicants.",
@@ -1434,8 +1698,27 @@
 	"apps_bulk_apply": "Change status",
 	"apps_bulk_clear": "Clear selection",
 	"apps_bulk_no_common": "The selected applicants have no status change in common.",
-	"apps_bulk_done": "{count} applicants moved to {status}",
-	"apps_bulk_failed": "Nothing was changed: {count} highlighted applicants cannot move to this status.",
+	"apps_bulk_done": [
+		{
+			"declarations": ["input count", "input status", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} applicant moved to {status}",
+				"countPlural=*": "{count} applicants moved to {status}"
+			}
+		}
+	],
+	"apps_bulk_failed": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Nothing was changed: {count} highlighted applicant cannot move to this status.",
+				"countPlural=*": "Nothing was changed: {count} highlighted applicants cannot move to this status."
+			}
+		}
+	],
+	"apps_bulk_toolbar": "Actions for the selected applicants",
 	"apps_select_all": "Select all on this page",
 	"apps_select_one": "Select {name}",
 	"apps_col_applicant": "Applicant",
@@ -1451,17 +1734,27 @@
 	"apps_no_badges": "No badges",
 	"apps_letter_show": "Cover letter",
 	"apps_letter_hide": "Hide letter",
-	"apps_change_status": "Status",
-	"apps_change_status_for": "Change the status of {name}",
+	"apps_move_to": "Move to…",
+	"apps_move_to_for": "Move to… ({name})",
 	"apps_status_changed": "{name} moved to {status}",
-	"apps_confirm_title": "Change status?",
-	"apps_confirm_one": "Move {name} to “{status}”?",
-	"apps_confirm_many": "Move {count} applicants to “{status}”?",
+	"apps_confirm_move_title": "Move to “{status}”?",
+	"apps_confirm_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} selected applicant",
+				"countPlural=*": "{count} selected applicants"
+			}
+		}
+	],
 	"apps_confirm_final": "This is a final status and cannot be changed later.",
-	"apps_confirm_email": "Each applicant is notified by email.",
-	"apps_confirm": "Confirm",
+	"apps_confirm_forward": "Statuses only move forward, so this change cannot be undone.",
+	"apps_confirm_email_one": "{name} will get an email about this status change.",
+	"apps_confirm_email": "Each selected applicant will get an email about this status change.",
+	"apps_confirm_move": "Move",
 	"apps_cancel": "Cancel",
-	"apps_saving": "Saving…",
+	"apps_moving": "Moving…",
 	"analytics_nav": "Analytics",
 	"analytics_title": "Analytics",
 	"analytics_subtitle": "How your job posts and hiring are doing.",
@@ -1490,6 +1783,19 @@
 	"talent_filter_badge": "Skill badge (AI assessment)",
 	"talent_filter_skill_remove": "Remove the {skill} filter",
 	"talent_filter_reset": "Clear all filters",
+	"talent_search_submit": "Search",
+	"talent_filter_open": "Filters",
+	"talent_filter_active_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} active filter",
+				"countPlural=*": "{count} active filters"
+			}
+		}
+	],
+	"talent_results": "Candidate results",
 	"talent_total": [
 		{
 			"declarations": ["input count", "local countPlural = count: plural"],
@@ -1503,6 +1809,9 @@
 	"talent_empty_title": "No candidates yet",
 	"talent_empty_body": "No job seeker has opened their profile to the talent pool yet.",
 	"talent_empty_filtered": "No candidate matches these filters. Try loosening them.",
+	"talent_page_out_title": "This page has no candidates",
+	"talent_page_out_body": "There are fewer candidates than this page number.",
+	"talent_first_page": "Go to the first page",
 	"talent_completeness": "Profile {value}% complete",
 	"talent_ats_label": "ATS score",
 	"talent_skills_label": "Candidate skills",
@@ -1515,6 +1824,7 @@
 	"talent_invite_body": "Choose one of your company's active jobs. The candidate sees this invitation on their dashboard for 30 days.",
 	"talent_field_job": "Job",
 	"talent_field_job_placeholder": "Choose a job",
+	"talent_job_selected": "Selected job",
 	"talent_field_message": "Message (optional)",
 	"talent_field_message_placeholder": "Tell the candidate why they fit this role.",
 	"talent_field_message_count": "{count}/{max} characters",
@@ -1576,7 +1886,16 @@
 	"analytics_source_recommendation": "Recommendation",
 	"analytics_source_direct": "Direct link",
 	"analytics_applications": "Applications",
-	"analytics_days": "{value} days",
+	"analytics_days": [
+		{
+			"declarations": ["input value", "input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{value} day",
+				"countPlural=*": "{value} days"
+			}
+		}
+	],
 	"analytics_listings_title": "Listing performance",
 	"analytics_listings_empty": "No published jobs yet",
 	"analytics_col_job": "Job",
@@ -1584,6 +1903,9 @@
 	"analytics_col_clicks": "Clicks",
 	"analytics_col_conversion": "Conversion",
 	"analytics_col_time_to_hire": "Time to hire",
+	"analytics_funnel_share": "% of total",
+	"analytics_funnel_note": "Each percentage is the share of all applications in this range, by their current status.",
+	"analytics_dash_note": "“—” means it cannot be calculated yet: conversion needs views, and time to hire needs at least one offer.",
 	"notif_app_submitted_title": "Application sent",
 	"notif_app_submitted_body": "Your application to {job} at {organization} was sent.",
 	"notif_app_received_title": "New applicant",

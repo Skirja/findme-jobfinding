@@ -62,9 +62,12 @@ const optionalText = (max: number) =>
 const wholeNumber = () =>
 	z.number({ error: () => m.jobs_v_number() }).int({ error: () => m.jobs_v_number() });
 
-const money = wholeNumber()
-	.min(0, { error: () => m.jobs_v_number() })
-	.max(Number.MAX_SAFE_INTEGER, { error: () => m.jobs_v_number() })
+// A salary field reports text that is not an amount as NaN (employer-08).
+const money = z
+	.number({ error: () => m.jobs_v_amount() })
+	.int({ error: () => m.jobs_v_amount() })
+	.min(0, { error: () => m.jobs_v_amount() })
+	.max(Number.MAX_SAFE_INTEGER, { error: () => m.jobs_v_amount() })
 	.nullable();
 
 const skills = z.array(z.object({ id: z.uuid(), name: z.string() })).max(LIMITS.skillsMax, {
@@ -196,7 +199,8 @@ function fields(f: JobForm) {
 		salary_min: f.salary_min,
 		salary_max: f.salary_max,
 		currency: f.currency.trim(),
-		duration_months: f.duration_months,
+		// Only an internship has a duration (employer-08); the editor asks for it only then.
+		duration_months: f.employment_type === 'internship' ? f.duration_months : null,
 		start_date: orNull(f.start_date),
 		application_deadline: orNull(f.application_deadline),
 		experience_years_min: f.experience_years_min,

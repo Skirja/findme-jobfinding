@@ -2,24 +2,35 @@
 	import ImagePlusIcon from '@lucide/svelte/icons/image-plus';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import { toast } from 'svelte-sonner';
-	import { Button } from '#lib/components/ui/button/index.js';
+	import { ConfirmAction } from '#lib/components/patterns/index.js';
+	import IconButton from '#lib/components/patterns/IconButton.svelte';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { Empty } from '#lib/components/state/index.js';
 	import SectionCard from '#lib/features/profile/SectionCard.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { imageProblemMessage, orgErrorMessage } from './errors';
+	import FilePickButton from './FilePickButton.svelte';
 	import { createDeletePhoto, createImageUpload } from './queries';
 	import type { Organization } from './types';
 	import { IMAGE_ACCEPT, MAX_PHOTOS, checkImage } from './upload';
 
-	/** Photo gallery (FR-223): up to 10 images; managers add and delete. */
+	/**
+	 * Photo gallery (FR-223): up to 10 images; managers add and delete. Deleting asks first and
+	 * names the photo (employer-15); afterwards focus moves to the next photo's delete button, or
+	 * the one before, or the section heading once the gallery is empty.
+	 */
 	let { organization, canEdit }: { organization: Organization; canEdit: boolean } = $props();
 
 	const upload = createImageUpload('photo');
 	const remove = createDeletePhoto();
 	let progress = $state<number | null>(null);
-	let input = $state<HTMLInputElement | null>(null);
 	const full = $derived(organization.photos.length >= MAX_PHOTOS);
+
+	let deleting = $state<{ id: string; name: string } | null>(null);
+	let deleteOpen = $state(false);
+	let neighbour: string | undefined;
+
+	const alt = (n: number) => m.org_photo_alt({ n, name: organization.name });
 
 	async function picked(event: Event & { currentTarget: HTMLInputElement }) {
 		const file = event.currentTarget.files?.[0];
@@ -41,13 +52,24 @@
 		}
 	}
 
-	async function del(id: string) {
-		try {
-			await remove.mutateAsync(id);
-			toast.success(m.org_photo_deleted());
-		} catch (err) {
-			toast.error(orgErrorMessage(err));
-		}
+	function askDelete(index: number) {
+		const photos = organization.photos;
+		neighbour = photos[index + 1]?.id ?? photos[index - 1]?.id;
+		deleting = { id: photos[index].id, name: alt(index + 1) };
+		deleteOpen = true;
+	}
+
+	async function confirmDelete() {
+		if (!deleting) return;
+		await remove.mutateAsync(deleting.id);
+		toast.success(m.org_photo_deleted());
+	}
+
+	function afterDelete(): HTMLElement | null {
+		const next = neighbour
+			? document.querySelector<HTMLElement>(`[data-photo-id="${CSS.escape(neighbour)}"]`)
+			: null;
+		return next ?? document.querySelector<HTMLElement>('#photos h2');
 	}
 </script>
 
@@ -58,54 +80,53 @@
 >
 	{#snippet action()}
 		{#if canEdit}
-			<input
-				bind:this={input}
-				type="file"
+			<FilePickButton
 				accept={IMAGE_ACCEPT}
-				class="sr-only"
-				aria-label={m.org_photos_add()}
-				onchange={picked}
-			/>
-			<Button
-				variant="outline"
-				size="sm"
+				label={full ? m.org_photos_full() : m.org_photos_add()}
 				disabled={full || progress !== null}
-				onclick={() => input?.click()}
+				onchange={picked}
 			>
 				<ImagePlusIcon aria-hidden="true" />
-				{full ? m.org_photos_full() : m.org_photos_add()}
-			</Button>
+			</FilePickButton>
 		{/if}
 	{/snippet}
 	{#if progress !== null}
 		<Progress value={progress} max={100} class="mb-4" aria-label={m.org_uploading()} />
 	{/if}
 	{#if organization.photos.length === 0}
-		<Empty title={m.org_photos_empty()} />
+		<Empty title={m.org_photos_empty()} headingLevel={3} />
 	{:else}
 		<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
 			{#each organization.photos as photo, i (photo.id)}
-				<li class="group relative aspect-video overflow-hidden rounded-lg border bg-muted">
-					<img
-						src={photo.url}
-						alt={m.org_photo_alt({ n: i + 1, name: organization.name })}
-						class="size-full object-cover"
-						loading="lazy"
-					/>
+				<li class="relative aspect-video overflow-hidden rounded-shape-lg border bg-muted">
+					<img src={photo.url} alt={alt(i + 1)} class="size-full object-cover" loading="lazy" />
 					{#if canEdit}
-						<Button
+						<IconButton
+							label={m.org_photo_delete_n({ n: i + 1 })}
 							variant="secondary"
-							size="icon"
+							side="top"
 							class="absolute top-1 right-1"
-							aria-label={m.org_photo_delete()}
+							data-photo-id={photo.id}
 							disabled={remove.isPending}
-							onclick={() => del(photo.id)}
+							onclick={() => askDelete(i)}
 						>
 							<Trash2Icon aria-hidden="true" />
-						</Button>
+						</IconButton>
 					{/if}
 				</li>
 			{/each}
 		</ul>
 	{/if}
 </SectionCard>
+
+<ConfirmAction
+	bind:open={deleteOpen}
+	title={m.org_photo_delete_title()}
+	objectName={deleting?.name ?? ''}
+	description={m.org_photo_delete_body()}
+	confirmLabel={m.org_photo_delete()}
+	pendingLabel={m.common_deleting()}
+	variant="destructive"
+	onconfirm={confirmDelete}
+	focusAfter={afterDelete}
+/>

@@ -39,10 +39,17 @@ export function validScore(v: number | null): v is number {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Whether `v` is a real calendar day written `YYYY-MM-DD` (not 2026-02-30 or 2026-13-01). */
+export function isCalendarDay(v: string): boolean {
+	if (!DAY.test(v)) return false;
+	const d = new Date(`${v}T00:00:00Z`);
+	return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
 /** Whether the range can be sent: each bound empty or a date, and the end not before the start. */
 export function validRange(r: DateRange): boolean {
-	if (r.start !== '' && !DAY.test(r.start)) return false;
-	if (r.end !== '' && !DAY.test(r.end)) return false;
+	if (r.start !== '' && !isCalendarDay(r.start)) return false;
+	if (r.end !== '' && !isCalendarDay(r.end)) return false;
 	return r.start === '' || r.end === '' || r.end >= r.start;
 }
 

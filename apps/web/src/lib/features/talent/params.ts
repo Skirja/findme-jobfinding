@@ -1,4 +1,23 @@
-import type { CandidateInvitation, InvitationStatus, TalentFilter } from './types';
+import type {
+	CandidateInvitation,
+	EmploymentType,
+	ExperienceLevel,
+	InvitationStatus,
+	TalentFilter
+} from './types';
+
+/** The job preferences a candidate can be filtered by (`GET /talent-pool`). */
+export const TALENT_EMPLOYMENT_TYPES = [
+	'internship',
+	'full_time',
+	'part_time',
+	'contract',
+	'freelance'
+] as const satisfies readonly EmploymentType[];
+export const TALENT_LEVELS = [
+	'internship',
+	'entry_level'
+] as const satisfies readonly ExperienceLevel[];
 
 /** Page size of the talent search (the contract allows at most 50). */
 export const TALENT_PER_PAGE = 20;

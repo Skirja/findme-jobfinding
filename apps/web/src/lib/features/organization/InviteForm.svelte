@@ -9,12 +9,15 @@
 	import { selectClass } from '#lib/features/profile/form.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { submitError } from './form';
-	import { inviteRolesFor, memberRoleLabel } from './labels';
+	import { inviteRolesFor, memberRoleLabel, roleDescription } from './labels';
 	import { createInvite } from './queries';
 	import { inviteSchema } from './schemas';
 	import type { OrganizationType } from './types';
 
-	/** Invite a member by email with a role of the organization type (FR-226). */
+	/**
+	 * Invite a member by email with a role of the organization type (FR-226). What each role may
+	 * do is explained next to the choice and describes the select (employer-16).
+	 */
 	let { type, onDone }: { type: OrganizationType; onDone: () => void } = $props();
 
 	const invite = createInvite();
@@ -64,6 +67,16 @@
 				</select>
 			{/snippet}
 		</Form.Control>
+		<Form.Description>
+			<ul class="flex flex-col gap-1">
+				{#each roles as r (r)}
+					<li>
+						<span class="font-semibold text-on-surface">{memberRoleLabel(r)}:</span>
+						{roleDescription(r)}
+					</li>
+				{/each}
+			</ul>
+		</Form.Description>
 		<Form.FieldErrors />
 	</Form.Field>
 	<Form.Button disabled={$submitting} class="self-start">
