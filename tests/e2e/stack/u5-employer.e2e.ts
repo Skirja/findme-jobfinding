@@ -20,7 +20,7 @@ import {
 	uniqueEmail,
 	uploadResume
 } from '../journeys/support.js';
-import { login } from './a11y.js';
+import { auditBothSchemes, login, report, type Finding } from './a11y.js';
 import { pathname, roleNav, shellReady } from './u2-nav-spec.js';
 
 // U5: the employer area on the seeded stack (UI-05, UI-23, FR-338, design doc §B.9, §B.10,
@@ -618,6 +618,8 @@ test('TC-UX-509 the board moves a card through its menu after a confirmation', a
 	await expect(dialog).toBeHidden();
 	expect(patches, 'Batal moved the card').toEqual([]);
 	await expect(card(SUBMITTED)).toHaveCount(1);
+	// Batal returns focus to the card's own "Pindahkan ke…" (WCAG 2.4.3).
+	await expect(card(SUBMITTED).getByRole('button', { name: /Pindahkan/ })).toBeFocused();
 
 	await move();
 	const sent = page.waitForRequest(isStatusPatch);
@@ -627,10 +629,131 @@ test('TC-UX-509 the board moves a card through its menu after a confirmation', a
 	await expect(card(REVIEWED)).toHaveCount(1);
 	await expect(card(SUBMITTED)).toHaveCount(0);
 	expect(patches, 'Batal sent a status change before the confirmed one').toHaveLength(1);
+	// Focus follows the card to its new column, never to the body.
+	await expect(card(REVIEWED).getByTestId('board-card')).toBeFocused();
+	// The columns scroll inside the board; the page itself never scrolls sideways (UI-13).
+	for (const width of [320, 1280]) {
+		await page.setViewportSize({ width, height: 800 });
+		await expect
+			.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
+			.toBeLessThanOrEqual(0);
+	}
+	await page.setViewportSize({ width: 1280, height: 720 });
 
 	// A reload opens the board again with the card where it was moved.
 	await page.reload();
 	await expectSelected(viewOption(page, 'Papan'));
 	await expect(card(REVIEWED)).toHaveCount(1);
 	await expectMail(page, fx.second.email, /Status lamaran/);
+});
+
+/**
+ * The contrast ratio of a text element over the first opaque background behind it among its
+ * ancestors, measured by painting both computed colors on a canvas (any CSS color space).
+ */
+async function measuredContrast(page: Page, selector: string): Promise<number | null> {
+	return page.evaluate((sel) => {
+		const el = document.querySelector<HTMLElement>(sel);
+		if (!el) return null;
+		const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+		if (!ctx) return null;
+		const rgba = (color: string): [number, number, number, number] => {
+			ctx.clearRect(0, 0, 1, 1);
+			ctx.fillStyle = color;
+			ctx.fillRect(0, 0, 1, 1);
+			const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+			return [r, g, b, a / 255];
+		};
+		let node: HTMLElement | null = el;
+		let bg: [number, number, number, number] | null = null;
+		while (node && !bg) {
+			const c = rgba(getComputedStyle(node).backgroundColor);
+			if (c[3] === 1) bg = c;
+			node = node.parentElement;
+		}
+		if (!bg) return null;
+		const back = bg;
+		const fg = rgba(getComputedStyle(el).color);
+		const mixed = [0, 1, 2].map((i) => fg[i] * fg[3] + back[i] * (1 - fg[3]));
+		const lum = (c: number[]) =>
+			c
+				.map((v) => v / 255)
+				.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+				.reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+		const [hi, lo] = [lum(mixed), lum(back.slice(0, 3))].sort((a, b) => b - a);
+		return (hi + 0.05) / (lo + 0.05);
+	}, selector);
+}
+
+/**
+ * Settles the contrast checks axe could not decide inside an open dialog ("partially overlaps
+ * other elements": the fixed, centered dialog sits over the page it covers) by measuring each
+ * node in the scheme it was found in. A node under 4.5:1, or one that cannot be measured,
+ * stays a finding; every other finding stays as it is.
+ */
+async function decideDialogContrast(page: Page, findings: Finding[]): Promise<Finding[]> {
+	const left: Finding[] = [];
+	for (const f of findings) {
+		if (f.rule !== 'color-contrast (needs review)') {
+			left.push(f);
+			continue;
+		}
+		await page.emulateMedia({ colorScheme: f.scheme as 'light' | 'dark' });
+		await page.waitForTimeout(300);
+		const nodes: string[] = [];
+		for (const node of f.nodes) {
+			const ratio = await measuredContrast(page, node.split(' :: ')[0]);
+			if (ratio === null || ratio < 4.5) nodes.push(`${node} (measured ${ratio ?? 'n/a'})`);
+		}
+		if (nodes.length) left.push({ ...f, nodes });
+	}
+	await page.emulateMedia({ colorScheme: 'light' });
+	return left;
+}
+
+test('TC-NFR-302 the U5 states beyond the first view pass axe in both color schemes', async ({
+	page
+}) => {
+	test.setTimeout(180_000);
+	await signInEmployer(page);
+	const findings: Finding[] = [];
+
+	// The board view, then the status confirmation opened from one of its cards.
+	await page.goto(`/employer/applicants/${fx.jobId}?view=board`);
+	await expect(column(page, SUBMITTED)).toBeVisible();
+	findings.push(...(await auditBothSchemes(page, 'applicants ?view=board')));
+	await page
+		.getByTestId('board-card')
+		.getByRole('button', { name: /Pindahkan/ })
+		.first()
+		.click();
+	await page.getByRole('menuitem').first().click();
+	const dialog = askDialog(page);
+	await expect(dialog).toBeVisible();
+	findings.push(
+		...(await decideDialogContrast(page, await auditBothSchemes(page, 'status confirmation')))
+	);
+	await dialog.getByRole('button', { name: 'Batal', exact: true }).click();
+	await expect(dialog).toBeHidden();
+
+	// A later step of the job editor.
+	await page.goto(`/employer/jobs/${fx.jobId}`);
+	await editorField(page, 'Gaji minimum');
+	findings.push(...(await auditBothSchemes(page, 'job editor, step Kompensasi')));
+
+	// A billing dialog: the trial is live, so another plan opens the plan change (no payment).
+	await page.goto('/employer/billing');
+	await page.getByRole('button', { name: 'Berlangganan' }).first().click();
+	const change = page.getByRole('dialog').filter({ hasText: /Ganti ke paket/ });
+	await expect(change).toBeVisible();
+	findings.push(
+		...(await decideDialogContrast(
+			page,
+			await auditBothSchemes(page, 'billing plan change dialog')
+		))
+	);
+	await page.keyboard.press('Escape');
+	await expect(change).toBeHidden();
+
+	expect(findings, report(findings)).toEqual([]);
 });
