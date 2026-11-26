@@ -28,7 +28,8 @@
 	/**
 	 * The KPI row of the employer dashboard (design doc §B.9): each card is a link to the list it
 	 * counts, its number in `display-lg` with tabular figures. While loading it keeps its size;
-	 * a failed card offers a retry in place of a number.
+	 * a failed card offers a retry in place of a number. The cards drawn fill their row: one row
+	 * of equal cards from 1024px, two per row below it with a last odd card across the row.
 	 */
 	let { cards }: { cards: Kpi[] } = $props();
 
@@ -41,10 +42,13 @@
 
 <section aria-labelledby={headingId}>
 	<h2 id={headingId} class="sr-only">{m.employer_dash_kpi_title()}</h2>
-	<ul aria-labelledby={headingId} class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+	<ul
+		aria-labelledby={headingId}
+		class="grid grid-cols-2 gap-3 sm:gap-4 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none"
+	>
 		{#each shown as card (card.id)}
 			<li
-				class="flex min-h-36 flex-col gap-2 rounded-shape-xl bg-surface-container-low p-4 sm:p-5"
+				class="flex min-h-36 flex-col gap-2 rounded-shape-xl bg-surface-container-low p-4 max-lg:last:odd:col-span-2 sm:p-5"
 				data-testid="kpi-{card.id}"
 			>
 				{#if card.pending}

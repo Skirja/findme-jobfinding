@@ -36,7 +36,6 @@ function data<T>(res: { data?: { data: T } }): T {
 	return res.data.data;
 }
 
-/** `GET /organizations/me`. */
 /**
  * Whether the caller has no organization, as last answered, for `$derived.by`. A refetch of a
  * query without data is pending again until its answer (TanStack Query v5 clears the error), so
@@ -56,6 +55,7 @@ export function lastNoOrganization(org: {
 	};
 }
 
+/** `GET /organizations/me`. */
 export function createMyOrganizationQuery() {
 	return createQuery(() => ({
 		queryKey: orgKeys.mine,
