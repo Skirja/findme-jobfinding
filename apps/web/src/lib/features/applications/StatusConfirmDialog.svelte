@@ -1,16 +1,21 @@
 <script lang="ts" module>
 	import type { TargetStatus } from './types';
 
-	/** One change to confirm; `from` is the control that asked for it. */
+	/**
+	 * One change to confirm; `from` is the control that asked for it. `deleted` marks one
+	 * applicant whose account is gone (no profile, API.md): nobody is left to email.
+	 */
 	export type StatusChange = {
 		count: number;
 		name: string | null;
 		status: TargetStatus;
+		deleted?: boolean;
 		from?: HTMLElement | null;
 	};
 </script>
 
 <script lang="ts" generics="T extends StatusChange">
+	import { tick } from 'svelte';
 	import {
 		focusAndReveal,
 		resolveTarget,
@@ -28,7 +33,8 @@
 	 * applicant (or how many) is shown on its own, and the dialog says that each applicant gets an
 	 * email (FR-338) and that the pipeline only moves forward. "Batal" has focus first, so a stray
 	 * Enter never moves anyone. `onConfirm` returns a message to show when the change failed, or
-	 * null when it is done.
+	 * null when it is done; a failed change keeps the dialog open with the message and "Batal"
+	 * focused. An applicant whose account was deleted is not promised an email.
 	 */
 	let {
 		change = $bindable(),
@@ -73,10 +79,15 @@
 			if (failed === null) {
 				confirmed = true;
 				close();
-			} else error = failed;
+				return;
+			}
+			error = failed;
 		} finally {
 			busy = false;
 		}
+		// Both buttons were disabled while it ran, so focus fell to the body.
+		await tick();
+		cancelButton?.focus();
 	}
 </script>
 
@@ -123,9 +134,11 @@
 						{isFinal(shown.status) ? m.apps_confirm_final() : m.apps_confirm_forward()}
 					</span>
 					<span class="block" data-testid="status-confirm-email">
-						{shown.name !== null
-							? m.apps_confirm_email_one({ name: shown.name })
-							: m.apps_confirm_email()}
+						{shown.deleted
+							? m.apps_confirm_email_deleted()
+							: shown.name !== null
+								? m.apps_confirm_email_one({ name: shown.name })
+								: m.apps_confirm_email()}
 					</span>
 				{/if}
 			</Dialog.Description>

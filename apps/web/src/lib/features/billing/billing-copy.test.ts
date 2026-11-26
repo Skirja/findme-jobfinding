@@ -32,4 +32,23 @@ describe('TC-UX-511 employer copy follows the glossary', () => {
 		expect(m.analytics_days({ value: '1', count: 1 }, en)).toBe('1 day');
 		expect(m.analytics_days({ value: '2.5', count: 2.5 }, en)).toBe('2.5 days');
 	});
+
+	it('TC-UX-511 plan cards and employer rate limits read in the singular for one', () => {
+		expect(m.billing_feature_posts({ count: 1, days: 1 }, en)).toBe('1 job post per 1 day');
+		expect(m.billing_feature_posts({ count: 1, days: 30 }, en)).toBe('1 job post per 30 days');
+		expect(m.billing_feature_posts({ count: 5, days: 1 }, en)).toBe('5 job posts per 1 day');
+		expect(m.billing_feature_posts({ count: 5, days: 30 }, en)).toBe('5 job posts per 30 days');
+		expect(m.billing_plan_period({ days: 1 }, en)).toBe('/ 1 day');
+		expect(m.billing_plan_period({ days: 30 }, en)).toBe('/ 30 days');
+		for (const msg of [
+			m.jobs_err_rate_limited,
+			m.apps_err_rate_limited,
+			m.billing_err_rate_limited,
+			m.org_err_rate_limited,
+			m.talent_err_rate_limited
+		]) {
+			expect(msg({ seconds: 1 }, en)).toMatch(/in 1 second\.$/);
+			expect(msg({ seconds: 2 }, en)).toMatch(/in 2 seconds\.$/);
+		}
+	});
 });

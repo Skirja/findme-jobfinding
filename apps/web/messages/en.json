@@ -875,7 +875,16 @@
 	"org_err_not_found": "Not found. Reload the page.",
 	"org_err_forbidden": "Your role in this organization cannot do this.",
 	"org_err_role": "This account type cannot join this organization.",
-	"org_err_rate_limited": "Too many requests. Try again in {seconds} seconds.",
+	"org_err_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many requests. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many requests. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"org_err_rate_limited_short": "Too many requests. Try again shortly.",
 	"org_v_required": "This field is required.",
 	"org_v_too_long": "This is too long.",
@@ -971,8 +980,33 @@
 	"billing_trial_note": "Free trial: 14 days and 3 job posts with the features of the chosen plan. Once per organization.",
 	"billing_trial_started": "{plan} trial started.",
 	"billing_plan_current": "Current plan",
-	"billing_plan_period": "/ {days} days",
-	"billing_feature_posts": "{count} job posts per {days} days",
+	"billing_plan_period": [
+		{
+			"declarations": ["input days", "local daysPlural = days: plural"],
+			"selectors": ["daysPlural"],
+			"match": {
+				"daysPlural=one": "/ {days} day",
+				"daysPlural=*": "/ {days} days"
+			}
+		}
+	],
+	"billing_feature_posts": [
+		{
+			"declarations": [
+				"input count",
+				"input days",
+				"local countPlural = count: plural",
+				"local daysPlural = days: plural"
+			],
+			"selectors": ["countPlural", "daysPlural"],
+			"match": {
+				"countPlural=one, daysPlural=one": "{count} job post per {days} day",
+				"countPlural=one, daysPlural=*": "{count} job post per {days} days",
+				"countPlural=*, daysPlural=one": "{count} job posts per {days} day",
+				"countPlural=*, daysPlural=*": "{count} job posts per {days} days"
+			}
+		}
+	],
 	"billing_feature_analytics": "Hiring analytics",
 	"billing_feature_featured": "Featured listings",
 	"billing_feature_sponsored": "Sponsored listings",
@@ -1162,7 +1196,16 @@
 	"billing_err_no_organization": "Create your company organization before subscribing.",
 	"billing_err_plan": "This plan is not available.",
 	"billing_err_rate_limited_short": "Too many attempts. Wait a moment.",
-	"billing_err_rate_limited": "Too many attempts. Try again in {seconds} seconds.",
+	"billing_err_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many attempts. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many attempts. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"billing_v_quantity": "Enter a number from 1 to {max}.",
 	"pricing_plans_title": "Subscription plans",
 	"pricing_credit_price": "Pay-per-post credit: {price}.",
@@ -1363,7 +1406,16 @@
 	"jobs_err_no_organization": "Create your organization before posting jobs.",
 	"jobs_err_role": "Your role cannot manage jobs.",
 	"jobs_err_unavailable": "The service is unavailable. Nothing changed; try again shortly.",
-	"jobs_err_rate_limited": "Too many requests. Try again in {seconds} seconds.",
+	"jobs_err_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many requests. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many requests. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"jobs_err_rate_limited_short": "Too many requests. Try again shortly.",
 	"jobs_v_required": "Required.",
 	"jobs_v_too_short": "Too short.",
@@ -1597,7 +1649,16 @@
 	"apps_err_role": "Only job seeker accounts can apply to jobs.",
 	"apps_err_job_closed": "This job no longer accepts applications.",
 	"apps_err_invalid_file": "This resume file cannot be used. Upload it again on your profile.",
-	"apps_err_rate_limited": "Too many applications. Try again in {seconds} seconds.",
+	"apps_err_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many applications. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many applications. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"apps_err_rate_limited_short": "Too many requests. Try again in a moment.",
 	"apps_err_unavailable": "The service is temporarily unavailable. Nothing was changed; try again shortly.",
 	"apps_err_no_resume": "Upload a resume before you apply.",
@@ -1660,6 +1721,19 @@
 	"apps_applicants_empty_body": "Applications to this job will appear here.",
 	"apps_empty_filtered_body": "Change or reset the filters to see other applicants.",
 	"apps_filters_reset": "Reset filters",
+	"apps_filters_open": "Filters",
+	"apps_filters_title": "Applicant filters",
+	"apps_filters_done": "Done",
+	"apps_filters_active_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} active filter",
+				"countPlural=*": "{count} active filters"
+			}
+		}
+	],
 	"apps_filtered_total": [
 		{
 			"declarations": ["input count", "local countPlural = count: plural"],
@@ -1725,7 +1799,6 @@
 	"apps_col_ats": "ATS",
 	"apps_col_skills": "Skill badges",
 	"apps_col_status": "Status",
-	"apps_col_applied": "Applied",
 	"apps_col_actions": "Actions",
 	"apps_deleted_account": "Deleted account",
 	"apps_city_unknown": "City not set",
@@ -1752,6 +1825,7 @@
 	"apps_confirm_forward": "Statuses only move forward, so this change cannot be undone.",
 	"apps_confirm_email_one": "{name} will get an email about this status change.",
 	"apps_confirm_email": "Each selected applicant will get an email about this status change.",
+	"apps_confirm_email_deleted": "This applicant's account was deleted, so no email is sent.",
 	"apps_confirm_move": "Move",
 	"apps_cancel": "Cancel",
 	"apps_moving": "Moving…",
@@ -1841,7 +1915,16 @@
 	"talent_err_candidate_gone": "This candidate or invitation is no longer available.",
 	"talent_err_invalid_state": "This invitation was already answered or has expired.",
 	"talent_err_unavailable": "The service is unavailable. Try again in a moment.",
-	"talent_err_rate_limited": "Too many requests. Try again in {seconds} seconds.",
+	"talent_err_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many requests. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many requests. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"talent_err_rate_limited_short": "Too many requests. Try again in a moment.",
 	"talent_err_generic": "Something went wrong. Try again.",
 	"talent_profile_title": "Candidate profile",

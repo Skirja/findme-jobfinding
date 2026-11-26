@@ -504,9 +504,11 @@ Status rail diciutkan atau dibuka disimpan di `localStorage` dengan try/catch (k
 ```
 
 - Semua state disimpan di URL: `?status&q&sort&page&view&selected` (H-02).
-  - **Deviasi U5:** tidak ada `q`. Kontrak `GET /jobs/{job_id}/applicants` (listApplicants) tidak punya pencarian nama, dan U5 tidak mengubah kontrak. Parameter yang dipakai: `?status&sort&skill&badge&min_ats&page&view&selected` (filter keahlian, badge, dan skor ATS minimum dari FR-336/FR-340).
+  - **Deviasi U5:** tidak ada `q`. Kontrak `GET /jobs/{job_id}/applicants` (listApplicants) tidak punya pencarian nama, dan U5 tidak mengubah kontrak. Parameter yang dipakai: `?status&sort&skill&badge&min_ats&page&view&selected` (filter keahlian, badge, dan skor ATS minimum dari FR-336/FR-340). `badge_name` ikut disimpan di samping `badge` (seperti `skill_name` di talent pool), karena skill badge bisa di luar skill lowongan dan papan tidak punya daftar pelamar untuk menamainya.
 - Setiap perubahan status melewati `StatusConfirmDialog` dengan pemberitahuan "pelamar akan menerima email" (H-08).
 - Papan tidak memakai drag-and-drop pada fase ini, karena butuh library atau kode DnD dengan alternatif keyboard. Perpindahan lewat menu pada kartu.
+- Di bawah 768 px hanya Urutkan yang tetap di halaman; filter keahlian, badge, dan skor ATS ada di bottom sheet yang dibuka tombol "Filter (n aktif)" (pola talent pool, employer-13). Filternya tetap diterapkan saat berubah.
+- Tabel daftar muat di panelnya tanpa scroll horizontal: tanggal lamar dan tombol CV, chat, serta surat lamaran ada di sel pelamar, sedangkan ATS dan lencana baru punya kolom sendiri mulai 1024 px. Di list-detail (≥1280) status ditaruh di bawah nama, tanpa kolom Status. Panel pratinjau hanya tampil bila daftar punya pelamar.
 - Bulk bar memakai `top-(--header-h)` (design-system-03). Filter diterapkan saat berubah, ada reset, dan empty state memakai CTA (employer-12). Total terfilter ditampilkan (employer-20).
 
 ### B.11 Editor lowongan (stepper + preview pane)

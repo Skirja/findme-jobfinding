@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import type { JobArea } from '#lib/features/jobs-manage/types.js';
@@ -8,8 +9,10 @@
 
 	/**
 	 * The applicant list of one page (FR-336, FR-339, FR-340): a table from `md`, cards below it,
-	 * with a checkbox per row and "select all on this page" for the bulk toolbar. `compact` is the
-	 * list column of the ≥1280px list-detail layout (fewer columns, "Pratinjau" per row).
+	 * with a checkbox per row and "select all on this page" for the bulk toolbar. Its columns fit
+	 * the page from 768px, so "Pindahkan ke…" never needs the table scrolled sideways: the ATS
+	 * score and the badges get columns of their own from 1024px. `compact` is the list column of
+	 * the ≥1280px list-detail layout (the status under the name, "Pratinjau" per row).
 	 */
 	let {
 		items,
@@ -42,6 +45,8 @@
 		onMove: (a: Applicant, s: TargetStatus, trigger: HTMLElement | null) => void;
 	} = $props();
 
+	const wide = new MediaQuery('min-width: 1024px');
+	const scoreColumns = $derived(!compact && wide.current);
 	const allSelected = $derived(items.length > 0 && items.every((a) => selected.includes(a.id)));
 	const someSelected = $derived(!allSelected && items.some((a) => selected.includes(a.id)));
 </script>
@@ -65,13 +70,12 @@
 				/>
 			</Table.Head>
 			<Table.Head>{m.apps_col_applicant()}</Table.Head>
-			{#if !compact}
+			{#if scoreColumns}
 				<Table.Head>{m.apps_col_ats()}</Table.Head>
 				<Table.Head>{m.apps_col_skills()}</Table.Head>
 			{/if}
-			<Table.Head>{m.apps_col_status()}</Table.Head>
 			{#if !compact}
-				<Table.Head>{m.apps_col_applied()}</Table.Head>
+				<Table.Head>{m.apps_col_status()}</Table.Head>
 			{/if}
 			<Table.Head class="text-right">{m.apps_col_actions()}</Table.Head>
 		</Table.Row>
@@ -96,6 +100,7 @@
 				{jobId}
 				{area}
 				{compact}
+				{scoreColumns}
 				{busy}
 				checked={selected.includes(a.id)}
 				failed={failed.includes(a.id)}

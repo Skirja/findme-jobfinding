@@ -12,6 +12,9 @@
 	 * scrolling sideways on narrow screens. A card moves through its "Pindahkan ke…" menu and the
 	 * same confirmation as the list (H-08); there is no drag and drop, so every move works by
 	 * keyboard and screen reader. The other filters (sort, skill, badge, score) still apply.
+	 * The scroller is `relative`: it is then the containing block of the columns' visually
+	 * hidden counts (`sr-only` is absolutely positioned), so its overflow clips them and they
+	 * never widen the page (UI-13).
 	 */
 	let {
 		jobId,
@@ -35,7 +38,7 @@
 </script>
 
 <section
-	class="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0"
+	class="relative -mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0"
 	aria-label={m.apps_board_label()}
 	data-testid="applicant-board"
 >

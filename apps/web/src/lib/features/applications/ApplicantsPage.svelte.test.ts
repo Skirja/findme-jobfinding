@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page as browser, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import '../../../routes/layout.css';
 import type { Applicant, ApplicantsFilter, TargetStatus } from './types';
 
 // U5 applicant pipeline (design doc §B.10, H-02, H-08, employer-12, -19, -20).
@@ -305,6 +306,26 @@ describe('TC-UX-502 a single status change is confirmed first', () => {
 		await expect
 			.element(dialog)
 			.toHaveTextContent(m.apps_confirm_email_one({ name: budi.user.full_name ?? '' }));
+	});
+
+	it('TC-UX-502 a deleted account is not promised an email (FR-338)', async () => {
+		const name = rina.user.full_name;
+		rina.user.full_name = null;
+		try {
+			open();
+			const deleted = browser
+				.getByTestId('applicant-row')
+				.filter({ hasText: m.apps_deleted_account() });
+			await chooseStatus(deleted, 'reviewed');
+			const dialog = browser.getByTestId('status-confirm-dialog');
+			await expect.element(dialog).toHaveTextContent(m.apps_deleted_account());
+			await expect
+				.element(dialog.getByTestId('status-confirm-email'))
+				.toHaveTextContent(m.apps_confirm_email_deleted());
+			await dialog.getByRole('button', { name: m.apps_cancel() }).click();
+		} finally {
+			rina.user.full_name = name;
+		}
 	});
 
 	it('TC-UX-502 a bulk change names the count and the email, and waits for the confirmation', async () => {
@@ -673,5 +694,182 @@ describe('TC-UX-509 board focus, counts and column states', () => {
 			.element(shortlisted.getByText(m.apps_applicants_total({ count: 1 })))
 			.toBeInTheDocument();
 		await expect.element(shortlisted.getByTestId('board-card')).not.toBeInTheDocument();
+	});
+});
+
+describe('TC-UX-502 a refused status change keeps the dialog usable', () => {
+	it('TC-UX-502 a refused change shows its error in the open dialog and gives "Batal" focus', async () => {
+		nav.update.mockRejectedValueOnce(new Error('conflict'));
+		open();
+		await chooseStatus(row(rina), 'reviewed');
+		await browser.getByTestId('status-confirm').click();
+		const dialog = browser.getByTestId('status-confirm-dialog');
+		await expect.element(dialog.getByRole('alert')).toBeVisible();
+		await expect.element(dialog.getByRole('button', { name: m.apps_cancel() })).toHaveFocus();
+	});
+
+	it('TC-UX-502 a bulk change that fails gives "Batal" focus too', async () => {
+		nav.bulk.mockRejectedValueOnce(new Error('conflict'));
+		open();
+		await row(rina).getByTestId('applicant-select').click();
+		await row(budi).getByTestId('applicant-select').click();
+		const bar = browser.getByTestId('bulk-bar');
+		await bar.getByTestId('bulk-status').selectOptions('rejected');
+		await bar.getByTestId('bulk-apply').click();
+		await browser.getByTestId('status-confirm').click();
+		const dialog = browser.getByTestId('status-confirm-dialog');
+		await expect.element(dialog.getByRole('alert')).toBeVisible();
+		await expect.element(dialog.getByRole('button', { name: m.apps_cancel() })).toHaveFocus();
+	});
+});
+
+describe('TC-UX-509 board focus when the moved card is not on screen', () => {
+	function column(status: string) {
+		return browser.getByTestId('board-column').and(browser.getByRole('region', { name: status }));
+	}
+
+	it('TC-UX-509 a card moved past the first page of its new column leaves focus on that column', async () => {
+		applyOnServer();
+		open('?view=board');
+		await column(statusLabel('submitted')).getByTestId('status-menu').click();
+		await browser.getByRole('menuitem', { name: statusLabel('shortlisted') }).click();
+		fx.offPage.add(rina.id);
+		await browser.getByTestId('status-confirm').click();
+		await expect.element(browser.getByTestId('status-confirm-dialog')).not.toBeInTheDocument();
+		await expect
+			.element(column(statusLabel('shortlisted')).getByRole('heading', { level: 2 }))
+			.toHaveFocus();
+	});
+
+	it('TC-UX-509 a card moved into a column that failed to load leaves focus on that column', async () => {
+		fx.failing.add('shortlisted');
+		open('?view=board');
+		await column(statusLabel('submitted')).getByTestId('status-menu').click();
+		await browser.getByRole('menuitem', { name: statusLabel('shortlisted') }).click();
+		await browser.getByTestId('status-confirm').click();
+		await expect.element(browser.getByTestId('status-confirm-dialog')).not.toBeInTheDocument();
+		await expect
+			.element(column(statusLabel('shortlisted')).getByRole('heading', { level: 2 }))
+			.toHaveFocus();
+	});
+});
+
+describe('TC-UX-509 the board scrolls sideways inside itself, never the page (UI-13)', () => {
+	for (const width of [320, 1280]) {
+		it(`TC-UX-509 at ${width}px the page is no wider than the viewport`, async () => {
+			await browser.viewport(width, 800);
+			const screen = open('?view=board');
+			// The shell's page gutter, which the board's negative margin bleeds into on compact.
+			screen.container.style.paddingInline = '16px';
+			await expect.poll(() => browser.getByTestId('board-column').all().length).toBe(6);
+			expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+		});
+	}
+});
+
+describe('TC-UX-503 the badge filter keeps its chosen skill as an option', () => {
+	const RUST = '0192a3b4-0000-7000-8000-0000000000c9';
+
+	it('TC-UX-503 on the board a badge skill outside the job skills stays chosen, by its name', async () => {
+		open(`?view=board&badge=${RUST}&badge_name=Rust`);
+		const select = browser.getByTestId('applicants-badge-skill');
+		await expect.element(select).toHaveValue(RUST);
+		await expect.element(select.getByRole('option', { name: 'Rust' })).toBeInTheDocument();
+		expect(lastFilter()).toMatchObject({ badgeSkillId: RUST });
+	});
+
+	it('TC-UX-503 a link without the name still shows the chosen badge skill as chosen', async () => {
+		fx.empty.value = true;
+		open(`?badge=${RUST}`);
+		await expect.element(browser.getByTestId('applicants-badge-skill')).toHaveValue(RUST);
+	});
+
+	it('TC-UX-503 choosing a badge skill writes its name next to its id', async () => {
+		open();
+		await browser.getByTestId('applicants-badge-skill').selectOptions(SKILL);
+		const url = new URL(lastHref(), 'http://localhost');
+		expect(url.searchParams.get('badge')).toBe(SKILL);
+		expect(url.searchParams.get('badge_name')).toBe('Go');
+	});
+});
+
+describe('TC-UX-503 the pipeline list fits its pane', () => {
+	/**
+	 * The width the shell leaves the page at each window width (the rail and the page margins,
+	 * measured on the stack): 632px at 768, 872px at 1024 and, from 1280, a page whose list
+	 * column beside the 26rem preview pane is 512px wide.
+	 */
+	const PAGE_WIDTH: Record<number, number> = { 768: 632, 1024: 872, 1280: 952 };
+
+	function openIn(width: number) {
+		const screen = open();
+		screen.container.style.width = `${PAGE_WIDTH[width]}px`;
+		return screen;
+	}
+
+	function fitsTable() {
+		const table = browser.getByTestId('applicants-table').element() as HTMLElement;
+		const box = table.parentElement ?? table;
+		return box.scrollWidth <= box.clientWidth;
+	}
+
+	for (const width of [768, 1024]) {
+		it(`TC-UX-503 at ${width}px "Pindahkan ke…" shows in each row without scrolling the table`, async () => {
+			await browser.viewport(width, 900);
+			const screen = openIn(width);
+			await expect.element(row(rina)).toBeVisible();
+			expect(fitsTable()).toBe(true);
+			const menu = row(rina).getByTestId('status-menu').element().getBoundingClientRect();
+			const host = screen.container.getBoundingClientRect();
+			expect(menu.right).toBeLessThanOrEqual(Math.min(host.right, window.innerWidth));
+		});
+	}
+
+	it('TC-UX-503 the list-detail rows stay short: the status sits under the name, no own column', async () => {
+		await browser.viewport(1280, 900);
+		openIn(1280);
+		await expect.element(row(rina)).toBeVisible();
+		expect(fitsTable()).toBe(true);
+		expect(
+			browser.getByRole('columnheader', { name: m.apps_col_status() }).elements()
+		).toHaveLength(0);
+		const height = row(rina).element().getBoundingClientRect().height;
+		expect(height).toBeLessThanOrEqual(120);
+	});
+
+	it('TC-UX-503 the preview pane only shows beside a list that has applicants', async () => {
+		await browser.viewport(1280, 900);
+		fx.empty.value = true;
+		open();
+		await expect
+			.element(browser.getByRole('heading', { name: m.apps_applicants_empty_title() }))
+			.toBeVisible();
+		await expect
+			.element(browser.getByRole('region', { name: m.apps_preview_applicant_label() }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(browser.getByText(m.apps_preview_applicant_empty_title()))
+			.not.toBeInTheDocument();
+	});
+});
+
+describe('TC-UX-503 compact filters', () => {
+	it('TC-UX-503 below 768px the filters open from a "Filter" button that counts them', async () => {
+		await browser.viewport(375, 800);
+		open(`?skill=${SKILL}&min_ats=50`);
+		await expect.element(browser.getByTestId('applicants-sort')).toBeVisible();
+		await expect.element(browser.getByTestId('applicants-skill')).not.toBeInTheDocument();
+		const trigger = browser.getByTestId('applicants-filter-trigger');
+		await expect
+			.element(trigger)
+			.toHaveAccessibleName(new RegExp(m.apps_filters_active_count({ count: 2 })));
+		expect(row(rina).element().getBoundingClientRect().top).toBeLessThan(800);
+
+		await trigger.click();
+		const sheet = browser.getByRole('dialog', { name: m.apps_filters_title() });
+		await expect.element(sheet.getByTestId('applicants-skill')).toHaveValue(SKILL);
+		await expect.element(sheet.getByTestId('applicants-min-ats')).toHaveValue(50);
+		await sheet.getByTestId('applicants-badge-skill').selectOptions(SKILL);
+		expect(new URL(lastHref(), 'http://localhost').searchParams.get('badge')).toBe(SKILL);
 	});
 });

@@ -48,6 +48,8 @@
 		count: number;
 		name: string | null;
 		status: TargetStatus;
+		/** The one applicant's account was deleted: no email goes out (FR-338). */
+		deleted: boolean;
 		/** The one applicant of a single change. */
 		applicant: Applicant | null;
 		from: HTMLElement | null;
@@ -77,6 +79,11 @@
 	const items = $derived(applicants.data?.items ?? []);
 	const totalPages = $derived(applicants.data?.meta.total_pages ?? 0);
 	const previewId = $derived(listDetail.current && !board ? view.values.selected : '');
+	// The preview pane sits beside a list with applicants only: an empty, failed or loading list
+	// has no row to preview and takes the full width.
+	const previewPane = $derived(
+		listDetail.current && !applicants.isPending && !applicants.isError && items.length > 0
+	);
 	const filtered = $derived(
 		status !== null ||
 			filter.skillId !== null ||
@@ -103,13 +110,17 @@
 	});
 	/**
 	 * The badge filter's skills (FR-340): the job's skills, then any other skill a listed
-	 * applicant holds a badge for, so the chosen one stays an option while it filters the list.
+	 * applicant holds a badge for, then the chosen one by the name the URL keeps with it: the
+	 * board and an empty list name none, and the chosen skill must stay the select's value.
 	 */
 	const badgeSkills = $derived.by(() => {
 		const out = [...skills];
 		for (const a of items)
 			for (const b of a.skill_badges)
 				if (!out.some((s) => s.id === b.skill.id)) out.push({ id: b.skill.id, name: b.skill.name });
+		const chosen = view.values.badge;
+		if (chosen && !out.some((s) => s.id === chosen))
+			out.push({ id: chosen, name: view.values.badge_name || m.jobs_skill_unknown() });
 		return out;
 	});
 
@@ -184,13 +195,29 @@
 	}
 
 	function askOne(a: Applicant, s: TargetStatus, from: HTMLElement | null) {
-		pending = { ids: [a.id], count: 1, name: nameOf(a), status: s, applicant: a, from };
+		pending = {
+			ids: [a.id],
+			count: 1,
+			name: nameOf(a),
+			status: s,
+			deleted: a.user.full_name === null,
+			applicant: a,
+			from
+		};
 	}
 
 	function askBulk(s: TargetStatus) {
 		const ids = selectedItems.map((a) => a.id);
 		if (ids.length === 0) return;
-		pending = { ids, count: ids.length, name: null, status: s, applicant: null, from: null };
+		pending = {
+			ids,
+			count: ids.length,
+			name: null,
+			status: s,
+			deleted: false,
+			applicant: null,
+			from: null
+		};
 	}
 
 	async function confirmChange(): Promise<string | null> {
@@ -226,14 +253,20 @@
 
 	/**
 	 * After a confirmed change: the moved card in its new column on the board (the old one is
-	 * still fading out, and inert); in the list the control that asked when it is still there,
-	 * else the list itself (the row left the filtered list), else the state that replaced it (the
-	 * filtered list is now empty).
+	 * still fading out, and inert), else that column's heading (the card is past the column's
+	 * first page, or the column failed to load), else the board; in the list the control that
+	 * asked when it is still there, else the list itself (the row left the filtered list), else
+	 * the state that replaced it (the filtered list is now empty).
 	 */
 	function focusAfterChange(change: Pending): FocusTarget {
 		const id = CSS.escape(change.ids[0]);
-		if (board && change.applicant)
-			return `[data-board-column="${change.status}"] [data-board-card="${id}"]`;
+		if (board && change.applicant) {
+			const column = `[data-board-column="${change.status}"]`;
+			return () =>
+				document.querySelector<HTMLElement>(`${column} [data-board-card="${id}"]`) ??
+				document.getElementById(`board-column-${change.status}`) ??
+				document.querySelector<HTMLElement>('[data-testid="applicant-board"]');
+		}
 		return () =>
 			(change.from?.isConnected ? change.from : null) ??
 			document.getElementById('applicants-list') ??
@@ -333,7 +366,7 @@
 			<div
 				class={[
 					'grid gap-6',
-					listDetail.current && 'grid-cols-[minmax(0,1fr)_minmax(0,26rem)] items-start'
+					previewPane && 'grid-cols-[minmax(0,1fr)_minmax(0,26rem)] items-start'
 				]}
 			>
 				<section
@@ -359,6 +392,7 @@
 											sort: undefined,
 											skill: undefined,
 											badge: undefined,
+											badge_name: undefined,
 											min_ats: undefined,
 											page: undefined,
 											selected: undefined
@@ -401,7 +435,7 @@
 					{/if}
 				</section>
 
-				{#if listDetail.current}
+				{#if previewPane}
 					<section
 						id="applicant-preview"
 						tabindex="-1"
