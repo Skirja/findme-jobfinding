@@ -25,7 +25,8 @@
 	 * Members and pending invitations (FR-226, FR-227); managers invite and remove. Removing a
 	 * member and revoking an invitation ask first and name the email (employer-15); afterwards
 	 * focus moves to the next row's button, or the list's heading once it is empty. The owner
-	 * carries one owner badge and cannot be removed (employer-16).
+	 * carries one owner badge and cannot be removed (employer-16). A row's button names its row in
+	 * `aria-label`, after its visible label (WCAG 2.5.3), so the email is shown once in the list.
 	 */
 	let { organization }: { organization: Organization } = $props();
 
@@ -149,10 +150,10 @@
 									variant="ghost"
 									size="sm"
 									data-member-id={member.id}
+									aria-label={`${m.org_member_remove()} ${name}`}
 									onclick={() => askRemove(member)}
 								>
 									{m.org_member_remove()}
-									<span class="sr-only">{name}</span>
 								</Button>
 							{/if}
 						</div>
@@ -190,10 +191,10 @@
 									variant="ghost"
 									size="sm"
 									data-invitation-id={inv.id}
+									aria-label={`${m.org_invitation_revoke()} ${inv.email}`}
 									onclick={() => askRevoke(inv)}
 								>
 									{m.org_invitation_revoke()}
-									<span class="sr-only">{inv.email}</span>
 								</Button>
 							</li>
 						{/each}
