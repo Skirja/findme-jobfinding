@@ -382,6 +382,25 @@ describe('TC-UX-501 employer dashboard renders status from data', () => {
 		await expect.element(kpi(m.employer_dash_kpi_active())).not.toBeInTheDocument();
 	});
 
+	it('TC-UX-501 a refetch of the missing organization keeps the prompt instead of reloading it', async () => {
+		const missing = new ApiError({ status: 404, code: 'ORGANIZATION_NOT_FOUND', message: 'none' });
+		fx.org = { error: missing };
+		render(Providers, { props: { component: EmployerDashboard } });
+		const prompt = page.getByTestId('organization-prompt');
+		await expect.element(prompt).toBeVisible();
+		const shown = prompt.element();
+
+		// A refetch of a query without data is pending again (TanStack Query v5) until the next
+		// 404. Swapping the prompt for a skeleton then would mount it again, and its mount would
+		// refetch: a request loop that ends in 429.
+		fx.org = { pending: true };
+		await expect.element(page.getByText(m.state_loading())).not.toBeInTheDocument();
+		await expect.element(prompt).toBeVisible();
+		fx.org = { error: missing };
+		await expect.element(prompt).toBeVisible();
+		expect(prompt.element(), 'the same prompt stays mounted').toBe(shown);
+	});
+
 	it('TC-UX-501 loading shows a skeleton, a failure the error state with a retry', async () => {
 		fx.org = { pending: true };
 		const view = render(Providers, { props: { component: EmployerDashboard } });
