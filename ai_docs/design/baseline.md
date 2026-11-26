@@ -120,21 +120,22 @@ Gate (no page more than 10 % worse than the pre-U baseline: `/` ≤ 4 134 ms, `/
 
 Same stack, method and seed as U5. The `web`, `admin`, `job` and `user` images are built from the branch at `3db05ea` (after the campus search and CMS toast fixes, which touch no public page). Lighthouse ran six times on U6, in three pairs, each pair after `pnpm db:reset` and `FLUSHALL`. Because the first pair already showed outliers on `/` and `/jobs`, the `main` web image (U5 `738c261`) was built and measured four times on the same backend right after (one reset), then the U6 image was put back. Bundle sizes are the gzip (zlib default level) of every `.css` and `.js` file in `_app/immutable` of a local `vite build`. *Script* is the transfer size of every script in the Lighthouse network log of the page.
 
-| Measure | U5 `8088581` (2 runs, 2026-11-27) | `main` `738c261` today (4 runs) | U6 (6 runs) |
-|---|---|---|---|
-| CSS gz (all files) | 33.2 KB (14 files) | — | 33.3 KB (14 files) |
-| JS gz (all files) | 896.5 KB (380 files) | — | 908.9 KB (384 files) |
-| `/` LCP | 1 205 / 1 205 ms | 1 206, 1 205, 1 205, **4 241** ms | 1 206, 1 205, 1 204, **4 243**, **4 545**, 1 205 ms |
-| `/` TBT / perf | 361 / 336 ms, 92 / 92 | 268–292 ms, 80–95 | 264–376 ms, 75–95 |
-| `/jobs` LCP | 1 206 / 1 206 ms | 1 337, 1 205, **5 694**, 1 205 ms | **5 884**, 1 206, 1 318, 1 205, **5 751**, 1 206 ms |
-| `/jobs` TBT / perf | 587 / 619 ms, 85 / 84 | 420–484 ms, 67–90 | 493–698 ms (median 550), 61–87 |
-| `/jobs/<slug>` LCP | 1 949 / 5 165 ms | 5 159–5 160 ms | 5 165, 1 205, 5 159, 5 159, 5 160, 5 163 ms |
-| `/jobs/<slug>` TBT / perf | 407 / 427 ms, 87 / 70 | 289–337 ms, 73–74 | 294–347 ms, 71–93 |
-| Script (`/`, `/jobs`, detail) | 285 / 374 / 315 KB | 285.3 / 373.7 / 314.6 KB | 285.5 / 374.6 / 314.7 KB |
-| CLS (all pages) | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 |
-| Accessibility (Lighthouse) | 100 | 100 | 100 |
+| Measure | U5 `8088581` (2 runs, 2026-11-27) | `main` `738c261` today (4 runs) | U6 (6 runs) | U6 after the refix `7983d90` (2 runs) |
+|---|---|---|---|---|
+| CSS gz (all files) | 33.2 KB (14 files) | — | 33.3 KB (14 files) | 33.5 KB (14 files) |
+| JS gz (all files) | 896.5 KB (380 files) | — | 908.9 KB (384 files) | 909.2 KB (384 files) |
+| `/` LCP | 1 205 / 1 205 ms | 1 206, 1 205, 1 205, **4 241** ms | 1 206, 1 205, 1 204, **4 243**, **4 545**, 1 205 ms | 1 205 / 1 205 ms |
+| `/` TBT / perf | 361 / 336 ms, 92 / 92 | 268–292 ms, 80–95 | 264–376 ms, 75–95 | 476 / 232 ms, 88 / 96 |
+| `/jobs` LCP | 1 206 / 1 206 ms | 1 337, 1 205, **5 694**, 1 205 ms | **5 884**, 1 206, 1 318, 1 205, **5 751**, 1 206 ms | 1 333 / 1 205 ms |
+| `/jobs` TBT / perf | 587 / 619 ms, 85 / 84 | 420–484 ms, 67–90 | 493–698 ms (median 550), 61–87 | 426 / 412 ms, 89 / 90 |
+| `/jobs/<slug>` LCP | 1 949 / 5 165 ms | 5 159–5 160 ms | 5 165, 1 205, 5 159, 5 159, 5 160, 5 163 ms | 5 154 / 5 157 ms |
+| `/jobs/<slug>` TBT / perf | 407 / 427 ms, 87 / 70 | 289–337 ms, 73–74 | 294–347 ms, 71–93 | 263 / 334 ms, 76 / 73 |
+| Script (`/`, `/jobs`, detail) | 285 / 374 / 315 KB | 285.3 / 373.7 / 314.6 KB | 285.5 / 374.6 / 314.7 KB | 285.5 / 374.6 / 314.7 KB |
+| CLS (all pages) | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 | ≤ 0.001 |
+| Accessibility (Lighthouse) | 100 | 100 | 100 | 100 |
 
 Gate (no page more than 10 % worse than the pre-U baseline: `/` ≤ 4 134 ms, `/jobs` ≤ 1 375 ms, detail ≤ 5 262 ms): the job detail passes on all six runs. `/` and `/jobs` pass on four of six runs each, and no U6 pair passes on both of its runs (the bold values fail). `main` fails in the same way on the same day: `/jobs` 5 694 ms and `/` 4 241 ms, against 5 751–5 884 ms and 4 243–4 545 ms on U6.
 - The outliers are the Lantern bimodality already seen on the job detail since U3, now on `/` and `/jobs` too. The observed LCP of the outlier runs (272–323 ms on `/`, 707–813 ms on `/jobs`) is the same as in the passing runs, and on `/jobs` the requests that start before it are the same set; only the simulated graph differs. A cold Valkey after the reset does not explain it (run 3, right after a reset, passed).
 - The public pages load the same scripts as on `main`: within 0.9 KB and one chunk (`/jobs`, 128 against 127 scripts). U6's code is the campus and admin area, which loads per route. `/jobs` TBT is about 90 ms higher than on `main` today (median 550 against 460 ms) but inside U5's own measurement (587 / 619 ms).
 - Whole-app JS is +12.4 KB gz against U5 (+135.2 KB against the pre-U baseline) and CSS +0.1 KB, still beyond the series budget of +20 KB JS (TC-UX-704, checked in U7). The growth is the campus students list-detail, the admin detail sheets and moderation preview, and the CMS editor (parent picker, save bar), which load per page.
+- After the review refix, all images were rebuilt from the branch at `7983d90` and Lighthouse ran one pair after `pnpm db:reset` and `FLUSHALL`. All three pages pass the gate on both runs. Whole-app JS is +0.3 KB gz and CSS +0.2 KB against `3db05ea` (the admin rows and sheets, the CMS save bar and the campus detail, which load per route), and the scripts of the public pages are unchanged.
