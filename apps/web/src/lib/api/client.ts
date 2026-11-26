@@ -92,10 +92,14 @@ export function createApiClient(options: {
 			if (auth.ready && !BOOTSTRAP_PATHS.has(schemaPath) && !asGuest(request, schemaPath)) {
 				await auth.ready();
 			}
-			const prepared = withToken(request);
-			// Keep an unread copy so the body can be sent again on retry.
-			pending.set(id, prepared.clone());
-			return prepared;
+			// The body is read into bytes once. The request goes out with those bytes rather than
+			// a teed stream (`clone()`), whose payload the browser's network tooling cannot show,
+			// and a retry sends the same bytes again.
+			const body = request.body === null ? null : await request.clone().arrayBuffer();
+			const copy = () =>
+				withToken(body === null ? request.clone() : new Request(request, { body }));
+			pending.set(id, copy());
+			return copy();
 		},
 		async onResponse({ response, schemaPath, options: opts, id }) {
 			const original = pending.get(id);
