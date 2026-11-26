@@ -454,10 +454,20 @@ test.describe("TC-UX-601 compact layout", () => {
     const box = await sheet.boundingBox();
     expect(box && Math.round(box.width)).toBe(320 - 32);
 
-    // The title starts where the details below it start (one padding, not two).
-    const title = await sheet.getByRole("heading", { name: "Rina Mahasiswa" }).boundingBox();
-    const status = await sheet.getByText("Menunggu", { exact: true }).boundingBox();
-    expect(title && status && Math.abs(title.x - status.x)).toBeLessThanOrEqual(1);
+    // The title starts where the details below it start (one padding, not two). Both are
+    // measured in the same frame, once the sheet's slide-in has finished.
+    await sheet.evaluate((el) =>
+      Promise.all(el.getAnimations().map((a) => a.finished)),
+    );
+    const offset = await sheet.evaluate((el) => {
+      const title = el.querySelector("[data-slot=sheet-title]")?.getBoundingClientRect();
+      const status = [...el.querySelectorAll("[data-slot=badge]")]
+        .find((b) => b.textContent?.trim() === "Menunggu")
+        ?.getBoundingClientRect();
+      return title && status ? Math.abs(title.left - status.left) : null;
+    });
+    expect(offset).not.toBeNull();
+    expect(offset).toBeLessThanOrEqual(1);
 
     // The student number is never broken in the middle.
     const lines = await sheet.getByText("2306000001", { exact: true }).evaluate((el) => {
