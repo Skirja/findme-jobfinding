@@ -288,6 +288,8 @@ test('TC-ADMIN-720 content management', async ({ browser }) => {
 	await admin.getByTestId('cms-delete').click();
 	await admin.getByTestId('cms-delete-confirm').click();
 	await expect(admin.getByText(`${title} dihapus.`)).toBeVisible();
-	await expect(admin).toHaveURL(/\/admin\/cms$/);
+	// Since U6 the editor leaves to the list it came from with its filter kept (`backHref`,
+	// TDD §7.9), here the published list visited above.
+	await expect(admin).toHaveURL(/\/admin\/cms\?status=published$/);
 	await expect(admin.getByTestId('cms-row').filter({ hasText: title })).toHaveCount(0);
 });
