@@ -180,6 +180,14 @@ describe('TC-UX-503 my jobs keep their state in the URL', () => {
 			.toEqual({ status: 'active', sort: 'posted_at:desc', page: 1 });
 	});
 
+	it('TC-UX-503 a status tab adds a history entry, so Back returns to the previous tab', async () => {
+		visit('/employer/jobs?status=active', '/employer/jobs');
+		const screen = render(Host, { props: { component: MyJobsPage, props: {} } });
+		await screen.getByRole('button', { name: new RegExp(`^${m.jobs_status_draft()}`) }).click();
+		expect(lastHref()).toBe('/employer/jobs?status=draft');
+		expect(nav.goto.mock.calls.at(-1)?.[1]).toMatchObject({ replace: false });
+	});
+
 	it('TC-UX-503 the sort writes ?sort= and keeps the status', async () => {
 		visit('/employer/jobs?status=draft&page=2', '/employer/jobs');
 		const screen = render(Host, { props: { component: MyJobsPage, props: {} } });
