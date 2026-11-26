@@ -58,6 +58,8 @@ vi.mock('svelte/motion', async (importOriginal) => ({
 }));
 
 const fx = vi.hoisted(() => ({
+	/** Runs before the "application sent" moment's module is handed over; null: at once. */
+	momentGate: null as null | (() => Promise<void>),
 	reduced: false,
 	resumes: [] as { id: string; file_name: string; is_primary: boolean }[],
 	apply: vi.fn<(v: { jobId: string; key: string; body: unknown }) => Promise<{ id: string }>>(
@@ -80,6 +82,20 @@ vi.mock('#lib/features/profile/queries.js', () => ({
 		refetch: vi.fn()
 	})
 }));
+// The moment is fetched on demand (NFR-107): its fetch can be held back or fail.
+vi.mock('#lib/lazy.svelte.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('#lib/lazy.svelte.js')>();
+	return {
+		...actual,
+		lazyComponent: <T>(importer: () => Promise<{ default: T }>) =>
+			new actual.LazyComponent<T>(async () => {
+				const mod = await importer();
+				const moment = await import('./AppliedMoment.svelte');
+				if (fx.momentGate && (mod.default as unknown) === moment.default) await fx.momentGate();
+				return mod;
+			})
+	};
+});
 vi.mock('#lib/features/saved/queries.js', () => ({
 	createToggleSaved: () => ({ mutateAsync: vi.fn(), isPending: false })
 }));
@@ -106,6 +122,7 @@ function renderPanel() {
 }
 
 beforeEach(async () => {
+	fx.momentGate = null;
 	fx.reduced = false;
 	fx.resumes = [PRIMARY];
 	fx.apply.mockClear();
@@ -181,6 +198,39 @@ describe('TC-JOB-332 the "application sent" moment', () => {
 		await dialog.getByTestId('apply-submit').click();
 		const heading = dialog.getByRole('heading', { name: m.apps_sent_title() });
 		await expect.element(heading).toBeVisible();
+		await expect.poll(() => document.activeElement).toBe(heading.element());
+		expect(fx.apply).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('TC-JOB-332 the "application sent" moment loads on demand', () => {
+	it('TC-JOB-332 while it loads the dialog is named after the wait, then focus moves to its heading', async () => {
+		let release = () => {};
+		fx.momentGate = () => new Promise<void>((resolve) => (release = resolve));
+		renderPanel();
+		await browser.getByTestId('quick-apply-button').click();
+		await expect.element(browser.getByRole('dialog', { name: m.state_loading() })).toBeVisible();
+		expect(browser.getByRole('heading', { name: m.apps_sent_title() }).elements()).toEqual([]);
+		release();
+		const heading = browser.getByRole('heading', { name: m.apps_sent_title() });
+		await expect.element(heading).toBeVisible();
+		await expect.element(browser.getByTestId('applied-moment')).toBeVisible();
+		await expect.poll(() => document.activeElement).toBe(heading.element());
+	});
+
+	it('TC-JOB-332 when it cannot load the dialog still says the apply was sent and retries', async () => {
+		fx.momentGate = vi
+			.fn<() => Promise<void>>()
+			.mockRejectedValueOnce(new Error('offline'))
+			.mockResolvedValue(undefined);
+		renderPanel();
+		await browser.getByTestId('quick-apply-button').click();
+		const dialog = browser.getByRole('dialog', { name: m.apps_sent_title() });
+		await expect.element(dialog).toBeVisible();
+		expect(fx.apply).toHaveBeenCalledTimes(1);
+		await dialog.getByRole('button', { name: m.state_error_retry() }).click();
+		await expect.element(browser.getByTestId('applied-moment')).toBeVisible();
+		const heading = browser.getByRole('heading', { name: m.apps_sent_title() });
 		await expect.poll(() => document.activeElement).toBe(heading.element());
 		expect(fx.apply).toHaveBeenCalledTimes(1);
 	});

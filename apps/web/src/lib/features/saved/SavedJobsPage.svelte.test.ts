@@ -190,6 +190,16 @@ describe('TC-UX-407 removing a saved job can be undone', () => {
 			.toBeVisible();
 	});
 
+	it('TC-UX-407 the remove action shows "Hapus", so its visible label starts its name (WCAG 2.5.3)', async () => {
+		visit('/seeker/saved', '/seeker/saved');
+		render(Providers, { props: { component: SavedJobsPage, props: {} } });
+		await expect.poll(() => rows().all().length).toBe(2);
+		const button = rows().first().getByTestId('save-job');
+		await expect.element(button).toBeVisible();
+		expect(button.element().textContent?.trim()).toBe(m.saved_remove());
+		expect(m.saved_unsave_label({ title: first.title }).startsWith(m.saved_remove())).toBe(true);
+	});
+
 	it('TC-UX-407 undo restores the job and never removes it', async () => {
 		visit('/seeker/saved', '/seeker/saved');
 		render(Providers, { props: { component: SavedJobsPage, props: {} } });

@@ -98,6 +98,15 @@ describe('TC-UX-401 dashboard progress and missions', () => {
 		expect(page.getByRole('list', { name: m.seeker_dash_missions_title() }).elements()).toEqual([]);
 	});
 
+	it('TC-UX-401 below Siap Melamar the card says applying is open at any time (UC-04, ADR-0038)', async () => {
+		const view = render(ProfileProgress, props(25, AT_25));
+		await expect.element(page.getByText(m.seeker_dash_apply_open())).toBeVisible();
+		await view.rerender(props(45, AT_45));
+		await expect.element(page.getByText(m.seeker_dash_apply_open())).toBeVisible();
+		await view.rerender(props(100, FULL));
+		await expect.element(page.getByText(m.seeker_dash_apply_open())).not.toBeInTheDocument();
+	});
+
 	it('TC-UX-401 the progress and mission cards can be hidden', async () => {
 		const p = props(45, AT_45);
 		render(ProfileProgress, p);
@@ -172,6 +181,40 @@ describe('TC-UX-402 tier celebration', () => {
 		await expect
 			.element(page.getByRole('heading', { name: m.seeker_dash_progress_title() }))
 			.toHaveFocus();
+	});
+
+	it('TC-UX-402 a crossing while the progress card is hidden is not replayed when it is shown again', async () => {
+		const tracker = createCompletenessTracker();
+		const p = props(25, AT_25, tracker);
+		const view = render(ProfileProgress, p);
+		p.hidden.hide('progress');
+		await view.rerender({ ...p, completeness: 40, items: AT_40 });
+		p.hidden.showAll();
+		await expect
+			.element(page.getByRole('heading', { name: m.seeker_dash_progress_title() }))
+			.toBeVisible();
+		await new Promise((r) => setTimeout(r, 300));
+		await expect.element(page.getByTestId('celebration')).not.toBeInTheDocument();
+		expect(status().element().textContent?.trim()).toBe('');
+		expect(particles().length).toBe(0);
+	});
+
+	it('TC-UX-402 hiding the progress card ends its celebration: showing it again replays nothing', async () => {
+		const tracker = createCompletenessTracker();
+		const p = props(25, AT_25, tracker);
+		const view = render(ProfileProgress, p);
+		await view.rerender({ ...p, completeness: 40, items: AT_40 });
+		await expect.element(page.getByTestId('celebration')).toBeVisible();
+		await page
+			.getByRole('button', { name: `${m.seeker_dash_hide()} ${m.seeker_dash_progress_title()}` })
+			.click();
+		p.hidden.showAll();
+		await expect
+			.element(page.getByRole('heading', { name: m.seeker_dash_progress_title() }))
+			.toBeVisible();
+		await new Promise((r) => setTimeout(r, 300));
+		await expect.element(page.getByTestId('celebration')).not.toBeInTheDocument();
+		expect(status().element().textContent?.trim()).toBe('');
 	});
 
 	it('TC-UX-402 under reduced motion the text stays and no particle is drawn', async () => {

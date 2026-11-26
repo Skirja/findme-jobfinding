@@ -705,4 +705,9 @@ test('TC-UX-408 "Unggah CV" from the apply dialog opens #resumes and the first u
 	await expect(page.getByTestId('apply-button').first()).toBeEnabled();
 	// Back on the job, quick apply names the CV just uploaded.
 	await expect(page.getByRole('main').getByText(/cv-u4-next\.pdf/).first()).toBeVisible();
+
+	// The profile's CV list holds the upload too (the return to the job can come before the list
+	// is drawn, so it is checked by opening the profile again).
+	await page.goto('/seeker/profile#resumes');
+	await expect(page.locator('#resumes').getByText('cv-u4-next.pdf')).toBeVisible();
 });

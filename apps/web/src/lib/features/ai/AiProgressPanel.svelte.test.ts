@@ -30,6 +30,15 @@ describe('AiProgressPanel', () => {
 			.toHaveTextContent(m.ai_progress_step({ n: 1, total: 3 }));
 	});
 
+	it('writes the first stage after its live region exists, so it is announced', async () => {
+		// Text inserted in the same task as its live region is not read out (as in Celebration).
+		const screen = render(AiProgressPanel, { title: 'Analisis', stages });
+		const stage = screen.getByTestId('ai-progress-stage');
+		expect(stage.element().getAttribute('role')).toBe('status');
+		expect(stage.element().textContent?.trim()).toBe('');
+		await expect.element(stage).toHaveTextContent(stages[0]);
+	});
+
 	it('marks the current stage in the stage list', async () => {
 		const screen = await render(AiProgressPanel, { title: 'Analisis', stages });
 		const items = screen.getByTestId('ai-progress-stages').getByRole('listitem');

@@ -180,6 +180,18 @@ describe('TC-UX-404 notification filters in the URL', () => {
 		expect(fakePage.url.searchParams.get('read')).toBe('unread');
 	});
 
+	it('TC-UX-404 a page past the last one steps back by replacing the history entry', async () => {
+		// A stale link, or the last item of a page deleted or read: Back must not land on the page
+		// that no longer exists, which would step forward again at once.
+		visit('/notifications?page=3', '/(auth)/notifications');
+		store.totalPages = 2;
+		show();
+		await expect.poll(() => app.goto.mock.calls.length).toBe(1);
+		const [href, opts] = app.goto.mock.calls[0] as [string, { replace?: boolean }];
+		expect(new URL(href, 'http://localhost').searchParams.get('page')).toBe('2');
+		expect(opts.replace).toBe(true);
+	});
+
 	it('TC-UX-404 the pager writes the page to the URL', async () => {
 		store.totalPages = 3;
 		show();
@@ -254,6 +266,47 @@ describe('TC-UX-407 delete with undo', () => {
 		lastToast().onAutoClose?.();
 		await expect.element(page.getByTestId('notification-item')).toBeVisible();
 		expect(sonner.toast.error).toHaveBeenCalled();
+	});
+});
+
+describe('TC-UX-407 focus after "Tandai dibaca"', () => {
+	const a = '0192a3b4-0000-7000-8000-000000000001';
+	const b = '0192a3b4-0000-7000-8000-000000000002';
+	/** The "Tandai dibaca" button of a notification (the delete button is the named icon one). */
+	const markReadOf = (id: string) =>
+		document.querySelector<HTMLButtonElement>(
+			`[data-notification-id="${id}"] button:not([aria-label])`
+		);
+	const heading = (id: string) =>
+		document.querySelector<HTMLElement>(`[data-notification-id="${id}"] h3`);
+
+	it('TC-UX-407 the button goes away with the read state: focus stays on that notification', async () => {
+		store.items = [note(a), note(b)];
+		markRead.mutateAsync.mockImplementation(async (id: string) => {
+			store.items = store.items.map((n) => (n.id === id ? { ...n, is_read: true } : n));
+		});
+		show();
+		await expect.poll(() => markReadOf(a)).toBeTruthy();
+		const button = markReadOf(a)!;
+		button.focus();
+		button.click();
+		await expect.poll(() => markRead.mutateAsync.mock.calls.length).toBe(1);
+		await expect.poll(() => document.activeElement).toBe(heading(a));
+	});
+
+	it('TC-UX-407 under "Belum dibaca" the item leaves: focus moves to the next notification, then the heading', async () => {
+		visit('/notifications?read=unread', '/(auth)/notifications');
+		store.items = [note(a), note(b)];
+		markRead.mutateAsync.mockImplementation(async (id: string) => {
+			store.items = store.items.filter((n) => n.id !== id);
+		});
+		show();
+		await expect.poll(() => markReadOf(a)).toBeTruthy();
+		markReadOf(a)!.focus();
+		markReadOf(a)!.click();
+		await expect.poll(() => document.activeElement).toBe(heading(b));
+		markReadOf(b)!.click();
+		await expect.poll(() => document.activeElement?.id).toBe('notification-results');
 	});
 });
 
