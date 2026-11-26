@@ -261,6 +261,19 @@ describe('TC-UX-503 talent pool page state', () => {
 		expect(Object.fromEntries(lastQuery())).toEqual({ q: 'siti', city: 'Bandung' });
 	});
 
+	it('TC-UX-503 a URL change that keeps the keyword keeps what is typed in the search box', async () => {
+		visit('/employer/talent?city=Bandung', '/employer/talent');
+		render(Providers, { props: { component: TalentSearchPage, props: {} } });
+		await browser.getByTestId('talent-q').fill('siti');
+		// A reset of the panel lands while the keyword is being typed: the URL loses the city, the
+		// keyword in the URL stays empty, and the typed keyword is not applied yet.
+		visit('/employer/talent', '/employer/talent');
+		await expect.element(browser.getByTestId('talent-city')).toHaveValue('');
+		await expect.element(browser.getByTestId('talent-q')).toHaveValue('siti');
+		await browser.getByTestId('talent-apply').click();
+		expect(Object.fromEntries(lastQuery())).toEqual({ q: 'siti' });
+	});
+
 	it('TC-UX-503 the candidate profile goes back to the filtered list', async () => {
 		visit('/employer/talent?city=Bandung&page=2', '/employer/talent');
 		const list = render(Providers, { props: { component: TalentSearchPage, props: {} } });
