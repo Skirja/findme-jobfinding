@@ -1,22 +1,22 @@
 import { z } from 'zod';
 import { m } from '#lib/paraglide/messages.js';
+import { passwordFits, passwordRules } from './password';
+import { selfServiceRoles, type SelfServiceRole } from './roles';
 
 /**
- * Zod schemas mirroring `contracts/openapi/auth` (API §4). The password policy is FR-102; the
- * server checks it again and answers `422 PASSWORD_TOO_WEAK`. Messages are functions so they
- * follow the active locale.
+ * Zod schemas mirroring `contracts/openapi/auth` (API §4). The password policy is FR-102 and
+ * reads the same predicates as the live checklist (`password.ts`); the server checks it again
+ * and answers `422 PASSWORD_TOO_WEAK`. Messages are functions so they follow the active locale.
  */
 export const passwordSchema = z
 	.string()
-	.min(8, { error: () => m.auth_v_password_too_short() })
+	.refine(passwordRules.length, { error: () => m.auth_v_password_too_short() })
 	.max(72, { error: () => m.auth_v_password_too_long() })
 	// bcrypt reads 72 bytes, so multi-byte characters count more than once (FR-118).
-	.refine((pw) => new TextEncoder().encode(pw).length <= 72, {
-		error: () => m.auth_v_password_too_long()
-	})
-	.refine((pw) => /\p{Lu}/u.test(pw), { error: () => m.auth_v_password_needs_upper() })
-	.refine((pw) => /\p{Nd}/u.test(pw), { error: () => m.auth_v_password_needs_digit() })
-	.refine((pw) => /[^\p{L}\p{Nd}]/u.test(pw), { error: () => m.auth_v_password_needs_symbol() });
+	.refine(passwordFits, { error: () => m.auth_v_password_too_long() })
+	.refine(passwordRules.upper, { error: () => m.auth_v_password_needs_upper() })
+	.refine(passwordRules.digit, { error: () => m.auth_v_password_needs_digit() })
+	.refine(passwordRules.symbol, { error: () => m.auth_v_password_needs_symbol() });
 
 const email = z
 	.email({ error: () => m.auth_v_email_invalid() })
@@ -28,8 +28,7 @@ const required = (max: number) =>
 		.min(1, { error: () => m.auth_v_required() })
 		.max(max, { error: () => m.auth_v_too_long() });
 
-export const selfServiceRoles = ['seeker', 'employer', 'campus'] as const;
-export type SelfServiceRole = (typeof selfServiceRoles)[number];
+export { selfServiceRoles, type SelfServiceRole };
 
 export const registerSchema = z.object({
 	email,

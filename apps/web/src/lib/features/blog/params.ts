@@ -57,18 +57,3 @@ export function blogApiQuery(p: BlogParams) {
 		per_page: BLOG_PER_PAGE
 	};
 }
-
-/**
- * The numbered pager: the first and last page, the current one and its neighbours, with a
- * `gap` where two or more pages are skipped (a single skipped page is shown instead).
- */
-export function pageItems(current: number, total: number): (number | 'gap')[] {
-	const keep = new Set([1, total, current - 1, current, current + 1]);
-	const shown = (p: number) => keep.has(p) || (keep.has(p - 1) && keep.has(p + 1));
-	const items: (number | 'gap')[] = [];
-	for (let p = 1; p <= total; p++) {
-		if (shown(p)) items.push(p);
-		else if (items.at(-1) !== 'gap') items.push('gap');
-	}
-	return items;
-}

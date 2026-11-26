@@ -1,18 +1,21 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { Pager } from '#lib/components/patterns/index.js';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import BlogCard from './BlogCard.svelte';
 	import { blogCategoryLabel } from './labels';
-	import { BLOG_CATEGORIES, blogSearch, pageItems, type BlogParams } from './params';
+	import { BLOG_CATEGORIES, blogSearch, type BlogParams } from './params';
 	import { createBlogListQuery } from './queries';
 	import type { BlogCategory } from './types';
 
 	/**
 	 * The blog index (FR-1001, ADR-0031 §6): category chips and numbered pages, both kept in
-	 * the URL so a list can be shared, bookmarked and walked with the back button.
+	 * the URL so a list can be shared, bookmarked and walked with the back button. The pages use
+	 * the shared Pager (public-09), which moves focus to the list after a change.
 	 */
 	let { params }: { params: BlogParams } = $props();
 
@@ -60,7 +63,8 @@
 		</ul>
 	</nav>
 
-	<section class="flex min-w-0 flex-col gap-6" aria-label={m.blog_list_label()}>
+	<section class="flex min-w-0 flex-col gap-6" aria-labelledby="blog-results">
+		<h2 id="blog-results" class="sr-only">{m.blog_list_label()}</h2>
 		{#if results.isPending}
 			<Loading rows={8} />
 		{:else if results.isError && !results.data}
@@ -100,48 +104,15 @@
 					<li><BlogCard {post} /></li>
 				{/each}
 			</ul>
-			{#if meta && meta.total_pages > 1}
-				<nav
-					class="flex flex-wrap items-center justify-center gap-1"
-					aria-label={m.blog_pages()}
-					data-testid="blog-pager"
-				>
-					{#if params.page > 1}
-						<a
-							href={href({ ...params, page: params.page - 1 })}
-							class={buttonVariants({ variant: 'outline', size: 'sm' })}
-							rel="prev"
-						>
-							{m.blog_prev()}
-						</a>
-					{/if}
-					{#each pageItems(params.page, meta.total_pages) as item, i (item === 'gap' ? `gap-${i}` : item)}
-						{#if item === 'gap'}
-							<span class="px-2 text-muted-foreground" aria-hidden="true">…</span>
-						{:else}
-							<a
-								href={href({ ...params, page: item })}
-								aria-current={item === params.page ? 'page' : undefined}
-								aria-label={m.blog_page_number({ page: item })}
-								class={buttonVariants({
-									variant: item === params.page ? 'default' : 'ghost',
-									size: 'sm'
-								})}
-							>
-								{item}
-							</a>
-						{/if}
-					{/each}
-					{#if params.page < meta.total_pages}
-						<a
-							href={href({ ...params, page: params.page + 1 })}
-							class={buttonVariants({ variant: 'outline', size: 'sm' })}
-							rel="next"
-						>
-							{m.blog_next()}
-						</a>
-					{/if}
-				</nav>
+			{#if meta}
+				<Pager
+					page={params.page}
+					total={meta.total_pages}
+					label={m.blog_pages()}
+					focusTarget="#blog-results"
+					href={(p) => href({ ...params, page: p })}
+					onchange={(p) => goto(href({ ...params, page: p }), { reset: false })}
+				/>
 			{/if}
 		{/if}
 	</section>

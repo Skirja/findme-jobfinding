@@ -31,7 +31,7 @@
 		<p class="text-5xl font-extrabold tracking-tight" data-testid="review-average-overall">
 			{formatAverage(summary.average_overall, locale)}
 		</p>
-		<StarRating value={summary.average_overall ?? 0} size="lg" />
+		<StarRating value={summary.average_overall} size="lg" />
 		<p class="text-sm text-muted-foreground" data-testid="review-count">
 			{m.review_count({ count: summary.count })}
 		</p>
@@ -67,7 +67,7 @@
 				<div class="flex flex-col gap-0.5" data-testid="review-category-{c.key}">
 					<dt class="text-sm font-medium">{ratingCategoryLabel(c.key)}</dt>
 					<dd class="flex items-center gap-2">
-						<StarRating value={avg ?? 0} />
+						<StarRating value={avg} />
 						<span class="text-sm tabular-nums" data-testid="review-category-average"
 							>{formatAverage(avg, locale)}</span
 						>

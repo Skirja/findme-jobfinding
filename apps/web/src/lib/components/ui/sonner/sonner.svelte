@@ -10,8 +10,9 @@
 
 	/*
 	 * Toasts (design §A.3, §A.6): rich colours from the tone containers, a close button, an icon
-	 * per type, and on phones they sit above the bottom navigation bar (`--bottom-bar-h`, set by
-	 * the shell) instead of covering it.
+	 * per type, and they sit above the bottom navigation bar (`--bottom-bar-h`, set by the shell)
+	 * and the sticky CTA bar of a job (`--cta-bar-h`, set while it is docked) instead of covering
+	 * them.
 	 */
 	let { ...restProps }: SonnerProps = $props();
 
@@ -53,7 +54,12 @@
 	closeButton
 	closeButtonAriaLabel={m.common_close()}
 	containerAriaLabel={m.notif_title()}
-	mobileOffset={{ bottom: 'calc(var(--bottom-bar-h, 0px) + 16px)', left: 16, right: 16 }}
+	offset={{ bottom: 'calc(var(--bottom-bar-h, 0px) + var(--cta-bar-h, 0px) + 24px)' }}
+	mobileOffset={{
+		bottom: 'calc(var(--bottom-bar-h, 0px) + var(--cta-bar-h, 0px) + 16px)',
+		left: 16,
+		right: 16
+	}}
 	toastOptions={{
 		classes: {
 			toast: [

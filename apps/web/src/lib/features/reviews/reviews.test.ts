@@ -10,7 +10,7 @@ import {
 	reviewFieldMessage,
 	reviewerView
 } from './errors';
-import { ratingCategoryLabel, reviewStatusLabel, starsLabel } from './labels';
+import { ratingCategoryLabel, ratingLabel, reviewStatusLabel, starsLabel } from './labels';
 import {
 	adminReviewQuery,
 	adminReviewSearch,
@@ -226,6 +226,16 @@ describe('TC-REVIEW-1103 rating summary', () => {
 		);
 		expect(ratingCategoryLabel('rating_overall')).toBe(m.review_rating_overall());
 		expect(starsLabel(3)).toBe(m.review_stars({ count: 3 }));
+	});
+
+	// U3 (public-21): a read-only rating is announced as it is shown, not rounded, and an
+	// average that does not exist yet is not announced as "0 of 5".
+	it('TC-REVIEW-1103 announces a decimal average as shown and no average as not rated', () => {
+		expect(ratingLabel(4.3, 'id')).toBe(m.review_stars_average({ value: '4,3' }));
+		expect(ratingLabel(4.3, 'en')).toBe(m.review_stars_average({ value: '4.3' }));
+		expect(ratingLabel(4, 'id')).toBe(m.review_stars_average({ value: '4,0' }));
+		expect(ratingLabel(null, 'id')).toBe(m.review_stars_none());
+		expect(ratingLabel(null, 'id')).not.toMatch(/\b0\b/);
 	});
 });
 

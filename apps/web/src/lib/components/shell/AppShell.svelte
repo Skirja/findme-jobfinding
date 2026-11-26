@@ -28,11 +28,13 @@
 	const marketing = $derived(page.route.id?.startsWith('/(marketing)') ?? false);
 	const role = $derived(session.status === 'authenticated' ? session.role : null);
 	// A public page that a role's navigation also links to (`/jobs` for a seeker) gets the role
-	// frame or the public one depending on the session. Until the bootstrap has decided, the
-	// frame is held (header and an empty main) behind the splash, so it never flips in view
-	// (ADR-0037 decision 3). Role areas wait in their guards; other pages render at once.
+	// frame or the public one depending on the session. On a browser that had a signed-in session
+	// (the session hint), the frame is held (header and an empty main) behind the splash until
+	// the bootstrap has decided, so it never flips in view. Without the hint, guests and crawlers
+	// get the public frame at once instead of waiting for `/auth/refresh` and `/auth/me` (ADR-0037
+	// decision 1, NFR-107). Role areas wait in their guards; other pages render at once.
 	const held = $derived(
-		!marketing && session.status === 'loading' && claimedByRole(page.url.pathname)
+		!marketing && session.status === 'loading' && session.hinted && claimedByRole(page.url.pathname)
 	);
 	const frameRole = $derived(
 		!held && !marketing && role !== null && roleArea(page.url.pathname, role) ? role : null

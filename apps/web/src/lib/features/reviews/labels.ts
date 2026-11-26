@@ -1,4 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
+import { formatAverage } from './summary';
 import type { AdminCompanyReviewStatus, RatingKey } from './types';
 
 const CATEGORY: Record<RatingKey, () => string> = {
@@ -33,4 +34,13 @@ export function reviewStatusVariant(
 /** "3 of 5 stars", for screen readers. */
 export function starsLabel(count: number): string {
 	return m.review_stars({ count });
+}
+
+/**
+ * A read-only rating for screen readers, as it is shown (U3, public-21): an average keeps its
+ * decimal ("4,3 dari 5 bintang") and a missing one is "not rated yet", never "0 of 5".
+ */
+export function ratingLabel(value: number | null, locale: string): string {
+	if (value === null) return m.review_stars_none();
+	return m.review_stars_average({ value: formatAverage(value, locale) });
 }

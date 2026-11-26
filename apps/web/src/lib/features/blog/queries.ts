@@ -9,12 +9,16 @@ export const blogKeys = {
 	detail: (slug: string) => ['blog', 'detail', slug] as const
 };
 
-/** `GET /content/blog` (FR-1001): one page of articles; the previous page stays while paging. */
-export function createBlogListQuery(params: () => BlogParams) {
+/**
+ * `GET /content/blog` (FR-1001): one page of articles; the previous page stays while paging.
+ * `enabled` defers the request until it is true (the related articles of an article).
+ */
+export function createBlogListQuery(params: () => BlogParams, enabled: () => boolean = () => true) {
 	return createQuery(() => {
 		const p = params();
 		return {
 			queryKey: blogKeys.list(p),
+			enabled: enabled(),
 			queryFn: async (): Promise<BlogPage> => {
 				const res = await api.GET('/content/blog', { params: { query: blogApiQuery(p) } });
 				if (!res.data) throw new Error('empty blog response');

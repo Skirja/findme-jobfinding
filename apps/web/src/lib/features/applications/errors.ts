@@ -1,6 +1,4 @@
-import type { SuperValidated } from 'sveltekit-superforms';
 import { isApiError } from '#lib/api/errors.js';
-import { submitError as showSubmitError } from '#lib/forms/submit.js';
 import { m } from '#lib/paraglide/messages.js';
 
 function rateLimited(retryAfter: number | null): string {
@@ -60,14 +58,6 @@ const FIELD_CODES: Record<string, () => string> = {
 /** Translates a server field error code of the apply form. */
 export function applyFieldMessage(code: string, fallback: string): string {
 	return Object.hasOwn(FIELD_CODES, code) ? FIELD_CODES[code]() : fallback;
-}
-
-/** Shows a failed apply on the superform (see `#lib/forms/submit`). */
-export function submitError<T extends Record<string, unknown>>(
-	form: SuperValidated<T>,
-	err: unknown
-): string | null {
-	return showSubmitError(form, err, { field: applyFieldMessage, request: applyErrorMessage });
 }
 
 /** A user-facing message for a failed tracker, pipeline or status call (FR-334..FR-339). */

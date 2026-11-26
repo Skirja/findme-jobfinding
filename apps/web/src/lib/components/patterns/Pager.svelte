@@ -13,6 +13,7 @@
 		total,
 		onchange,
 		focusTarget,
+		href,
 		label = m.common_pager_label(),
 		class: className
 	}: {
@@ -24,6 +25,11 @@
 		onchange: (page: number) => void;
 		/** Focused and scrolled into view after a change, usually the results heading. */
 		focusTarget?: FocusTarget;
+		/**
+		 * The URL of a page. With it every page, previous and next is a crawlable link (rel=prev
+		 * and rel=next, TDD §6.5); a plain click still goes through `onchange`.
+		 */
+		href?: (page: number) => string;
 		/** The accessible name of the navigation landmark. */
 		label?: string;
 		class?: string;
@@ -32,8 +38,16 @@
 	const current = $derived(clampPage(page, total));
 	const items = $derived(pageItems(current, total));
 
-	/** `from` is the clicked button, so the pager can keep focus inside its own landmark. */
-	async function go(next: number, from: HTMLElement) {
+	/** A click that opens a new tab or window stays the browser's. */
+	function newContext(event: MouseEvent): boolean {
+		return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+	}
+
+	/** `from` is the clicked control, so the pager can keep focus inside its own landmark. */
+	async function go(next: number, event: MouseEvent & { currentTarget: HTMLElement }) {
+		if (href && newContext(event)) return;
+		event.preventDefault();
+		const from = event.currentTarget;
 		const target = clampPage(next, total);
 		if (target === current) return;
 		onchange(target);
@@ -43,7 +57,11 @@
 		// drops focus to the body. Keep focus in the pager instead.
 		const nav = from.closest('nav');
 		const active = document.activeElement;
-		if (!(active instanceof HTMLElement) || !nav?.contains(active) || active.matches(':disabled')) {
+		if (
+			!(active instanceof HTMLElement) ||
+			!nav?.contains(active) ||
+			active.matches(':disabled, [aria-disabled="true"]')
+		) {
 			focusAndReveal(nav);
 		}
 	}
@@ -55,7 +73,9 @@
 			variant="outline"
 			class="max-sm:min-w-11"
 			disabled={current <= 1}
-			onclick={(e) => go(current - 1, e.currentTarget)}
+			href={href?.(current - 1)}
+			rel={href ? 'prev' : undefined}
+			onclick={(e) => go(current - 1, e)}
 		>
 			<ChevronLeftIcon aria-hidden="true" />
 			<span class="max-sm:sr-only">{m.common_pager_prev()}</span>
@@ -87,7 +107,8 @@
 							)}
 							aria-label={m.common_pager_page({ page: item })}
 							aria-current={item === current ? 'page' : undefined}
-							onclick={(e) => go(item, e.currentTarget)}
+							href={href?.(item)}
+							onclick={(e) => go(item, e)}
 						>
 							{item}
 						</Button>
@@ -100,7 +121,9 @@
 			variant="outline"
 			class="max-sm:min-w-11"
 			disabled={current >= total}
-			onclick={(e) => go(current + 1, e.currentTarget)}
+			href={href?.(current + 1)}
+			rel={href ? 'next' : undefined}
+			onclick={(e) => go(current + 1, e)}
 		>
 			<span class="max-sm:sr-only">{m.common_pager_next()}</span>
 			<ChevronRightIcon aria-hidden="true" />

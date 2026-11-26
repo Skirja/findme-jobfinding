@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '#lib/api/errors.js';
-import { authErrorMessage, oauthErrorMessage, serverFieldMessage } from './errors';
+import { m } from '#lib/paraglide/messages.js';
+import {
+	authErrorMessage,
+	oauthErrorMessage,
+	registerFieldMessage,
+	serverFieldMessage
+} from './errors';
 
 const err = (code: string, retryAfter: number | null = null) =>
 	new ApiError({ status: 400, code, message: 'server text', retryAfter });
@@ -38,5 +44,39 @@ describe('oauthErrorMessage and serverFieldMessage', () => {
 	it('translates the wrong current password', () => {
 		expect(serverFieldMessage('current_password', 'incorrect')).toBeTruthy();
 		expect(serverFieldMessage('email', 'x')).toBeNull();
+	});
+});
+
+// TC-UX-312 (U3, auth-comms-03): the field errors the server sends for registration (API §4.1,
+// §1.4: schema codes such as `format`/`maxLength`, domain codes such as `too_weak`/`required`)
+// are shown translated, never as the server's English text.
+describe('TC-UX-312 registerFieldMessage', () => {
+	it.each([
+		['email', 'format', m.auth_v_email_invalid()],
+		['email', 'required', m.auth_v_required()],
+		['email', 'maxLength', m.auth_v_too_long()],
+		['full_name', 'required', m.auth_v_required()],
+		['full_name', 'minLength', m.auth_v_required()],
+		['full_name', 'maxLength', m.auth_v_too_long()],
+		['password', 'too_weak', m.auth_err_password_weak()],
+		['password', 'too_long', m.auth_v_password_too_long()],
+		['password', 'maxLength', m.auth_v_password_too_long()],
+		['password', 'minLength', m.auth_v_password_too_short()],
+		['role', 'not_allowed', m.auth_v_role_required()],
+		['role', 'enum', m.auth_v_role_required()],
+		['age_confirmed', 'required', m.auth_v_age_required()],
+		['terms_accepted', 'required', m.auth_v_terms_required()]
+	])('TC-UX-312 %s/%s is translated', (field, code, message) => {
+		expect(registerFieldMessage(field, code)).toBe(message);
+	});
+
+	it('TC-UX-312 an unknown code still gets a translated message for its field', () => {
+		expect(registerFieldMessage('email', 'pattern')).toBe(m.auth_v_email_invalid());
+		expect(registerFieldMessage('full_name', 'weird')).toBe(m.auth_v_required());
+	});
+
+	it('TC-UX-312 a field the form does not have gets no field message', () => {
+		expect(registerFieldMessage('', 'invalid')).toBeNull();
+		expect(registerFieldMessage('nickname', 'required')).toBeNull();
 	});
 });

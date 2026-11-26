@@ -1,7 +1,7 @@
 import { isApiError } from '#lib/api/errors.js';
 import type { ErrorMessages } from '#lib/forms/submit.js';
 import { m } from '#lib/paraglide/messages.js';
-import { NAME_MAX } from './schemas';
+import { NAME_MAX } from './limits';
 
 function rateLimited(retryAfter: number | null): string {
 	return retryAfter === null

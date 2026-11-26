@@ -39,6 +39,8 @@ test('TC-NOTIF-909 welcome notification, bell, read, preferences, delete', async
 	await page.getByLabel(/17 tahun/).check();
 	await page.getByLabel(/Syarat Layanan dan Kebijakan Privasi/).check();
 	await submitRegister(page, () => page.getByRole('button', { name: 'Buat akun' }).click());
+	// U3 (UI-12, auth-comms-04): registering ends on "Cek email kamu"; the new account is signed in.
+	await page.getByRole('link', { name: 'Lanjutkan', exact: true }).click();
 	await expect(page).toHaveURL(/\/seeker$/);
 
 	// The event is consumed asynchronously; the bell polls fast right after registering, so the

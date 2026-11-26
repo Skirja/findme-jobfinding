@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { blocks, declarations, readLayoutCss, topLevel } from '#lib/design/css-tokens.testing.js';
+import { SPLASH_DELAY_MS } from './splash';
 
 // TC-UX-207 (U2, T13, UI-19, §Z P0-6): the splash and the page transition live in static
 // files the CSP allows (no inline <style> or <script> in app.html), the splash colours are the
@@ -84,6 +85,41 @@ describe('TC-UX-207 static/splash.css', () => {
 		expect(d.get('opacity')).toBe('0');
 		expect(d.get('pointer-events')).toBe('none');
 		expect(ms(d.get('transition-duration'))).toBeLessThanOrEqual(200);
+	});
+});
+
+// TC-NFR-807 (U3, NFR-107, ADR-0037 decision 11 as amended): a load that is ready within 1 s
+// never flashes the splash (no feedback is needed under the 1 s limit), so its wordmark is not
+// the first contentful paint in front of the page's own content; a slower load still gets it.
+describe('TC-NFR-807 the splash waits 1 s before it shows', () => {
+	it('TC-NFR-807 switched on, it stays transparent for 1 s, then fades in', () => {
+		const on = blocks(splashCss).find((b) => b.prelude.includes(".splash[data-state='on']"));
+		expect(on).toBeDefined();
+		const d = declarations(on!.body);
+		expect(ms(d.get('animation-delay'))).toBe(1000);
+		// hideSplash() keeps a splash that has started to show for a minimum from this delay.
+		expect(SPLASH_DELAY_MS).toBe(ms(d.get('animation-delay')));
+		expect(d.get('animation-fill-mode')).toBe('both');
+		expect(ms(d.get('animation-duration'))).toBeLessThanOrEqual(200);
+		const name = d.get('animation-name');
+		const from = blocks(splashCss).find(
+			(b) => b.parents.includes(`@keyframes ${name}`) && /^(?:from|0%)$/.test(b.prelude)
+		);
+		expect(from, `@keyframes ${name} starts transparent`).toBeDefined();
+		expect(declarations(from!.body).get('opacity')).toBe('0');
+	});
+});
+
+// TC-UX-203 (U3, UI-26, ADR-0037 decision 1 and Amendment U3): the 1 s wait is for guests. On a
+// browser with the session hint the shell holds its frame behind the splash, so there the
+// splash is opaque from the first paint and never lets the held frame show through.
+describe('TC-UX-203 the hinted splash shows at once', () => {
+	it('TC-UX-203 a splash marked with the hint runs no reveal animation', () => {
+		const hinted = blocks(splashCss).find((b) =>
+			b.prelude.includes(".splash[data-state='on'][data-hint]")
+		);
+		expect(hinted).toBeDefined();
+		expect(declarations(hinted!.body).get('animation')).toBe('none');
 	});
 });
 

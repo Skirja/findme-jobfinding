@@ -1,7 +1,8 @@
 import { createQuery } from '@tanstack/svelte-query';
 import { api } from '#lib/api/index.js';
 import { URL_REFRESH_MS } from '#lib/features/organization/queries.js';
-import { apiQuery, type Filters } from './params';
+import type { Filters } from './params';
+import { apiQuery } from './search-query';
 import type { JobDetail, SearchPage } from './types';
 
 export const searchKeys = {
@@ -23,6 +24,29 @@ export function createJobSearchQuery(filters: () => Filters) {
 			},
 			placeholderData: (prev: SearchPage | undefined) => prev,
 			refetchInterval: URL_REFRESH_MS
+		};
+	});
+}
+
+/**
+ * The number of jobs the filter sheet would show (design doc §B.4): `GET /jobs` with one result
+ * per page, only while `enabled` (the sheet is open and its edits are valid).
+ */
+export function createJobCountQuery(filters: () => Filters, enabled: () => boolean) {
+	return createQuery(() => {
+		const f = filters();
+		return {
+			queryKey: [...searchKeys.all, 'count', f] as const,
+			queryFn: async (): Promise<number> => {
+				const res = await api.GET('/jobs', {
+					params: { query: { ...apiQuery({ ...f, page: 1 }), per_page: 1 } }
+				});
+				if (!res.data) throw new Error('empty search response');
+				return res.data.meta.total;
+			},
+			enabled: enabled(),
+			placeholderData: (prev: number | undefined) => prev,
+			staleTime: 30_000
 		};
 	});
 }

@@ -899,9 +899,9 @@ graph TB
 
 | ID | Requirement |
 |---|---|
-| UI-01 | Landing page: hero section, featured jobs, how it works, testimonials, register CTA |
-| UI-02 | Job listing page: search bar, collapsible filter sidebar, job cards, pagination |
-| UI-03 | Job detail page: job info, organization info, apply button, similar jobs, JobPosting JSON-LD structured data, canonical URL |
+| UI-01 | Landing page: hero section with a job search form (a `GET` form to `/jobs?q=` that works without JavaScript), audience cards that open registration with their role preselected (`/register?role=`), how it works, featured jobs (the featured and sponsored jobs of the job search, read in the browser after hydration into a box of reserved height, so the prerendered page stays session-free and CLS stays 0), testimonials (shown only once real content exists, owner decision F.4), register CTA (design doc §B.3) |
+| UI-02 | Job listing page: search bar, collapsible filter sidebar from 1024px (a bottom sheet below 1024px, that is in the compact and medium window classes), removable chips for the active filters, job cards, numbered pagination made of crawlable links (TDD §6.5); salary inputs accept grouped amounts ("5.000.000"); filters, page and selected job live in the URL. From 1280px (large window class, UI-13) it is a list-detail layout where `?selected=<slug>` opens a preview pane; below 1280px a card opens the job detail page and Back returns to the same list (design doc §B.4) |
+| UI-03 | Job detail page: job info, organization info, apply button, similar jobs, JobPosting JSON-LD structured data, canonical URL. Below 1024px the apply and save actions sit in a sticky bar visible in the first viewport; a guest is offered "sign up to apply" (`/register?role=seeker&next=<job>`) and log in (`/login?next=<job>`), which bring them back to the job (design doc §B.5) |
 | UI-04 | Seeker dashboard: overview, applications, saved jobs, recommendations, profile, settings |
 | UI-05 | Employer dashboard: overview, listings, applicants, organization profile, analytics, settings |
 | UI-06 | Admin panel: sidebar navigation, dashboard, users, organizations, jobs, reports, CMS, analytics |
@@ -910,7 +910,7 @@ graph TB
 | UI-09 | Pricing page: plan cards (Free trial, Starter, Pro, Enterprise), feature comparison, CTA |
 | UI-10 | Blog page: article list, category filter, article detail (SEO-friendly) |
 | UI-11 | Campus dashboard: student list, statistics, post internship form |
-| UI-12 | Auth pages: login, register (with age confirmation), forgot password, reset password, email verification, OAuth callback (`/oauth/callback`) |
+| UI-12 | Auth pages: login, register (with age confirmation), forgot password, reset password, email verification, OAuth callback (`/oauth/callback`). Login and register keep a same-origin `?next=` (a path starting with one `/`; anything else is ignored) and register's `?role=seeker\|employer\|campus` across the links between them; registration ends on a "check your email" step with the address masked and a resend action; password fields have a visibility toggle and new passwords a live checklist of the FR-102 rules (design doc §B.15) |
 | UI-13 | Responsive: mobile (320px+), tablet (768px+), desktop (1024px+). The Material 3 window classes map onto these breakpoints: compact < 768px (from 320px), medium 768–1023px, expanded 1024–1279px, large ≥ 1280px (ADR-0036 decision 7; navigation per class in UI-26) |
 | UI-14 | Dark mode: toggle, persisted preference |
 | UI-15 | Multi-language: ID + EN toggle, persisted preference |

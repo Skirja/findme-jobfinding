@@ -9,14 +9,20 @@
 	import AuthCard from '#lib/features/auth/AuthCard.svelte';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import OAuthButtons from '#lib/features/auth/OAuthButtons.svelte';
+	import PasswordInput from '#lib/features/auth/PasswordInput.svelte';
 	import { authErrorMessage, oauthErrorMessage } from '#lib/features/auth/errors.js';
 	import { goAfterSignIn } from '#lib/features/auth/navigation.js';
+	import { authLink } from '#lib/features/auth/next.js';
 	import { loginSchema } from '#lib/features/auth/schemas.js';
-	import { localized } from '#lib/nav.js';
+	import { localized, type LocalizedPath } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { session } from '#lib/session.svelte.js';
 
 	const next = $derived(page.url.searchParams.get('next'));
+	// The guest funnel (H-03): "Daftar" keeps where the visitor was going and the chosen role.
+	const registerHref = $derived(
+		authLink(localized('/register'), { next, role: page.url.searchParams.get('role') })
+	);
 	let formError = $state<string | null>(null);
 	const oauthError = $derived(oauthErrorMessage(page.url.searchParams.get('error')));
 
@@ -63,9 +69,8 @@
 			<Form.Control>
 				{#snippet children({ props })}
 					<Form.Label>{m.auth_password()}</Form.Label>
-					<Input
+					<PasswordInput
 						{...props}
-						type="password"
 						autocomplete="current-password"
 						bind:value={$formData.password}
 					/>
@@ -89,7 +94,7 @@
 		<p>
 			{m.auth_no_account()}
 			<a
-				href={resolve(localized('/register'))}
+				href={resolve(registerHref as LocalizedPath)}
 				class="font-medium text-primary underline-offset-4 hover:underline"
 			>
 				{m.shell_nav_register()}

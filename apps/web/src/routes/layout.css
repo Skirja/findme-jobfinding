@@ -597,6 +597,40 @@
 	}
 }
 
+/* U1 skeleton shimmer */
+/*
+ * Shimmer of `ui/skeleton` (design §A.6): a transform-only sweep, three passes (under 5 s,
+ * WCAG 2.2.2), and none at all when the viewer prefers reduced motion. It lives here, not in a
+ * <style> block of the component: a component style becomes its own stylesheet, and on the
+ * prerendered landing (featured jobs skeleton) that was one more render-blocking request in
+ * front of the hero text, the LCP element (NFR-107, U3).
+ */
+@keyframes skeleton-shimmer {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(100%);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-slot='skeleton']::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(
+			90deg,
+			transparent,
+			color-mix(in oklch, var(--color-surface-container-lowest) 60%, transparent),
+			transparent
+		);
+		transform: translateX(-100%);
+		animation: skeleton-shimmer 1.5s var(--ease-standard) 3;
+		pointer-events: none;
+	}
+}
+
 /* U2 view transitions */
 /*
  * Page transition (UI-19, TDD §7.8, §A.6 "Fade through"), started by setupViewTransitions() in
