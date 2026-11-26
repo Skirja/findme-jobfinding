@@ -11,8 +11,11 @@ export function degraded(
 	delay = DEGRADED_AFTER_MS
 ): { readonly current: boolean } {
 	let down = $state(false);
+	// Only a change of the boolean restarts the delay: a socket that keeps retrying flips its
+	// state between connecting and closed, and that must not hold the banner back forever.
+	const up = $derived(live());
 	$effect(() => {
-		if (live()) {
+		if (up) {
 			down = false;
 			return;
 		}
