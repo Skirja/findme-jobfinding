@@ -16,7 +16,8 @@
 	 * and come back to this page (H-03); other roles do not see it. `compact` is the icon-only
 	 * button of a job card; `docked` is the button of the job detail's CTA bar, icon-only below
 	 * `lg` with its label kept for assistive tech. With `onunsave`, removing a saved job is left to
-	 * the owner (the saved list removes it with an undo window, seeker-18); saving still happens here.
+	 * the owner (the saved list removes it with an undo window, seeker-18) and the button is named
+	 * after its job, so a list of them has no two alike; saving still happens here.
 	 */
 	let {
 		jobId,
@@ -38,6 +39,8 @@
 	const isSeeker = $derived(session.status === 'authenticated' && session.role === 'seeker');
 	const loginHref = $derived(guestLinks(page.url.pathname + page.url.search).login);
 	const label = $derived(saved ? m.saved_unsave_label({ title }) : m.saved_save_label({ title }));
+	/** In the saved list the button removes the job: an action named after it, not a toggle. */
+	const removes = $derived(saved && onunsave !== undefined);
 	/** A 44px touch target on phones (WCAG 2.5.5); the desktop size elsewhere. */
 	const touch = $derived(
 		compact ? 'max-sm:size-11' : docked ? 'max-lg:size-11 max-lg:px-0' : 'max-sm:h-11'
@@ -78,8 +81,8 @@
 		variant={saved ? 'secondary' : 'outline'}
 		size={compact ? 'icon' : 'default'}
 		class={['relative z-10', touch]}
-		aria-pressed={saved}
-		aria-label={compact ? m.saved_save_label({ title }) : undefined}
+		aria-pressed={removes ? undefined : saved}
+		aria-label={compact ? m.saved_save_label({ title }) : removes ? label : undefined}
 		title={label}
 		disabled={toggle.isPending}
 		onclick={flip}

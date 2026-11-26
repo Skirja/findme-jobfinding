@@ -177,6 +177,19 @@ describe('TC-UX-407 removing a saved job can be undone', () => {
 		expect(fx.mutateAsync).not.toHaveBeenCalled();
 	});
 
+	it('TC-UX-407 each remove action names its job, so the list has no two alike', async () => {
+		visit('/seeker/saved', '/seeker/saved');
+		render(Providers, { props: { component: SavedJobsPage, props: {} } });
+		await expect.poll(() => rows().all().length).toBe(2);
+		await expect
+			.element(
+				rows()
+					.first()
+					.getByRole('button', { name: m.saved_unsave_label({ title: first.title }), exact: true })
+			)
+			.toBeVisible();
+	});
+
 	it('TC-UX-407 undo restores the job and never removes it', async () => {
 		visit('/seeker/saved', '/seeker/saved');
 		render(Providers, { props: { component: SavedJobsPage, props: {} } });
