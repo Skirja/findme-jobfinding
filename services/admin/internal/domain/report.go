@@ -136,3 +136,62 @@ type ReportDecision struct {
 	To       string
 	Note     *string
 }
+
+// Report target resolutions (U6, H-11): how the label and link of a
+// report's target were read from the owning service.
+const (
+	// TargetResolved is a target the owning service returned.
+	TargetResolved = "resolved"
+	// TargetMissing is a target the owning service no longer has.
+	TargetMissing = "missing"
+	// TargetGeneric is a target type Admin does not look up (message,
+	// company_review); the client shows a generic label.
+	TargetGeneric = "generic"
+	// TargetUnavailable is a lookup that failed; the client may retry.
+	TargetUnavailable = "unavailable"
+)
+
+// ReportTarget is the label and link of a report's target. Label and Ref
+// are nil when there is none.
+type ReportTarget struct {
+	Label      *string
+	Ref        *string
+	Resolution string
+}
+
+// ReportView is a report with its target as the admin sees it.
+type ReportView struct {
+	Report
+	Target ReportTarget
+}
+
+// JobSummary is the display data of a job (Job GetJobSummaries).
+type JobSummary struct {
+	ID    uuid.UUID
+	Title string
+	Slug  string
+	// Listed is true when the job is active, not rejected by moderation and
+	// its organization is live.
+	Listed bool
+	// Visibility is public or campus_only; only a public job has a page
+	// anyone, the admin included, can open.
+	Visibility string
+}
+
+// JobVisibilityPublic is the visibility of a job anyone can open.
+const JobVisibilityPublic = "public"
+
+// OrganizationSummary is the display data of an organization (Job
+// GetOrganizationSummaries).
+type OrganizationSummary struct {
+	ID   uuid.UUID
+	Name string
+	Slug string
+}
+
+// UserSummary is the display data of a user (User GetUserSummaries).
+// FullName is empty when the profile has no name yet.
+type UserSummary struct {
+	ID       uuid.UUID
+	FullName string
+}

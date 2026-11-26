@@ -16,6 +16,7 @@ import (
 	authv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/auth/v1"
 	jobv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/job/v1"
 	paymentv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/payment/v1"
+	userv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/user/v1"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/authjwt"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/grpcx"
 	"github.com/Skirja/findme-jobfinding/packages/go-kit/ratelimit"
@@ -25,6 +26,7 @@ import (
 	jobadapter "github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/job"
 	paymentadapter "github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/payment"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/postgres"
+	useradapter "github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/user"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/billing"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/blog"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/app/cms"
@@ -72,6 +74,12 @@ func serve(ctx context.Context) error {
 	}
 	defer func() { _ = jobConn.Close() }()
 	jobConn.Connect()
+	userConn, err := grpcx.Dial(cfg.UserGRPCAddr, cfg.ServiceToken)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = userConn.Close() }()
+	userConn.Connect()
 	payConn, err := grpcx.Dial(cfg.PaymentGRPCAddr, cfg.ServiceToken)
 	if err != nil {
 		return err
@@ -81,8 +89,9 @@ func serve(ctx context.Context) error {
 	users := authadapter.Client{Users: authv1.NewAdminUserServiceClient(authConn)}
 	jobs := jobadapter.Client{
 		Orgs: jobv1.NewOrganizationServiceClient(jobConn), Jobs: jobv1.NewJobModerationServiceClient(jobConn),
-		Reviews: jobv1.NewCompanyReviewModerationServiceClient(jobConn),
+		Reviews: jobv1.NewCompanyReviewModerationServiceClient(jobConn), Summaries: jobv1.NewJobServiceClient(jobConn),
 	}
+	profiles := useradapter.Client{Profiles: userv1.NewProfileServiceClient(userConn)}
 	pay := paymentadapter.Client{Admin: paymentv1.NewPaymentAdminServiceClient(payConn)}
 	return service.Run(ctx, service.Spec{
 		Name:        config.Name,
@@ -97,7 +106,7 @@ func serve(ctx context.Context) error {
 			svc := moderation.New(moderation.Deps{
 				Users: users, Organizations: jobs, Jobs: jobs, Logs: postgres.NewModerationLogs(d.Pool),
 				Reports: postgres.NewReports(d.Pool), Stats: platform, Billing: pay, CompanyReviews: jobs,
-				Now: time.Now, Logger: d.Logger,
+				JobTargets: jobs, UserTargets: profiles, Now: time.Now, Logger: d.Logger,
 			})
 			aggregator := stats.New(stats.Deps{
 				Store: platform, Users: users, Jobs: jobs, Billing: pay,

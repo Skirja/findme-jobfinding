@@ -3,7 +3,10 @@
 // (FR-708–FR-710) and JobModerationService GetAllJobs, ModerateJob and
 // GetDailyStats (FR-701, FR-711–FR-713), and CompanyReviewModerationService
 // ListCompanyReviewsForModeration and ModerateCompanyReview (FR-1104,
-// ADR-0032). Admin passes the acting admin as actor {user_id, role: admin}.
+// ADR-0032), and the batch reads JobService GetJobSummaries and
+// OrganizationService GetOrganizationSummaries that label report targets
+// (U6, H-11). Admin passes the acting admin as actor {user_id, role: admin}
+// where the RPC takes one.
 package job
 
 import (
@@ -30,17 +33,20 @@ const deadline = 2 * time.Second
 // pendingStatus is the verification queue filter (ADR-0029 §4).
 const pendingStatus = "pending"
 
-// Client implements moderation.Organizations, moderation.Jobs and
-// moderation.CompanyReviews.
+// Client implements moderation.Organizations, moderation.Jobs,
+// moderation.CompanyReviews and moderation.JobTargets.
 type Client struct {
 	Orgs    jobv1.OrganizationServiceClient
 	Jobs    jobv1.JobModerationServiceClient
 	Reviews jobv1.CompanyReviewModerationServiceClient
+	// Summaries is JobService, for GetJobSummaries (U6).
+	Summaries jobv1.JobServiceClient
 }
 
 var (
 	_ moderation.Organizations = Client{}
 	_ moderation.Jobs          = Client{}
+	_ moderation.JobTargets    = Client{}
 )
 
 func actor(adminID uuid.UUID) *commonv1.ActorContext {
@@ -161,6 +167,56 @@ func (c Client) Stats(ctx context.Context, adminID uuid.UUID, date string) (doma
 	}, nil
 }
 
+// JobSummaries implements moderation.JobTargets.
+func (c Client) JobSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.JobSummary, error) {
+	req := jobv1.GetJobSummariesRequest_builder{JobIds: idStrings(ids)}.Build()
+	cctx, cancel := context.WithTimeout(ctx, deadline)
+	defer cancel()
+	res, err := c.Summaries.GetJobSummaries(cctx, req)
+	if err != nil {
+		return nil, rpcerr.Map(err)
+	}
+	out := make([]domain.JobSummary, 0, len(res.GetJobs()))
+	for _, j := range res.GetJobs() {
+		id, err := uuid.Parse(j.GetJobId())
+		if err != nil {
+			return nil, rpcerr.BadResponse("job id")
+		}
+		out = append(out, domain.JobSummary{
+			ID: id, Title: j.GetTitle(), Slug: j.GetSlug(), Listed: j.GetListed(), Visibility: j.GetVisibility(),
+		})
+	}
+	return out, nil
+}
+
+// OrganizationSummaries implements moderation.JobTargets.
+func (c Client) OrganizationSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.OrganizationSummary, error) {
+	req := jobv1.GetOrganizationSummariesRequest_builder{OrganizationIds: idStrings(ids)}.Build()
+	cctx, cancel := context.WithTimeout(ctx, deadline)
+	defer cancel()
+	res, err := c.Orgs.GetOrganizationSummaries(cctx, req)
+	if err != nil {
+		return nil, rpcerr.Map(err)
+	}
+	out := make([]domain.OrganizationSummary, 0, len(res.GetOrganizations()))
+	for _, o := range res.GetOrganizations() {
+		id, err := uuid.Parse(o.GetOrganizationId())
+		if err != nil {
+			return nil, rpcerr.BadResponse("organization id")
+		}
+		out = append(out, domain.OrganizationSummary{ID: id, Name: o.GetName(), Slug: o.GetSlug()})
+	}
+	return out, nil
+}
+
+func idStrings(ids []uuid.UUID) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out
+}
+
 func organization(o *jobv1.AdminOrganization) (domain.Organization, error) {
 	id, err := uuid.Parse(o.GetOrganizationId())
 	if err != nil {
@@ -206,7 +262,8 @@ func job(j *jobv1.AdminJob) (domain.Job, error) {
 		return domain.Job{}, rpcerr.BadResponse("organization id")
 	}
 	out := domain.Job{
-		ID: id, OrganizationID: org, OrganizationName: j.GetOrganizationName(), Title: j.GetTitle(), Slug: j.GetSlug(),
+		ID: id, OrganizationID: org, OrganizationName: j.GetOrganizationName(), OrganizationSlug: j.GetOrganizationSlug(),
+		Title: j.GetTitle(), Slug: j.GetSlug(), Description: j.GetDescription(), Requirements: opt(j.GetRequirements()),
 		Status: j.GetStatus(), ModerationStatus: j.GetModerationStatus(), ModerationReason: opt(j.GetModerationReason()),
 		EmploymentType: j.GetEmploymentType(), LocationCity: opt(j.GetLocationCity()),
 		PostedAt: ts(j.GetPostedAt()), ModeratedAt: ts(j.GetModeratedAt()),

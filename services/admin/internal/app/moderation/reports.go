@@ -54,17 +54,18 @@ func (s *Service) CreateReport(ctx context.Context, a domain.Actor, in ReportInp
 	})
 }
 
-// ListReports implements FR-714.
-func (s *Service) ListReports(ctx context.Context, a domain.Actor, f domain.ReportFilter, p domain.PageRequest) (domain.Page[domain.Report], error) {
+// ListReports implements FR-714; each report carries its target's label
+// and link (U6, H-11).
+func (s *Service) ListReports(ctx context.Context, a domain.Actor, f domain.ReportFilter, p domain.PageRequest) (domain.Page[domain.ReportView], error) {
 	if err := authorize(a); err != nil {
-		return domain.Page[domain.Report]{}, err
+		return domain.Page[domain.ReportView]{}, err
 	}
 	p = p.Normalize()
 	items, total, err := s.d.Reports.List(ctx, f, p.Offset(), p.PerPage)
 	if err != nil {
-		return domain.Page[domain.Report]{}, err
+		return domain.Page[domain.ReportView]{}, err
 	}
-	return domain.Page[domain.Report]{Items: items, Meta: domain.NewPageMeta(p, total)}, nil
+	return domain.Page[domain.ReportView]{Items: s.withTargets(ctx, items), Meta: domain.NewPageMeta(p, total)}, nil
 }
 
 // ResolveReport implements FR-715 (ADR-0030 §3): the input is checked, the
@@ -72,39 +73,40 @@ func (s *Service) ListReports(ctx context.Context, a domain.Actor, f domain.Repo
 // on a mutation context, then the report update and its log rows are
 // written in one transaction. A failed side action leaves the report as it
 // was; when the report update fails after a successful side action, the
-// side action's log row is still written on its own.
-func (s *Service) ResolveReport(ctx context.Context, a domain.Actor, id uuid.UUID, in ResolveInput) (domain.Report, error) {
+// side action's log row is still written on its own. The answer carries
+// the target's label and link like the list (U6, H-11).
+func (s *Service) ResolveReport(ctx context.Context, a domain.Actor, id uuid.UUID, in ResolveInput) (domain.ReportView, error) {
 	if err := authorize(a); err != nil {
-		return domain.Report{}, err
+		return domain.ReportView{}, err
 	}
 	if !in.Action.Valid() {
-		return domain.Report{}, &domain.FieldError{Field: "action", Code: domain.CodeInvalid}
+		return domain.ReportView{}, &domain.FieldError{Field: "action", Code: domain.CodeInvalid}
 	}
 	note, err := resolveNote(in)
 	if err != nil {
-		return domain.Report{}, err
+		return domain.ReportView{}, err
 	}
 	if in.Action == domain.ReportSuspendUser {
 		if in.DurationDays == nil {
-			return domain.Report{}, &domain.FieldError{Field: "duration_days", Code: domain.CodeRequired}
+			return domain.ReportView{}, &domain.FieldError{Field: "duration_days", Code: domain.CodeRequired}
 		}
 		if *in.DurationDays < minSuspendDays || *in.DurationDays > maxSuspendDays {
-			return domain.Report{}, &domain.FieldError{Field: "duration_days", Code: domain.CodeInvalid}
+			return domain.ReportView{}, &domain.FieldError{Field: "duration_days", Code: domain.CodeInvalid}
 		}
 	}
 	r, err := s.d.Reports.Get(ctx, id)
 	if err != nil {
-		return domain.Report{}, err
+		return domain.ReportView{}, err
 	}
 	if !in.Action.AllowedFor(r.TargetType) {
-		return domain.Report{}, &domain.FieldError{Field: "action", Code: domain.CodeInvalid}
+		return domain.ReportView{}, &domain.FieldError{Field: "action", Code: domain.CodeInvalid}
 	}
 	if !slices.Contains(in.Action.From(), r.Status) {
-		return domain.Report{}, domain.ErrInvalidState
+		return domain.ReportView{}, domain.ErrInvalidState
 	}
 	side, err := s.reportSideAction(ctx, a, r, in, note)
 	if err != nil {
-		return domain.Report{}, err
+		return domain.ReportView{}, err
 	}
 	to := in.Action.To()
 	logs := make([]domain.NewLog, 0, 2)
@@ -131,9 +133,9 @@ func (s *Service) ResolveReport(ctx context.Context, a domain.Actor, id uuid.UUI
 			// write is logged by s.log; the decision's error is the answer.
 			_ = s.log(ctx, *side)
 		}
-		return domain.Report{}, err
+		return domain.ReportView{}, err
 	}
-	return out, nil
+	return s.withTargets(ctx, []domain.Report{out})[0], nil
 }
 
 // resolveNote checks the note: at most 500 characters as sent, then

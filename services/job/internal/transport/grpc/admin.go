@@ -220,6 +220,9 @@ func toAdminJob(j admin.Job) *jobv1.AdminJob {
 	if j.ModeratedAt != nil {
 		m.SetModeratedAt(timestamppb.New(*j.ModeratedAt))
 	}
+	m.SetOrganizationSlug(j.OrganizationSlug)
+	m.SetDescription(j.Description)
+	setString(m.SetRequirements, j.Requirements)
 	return m
 }
 

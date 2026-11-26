@@ -66,6 +66,8 @@ type Summary struct {
 	Type     domain.OrgType
 	LogoKey  *string
 	Verified bool
+	// Slug names the public page; Admin links report targets to it (U6).
+	Slug string
 }
 
 // Summaries returns the live organizations among ids; unknown ids are
@@ -85,7 +87,7 @@ func (s *Service) Summaries(ctx context.Context, ids []uuid.UUID) ([]Summary, er
 	}
 	out := make([]Summary, len(list))
 	for i, o := range list {
-		out[i] = Summary{ID: o.ID, Name: o.Name, Type: o.Type, LogoKey: o.LogoKey, Verified: o.Verified()}
+		out[i] = Summary{ID: o.ID, Name: o.Name, Type: o.Type, LogoKey: o.LogoKey, Verified: o.Verified(), Slug: o.Slug}
 	}
 	return out, nil
 }

@@ -222,7 +222,8 @@ func (s *Server) AdminRemoveJob(ctx context.Context, req gen.AdminRemoveJobReque
 	return gen.AdminRemoveJob200JSONResponse{Success: true, Data: job(j)}, nil
 }
 
-// AdminListModerationLogs implements FR-721.
+// AdminListModerationLogs implements FR-721, with the masked admin email
+// and the admin_email filter of U6.
 func (s *Server) AdminListModerationLogs(ctx context.Context, req gen.AdminListModerationLogsRequestObject) (gen.AdminListModerationLogsResponseObject, error) {
 	a, err := actor(ctx)
 	if err != nil {
@@ -230,6 +231,9 @@ func (s *Server) AdminListModerationLogs(ctx context.Context, req gen.AdminListM
 	}
 	p := req.Params
 	f := domain.LogFilter{Action: str(p.Action), EntityType: str(p.EntityType)}
+	if p.AdminEmail != nil {
+		f.AdminEmail = string(*p.AdminEmail)
+	}
 	if p.AdminId != nil {
 		id := *p.AdminId
 		f.AdminID = &id
@@ -285,7 +289,8 @@ func nonNil(s []string) []string {
 
 func job(j domain.Job) gen.AdminJob {
 	return gen.AdminJob{
-		Id: j.ID, OrganizationId: j.OrganizationID, OrganizationName: j.OrganizationName, Title: j.Title, Slug: j.Slug,
+		Id: j.ID, OrganizationId: j.OrganizationID, OrganizationName: j.OrganizationName, OrganizationSlug: j.OrganizationSlug,
+		Title: j.Title, Slug: j.Slug, Description: j.Description, Requirements: j.Requirements,
 		Status: gen.AdminJobStatus(j.Status), ModerationStatus: gen.AdminModerationStatus(j.ModerationStatus),
 		ModerationReason: j.ModerationReason, EmploymentType: gen.AdminJobEmploymentType(j.EmploymentType),
 		LocationCity: j.LocationCity, PostedAt: j.PostedAt, CreatedAt: j.CreatedAt, ModeratedAt: j.ModeratedAt,
@@ -294,7 +299,7 @@ func job(j domain.Job) gen.AdminJob {
 
 func logEntry(l domain.LogEntry) gen.ModerationLog {
 	out := gen.ModerationLog{
-		Id: l.ID, AdminId: l.AdminID, Action: gen.ModerationAction(l.Action), EntityType: gen.ModerationEntityType(l.EntityType),
+		Id: l.ID, AdminId: l.AdminID, ActorEmail: l.ActorEmail, Action: gen.ModerationAction(l.Action), EntityType: gen.ModerationEntityType(l.EntityType),
 		EntityId: l.EntityID, Note: l.Note, CreatedAt: l.CreatedAt,
 	}
 	if l.OldValue != nil {
