@@ -581,3 +581,136 @@ test.describe('TC-ADMIN-720 back links keep the list filters', () => {
 		);
 	});
 });
+
+/** The number of lines the text of `el` takes. */
+function lineCount(el: Element) {
+	const range = document.createRange();
+	range.selectNodeContents(el);
+	return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+}
+
+test.describe('TC-UX-603 dense tables and detail sheets (§B.14)', () => {
+	test('TC-UX-603 at 1280px a job row keeps its actions and its date on one line', async ({
+		page
+	}) => {
+		await signInAdmin(page);
+		// A real queue has long titles and organization names next to the actions.
+		await page.route(/\/api\/v1\/admin\/jobs(\?|$)/, (route) =>
+			list(route, [
+				{
+					...JOB,
+					title: 'Backend Engineer Intern untuk Tim Pencarian dan Rekomendasi Lowongan',
+					organization_name: 'PT Maju Jaya Teknologi Nusantara Indonesia',
+					moderation_status: 'flagged',
+					moderation_reason: 'Deskripsi gaji tidak jelas dan perlu diperiksa ulang'
+				}
+			])
+		);
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await open(page, '/admin/jobs');
+		const row = page.getByRole('main').getByTestId('admin-job-row').first();
+		const preview = await row.getByTestId('job-preview').boundingBox();
+		const remove = await row.getByTestId('job-remove').boundingBox();
+		expect(preview && remove && Math.round(preview.y)).toBe(remove && Math.round(remove.y));
+		// The column header already says "Dibuat": the cell shows the date alone, on one line.
+		const date = row.locator('td').nth(3);
+		await expect(date).not.toContainText('Dibuat', { useInnerText: true });
+		expect(await date.evaluate(lineCount)).toBe(1);
+	});
+
+	test('TC-UX-603 at 1280px a pending report row keeps "Detail" and "Tangani" on one line', async ({
+		page
+	}) => {
+		await signInAdmin(page);
+		await page.route(/\/api\/v1\/admin\/reports(\?|$)/, (route) =>
+			list(route, [
+				{
+					...REPORTS[0],
+					target_label: 'Backend Engineer Intern untuk Tim Pencarian dan Rekomendasi Lowongan',
+					description: 'Gaji yang dijanjikan tidak masuk akal dan perusahaan meminta biaya pendaftaran'
+				}
+			])
+		);
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await open(page, '/admin/reports');
+		const row = page.getByRole('main').getByTestId('admin-report-row').first();
+		const detail = await row.getByRole('button', { name: /^Detail/ }).boundingBox();
+		const resolve = await row.getByTestId('report-resolve').boundingBox();
+		expect(detail && resolve && Math.round(detail.y)).toBe(resolve && Math.round(resolve.y));
+		const date = row.locator('td').nth(3);
+		await expect(date).not.toContainText('Dilaporkan', { useInnerText: true });
+		expect(await date.evaluate(lineCount)).toBe(1);
+	});
+
+	for (const [width, job, report] of [
+		[320, 288, 288],
+		[1280, 512, 448]
+	] as const) {
+		test(`TC-UX-603 at ${width}px the preview is ${job}px and the report detail ${report}px wide`, async ({
+			page
+		}) => {
+			await signInAdmin(page);
+			await page.setViewportSize({ width, height: 800 });
+			await open(page, '/admin/jobs');
+			await page.getByRole('main').getByTestId('job-preview').first().click();
+			const preview = page.getByTestId('job-preview-sheet');
+			await expect(preview).toBeVisible();
+			expect(Math.round((await preview.boundingBox())?.width ?? 0)).toBe(job);
+
+			await open(page, '/admin/reports');
+			await page
+				.getByRole('main')
+				.getByTestId('admin-report-row')
+				.first()
+				.getByRole('button', { name: /^Detail/ })
+				.click();
+			const sheet = page.getByTestId('report-sheet');
+			await expect(sheet).toBeVisible();
+			expect(Math.round((await sheet.boundingBox())?.width ?? 0)).toBe(report);
+		});
+	}
+});
+
+test.describe('TC-UX-602 report target types in sentence case', () => {
+	test('TC-UX-602 the type caption and the sheet description start with a capital', async ({
+		page
+	}) => {
+		await signInAdmin(page);
+		await open(page, '/admin/reports');
+		const row = page.getByRole('main').getByTestId('admin-report-row').first();
+		await expect(row.getByText('Lowongan', { exact: true })).toBeVisible();
+		await row.getByRole('button', { name: /^Detail/ }).click();
+		const sheet = page.getByRole('dialog', { name: 'Detail laporan' });
+		await expect(sheet).toContainText('Lowongan · Spam');
+	});
+});
+
+test.describe('TC-UX-606 resolve action placeholder', () => {
+	test('TC-UX-606 the action select names what to choose while nothing is chosen', async ({
+		page
+	}) => {
+		await signInAdmin(page);
+		await open(page, '/admin/reports');
+		await page.getByRole('main').getByTestId('admin-report-row').nth(1).getByTestId('report-resolve').click();
+		const select = page.getByTestId('report-resolve-dialog').getByTestId('resolve-action');
+		await expect(select).toHaveValue('');
+		expect(await select.evaluate((el: HTMLSelectElement) => el.selectedOptions[0]?.text ?? '')).toBe(
+			'Pilih tindakan'
+		);
+	});
+});
+
+test.describe('TC-ADMIN-718 billing card labels', () => {
+	test('TC-ADMIN-718 at 360px every label of a stacked transaction is followed by a space', async ({
+		page
+	}) => {
+		await signInAdmin(page);
+		await page.setViewportSize({ width: 360, height: 800 });
+		await open(page, '/admin/billing/transactions');
+		const row = page.getByTestId('admin-transaction-row').first();
+		await expect(row).toContainText('Tagihan: INV-2026-11-000123', { useInnerText: true });
+		await expect(row).toContainText(/Jumlah: Rp/, { useInnerText: true });
+		await expect(row).toContainText(/Untuk: \S/, { useInnerText: true });
+		await expect(row).toContainText(/Metode: \S/, { useInnerText: true });
+	});
+});
