@@ -31,7 +31,8 @@
 
 	/**
 	 * The notification center (FR-901–FR-905). The read filter, the type and the page live in the
-	 * URL (auth-comms-09, TDD §7.5) and every change adds a history entry, so Back walks them.
+	 * URL (auth-comms-09, TDD §7.5) and every change the user makes adds a history entry, so Back
+	 * walks them; stepping back from a page that no longer exists replaces the entry.
 	 * "Buka" is a link: marking the notification read runs on the side (auth-comms-10). Deleting
 	 * hides the item at once and commits after the undo window (auth-comms-18, T4).
 	 */
@@ -103,12 +104,13 @@
 	}
 
 	// A later page can empty out: the last item deleted or read under "Belum dibaca", here or
-	// in another tab (seen by the 30 s poll). Once the server's meta says so, step back to the
-	// last page that still exists.
+	// in another tab (seen by the 30 s poll), or a stale link. Once the server's meta says so,
+	// step back to the last page that still exists, replacing the history entry: Back must not
+	// return to the page that is gone, which would step forward again at once.
 	$effect(() => {
 		if (!meta) return;
 		const last = Math.max(1, meta.total_pages);
-		if (pageNo > last) void view.set({ page: last === 1 ? undefined : last });
+		if (pageNo > last) void view.set({ page: last === 1 ? undefined : last }, { push: false });
 	});
 
 	async function run(id: string, fn: () => Promise<unknown>): Promise<boolean> {
@@ -157,6 +159,24 @@
 		});
 		await tick();
 		focusAndReveal(() => titleOf(neighbour) ?? document.getElementById('notification-results'));
+	}
+
+	/**
+	 * "Tandai dibaca" goes away once the notification is read, and under "Belum dibaca" the whole
+	 * item does: focus stays on that notification's title, or moves on as after a delete.
+	 */
+	async function readOne(n: Notification) {
+		const at = items.findIndex((i) => i.id === n.id);
+		const neighbour = items[at + 1]?.id ?? items[at - 1]?.id;
+		const stays = read !== 'unread';
+		if (!(await run(n.id, () => markRead.mutateAsync(n.id)))) return;
+		await tick();
+		focusAndReveal(
+			() =>
+				(stays ? titleOf(n.id) : null) ??
+				titleOf(neighbour) ??
+				document.getElementById('notification-results')
+		);
 	}
 
 	async function readAll() {
@@ -253,7 +273,7 @@
 					busy={busy.has(n.id)}
 					{target}
 					onopen={() => opened(n)}
-					onread={() => run(n.id, () => markRead.mutateAsync(n.id))}
+					onread={() => void readOne(n)}
 					ondelete={() => void del(n)}
 				/>
 			{/each}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
 	import ZapIcon from '@lucide/svelte/icons/zap';
+	import { untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -80,11 +81,14 @@
 	const appliedMoment = lazyComponent(() => import('./AppliedMoment.svelte'));
 
 	// A seeker can apply to an open job: the form and the moment after it are fetched ahead, so
-	// the dialog opens ready and a successful apply shows the moment at once.
+	// the dialog opens ready and a successful apply shows the moment at once. Only who and which
+	// job decide it: a fetch that failed waits for its "Coba lagi", even when the other one lands.
 	$effect(() => {
 		if (isSeeker && open) {
-			applyForm.load();
-			appliedMoment.load();
+			untrack(() => {
+				applyForm.load();
+				appliedMoment.load();
+			});
 		}
 	});
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import BookmarkIcon from '@lucide/svelte/icons/bookmark';
 	import BookmarkCheckIcon from '@lucide/svelte/icons/bookmark-check';
+	import BookmarkMinusIcon from '@lucide/svelte/icons/bookmark-minus';
 	import { toast } from 'svelte-sonner';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -16,8 +17,9 @@
 	 * and come back to this page (H-03); other roles do not see it. `compact` is the icon-only
 	 * button of a job card; `docked` is the button of the job detail's CTA bar, icon-only below
 	 * `lg` with its label kept for assistive tech. With `onunsave`, removing a saved job is left to
-	 * the owner (the saved list removes it with an undo window, seeker-18) and the button is named
-	 * after its job, so a list of them has no two alike; saving still happens here.
+	 * the owner (the saved list removes it with an undo window, seeker-18) and the button is the
+	 * action "Hapus", named after its job, so a list of them has no two alike and the visible label
+	 * starts the accessible name (WCAG 2.5.3); saving still happens here.
 	 */
 	let {
 		jobId,
@@ -78,7 +80,7 @@
 	</a>
 {:else if isSeeker}
 	<Button
-		variant={saved ? 'secondary' : 'outline'}
+		variant={saved && !removes ? 'secondary' : 'outline'}
 		size={compact ? 'icon' : 'default'}
 		class={['relative z-10', touch]}
 		aria-pressed={removes ? undefined : saved}
@@ -88,13 +90,15 @@
 		onclick={flip}
 		data-testid="save-job"
 	>
-		{#if saved}
+		{#if removes}
+			<BookmarkMinusIcon aria-hidden="true" />
+		{:else if saved}
 			<BookmarkCheckIcon aria-hidden="true" />
 		{:else}
 			<BookmarkIcon aria-hidden="true" />
 		{/if}
 		{#if !compact}<span class={[docked && 'max-lg:sr-only']}
-				>{saved ? m.saved_saved() : m.saved_save()}</span
+				>{removes ? m.saved_remove() : saved ? m.saved_saved() : m.saved_save()}</span
 			>{/if}
 	</Button>
 {/if}

@@ -428,6 +428,7 @@
 	"seeker_dash_tier_hint_berkembang": "Your profile is taking shape. Experience, skills and a resume make it stronger.",
 	"seeker_dash_tier_hint_siap_melamar": "Your profile is ready for applying. Completing it still helps employers assess you.",
 	"seeker_dash_tier_hint_bintang": "Your profile is complete. Employers see the full picture of you.",
+	"seeker_dash_apply_open": "You can apply at any time. Completing your profile only helps employers get to know you.",
 	"seeker_dash_next_tier": "{points}% more to reach {tier}",
 	"seeker_dash_complete_profile": "Complete your profile",
 	"seeker_dash_view_profile": "View profile",
@@ -470,12 +471,12 @@
 			"declarations": ["input count", "local countPlural = count: plural"],
 			"selectors": ["countPlural"],
 			"match": {
-				"countPlural=one": "{count} status update from employers",
-				"countPlural=*": "{count} status updates from employers"
+				"countPlural=one": "{count} application updated by employers",
+				"countPlural=*": "{count} applications updated by employers"
 			}
 		}
 	],
-	"seeker_dash_momentum_updates_at_least": "{count}+ status updates from employers",
+	"seeker_dash_momentum_updates_at_least": "{count}+ applications updated by employers",
 	"seeker_dash_momentum_quiet": "No activity in the last 7 days. Your job recommendations are a good place to start.",
 	"seeker_dash_stat_applications": "Total applications",
 	"seeker_dash_stat_saved": "Saved jobs",
@@ -1595,6 +1596,7 @@
 	"saved_save": "Save",
 	"saved_saved": "Saved",
 	"saved_save_label": "Save {title}",
+	"saved_remove": "Remove",
 	"saved_unsave_label": "Remove {title} from saved jobs",
 	"saved_login_to_save": "Log in to save jobs",
 	"saved_saved_toast": "Job saved.",

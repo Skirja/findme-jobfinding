@@ -16,9 +16,11 @@
 
 	/**
 	 * Status and momentum of the seeker dashboard (UI-04, UI-27, design doc §B.6). The totals link
-	 * to their lists; the momentum card counts the applications sent and the employer status
-	 * updates of the last 7 days from the existing application list, a rolling count with no
-	 * streak (ADR-0038 rule 3). A number the API cannot give is not shown, never guessed.
+	 * to their lists; the momentum card counts the applications sent and the applications whose
+	 * status an employer updated in the last 7 days, from the existing application list, a rolling
+	 * count with no streak (ADR-0038 rule 3). The list holds each application's latest status
+	 * only, so the second number counts applications, never individual updates, and is worded so.
+	 * A number the API cannot give is not shown, never guessed.
 	 */
 	let { hidden, restoreId }: { hidden: HiddenCards; restoreId?: string } = $props();
 
@@ -37,7 +39,7 @@
 			: null
 	);
 
-	// A status update is an employer's move: an application that is no longer "submitted".
+	// An employer's move: an application whose latest status is no longer "submitted".
 	const updates = $derived.by(() => {
 		if (!byUpdate.data) return null;
 		const rows = byUpdate.data.items;

@@ -8,7 +8,9 @@
 	 * The wait of an AI request (audit seeker-14, T13): the M3 loading indicator, the work's title,
 	 * the likely stage in text (announced through a polite live region) and "Tahap n dari N". The
 	 * stages follow a fixed schedule from the moment the panel appears, since the server reports
-	 * no progress; the last stage stays until the answer replaces the panel.
+	 * no progress; the last stage stays until the answer replaces the panel. The live region comes
+	 * with the panel, so its first text is written a moment later: text added in the same task as
+	 * its live region is not read out (as in the dashboard's Celebration).
 	 */
 	let {
 		title,
@@ -35,6 +37,13 @@
 	});
 
 	const current = $derived(Math.min(stageAt(elapsed, schedule), Math.max(stages.length - 1, 0)));
+
+	/**
+	 * How long the live region exists before the first stage is written into it; the text then
+	 * comes with the next tick of the clock (at most 250 ms later).
+	 */
+	const ANNOUNCE_DELAY_MS = 150;
+	const announcing = $derived(elapsed >= ANNOUNCE_DELAY_MS);
 </script>
 
 <section
@@ -44,7 +53,9 @@
 >
 	<LoadingIndicator contained label={title} />
 	<h2 id="ai-progress-title" class="text-title-lg text-balance">{title}</h2>
-	<p role="status" class="text-body-lg" data-testid="ai-progress-stage">{stages[current]}</p>
+	<p role="status" class="text-body-lg" data-testid="ai-progress-stage">
+		{announcing ? stages[current] : ''}
+	</p>
 	<p class="text-label-lg text-on-surface-variant" data-testid="ai-progress-step">
 		{m.ai_progress_step({ n: current + 1, total: stages.length })}
 	</p>

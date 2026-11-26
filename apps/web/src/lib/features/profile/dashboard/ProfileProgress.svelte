@@ -52,10 +52,15 @@
 	});
 
 	let crossing = $state.raw<Crossing | null>(null);
+	const progressHidden = $derived(hidden.isHidden('progress'));
 
+	// The baseline follows every value. Hiding the progress card ends its celebration, and a
+	// crossing while it is hidden is not kept, so showing it again replays nothing (ADR-0038
+	// rules 4 and 5). Seeing the same value again finds no new crossing.
 	$effect(() => {
 		const found = tracker.observe(owner, pct);
-		if (found) untrack(() => (crossing = found));
+		if (progressHidden) untrack(() => (crossing = null));
+		else if (found) untrack(() => (crossing = found));
 	});
 
 	/** "Tutup" goes away with the moment: focus moves on to the progress card's heading. */
@@ -66,12 +71,12 @@
 	}
 </script>
 
-{#if !hidden.isHidden('progress')}
+{#if !progressHidden}
 	<Celebration {crossing} onclose={closeCelebration} />
 {/if}
 
 <div class="grid gap-4 lg:grid-cols-2">
-	{#if !hidden.isHidden('progress')}
+	{#if !progressHidden}
 		<DashboardCard card="progress" title={m.seeker_dash_progress_title()} {hidden} {restoreId}>
 			<div class="flex flex-wrap items-center gap-5">
 				<ProgressShape value={pct} label={m.profile_completeness_label()} size={96} />
@@ -84,6 +89,10 @@
 						{m.seeker_dash_tier_label({ tier: tierLabel(tier) })}
 					</p>
 					<p class="text-body-md text-on-surface-variant">{tierHint(tier)}</p>
+					{#if tier === 'mulai' || tier === 'berkembang'}
+						<!-- UC-04: Siap Melamar is advice; applying never waits for it. -->
+						<p class="text-body-sm text-on-surface-variant">{m.seeker_dash_apply_open()}</p>
+					{/if}
 					{#if next}
 						<p class="text-body-sm text-on-surface-variant">
 							{m.seeker_dash_next_tier({ points: next.remaining, tier: tierLabel(next.id) })}
