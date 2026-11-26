@@ -44,7 +44,10 @@
 	const org = createMyOrganizationQuery();
 	const talent = createTalentSearchQuery(() => applied);
 
-	let keyword = $derived(applied.q);
+	// The box follows the applied keyword, through a string: another filter changing in the URL
+	// (a reset landing while the keyword is typed) does not change it, so it keeps the typing.
+	const appliedQ = $derived(applied.q);
+	let keyword = $derived(appliedQ);
 	// The applied panel filters as one value: the draft is rebuilt only when they change, so a
 	// new keyword or page keeps the panel's unapplied edits.
 	const appliedPanel = $derived(JSON.stringify(panelOf(applied)));
