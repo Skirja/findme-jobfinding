@@ -2,6 +2,7 @@
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import { toast } from 'svelte-sonner';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
@@ -13,7 +14,6 @@
 		type FocusTarget
 	} from '#lib/components/patterns/focus.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
-	import { selectClass } from '#lib/features/profile/form.js';
 	import { targetLabel } from '#lib/features/report/labels.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { resolveSideActionError, s18SubmitError } from './errors';
@@ -142,16 +142,13 @@
 					{#snippet children({ props })}
 						<Form.Label>{m.admin_report_action()}</Form.Label>
 						<!-- No option is selected until the admin picks one (campus-admin-05). -->
-						<select
+						<NativeSelect
 							{...props}
-							class={selectClass}
 							bind:value={$formData.action}
+							placeholder={m.admin_report_action_placeholder()}
+							options={actions.map((a) => ({ value: a, label: reportActionLabel(a) }))}
 							data-testid="resolve-action"
-						>
-							{#each actions as a (a)}
-								<option value={a}>{reportActionLabel(a)}</option>
-							{/each}
-						</select>
+						/>
 					{/snippet}
 				</Form.Control>
 				{#if $formData.action === ''}

@@ -264,13 +264,17 @@
 									<Badge variant="outline">{statusLabel(j.status)}</Badge>
 								</Table.Cell>
 								<Table.Cell
-									class="p-0 text-body-sm whitespace-normal text-on-surface-variant md:px-3 md:py-2"
+									class="p-0 text-body-sm whitespace-normal text-on-surface-variant md:px-3 md:py-2 md:whitespace-nowrap"
 								>
-									<!-- The list is newest first by creation (ADR-0029 §5), so the created date shows. -->
-									{m.admin_job_created({ date: formatDateTime(j.created_at, locale) })}
+									<!-- The list is newest first by creation (ADR-0029 §5), so the created date shows.
+									     The column header names it in the table; the stacked card says it. -->
+									<span class="md:hidden">
+										{m.admin_job_created({ date: formatDateTime(j.created_at, locale) })}
+									</span>
+									<span class="max-md:hidden">{formatDateTime(j.created_at, locale)}</span>
 								</Table.Cell>
 								<Table.Cell class="p-0 md:px-3 md:py-2">
-									<div class="flex flex-wrap items-center gap-2 md:justify-end">
+									<div class="flex flex-wrap items-center gap-2 md:flex-nowrap md:justify-end">
 										<!-- The visible label starts the accessible name (WCAG 2.5.3). -->
 										<Button
 											variant={j.id === previewId ? 'default' : 'tonal'}
@@ -318,7 +322,7 @@
 	}}
 >
 	<Sheet.Content
-		class="w-[calc(100%-2rem)] overflow-y-auto sm:max-w-lg"
+		class="overflow-y-auto data-[side=right]:w-[calc(100%-2rem)] data-[side=right]:sm:max-w-lg"
 		data-testid="job-preview-sheet"
 	>
 		{#if preview}

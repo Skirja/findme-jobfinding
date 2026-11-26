@@ -13,12 +13,12 @@
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { formatDateTime } from '#lib/features/billing/format.js';
-	import { reasonLabel, targetLabel } from '#lib/features/report/labels.js';
+	import { reasonLabel } from '#lib/features/report/labels.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { isRoleRefused } from './errors';
-	import { reportStatusLabel, reportStatusVariant } from './labels';
+	import { reportStatusLabel, reportStatusVariant, reportTypeLabel } from './labels';
 	import {
 		emptyReportFilter,
 		parseReportFilter,
@@ -68,7 +68,7 @@
 	]);
 	const targetOptions = $derived([
 		{ value: '', label: m.admin_filter_all() },
-		...REPORT_TARGET_TYPES.map((t) => ({ value: t, label: targetLabel(t) }))
+		...REPORT_TARGET_TYPES.map((t) => ({ value: t, label: reportTypeLabel(t) }))
 	]);
 
 	function apply(f: ReportFilter) {
@@ -110,7 +110,7 @@
 {#snippet target(r: AdminReport)}
 	{@const t = reportTarget(r)}
 	<span class="flex min-w-0 flex-col">
-		<span class="text-label-md text-on-surface-variant">{targetLabel(r.target_type)}</span>
+		<span class="text-label-md text-on-surface-variant">{reportTypeLabel(r.target_type)}</span>
 		{#if t.href}
 			<a
 				href={resolve(localized(t.href))}
@@ -258,12 +258,16 @@
 									</span>
 								</Table.Cell>
 								<Table.Cell
-									class="p-0 text-body-sm whitespace-normal text-on-surface-variant md:px-3 md:py-2"
+									class="p-0 text-body-sm whitespace-normal text-on-surface-variant md:px-3 md:py-2 md:whitespace-nowrap"
 								>
-									{m.admin_report_created({ date: formatDateTime(r.created_at, locale) })}
+									<!-- The column header names the date in the table; the stacked card says it. -->
+									<span class="md:hidden">
+										{m.admin_report_created({ date: formatDateTime(r.created_at, locale) })}
+									</span>
+									<span class="max-md:hidden">{formatDateTime(r.created_at, locale)}</span>
 								</Table.Cell>
 								<Table.Cell class="p-0 md:px-3 md:py-2">
-									<div class="flex flex-wrap items-center gap-2 md:justify-end">
+									<div class="flex flex-wrap items-center gap-2 md:flex-nowrap md:justify-end">
 										<!-- The visible label starts the accessible name (WCAG 2.5.3). -->
 										<Button
 											variant="outline"
@@ -309,12 +313,15 @@
 		if (!open) detailId = null;
 	}}
 >
-	<Sheet.Content class="w-[calc(100%-2rem)] overflow-y-auto sm:max-w-md" data-testid="report-sheet">
+	<Sheet.Content
+		class="overflow-y-auto data-[side=right]:w-[calc(100%-2rem)] data-[side=right]:sm:max-w-md"
+		data-testid="report-sheet"
+	>
 		<Sheet.Header class="pr-14">
 			<Sheet.Title class="text-title-lg">{m.admin_report_detail_title()}</Sheet.Title>
 			{#if detail}
 				<Sheet.Description>
-					{targetLabel(detail.target_type)} · {reasonLabel(detail.reason)}
+					{reportTypeLabel(detail.target_type)} · {reasonLabel(detail.reason)}
 				</Sheet.Description>
 			{/if}
 		</Sheet.Header>

@@ -200,7 +200,7 @@
 									</Table.Cell>
 									<Table.Cell class="p-0 whitespace-normal md:px-3 md:py-2">
 										<span class="text-on-surface-variant md:hidden"
-											>{m.admin_billing_plan()}:
+											>{`${m.admin_billing_plan()}: `}
 										</span>{s.plan_name}
 									</Table.Cell>
 									<Table.Cell class="p-0 md:px-3 md:py-2">
@@ -210,7 +210,7 @@
 									</Table.Cell>
 									<Table.Cell class="p-0 whitespace-normal md:px-3 md:py-2">
 										<span class="text-on-surface-variant md:hidden"
-											>{m.admin_billing_col_period()}:
+											>{`${m.admin_billing_col_period()}: `}
 										</span>
 										{formatDate(s.start_date, locale)} –
 										{s.end_date
@@ -219,7 +219,7 @@
 									</Table.Cell>
 									<Table.Cell class="p-0 tabular-nums md:px-3 md:py-2 md:text-right">
 										<span class="text-on-surface-variant md:hidden"
-											>{m.admin_billing_col_posts()}:
+											>{`${m.admin_billing_col_posts()}: `}
 										</span>{s.posts_used}/{s.posts_limit}
 									</Table.Cell>
 									<Table.Cell

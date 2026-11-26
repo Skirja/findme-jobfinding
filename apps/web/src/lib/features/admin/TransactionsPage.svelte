@@ -230,7 +230,7 @@
 										class="p-0 font-mono text-body-sm break-all whitespace-normal md:px-3 md:py-2"
 									>
 										<span class="font-sans text-on-surface-variant md:hidden"
-											>{m.admin_billing_col_invoice()}:
+											>{`${m.admin_billing_col_invoice()}: `}
 										</span>{t.invoice_number}
 									</Table.Cell>
 									<Table.Cell class="p-0 whitespace-normal md:max-w-56 md:px-3 md:py-2">
@@ -254,19 +254,19 @@
 									</Table.Cell>
 									<Table.Cell class="p-0 whitespace-normal md:px-3 md:py-2">
 										<span class="text-on-surface-variant md:hidden"
-											>{m.admin_billing_col_purpose()}:
+											>{`${m.admin_billing_col_purpose()}: `}
 										</span>{purposeLabel(t.purpose)}{t.plan_name ? ` · ${t.plan_name}` : ''}
 									</Table.Cell>
 									<Table.Cell
 										class="p-0 text-title-sm tabular-nums md:px-3 md:py-2 md:text-right md:text-body-md"
 									>
 										<span class="font-normal text-on-surface-variant md:hidden"
-											>{m.admin_billing_col_amount()}:
+											>{`${m.admin_billing_col_amount()}: `}
 										</span><span data-testid="tx-amount">{formatIDR(t.amount_idr, locale)}</span>
 									</Table.Cell>
 									<Table.Cell class="p-0 whitespace-normal md:px-3 md:py-2">
 										<span class="text-on-surface-variant md:hidden"
-											>{m.admin_billing_method()}:
+											>{`${m.admin_billing_method()}: `}
 										</span>{paymentMethodLabel(t.payment_method)}
 									</Table.Cell>
 									<Table.Cell class="p-0 md:px-3 md:py-2">
