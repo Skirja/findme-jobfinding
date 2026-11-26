@@ -37,6 +37,25 @@ function data<T>(res: { data?: { data: T } }): T {
 }
 
 /** `GET /organizations/me`. */
+/**
+ * Whether the caller has no organization, as last answered, for `$derived.by`. A refetch of a
+ * query without data is pending again until its answer (TanStack Query v5 clears the error), so
+ * `isNoOrganization(org.error)` alone would swap the setup prompt for a skeleton on every
+ * refetch, and a prompt mounted again refetches on mount: a request loop that ends in 429.
+ */
+export function lastNoOrganization(org: {
+	readonly isError: boolean;
+	readonly error: unknown;
+	readonly data?: unknown;
+}): () => boolean {
+	let missing = false;
+	return () => {
+		if (org.isError) missing = isNoOrganization(org.error);
+		else if (org.data !== undefined) missing = false;
+		return missing;
+	};
+}
+
 export function createMyOrganizationQuery() {
 	return createQuery(() => ({
 		queryKey: orgKeys.mine,

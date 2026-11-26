@@ -12,6 +12,7 @@
 	import { isNoAnalyticsPlan } from '#lib/features/applications/errors.js';
 	import { canManage, statusLabel } from '#lib/features/organization/labels.js';
 	import OrganizationPrompt from '#lib/features/organization/OrganizationPrompt.svelte';
+	import { lastNoOrganization } from '#lib/features/organization/queries.js';
 	import { browserStorage } from '#lib/features/profile/dashboard/hidden.svelte.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -28,8 +29,7 @@
 		createMyOrganizationQuery,
 		createRecentJobsQuery,
 		createTeamQuery,
-		createUnreviewedQueries,
-		isNoOrganization
+		createUnreviewedQueries
 	} from './queries';
 	import RecentJobs from './RecentJobs.svelte';
 
@@ -41,6 +41,8 @@
 	 * does not give is left out, never guessed. Without an organization it shows the setup prompt.
 	 */
 	const org = createMyOrganizationQuery();
+	// Kept through a refetch: the prompt stays mounted instead of a skeleton (`lastNoOrganization`).
+	const noOrganization = $derived.by(lastNoOrganization(org));
 	const ready = () => org.isSuccess;
 	const recent = createRecentJobsQuery(ready);
 	const busiest = createBusiestJobsQuery(ready);
@@ -167,12 +169,12 @@
 	}
 </script>
 
-{#if org.isPending}
-	<PageHeader title={m.area_employer_title()} />
-	<Loading variant="card" rows={4} />
-{:else if org.isError && isNoOrganization(org.error)}
+{#if noOrganization}
 	<PageHeader title={m.area_employer_title()} description={m.employer_dash_intro()} />
 	<OrganizationPrompt area="employer" />
+{:else if org.isPending}
+	<PageHeader title={m.area_employer_title()} />
+	<Loading variant="card" rows={4} />
 {:else if org.isError && isApiError(org.error) && org.error.code === 'ROLE_NOT_ALLOWED'}
 	<Forbidden asPageHeading />
 {:else if org.isError}
