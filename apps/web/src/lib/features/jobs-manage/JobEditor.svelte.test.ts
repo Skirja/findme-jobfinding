@@ -425,6 +425,17 @@ describe('TC-UX-504 the live preview', () => {
 		await userEvent.fill(screen.getByLabelText(m.jobs_field_title()), 'Frontend Intern Baru');
 		await expect.element(preview.getByText('Frontend Intern Baru', { exact: true })).toBeVisible();
 	});
+
+	it('TC-NFR-302 the preview pane scrolls on its own, so the keyboard can focus it (WCAG 2.1.1)', async () => {
+		await browser.viewport(1280, 900);
+		const screen = renderDraft();
+		const pane = screen.getByRole('complementary', { name: m.jobs_preview_label() });
+		await expect.element(pane).toBeVisible();
+		// The preview inside is inert, so the pane has no focusable content of its own
+		// (axe scrollable-region-focusable).
+		expect(getComputedStyle(pane.element()).overflowY).toBe('auto');
+		expect((pane.element() as HTMLElement).tabIndex).toBe(0);
+	});
 });
 
 // FR-802 (campus routes share the editor): a campus's own job is fixed to its students, which is
