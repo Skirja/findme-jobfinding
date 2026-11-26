@@ -52,7 +52,8 @@ func (fullPage) GetAllJobs(context.Context, *jobv1.GetAllJobsRequest) (*jobv1.Ge
 // Job may answer (about 12 MB here) is over gRPC's default 4 MB receive limit. The Job client
 // of Admin must accept it, or GET /admin/jobs?per_page=100 answers 503 for the whole queue.
 func TestTC_ADMIN_711_FullModerationPageFitsTheJobClient(t *testing.T) {
-	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	var lc net.ListenConfig
+	lis, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
