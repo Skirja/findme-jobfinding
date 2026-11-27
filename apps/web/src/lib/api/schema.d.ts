@@ -2867,7 +2867,7 @@ export interface paths {
         };
         /**
          * List jobs for moderation
-         * @description FR-711. Jobs newest first, page-based; drafts and deleted jobs are not listed. `status` filters the moderation status. `503 SERVICE_UNAVAILABLE` when Job cannot answer.
+         * @description FR-711. Jobs newest first, page-based; drafts and deleted jobs are not listed. `status` filters the moderation status. Each row carries the job content (`description`, `requirements`) for the moderation preview and the organization slug for its public page (U6, H-12). `503 SERVICE_UNAVAILABLE` when Job cannot answer.
          */
         get: operations["adminListJobs"];
         put?: never;
@@ -2995,7 +2995,7 @@ export interface paths {
         };
         /**
          * List moderation log entries
-         * @description FR-721. Every admin action, newest first, page-based. `old_value` and `new_value` hold statuses only (no email or other personal data).
+         * @description FR-721. Every admin action, newest first, page-based. `old_value` and `new_value` hold statuses only (no email or other personal data). Each entry carries the acting admin's masked email (`actor_email`, U6, campus-admin-08), read from Auth `GetUser` once per admin of the page; when Auth cannot answer the entries are still listed with a null `actor_email`. `admin_email` filters by the acting admin's email: Auth `GetAllUsers` (role `admin`) resolves it to the admin account whose email equals it, ignoring case, a soft-deleted admin included (asked only when no live admin has it), and an email longer than Auth's 100-character query is searched by its first 100 characters and still matched in full; no such admin is an empty page, and Auth not answering is `503 SERVICE_UNAVAILABLE`. `admin_email` and `admin_id` together must both match.
          */
         get: operations["adminListModerationLogs"];
         put?: never;
@@ -3035,7 +3035,7 @@ export interface paths {
         };
         /**
          * List reports
-         * @description FR-714. Reports newest first (`created_at` descending), page-based. `status` and `target_type` filter the list; without them every report is listed.
+         * @description FR-714. Reports newest first (`created_at` descending), page-based. `status` and `target_type` filter the list; without them every report is listed. Each row carries the target's label and link, resolved server-side for the whole page in one batch call per target type (U6, H-11): Job `GetJobSummaries` (job) and `GetOrganizationSummaries` (organization), User `GetUserSummaries` (user). Message and company review targets are not looked up. A lookup that fails does not fail the list: its rows have `target_resolution` `unavailable`.
          */
         get: operations["adminListReports"];
         put?: never;
@@ -3059,7 +3059,7 @@ export interface paths {
         put?: never;
         /**
          * Review, dismiss or resolve a report
-         * @description FR-715 (ADR-0030 §3). `review` moves a `pending` report to `reviewed`; `dismiss` moves a `pending` or `reviewed` report to `dismissed`; every other action moves a `pending` or `reviewed` report to `resolved` after its side action: `warn` (any target; the warning is recorded in the report and the log only), `suspend_user` (target `user`, needs `duration_days` and `note`; Auth `SuspendUser`), `ban_user` (target `user`, needs `note`; Auth `BanUser`), `remove_job` (target `job`; Job `ModerateJob` action `remove`, employer notified) and `flag_job` (target `job`; Job `ModerateJob` action `flag`). An action not allowed for the target type is `422` (`action` code `invalid`); a missing `note` for `suspend_user` or `ban_user` is `422` (`note` code `required`), a missing `duration_days` for `suspend_user` is `422` (`duration_days` code `required`). A report in another state is `409 INVALID_STATE`. The side action runs first; its errors map like the S17 endpoints (`404`, `409 INVALID_STATE`, `503`) and the report is not changed when it fails. The report update and its log rows (`report` with action `resolve`, `dismiss` or `review`, plus the S17 row of the side action) are written in one transaction.
+         * @description FR-715 (ADR-0030 §3). `review` moves a `pending` report to `reviewed`; `dismiss` moves a `pending` or `reviewed` report to `dismissed`; every other action moves a `pending` or `reviewed` report to `resolved` after its side action: `warn` (any target; the warning is recorded in the report and the log only), `suspend_user` (target `user`, needs `duration_days` and `note`; Auth `SuspendUser`), `ban_user` (target `user`, needs `note`; Auth `BanUser`), `remove_job` (target `job`; Job `ModerateJob` action `remove`, employer notified) and `flag_job` (target `job`; Job `ModerateJob` action `flag`). An action not allowed for the target type is `422` (`action` code `invalid`); a missing `note` for `suspend_user` or `ban_user` is `422` (`note` code `required`), a missing `duration_days` for `suspend_user` is `422` (`duration_days` code `required`). A report in another state is `409 INVALID_STATE`. The side action runs first; its errors map like the S17 endpoints (`404`, `409 INVALID_STATE`, `503`) and the report is not changed when it fails. The report update and its log rows (`report` with action `resolve`, `dismiss` or `review`, plus the S17 row of the side action) are written in one transaction. The returned report carries its target label and link like the list (U6, H-11).
          */
         post: operations["adminResolveReport"];
         delete?: never;
@@ -6251,8 +6251,14 @@ export interface components {
             /** Format: uuid */
             organization_id: string;
             organization_name: string;
+            /** @description Slug of the organization's public page `/organizations/{slug}` (U6, campus-admin-16). */
+            organization_slug: string;
             title: string;
             slug: string;
+            /** @description The full job description, shown in the moderation preview before a decision (U6, H-12). */
+            description: string;
+            /** @description The job requirements; null when the job has none (U6, H-12). */
+            requirements: string | null;
             status: components["schemas"]["AdminJobStatus"];
             moderation_status: components["schemas"]["AdminModerationStatus"];
             /** @description Reason of the last flag or removal; null otherwise. */
@@ -6360,6 +6366,8 @@ export interface components {
             id: string;
             /** Format: uuid */
             admin_id: string;
+            /** @description The acting admin's email, masked to the first character of the local part and the domain (`b***@example.com`); null when Auth does not know the account or cannot answer (U6, campus-admin-08). */
+            actor_email: string | null;
             action: components["schemas"]["ModerationAction"];
             entity_type: components["schemas"]["ModerationEntityType"];
             /** Format: uuid */
@@ -6414,6 +6422,11 @@ export interface components {
             success: true;
             data: components["schemas"]["Report"];
         };
+        /**
+         * @description How the target's label and link were resolved (U6, H-11). `resolved`: the owning service returned the target. `missing`: the owning service no longer has it (deleted, or a user without a profile). `generic`: the target type is not looked up (`message`, `company_review`); the client shows a generic label for the type. `unavailable`: the owning service could not answer; retry later.
+         * @enum {string}
+         */
+        ReportTargetResolution: "resolved" | "missing" | "generic" | "unavailable";
         AdminReport: {
             /** Format: uuid */
             id: string;
@@ -6441,6 +6454,11 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            /** @description Display name of the target, read from the owning service when the report is listed (never from the reporter): the job title, the organization name or the user's full name. Null unless `target_resolution` is `resolved`, and for a user whose profile has no name yet. */
+            target_label: string | null;
+            /** @description Path of the target's page in the web app: `/jobs/{slug}` for a job that is publicly listed (listed and `public`: a `campus_only` job's page answers 404 to the admin), `/organizations/{slug}` for an organization, `/admin/users/{user_id}` for any user target (the admin account view, which Auth serves even without a profile). Null otherwise. */
+            target_ref: string | null;
+            target_resolution: components["schemas"]["ReportTargetResolution"];
         };
         AdminReportListEnvelope: {
             /** @constant */
@@ -12156,6 +12174,8 @@ export interface operations {
         parameters: {
             query?: {
                 admin_id?: string;
+                /** @description The acting admin's full email (U6, campus-admin-08). */
+                admin_email?: string;
                 action?: components["schemas"]["ModerationAction"];
                 entity_type?: components["schemas"]["ModerationEntityType"];
                 entity_id?: string;
@@ -12182,6 +12202,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AdminDependencyUnavailable"];
         };
     };
     createReport: {

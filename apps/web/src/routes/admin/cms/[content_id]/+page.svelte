@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import ContentEditorPage from '#lib/features/admin/ContentEditorPage.svelte';
+	import ContentEditorPage from '#lib/features/cms/ContentEditorPage.svelte';
 </script>
 
 {#key page.params.content_id}

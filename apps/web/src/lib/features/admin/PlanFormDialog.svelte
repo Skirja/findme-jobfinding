@@ -9,7 +9,9 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
+	import { formatIDR } from '#lib/features/billing/format.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { s18SubmitError } from './errors';
 	import { createPlanSave } from './queries';
 	import {
@@ -58,6 +60,9 @@
 		}
 	});
 	const { form: formData, enhance, submitting } = form;
+	const locale = $derived(getLocale());
+	// The raw number is easy to mistype by a zero; the preview reads it back (campus-admin-13).
+	const pricePreview = $derived(formatIDR(Number($formData.price_idr) || 0, locale));
 
 	/** Fills the form from the plan each time the dialog opens. */
 	export function start(p: AdminPlan | null) {
@@ -127,6 +132,9 @@
 							/>
 						{/snippet}
 					</Form.Control>
+					<Form.Description data-testid="plan-price-preview">
+						{m.admin_plan_price_preview({ price: pricePreview })}
+					</Form.Description>
 					<Form.FieldErrors />
 				</Form.Field>
 				<Form.Field {form} name="duration_days">

@@ -87,6 +87,7 @@ func toAdminJob(r adminJobRow) admin.Job {
 		Title: r.Title, Slug: r.Slug, Status: domain.JobStatus(r.Status), Moderation: domain.Moderation(r.ModerationStatus),
 		Reason: r.ModerationReason, ModeratedBy: r.ModeratedBy, ModeratedAt: r.ModeratedAt,
 		EmploymentType: domain.EmploymentType(r.EmploymentType), City: r.LocationCity, PostedAt: r.PostedAt, CreatedAt: r.CreatedAt,
+		OrganizationSlug: r.OrganizationSlug, Description: r.Description, Requirements: r.Requirements,
 	}
 }
 
@@ -111,6 +112,7 @@ func (r adminRepo) ListJobs(ctx context.Context, f admin.JobFilter, p admin.Page
 			Title: row.Title, Slug: row.Slug, Status: row.Status, ModerationStatus: row.ModerationStatus,
 			ModerationReason: row.ModerationReason, ModeratedBy: row.ModeratedBy, ModeratedAt: row.ModeratedAt,
 			EmploymentType: row.EmploymentType, LocationCity: row.LocationCity, PostedAt: row.PostedAt, CreatedAt: row.CreatedAt,
+			OrganizationSlug: row.OrganizationSlug, Description: row.Description, Requirements: row.Requirements,
 		})
 	}
 	return out, rows[0].Total, nil

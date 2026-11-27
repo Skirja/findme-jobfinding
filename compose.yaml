@@ -261,7 +261,7 @@ services:
       FINDME_USER_SERVICE_TOKEN: ${FINDME_USER_SERVICE_TOKEN:-dev-user-service-token}
       FINDME_NATS_URL: nats://nats:4222
       FINDME_NATS_USER_PASSWORD: ${FINDME_NATS_USER_PASSWORD:-nats_user_dev}
-      FINDME_USER_GRPC_CALLER_TOKENS: ${FINDME_USER_GRPC_CALLER_TOKENS:-job:dev-job-service-token,ai:dev-ai-service-token,chat:dev-chat-service-token}
+      FINDME_USER_GRPC_CALLER_TOKENS: ${FINDME_USER_GRPC_CALLER_TOKENS:-job:dev-job-service-token,ai:dev-ai-service-token,chat:dev-chat-service-token,admin:dev-admin-service-token}
       FINDME_JOB_GRPC_ADDR: job:9003
       FINDME_JWKS_URL: http://auth:8001/.well-known/jwks.json
       FINDME_S3_ENDPOINT: http://garage:3900
@@ -580,6 +580,7 @@ services:
       FINDME_ADMIN_SERVICE_TOKEN: ${FINDME_ADMIN_SERVICE_TOKEN:-dev-admin-service-token}
       FINDME_AUTH_GRPC_ADDR: auth:9001
       FINDME_JOB_GRPC_ADDR: job:9003
+      FINDME_USER_GRPC_ADDR: user:9002
       FINDME_PAYMENT_GRPC_ADDR: payment:9005
       FINDME_ADMIN_STATS_INTERVAL: ${FINDME_ADMIN_STATS_INTERVAL:-1h}
       FINDME_JWKS_URL: http://auth:8001/.well-known/jwks.json

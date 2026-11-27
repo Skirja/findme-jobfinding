@@ -10,6 +10,7 @@ export type CampusStats = S['CampusStats'];
 export type CampusSummary = S['CampusSummary'];
 export type VerifiedCampus = S['VerifiedCampus'];
 export type PageMeta = S['PageMeta'];
+export type Download = S['Download'];
 
 export interface CampusStudentPage {
 	items: CampusStudent[];

@@ -109,15 +109,10 @@ const NOTE_REQUIRED: ReadonlySet<string> = new Set(['suspend_user', 'ban_user'])
  */
 export const resolveReportSchema = z
 	.object({
-		action: z.enum([
-			'review',
-			'dismiss',
-			'warn',
-			'suspend_user',
-			'ban_user',
-			'remove_job',
-			'flag_job'
-		]),
+		// No action is preselected (campus-admin-05): "" until the admin picks one.
+		action: z
+			.enum(['', 'review', 'dismiss', 'warn', 'suspend_user', 'ban_user', 'remove_job', 'flag_job'])
+			.refine((a) => a !== '', { error: () => m.admin_v_action_required() }),
 		note: z.string().refine((s) => charCount(s.trim()) <= NOTE_MAX, {
 			error: () => m.admin_v_reason_long({ max: NOTE_MAX })
 		}),
@@ -142,10 +137,29 @@ export const resolveReportSchema = z
 		}
 	});
 
-export type ResolveReportForm = z.infer<typeof resolveReportSchema>;
+// The input type: `action` is "" until one is chosen (the refine narrows only the output).
+export type ResolveReportForm = z.input<typeof resolveReportSchema>;
+
+/** The resolve form as it opens: no action, an empty note, the default suspension. */
+export function resolveReportInitial(): ResolveReportForm {
+	return { action: '', note: '', duration_days: DEFAULT_DURATION };
+}
+
+const DESTRUCTIVE_REPORT_ACTIONS: ReadonlySet<string> = new Set([
+	'suspend_user',
+	'ban_user',
+	'remove_job'
+]);
+
+/** Actions that take something away from the target: shown with the destructive variant. */
+export function isDestructiveReportAction(a: ResolveReportForm['action']): boolean {
+	return DESTRUCTIVE_REPORT_ACTIONS.has(a);
+}
 
 /** The resolve body as sent: the note trimmed and left out when blank, days only for suspend. */
-export function resolveReportBody(f: ResolveReportForm): ResolveReportRequest {
+export function resolveReportBody(
+	f: ResolveReportForm & { action: ResolveReportRequest['action'] }
+): ResolveReportRequest {
 	const note = f.note.trim();
 	return {
 		action: f.action,

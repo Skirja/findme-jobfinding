@@ -236,7 +236,8 @@ func TestTC_CHAT_402_GetUserSummariesRPC(t *testing.T) {
 	if _, err := srv.GetUserSummaries(ctx, req); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("101 ids = %v", err)
 	}
-	if got := grpctransport.Allowlist[userv1.ProfileService_GetUserSummaries_FullMethodName]; len(got) != 1 || got[0] != "chat" {
+	// Admin labels a report's user target with it (U6, H-11, TDD §4.2).
+	if got := grpctransport.Allowlist[userv1.ProfileService_GetUserSummaries_FullMethodName]; len(got) != 2 || got[0] != "chat" || got[1] != "admin" {
 		t.Fatalf("allowlist = %v", got)
 	}
 }

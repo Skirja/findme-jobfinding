@@ -60,6 +60,20 @@ type CompanyReviews interface {
 	ModerateCompanyReview(ctx context.Context, adminID, reviewID uuid.UUID, d domain.CompanyReviewDecision, reason string) (domain.CompanyReview, string, error)
 }
 
+// JobTargets is the part of Job JobService and OrganizationService that
+// labels report targets (U6, H-11). Each call takes at most 100 ids;
+// unknown or deleted ids are left out of the answer.
+type JobTargets interface {
+	JobSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.JobSummary, error)
+	OrganizationSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.OrganizationSummary, error)
+}
+
+// UserTargets is User GetUserSummaries (U6, H-11): at most 100 ids per
+// call; users without a profile are left out.
+type UserTargets interface {
+	UserSummaries(ctx context.Context, ids []uuid.UUID) ([]domain.UserSummary, error)
+}
+
 // Logs is the admin.moderation_logs store.
 type Logs interface {
 	Insert(ctx context.Context, l domain.NewLog) error

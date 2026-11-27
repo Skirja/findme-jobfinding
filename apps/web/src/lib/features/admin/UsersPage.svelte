@@ -10,6 +10,7 @@
 	import { formatDateTime } from '#lib/features/billing/format.js';
 	import { selectClass } from '#lib/features/profile/form.js';
 	import { localized } from '#lib/nav.js';
+	import { rememberListPage } from '#lib/url-state.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import AdminPager from './AdminPager.svelte';
@@ -41,6 +42,8 @@
 	 * request) and an email search, sorted and paged. The filters live in the URL query.
 	 */
 	const filter = $derived(parseUserFilter(page.url.searchParams));
+	// A detail page goes back to this list with its filters (campus-admin-11).
+	rememberListPage();
 	const users = createUsersQuery(() => filter);
 	const items = $derived(users.data?.items ?? []);
 	const locale = $derived(getLocale());

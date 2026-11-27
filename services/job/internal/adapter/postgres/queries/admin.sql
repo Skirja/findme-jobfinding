@@ -29,9 +29,11 @@ UPDATE organizations SET
 WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: AdminListJobs :many
--- Newest first (FR-711).
+-- Newest first (FR-711), with the content of the moderation preview and
+-- the organization slug (U6, H-12).
 SELECT j.id, j.organization_id, o.name AS organization_name, o.owner_user_id, j.title, j.slug, j.status, j.moderation_status,
        j.moderation_reason, j.moderated_by, j.moderated_at, j.employment_type, j.location_city, j.posted_at, j.created_at,
+       o.slug AS organization_slug, j.description, j.requirements,
        count(*) OVER () AS total
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id
@@ -50,7 +52,8 @@ WHERE j.deleted_at IS NULL AND j.status <> 'draft'
 -- name: AdminLockJob :one
 -- A moderatable job: not deleted and not a draft.
 SELECT j.id, j.organization_id, o.name AS organization_name, o.owner_user_id, j.title, j.slug, j.status, j.moderation_status,
-       j.moderation_reason, j.moderated_by, j.moderated_at, j.employment_type, j.location_city, j.posted_at, j.created_at
+       j.moderation_reason, j.moderated_by, j.moderated_at, j.employment_type, j.location_city, j.posted_at, j.created_at,
+       o.slug AS organization_slug, j.description, j.requirements
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id
 WHERE j.id = $1 AND j.deleted_at IS NULL AND j.status <> 'draft'

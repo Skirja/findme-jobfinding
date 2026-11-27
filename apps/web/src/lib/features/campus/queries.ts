@@ -7,6 +7,7 @@ import type {
 	CampusStats,
 	CampusStudent,
 	CampusStudentPage,
+	Download,
 	StudentAffiliation
 } from './types';
 
@@ -21,7 +22,8 @@ export const campusKeys = {
 	stats: ['campus', 'stats'] as const,
 	students: ['campus', 'students'] as const,
 	studentPage: (status: AffiliationStatus | 'all', q: string, page: number) =>
-		['campus', 'students', status, q, page] as const
+		['campus', 'students', status, q, page] as const,
+	evidence: (id: string) => ['campus', 'evidence', id] as const
 };
 
 function data<T>(res: { data?: { data: T } }): T {
@@ -151,11 +153,35 @@ export function createDecideAffiliation() {
 	}));
 }
 
-/** `GET /campus/student-affiliations/{id}/evidence`: a download URL valid for 5 minutes. */
-export async function evidenceURL(id: string): Promise<string> {
-	return data(
-		await api.GET('/campus/student-affiliations/{affiliation_id}/evidence', {
-			params: { path: { affiliation_id: id } }
-		})
-	).url;
+/**
+ * The presigned evidence URL lives 5 minutes (API.md, S10); it is fetched again a minute before.
+ * The interval does not tick while the tab is in the background, so a tab shown again after the
+ * URL went stale fetches it at once.
+ */
+const EVIDENCE_FRESH_MS = 4 * 60_000;
+
+/**
+ * `GET /campus/student-affiliations/{id}/evidence` (FR-803): the presigned download of the
+ * evidence of the open student, while the detail shows it. The URL is never cached past its
+ * lifetime: it refetches before it expires, and is dropped as soon as the detail closes.
+ */
+export function createEvidenceQuery(id: () => string) {
+	return createQuery(() => {
+		const affiliation = id();
+		return {
+			enabled: affiliation !== '',
+			queryKey: campusKeys.evidence(affiliation),
+			queryFn: async (): Promise<Download> =>
+				data(
+					await api.GET('/campus/student-affiliations/{affiliation_id}/evidence', {
+						params: { path: { affiliation_id: affiliation } }
+					})
+				),
+			staleTime: EVIDENCE_FRESH_MS,
+			refetchInterval: EVIDENCE_FRESH_MS,
+			refetchOnWindowFocus: true,
+			gcTime: 0,
+			retry: false
+		};
+	});
 }

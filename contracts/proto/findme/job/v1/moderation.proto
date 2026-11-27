@@ -1,7 +1,9 @@
 // Job gRPC API: admin job moderation and platform totals (API.md §13.2,
 // TDD §4.2, ADR-0029). Defined and implemented in S17; the only caller is
 // Admin. GetDailyStats returns the live totals for the admin dashboard in
-// S17; S18 reads its daily counters in the stats aggregator.
+// S17; S18 reads its daily counters in the stats aggregator. U6 (H-12)
+// adds the job content and the organization slug to AdminJob, so the
+// moderator reads what is moderated before deciding.
 //
 // Pagination: PageRequest.page_token is the decimal offset of the first row
 // ("" or "0" for the first page) and PageRequest.page_size is capped at 100;
@@ -53,6 +55,13 @@ message AdminJob {
   google.protobuf.Timestamp created_at = 12;
   // Time of the last admin decision; unset before the first one.
   google.protobuf.Timestamp moderated_at = 13;
+  // Slug of the organization's public page /organizations/{slug} (U6,
+  // campus-admin-16).
+  string organization_slug = 14;
+  // The job content shown in the moderation preview (U6, H-12): the full
+  // description and the requirements (empty when the job has none).
+  string description = 15;
+  string requirements = 16;
 }
 
 message GetAllJobsRequest {

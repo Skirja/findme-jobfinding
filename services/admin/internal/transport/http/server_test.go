@@ -49,6 +49,8 @@ type env struct {
 	content *moderationtest.Content
 	// reviews is Job CompanyReviewModerationService (S20).
 	reviews *moderationtest.CompanyReviews
+	// targets labels the report targets (U6).
+	targets *moderationtest.Targets
 	admin   uuid.UUID
 	seeker  uuid.UUID
 	org     uuid.UUID
@@ -87,10 +89,12 @@ func newEnvWithLimiter(t *testing.T, limiter ratelimit.Limiter) *env {
 	e.payment = &moderationtest.Payment{Err: map[string]error{}, Plans: map[uuid.UUID]domain.Plan{}}
 	e.content = moderationtest.NewContent()
 	e.reviews = moderationtest.NewCompanyReviews()
+	e.targets = moderationtest.NewTargets()
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	svc := moderation.New(moderation.Deps{
 		Users: e.users, Organizations: e.orgs, Jobs: e.jobs, Logs: e.logs,
-		Reports: e.reports, Stats: e.stats, Billing: e.billing, CompanyReviews: e.reviews, Now: time.Now, Logger: logger,
+		Reports: e.reports, Stats: e.stats, Billing: e.billing, CompanyReviews: e.reviews,
+		JobTargets: e.targets, UserTargets: e.targets, Now: time.Now, Logger: logger,
 	})
 	st := stats.New(stats.Deps{Store: e.stats, Users: e.users, Jobs: e.jobs, Billing: e.billing, Now: time.Now, Logger: logger})
 	var mountErr error

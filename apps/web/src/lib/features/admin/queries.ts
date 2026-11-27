@@ -51,7 +51,7 @@ export const adminKeys = {
 	organizations: (f: OrganizationFilter) => ['admin', 'organizations', f.type, f.page] as const,
 	jobs: (f: JobFilter) => ['admin', 'jobs', f.status, f.organizationId, f.page] as const,
 	logs: (f: LogFilter) =>
-		['admin', 'logs', f.action, f.entityType, f.adminId, f.entityId, f.page] as const,
+		['admin', 'logs', f.action, f.entityType, f.adminId, f.adminEmail, f.entityId, f.page] as const,
 	reports: (f: ReportFilter) => ['admin', 'reports', f.status, f.targetType, f.page] as const,
 	analytics: (f: AnalyticsFilter) => ['admin', 'analytics', f.metric, f.start, f.end] as const,
 	subscriptions: (f: SubscriptionFilter) =>

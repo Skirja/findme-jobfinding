@@ -94,11 +94,14 @@
 						<Button
 							disabled={action.isPending}
 							variant={target.action === 'delete' ? 'destructive' : 'default'}
+							data-variant={target.action === 'delete' ? 'destructive' : 'default'}
 							onclick={confirm}
 							data-testid="action-submit"
 						>
 							{action.isPending
-								? m.admin_saving()
+								? target.action === 'delete'
+									? m.common_deleting()
+									: m.admin_restoring()
 								: target.action === 'delete'
 									? m.admin_user_delete()
 									: m.admin_user_restore()}

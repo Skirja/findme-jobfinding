@@ -279,9 +279,15 @@ type Job struct {
 	OrganizationName string
 	// OwnerUserID is the owner of the organization, told about a flag or
 	// removal.
-	OwnerUserID    uuid.UUID
-	Title          string
-	Slug           string
+	OwnerUserID uuid.UUID
+	// OrganizationSlug names the organization's public page (U6).
+	OrganizationSlug string
+	Title            string
+	Slug             string
+	// Description and Requirements are the content of the moderation
+	// preview (U6, H-12); Requirements is nil when the job has none.
+	Description    string
+	Requirements   *string
 	Status         domain.JobStatus
 	Moderation     domain.Moderation
 	Reason         *string

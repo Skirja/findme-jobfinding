@@ -24,6 +24,7 @@
 	import {
 		emptySubscriptionFilter,
 		parseSubscriptionFilter,
+		orgFilterName,
 		queryString,
 		SUBSCRIPTION_STATUSES,
 		subscriptionFilterToSearch
@@ -43,12 +44,7 @@
 	const filtered = $derived(
 		filter.status !== null || filter.planId !== '' || filter.organizationId !== ''
 	);
-	const orgName = $derived(
-		filter.organizationId
-			? (items.find((s) => s.organization_id === filter.organizationId)?.organization_name ??
-					filter.organizationId)
-			: null
-	);
+	const orgName = $derived(orgFilterName(filter.organizationId, items));
 
 	function apply(f: SubscriptionFilter) {
 		goto(resolve(localized('/admin/billing' + queryString(subscriptionFilterToSearch(f)))), {
@@ -159,9 +155,15 @@
 				<p class="text-sm text-muted-foreground">
 					{m.admin_total({ count: subs.data.meta.total })}
 				</p>
-				<div class={['overflow-x-auto rounded-xl border', subs.isPlaceholderData && 'opacity-60']}>
-					<Table.Root data-testid="admin-subscriptions">
-						<Table.Header>
+				<!-- From md a table; below it every row stacks as a card (campus-admin-19). -->
+				<div
+					class={[
+						'md:overflow-x-auto md:rounded-shape-lg md:border md:border-outline-variant',
+						subs.isPlaceholderData && 'opacity-60'
+					]}
+				>
+					<Table.Root class="block md:table" data-testid="admin-subscriptions">
+						<Table.Header class="hidden md:table-header-group">
 							<Table.Row>
 								<Table.Head>{m.admin_billing_col_organization()}</Table.Head>
 								<Table.Head>{m.admin_billing_plan()}</Table.Head>
@@ -171,10 +173,13 @@
 								<Table.Head>{m.admin_billing_col_created()}</Table.Head>
 							</Table.Row>
 						</Table.Header>
-						<Table.Body>
+						<Table.Body class="flex flex-col gap-3 md:table-row-group">
 							{#each items as s (s.id)}
-								<Table.Row data-testid="admin-subscription-row">
-									<Table.Cell class="max-w-56 whitespace-normal">
+								<Table.Row
+									class="flex flex-col gap-1.5 rounded-shape-lg border border-outline-variant p-3 md:table-row md:rounded-none md:border-x-0 md:p-0"
+									data-testid="admin-subscription-row"
+								>
+									<Table.Cell class="p-0 whitespace-normal md:max-w-56 md:px-3 md:py-2">
 										<a
 											href={resolve(
 												localized(
@@ -193,22 +198,36 @@
 											{s.organization_name ?? m.admin_billing_org_unknown()}
 										</a>
 									</Table.Cell>
-									<Table.Cell>{s.plan_name}</Table.Cell>
-									<Table.Cell>
+									<Table.Cell class="p-0 whitespace-normal md:px-3 md:py-2">
+										<span class="text-on-surface-variant md:hidden"
+											>{`${m.admin_billing_plan()}: `}
+										</span>{s.plan_name}
+									</Table.Cell>
+									<Table.Cell class="p-0 md:px-3 md:py-2">
 										<Badge variant={subscriptionVariant(s.status)}>
 											{subscriptionStatusLabel(s.status)}
 										</Badge>
 									</Table.Cell>
-									<Table.Cell>
+									<Table.Cell class="p-0 whitespace-normal md:px-3 md:py-2">
+										<span class="text-on-surface-variant md:hidden"
+											>{`${m.admin_billing_col_period()}: `}
+										</span>
 										{formatDate(s.start_date, locale)} –
 										{s.end_date
 											? formatDate(lastValidDay(s.end_date), locale)
 											: m.admin_billing_no_end()}
 									</Table.Cell>
-									<Table.Cell class="text-right tabular-nums">
-										{s.posts_used}/{s.posts_limit}
+									<Table.Cell class="p-0 tabular-nums md:px-3 md:py-2 md:text-right">
+										<span class="text-on-surface-variant md:hidden"
+											>{`${m.admin_billing_col_posts()}: `}
+										</span>{s.posts_used}/{s.posts_limit}
 									</Table.Cell>
-									<Table.Cell>{formatDateTime(s.created_at, locale)}</Table.Cell>
+									<Table.Cell
+										class="p-0 text-body-sm whitespace-normal text-on-surface-variant md:px-3 md:py-2 md:text-body-md md:text-on-surface"
+									>
+										<span class="md:hidden">{m.admin_billing_col_created()}: </span>
+										{formatDateTime(s.created_at, locale)}
+									</Table.Cell>
 								</Table.Row>
 							{/each}
 						</Table.Body>

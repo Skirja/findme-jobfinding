@@ -545,6 +545,8 @@ Status rail diciutkan atau dibuka disimpan di `localStorage` dengan try/catch (k
   - Connected group tab yang menjadi tablist asli dengan tabpanel dan navigasi panah (campus-admin-20).
   - Total per tab dan state di URL (campus-admin-04, campus-admin-14).
   - Di ≥1024, list-detail dengan bukti verifikasi tampil inline di pane.
+    - **Deviasi U6:** list-detail mulai ≥1280, bukan ≥1024, sama dengan B.4, B.8 dan B.10. Di 1024–1279 rail masih memakan 88–264 px, sehingga tabel mahasiswa dan pane bukti tidak muat berdampingan. Di bawah 1280 detail terbuka di `Sheet` berjudul nama mahasiswa, dan `?selected` menambah entri history sehingga Back menutupnya. Menutup detail di halaman (X, Escape, overlay, atau keputusan di tab Menunggu) mengambil kembali entri itu, sehingga Back sesudahnya keluar dari daftar dan tidak membuka detail lagi. Detail yang dibuka dari tautan langsung tidak punya entri sendiri, jadi ditutup dengan mengganti URL.
+    - Bukti tampil inline sebagai gambar. Berkas yang tidak bisa ditampilkan (misalnya PDF) diberi keterangan, dan tautan "Buka bukti di tab baru" selalu ada. URL presigned di-refetch tiap 4 menit karena kedaluwarsa dalam 5 menit, dan langsung di-refetch saat tab kembali aktif setelah URL basi (interval tidak berjalan di tab latar).
 
 ### B.14 Admin (tabel padat + detail pane)
 
@@ -563,6 +565,16 @@ Status rail diciutkan atau dibuka disimpan di `localStorage` dengan try/catch (k
 - Log menampilkan email admin tersamarkan (campus-admin-08).
 - Dialog destruktif punya "Batal" dan varian destructive, dan resolve tidak punya default tindakan (campus-admin-05, campus-admin-24).
 - Tabel billing ditumpuk di compact (campus-admin-19). Chip organisasi menampilkan nama dan link profil (campus-admin-15, campus-admin-16).
+- **Deviasi U6 (keputusan owner, 2026-11-26):**
+  - Detail laporan dan pratinjau lowongan memakai `Sheet` di semua lebar, bukan pane tetap di samping tabel. Baris tetap memuat tombol "Tangani".
+  - "Setujui" hanya ada di dalam pratinjau lowongan, bukan tombol baris yang baru aktif setelah pane dibuka. Tombol tandai dan hapus tetap di baris (keduanya membuka dialog beralasan). TC-UX-603 menguji versi ini.
+  - Target `message` dan `company_review` diberi label generik per tipe. Tidak ada batch RPC ulasan yang sudah ada, dan admin tidak punya akses chat. Target yang terhapus atau gagal dimuat diberi keterangan, dan hanya path internal app yang dijadikan tautan.
+  - Antrean laporan default "Menunggu"; "Semua" ditulis di URL sebagai `?status=all`.
+  - Filter organisasi di moderasi lowongan dipasang dari tombol "Hanya organisasi ini" di pratinjau. Nama organisasi di baris membuka halaman publiknya, dan chip filter menampilkan nama, bukan UUID.
+  - Filter log memakai email admin lengkap (`admin_email`), bukan ID admin. Kolom "ID admin" diganti "Email admin" yang tersamarkan. Admin yang sudah dihapus tetap bisa dicari lewat emailnya, dan email yang lebih panjang dari batas query Auth (100 karakter) dicari dengan 100 karakter pertamanya.
+  - Antrean moderasi lowongan tetap default "Semua" (campus-admin-07 hanya diterapkan pada laporan, sesuai keputusan owner "default antrean laporan Menunggu"). Flag/hapus berlaku juga untuk lowongan yang sudah disetujui, dan journey Q1 serta stack admin memeriksa baris yang baru dihapus di daftar default. Diputuskan tetap "Semua" pada 2026-11-27 (owner menyerahkan keputusan workflow); bisa dibalik nanti dengan menyesuaikan journey tersebut.
+  - Tabel billing: chip filter organisasi menampilkan nama atau label generik, bukan UUID (campus-admin-15). Nama organisasi di baris billing tetap memfilter, bukan membuka profil (campus-admin-16 ditunda), karena `AdminSubscription` dan `AdminTransaction` dari Payment tidak membawa slug organisasi; menambahkannya mengubah kontrak Payment di luar Owns U6.
+  - Target laporan `job` hanya ditautkan bila lowongan listed dan `public`; halaman lowongan `campus_only` menjawab 404 untuk admin. Target `user` tanpa profil tetap menautkan halaman akun admin dengan label "Profil tidak tersedia".
 
 ### B.15 Auth & 404/500
 
@@ -815,6 +827,11 @@ Semua slice mengikuti AGENTS §3 (kontrak → tes merah → kode → i18n → ve
   - (2) Item moderasi lowongan ditambah ringkasan isi (deskripsi, persyaratan), atau endpoint detail moderasi.
   - (3) Log audit ditambah `actor_email` tersamarkan dan filter berdasarkan email admin.
   - ERD, API.md, dan seed `services/admin/seeds/U6.sql` diperbarui.
+  - **Deviasi U6 (opsi §Z P0-4 (d), keputusan owner):**
+    - (1) Label dan tautan target diresolusi di server lewat batch RPC yang sudah ada: Job `GetJobSummaries` dan `GetOrganizationSummaries`, serta User `GetUserSummaries`. Pemanggilannya sekali per tipe target per halaman. Allowlist di TDD §4.2 dan API.md §13 diperbarui, dan Admin ditambah ke caller User (`FINDME_USER_GRPC_CALLER_TOKENS`, `FINDME_USER_GRPC_ADDR`). `AdminReport` juga mendapat `target_resolution` (`resolved`, `missing`, `generic`, `unavailable`), supaya lookup yang gagal tidak menggagalkan list. `OrganizationSummary` (proto) ditambah `slug`.
+    - (2) Isi lowongan ditambahkan ke baris moderasi (`description`, `requirements`, `organization_slug` di `AdminJob` dan `GetAllJobs`), bukan endpoint detail terpisah.
+    - (3) `actor_email` dibaca dari Auth `GetUser` per admin di halaman. Filter `admin_email` diresolusi lewat Auth `GetAllUsers` (role admin).
+    - Tidak ada migrasi, perubahan ERD, maupun seed `U6.sql`, karena tidak ada kolom atau data baru. Tes migrasi roundtrip tidak berlaku.
 - **Dependensi baru:** tidak ada.
 - **Tes:**
   - TC-UX-601: nav campus, URL state mahasiswa, tabpanel dengan navigasi panah.
@@ -823,6 +840,13 @@ Semua slice mengikuti AGENTS §3 (kontrak → tes merah → kode → i18n → ve
   - TC-UX-604: email admin di log.
   - TC-UX-605: guard CMS dan simpan & terbitkan.
   - TC-UX-606: dialog destruktif dengan Batal, destructive, dan tanpa default.
+  - **Deviasi U6:**
+    - TC-UX-603 menguji "Setujui" yang hanya ada di pratinjau (lihat deviasi B.14).
+    - Tambahan dari audit: TC-ADMIN-701 untuk KPI pendapatan yang menautkan ke transaksi bulan ini (campus-admin-06), dan TC-ADMIN-718 untuk tabel billing yang bertumpuk di compact (campus-admin-19).
+    - CMS: status hanya berubah lewat bar simpan sticky. Bar ini berisi split button "Simpan draf | Simpan & terbitkan" (atau "Simpan" untuk konten terbit) dan menu "Opsi simpan lainnya" ("Simpan & arsipkan", "Simpan sebagai draf"). Field status dan tombol "Terbitkan" terpisah dihapus.
+    - CMS: setelah konten dihapus, editor kembali ke daftar CMS terakhir yang dikunjungi beserta filternya (`backHref('/admin/cms')`, sama dengan link kembali `PageHeader`, campus-admin-11), bukan ke `/admin/cms` tanpa filter. TC-ADMIN-720 diperbarui untuk aturan ini.
+    - Resolve laporan: select tindakan diawali opsi kosong "Pilih tindakan" (nilai `""`) yang terpilih selama belum ada tindakan (TC-UX-606, campus-admin-05). Opsi ini bukan tindakan, jadi TC-ADMIN-715 memeriksa daftar tindakan laporan lowongan tanpa opsi kosong itu, ditambah nilai awal yang kosong.
+    - Komponen CMS pindah dari `features/admin` ke `features/cms`. `features/billing/Pager.svelte` dihapus karena pemakai terakhirnya (daftar mahasiswa) beralih ke `components/patterns/Pager.svelte`. Ini perubahan minimal di luar Owns.
   - Tes IDOR/authz Q2 untuk endpoint yang berubah.
   - Migrasi Up/Down dengan roundtrip.
 - **Selesai bila:** journey campus dan admin hijau, migrasi roundtrip hijau, conform hijau.

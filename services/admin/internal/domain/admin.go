@@ -189,8 +189,14 @@ type Job struct {
 	ID               uuid.UUID
 	OrganizationID   uuid.UUID
 	OrganizationName string
+	// OrganizationSlug names the organization's public page (U6).
+	OrganizationSlug string
 	Title            string
 	Slug             string
+	// Description and Requirements are the content shown in the
+	// moderation preview (U6, H-12); Requirements is nil when empty.
+	Description      string
+	Requirements     *string
 	Status           string
 	ModerationStatus string
 	ModerationReason *string
@@ -296,10 +302,13 @@ type NewLog struct {
 	Note       *string
 }
 
-// LogEntry is a stored moderation log entry.
+// LogEntry is a stored moderation log entry. ActorEmail is the acting
+// admin's masked email, filled by the use case from Auth (U6); nil when
+// Auth does not know the account or cannot answer.
 type LogEntry struct {
 	ID         uuid.UUID
 	AdminID    uuid.UUID
+	ActorEmail *string
 	Action     string
 	EntityType string
 	EntityID   uuid.UUID
@@ -310,8 +319,11 @@ type LogEntry struct {
 }
 
 // LogFilter filters the moderation log (FR-721); nil or empty means any.
+// AdminEmail is the acting admin's email (U6), which the use case turns
+// into AdminID through Auth; the store never sees it.
 type LogFilter struct {
 	AdminID    *uuid.UUID
+	AdminEmail string
 	Action     string
 	EntityType string
 	EntityID   *uuid.UUID

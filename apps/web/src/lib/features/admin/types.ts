@@ -54,6 +54,8 @@ export interface LogFilter {
 	action: ModerationAction | null;
 	entityType: ModerationEntityType | null;
 	adminId: string;
+	/** The acting admin's email (U6, campus-admin-08); "" for none. */
+	adminEmail: string;
 	entityId: string;
 	page: number;
 }
@@ -67,6 +69,7 @@ export type AdminReport = S['AdminReport'];
 export type ReportStatus = S['ReportStatus'];
 export type ReportTargetType = S['ReportTargetType'];
 export type ReportReason = S['ReportReason'];
+export type ReportTargetResolution = S['ReportTargetResolution'];
 export type ReportAction = S['ReportAction'];
 export type ResolveReportRequest = S['ResolveReportRequest'];
 export type AdminGrowth = S['AdminGrowth'];

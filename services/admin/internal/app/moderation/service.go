@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	kitlog "github.com/Skirja/findme-jobfinding/packages/go-kit/log"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/domain"
 )
 
@@ -48,8 +49,11 @@ type Deps struct {
 	Billing Billing
 	// CompanyReviews serves the S20 review moderation (ADR-0032 §5).
 	CompanyReviews CompanyReviews
-	Now            func() time.Time
-	Logger         *slog.Logger
+	// JobTargets and UserTargets label the report targets (U6, H-11).
+	JobTargets  JobTargets
+	UserTargets UserTargets
+	Now         func() time.Time
+	Logger      *slog.Logger
 }
 
 // Service runs the admin use cases.
@@ -458,17 +462,123 @@ func (s *Service) moderate(ctx context.Context, a domain.Actor, id uuid.UUID, ac
 	return j, err
 }
 
-// ListLogs implements FR-721.
+// ListLogs implements FR-721. Each entry carries its admin's masked email
+// (U6, campus-admin-08). f.AdminEmail is resolved through Auth to the admin
+// account with exactly that email (ignoring case): no such admin, or one
+// that is not f.AdminID when both are given, is an empty page without a
+// store query; Auth not answering is its error (503).
 func (s *Service) ListLogs(ctx context.Context, a domain.Actor, f domain.LogFilter, p domain.PageRequest) (domain.Page[domain.LogEntry], error) {
 	if err := authorize(a); err != nil {
 		return domain.Page[domain.LogEntry]{}, err
 	}
 	p = p.Normalize()
+	emails := map[uuid.UUID]*string{}
+	if f.AdminEmail != "" {
+		admin, ok, err := s.adminByEmail(ctx, a, f.AdminEmail)
+		if err != nil {
+			return domain.Page[domain.LogEntry]{}, err
+		}
+		if !ok || (f.AdminID != nil && *f.AdminID != admin.ID) {
+			return domain.Page[domain.LogEntry]{Items: []domain.LogEntry{}, Meta: domain.NewPageMeta(p, 0)}, nil
+		}
+		f.AdminID, f.AdminEmail = &admin.ID, ""
+		emails[admin.ID] = maskedEmail(admin.Email)
+	}
 	items, total, err := s.d.Logs.List(ctx, f, p.Offset(), p.PerPage)
 	if err != nil {
 		return domain.Page[domain.LogEntry]{}, err
 	}
+	s.actorEmails(ctx, a, items, emails)
 	return domain.Page[domain.LogEntry]{Items: items, Meta: domain.NewPageMeta(p, total)}, nil
+}
+
+// authQueryMax is the longest email query Auth GetAllUsers takes (API.md
+// §10.2); the contract allows an admin_email of up to 254 characters.
+const authQueryMax = 100
+
+// userStatusDeleted is the Auth GetAllUsers status of soft-deleted accounts.
+const userStatusDeleted = "deleted"
+
+// adminByEmail finds the admin account whose email equals email, ignoring
+// case, through Auth GetAllUsers (role admin, email substring). A longer
+// email than Auth's query limit is searched by its first authQueryMax
+// characters, which every account with that email contains. Live accounts
+// are searched first; only when none matches are soft-deleted ones, whose
+// log entries still show their masked email (Auth GetUser answers for
+// them), so an admin removed since can still be filtered by email.
+func (s *Service) adminByEmail(ctx context.Context, a domain.Actor, email string) (domain.User, bool, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	query := email
+	if r := []rune(query); len(r) > authQueryMax {
+		query = string(r[:authQueryMax])
+	}
+	for _, status := range []string{"", userStatusDeleted} {
+		f := domain.UserFilter{Role: domain.RoleAdmin, Status: status, Query: query}
+		users, _, err := s.d.Users.List(ctx, a.UserID, f, 0, domain.MaxPerPage)
+		if err != nil {
+			return domain.User{}, false, err
+		}
+		for _, u := range users {
+			if u.Role == domain.RoleAdmin && strings.EqualFold(u.Email, email) {
+				return u, true, nil
+			}
+		}
+	}
+	return domain.User{}, false, nil
+}
+
+// maxEmailLookups bounds the concurrent Auth GetUser calls of one page.
+const maxEmailLookups = 8
+
+// actorEmails sets each entry's masked admin email, reading every admin
+// not in known once from Auth GetUser. An account Auth does not know, or
+// an Auth error, leaves the email nil; errors are logged, not returned.
+func (s *Service) actorEmails(ctx context.Context, a domain.Actor, items []domain.LogEntry, known map[uuid.UUID]*string) {
+	var missing []uuid.UUID
+	for _, e := range items {
+		if _, ok := known[e.AdminID]; !ok {
+			known[e.AdminID] = nil
+			missing = append(missing, e.AdminID)
+		}
+	}
+	var (
+		wg     sync.WaitGroup
+		mu     sync.Mutex
+		failed error
+		slots  = make(chan struct{}, maxEmailLookups)
+	)
+	for _, id := range missing {
+		wg.Go(func() {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			u, err := s.d.Users.Get(ctx, a.UserID, id)
+			mu.Lock()
+			defer mu.Unlock()
+			switch {
+			case err == nil:
+				known[id] = maskedEmail(u.Email)
+			case !errors.Is(err, domain.ErrNotFound):
+				failed = err
+			}
+		})
+	}
+	wg.Wait()
+	if failed != nil {
+		s.d.Logger.WarnContext(ctx, "moderation log admin email lookup failed", "error", failed.Error())
+	}
+	for i := range items {
+		items[i].ActorEmail = known[items[i].AdminID]
+	}
+}
+
+// maskedEmail keeps the first character and the domain:
+// "budi@example.com" becomes "b***@example.com" (U6, campus-admin-08).
+func maskedEmail(email string) *string {
+	if email == "" {
+		return nil
+	}
+	m := kitlog.MaskEmail(email)
+	return &m
 }
 
 // log writes a moderation log entry after the owning service accepted the

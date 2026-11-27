@@ -317,12 +317,13 @@ func (s *Server) AdminPublishContent(ctx context.Context, req gen.AdminPublishCo
 	return gen.AdminPublishContent200JSONResponse{Success: true, Data: content(c)}, nil
 }
 
-func adminReport(r domain.Report) gen.AdminReport {
+func adminReport(r domain.ReportView) gen.AdminReport {
 	return gen.AdminReport{
 		Id: r.ID, ReporterId: r.ReporterID, TargetType: gen.ReportTargetType(r.TargetType), TargetId: r.TargetID,
 		Reason: gen.ReportReason(r.Reason), Description: r.Description, Status: gen.ReportStatus(r.Status),
 		ResolvedBy: r.ResolvedBy, ResolutionNote: r.ResolutionNote, ResolvedAt: r.ResolvedAt,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		TargetLabel: r.Target.Label, TargetRef: r.Target.Ref, TargetResolution: gen.ReportTargetResolution(r.Target.Resolution),
 	}
 }
 

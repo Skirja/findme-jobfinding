@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
@@ -56,7 +58,12 @@
 		<Form.FieldErrors />
 	</Form.Field>
 
-	<Form.Button disabled={$submitting} class="self-end" data-testid="decision-submit">
-		{$submitting ? m.admin_saving() : m.admin_org_verify()}
-	</Form.Button>
+	<Dialog.Footer>
+		<Dialog.Close class={buttonVariants({ variant: 'outline' })} disabled={$submitting}>
+			{m.admin_cancel()}
+		</Dialog.Close>
+		<Form.Button disabled={$submitting} data-variant="default" data-testid="decision-submit">
+			{$submitting ? m.admin_verifying() : m.admin_org_verify()}
+		</Form.Button>
+	</Dialog.Footer>
 </form>

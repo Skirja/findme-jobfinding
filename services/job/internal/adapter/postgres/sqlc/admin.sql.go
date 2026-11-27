@@ -53,6 +53,7 @@ func (q *Queries) AdminCountOrganizations(ctx context.Context, arg AdminCountOrg
 const adminListJobs = `-- name: AdminListJobs :many
 SELECT j.id, j.organization_id, o.name AS organization_name, o.owner_user_id, j.title, j.slug, j.status, j.moderation_status,
        j.moderation_reason, j.moderated_by, j.moderated_at, j.employment_type, j.location_city, j.posted_at, j.created_at,
+       o.slug AS organization_slug, j.description, j.requirements,
        count(*) OVER () AS total
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id
@@ -86,10 +87,14 @@ type AdminListJobsRow struct {
 	LocationCity     *string
 	PostedAt         *time.Time
 	CreatedAt        time.Time
+	OrganizationSlug string
+	Description      string
+	Requirements     *string
 	Total            int64
 }
 
-// Newest first (FR-711).
+// Newest first (FR-711), with the content of the moderation preview and
+// the organization slug (U6, H-12).
 func (q *Queries) AdminListJobs(ctx context.Context, arg AdminListJobsParams) ([]AdminListJobsRow, error) {
 	rows, err := q.db.Query(ctx, adminListJobs,
 		arg.Moderation,
@@ -120,6 +125,9 @@ func (q *Queries) AdminListJobs(ctx context.Context, arg AdminListJobsParams) ([
 			&i.LocationCity,
 			&i.PostedAt,
 			&i.CreatedAt,
+			&i.OrganizationSlug,
+			&i.Description,
+			&i.Requirements,
 			&i.Total,
 		); err != nil {
 			return nil, err
@@ -231,7 +239,8 @@ func (q *Queries) AdminListOrganizations(ctx context.Context, arg AdminListOrgan
 
 const adminLockJob = `-- name: AdminLockJob :one
 SELECT j.id, j.organization_id, o.name AS organization_name, o.owner_user_id, j.title, j.slug, j.status, j.moderation_status,
-       j.moderation_reason, j.moderated_by, j.moderated_at, j.employment_type, j.location_city, j.posted_at, j.created_at
+       j.moderation_reason, j.moderated_by, j.moderated_at, j.employment_type, j.location_city, j.posted_at, j.created_at,
+       o.slug AS organization_slug, j.description, j.requirements
 FROM jobs j
 JOIN organizations o ON o.id = j.organization_id
 WHERE j.id = $1 AND j.deleted_at IS NULL AND j.status <> 'draft'
@@ -254,6 +263,9 @@ type AdminLockJobRow struct {
 	LocationCity     *string
 	PostedAt         *time.Time
 	CreatedAt        time.Time
+	OrganizationSlug string
+	Description      string
+	Requirements     *string
 }
 
 // A moderatable job: not deleted and not a draft.
@@ -276,6 +288,9 @@ func (q *Queries) AdminLockJob(ctx context.Context, id uuid.UUID) (AdminLockJobR
 		&i.LocationCity,
 		&i.PostedAt,
 		&i.CreatedAt,
+		&i.OrganizationSlug,
+		&i.Description,
+		&i.Requirements,
 	)
 	return i, err
 }

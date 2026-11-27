@@ -2,12 +2,18 @@
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import { toast } from 'svelte-sonner';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import {
+		focusAndReveal,
+		resolveTarget,
+		type FocusTarget
+	} from '#lib/components/patterns/focus.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { submitError } from './errors';
@@ -25,14 +31,28 @@
 	/**
 	 * Flags or removes a job with a reason (FR-713). `flag` keeps it listed and marks it for
 	 * follow-up; `remove` hides it from every public listing. The employer is told by default.
-	 * A job already flagged offers only remove (ADR-0029 §5).
+	 * A job already flagged offers only remove (ADR-0029 §5). "Batal" closes it without a change
+	 * and the action is destructive (campus-admin-24). A removed job loses its remove button, so
+	 * the owner names where focus goes then.
 	 */
-	let { job = $bindable() }: { job: AdminJob | null } = $props();
+	let {
+		job = $bindable(),
+		onDecided,
+		focusAfter
+	}: {
+		job: AdminJob | null;
+		/** The job as the server answered the flag or remove. */
+		onDecided?: (j: AdminJob) => void;
+		/** Where focus goes once a decision closed the dialog; by default back to its trigger. */
+		focusAfter?: () => FocusTarget;
+	} = $props();
 
 	const decide = createJobDecision();
 	let formError = $state<string | null>(null);
 	let last = $state<AdminJob | null>(null);
 	const shown = $derived(job ?? last);
+	/** Set when a decision succeeded, until the dialog has handed focus on. */
+	let decided = false;
 
 	const allOptions = [
 		{ v: 'remove', label: m.admin_job_action_remove, hint: m.admin_job_action_remove_hint },
@@ -48,13 +68,22 @@
 		SPA: true,
 		resetForm: false,
 		validators: zod4(removeJobSchema),
+		// No SvelteKit applyAction: after a success it resets focus to the page body, over the
+		// focus the closing dialog hands on (WCAG 2.4.3).
+		applyAction: false,
 		async onUpdate({ form: f }) {
 			formError = null;
 			const target = job;
 			if (!f.valid || !target) return;
 			try {
-				await decide.mutateAsync({ kind: 'remove', id: target.id, body: removeJobBody(f.data) });
+				const done = await decide.mutateAsync({
+					kind: 'remove',
+					id: target.id,
+					body: removeJobBody(f.data)
+				});
 				toast.success(f.data.action === 'flag' ? m.admin_job_flagged() : m.admin_job_removed());
+				onDecided?.(done);
+				decided = true;
 				f.data = initial();
 				close();
 			} catch (err) {
@@ -79,7 +108,17 @@
 		if (!open) close();
 	}}
 >
-	<Dialog.Content data-testid="job-remove-dialog">
+	<Dialog.Content
+		data-testid="job-remove-dialog"
+		onCloseAutoFocus={(e) => {
+			const done = decided;
+			decided = false;
+			const target = done ? resolveTarget(focusAfter?.()) : null;
+			if (!target) return;
+			e.preventDefault();
+			focusAndReveal(target);
+		}}
+	>
 		<Dialog.Header>
 			<Dialog.Title>{m.admin_job_remove_title({ title: shown?.title ?? '' })}</Dialog.Title>
 			<Dialog.Description>{m.admin_job_remove_body()}</Dialog.Description>
@@ -158,18 +197,25 @@
 				</div>
 			</div>
 
-			<Form.Button
-				disabled={$submitting}
-				variant="destructive"
-				class="self-end"
-				data-testid="remove-submit"
-			>
-				{$submitting
-					? m.admin_saving()
-					: $formData.action === 'flag'
-						? m.admin_job_action_flag()
-						: m.admin_job_action_remove()}
-			</Form.Button>
+			<Dialog.Footer>
+				<Button variant="outline" disabled={$submitting} onclick={close}>
+					{m.admin_cancel()}
+				</Button>
+				<Form.Button
+					disabled={$submitting}
+					variant="destructive"
+					data-variant="destructive"
+					data-testid="remove-submit"
+				>
+					{$submitting
+						? $formData.action === 'flag'
+							? m.admin_flagging()
+							: m.common_deleting()
+						: $formData.action === 'flag'
+							? m.admin_job_action_flag()
+							: m.admin_job_action_remove()}
+				</Form.Button>
+			</Dialog.Footer>
 		</form>
 	</Dialog.Content>
 </Dialog.Root>

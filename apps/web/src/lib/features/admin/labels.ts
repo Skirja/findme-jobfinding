@@ -13,6 +13,7 @@ import type {
 	ContentType,
 	ReportAction,
 	ReportStatus,
+	ReportTargetType,
 	AdminModerationStatus,
 	AdminOrganizationType,
 	AdminUser,
@@ -237,6 +238,23 @@ const REPORT_ACTION: Record<ReportAction, () => string> = {
 
 export function reportActionLabel(a: ReportAction): string {
 	return REPORT_ACTION[a]();
+}
+
+const REPORT_TYPE: Record<ReportTargetType, () => string> = {
+	user: m.admin_report_type_user,
+	organization: m.admin_report_type_organization,
+	job: m.admin_report_type_job,
+	message: m.admin_report_type_message,
+	company_review: m.admin_report_type_company_review
+};
+
+/**
+ * The type of a report target as a label of its own, in sentence case (glossary §3): the type
+ * caption of a row, the start of the detail sheet's description and the type filter. Inside a
+ * sentence the lowercase `targetLabel` of the report feature is used.
+ */
+export function reportTypeLabel(t: ReportTargetType): string {
+	return REPORT_TYPE[t]();
 }
 
 const METRIC: Record<AnalyticsMetric, () => string> = {

@@ -8,6 +8,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { isRoleRefused } from './errors';
 	import { formatCount, formatGrowth, growthFigures } from './labels';
+	import { revenueTransactionsHref, todayUTC } from './params';
 	import { createDashboardQuery } from './queries';
 	import type { AdminDashboard } from './types';
 
@@ -39,7 +40,12 @@
 		{ key: 'total_active_jobs', label: m.admin_kpi_active_jobs },
 		{ key: 'total_applications', label: m.admin_kpi_applications },
 		{ key: 'pending_reports', label: m.admin_kpi_pending_reports, href: '/admin/reports' },
-		{ key: 'revenue_this_month', label: m.admin_kpi_revenue, href: '/admin/billing/transactions' }
+		// This month's transactions, where the figure comes from (campus-admin-06).
+		{
+			key: 'revenue_this_month',
+			label: m.admin_kpi_revenue,
+			href: revenueTransactionsHref(todayUTC())
+		}
 	];
 
 	const dashboard = createDashboardQuery();
@@ -96,7 +102,12 @@
 							{k.key === 'revenue_this_month' ? m.admin_kpi_unavailable() : m.admin_kpi_later()}
 						</span>
 					{:else if k.href}
-						<a href={resolve(localized(k.href))} class="text-sm text-primary hover:underline">
+						<!-- "Buka" names its figure for screen readers too (campus-admin-22, WCAG 2.5.3). -->
+						<a
+							href={resolve(localized(k.href))}
+							aria-label={m.admin_kpi_open_label({ label: k.label() })}
+							class="text-sm text-primary hover:underline"
+						>
 							{m.admin_kpi_open()}
 						</a>
 					{/if}

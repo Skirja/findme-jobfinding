@@ -14,8 +14,9 @@ import "google/protobuf/timestamp.proto";
 service OrganizationService {
   // GetOrganizationSummaries returns display data for a batch of
   // organizations (FR-402; callers: Chat, User for campus names and the
-  // campus check of a student affiliation, S10). Unknown or deleted ids are
-  // omitted.
+  // campus check of a student affiliation, S10, and Admin for the
+  // label and link of a report's organization target, U6). Unknown or
+  // deleted ids are omitted.
   rpc GetOrganizationSummaries(GetOrganizationSummariesRequest) returns (GetOrganizationSummariesResponse);
   // GetOrganizationBillingInfo returns the billing identity of one
   // organization (FR-503, FR-517; caller: Payment). The billing contact is
@@ -44,6 +45,9 @@ message OrganizationSummary {
   // Object key of the logo in findme-media; empty when there is none.
   string logo_object_key = 4;
   bool verified = 5;
+  // Slug of the public page /organizations/{slug}; Admin links a report's
+  // organization target to it (U6, H-11).
+  string slug = 6;
 }
 
 message GetOrganizationSummariesRequest {

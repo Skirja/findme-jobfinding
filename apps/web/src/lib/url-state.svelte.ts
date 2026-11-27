@@ -177,6 +177,16 @@ export function backHref(fallback: string): LocalizedPath {
 	return localized(valid ? (stored as string) : fallback);
 }
 
+/**
+ * Remembers the current page as a list for `backHref`, for a list page that reads its query
+ * without `urlState`. Call it while the component initializes.
+ */
+export function rememberListPage() {
+	$effect(() => {
+		rememberList(page.url);
+	});
+}
+
 export interface UrlStateOptions {
 	/** Add a history entry for every change instead of replacing the current one. */
 	push?: boolean;
@@ -209,9 +219,7 @@ export interface UrlState<S extends ParamSpec> {
  * ```
  */
 export function urlState<S extends ParamSpec>(spec: S, options: UrlStateOptions = {}): UrlState<S> {
-	$effect(() => {
-		rememberList(page.url);
-	});
+	rememberListPage();
 
 	return {
 		get values() {

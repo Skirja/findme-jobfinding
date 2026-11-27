@@ -11,6 +11,7 @@
 	import { formatDateTime } from '#lib/features/billing/format.js';
 	import { selectClass } from '#lib/features/profile/form.js';
 	import { localized } from '#lib/nav.js';
+	import { rememberListPage } from '#lib/url-state.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import AdminPager from './AdminPager.svelte';
@@ -33,6 +34,8 @@
 	 * and a title search. The filters live in the URL query.
 	 */
 	const filter = $derived(parseContentFilter(page.url.searchParams));
+	// A detail page goes back to this list with its filters (campus-admin-11).
+	rememberListPage();
 	const list = createContentListQuery(() => filter);
 	const items = $derived(list.data?.items ?? []);
 	const locale = $derived(getLocale());

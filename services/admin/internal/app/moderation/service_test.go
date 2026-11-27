@@ -28,6 +28,8 @@ type fixture struct {
 	reports *moderationtest.Reports
 	stats   *moderationtest.Stats
 	billing *moderationtest.Billing
+	// targets labels the report targets (U6).
+	targets *moderationtest.Targets
 	admin   domain.Actor
 	// seeker, banned and otherAdmin are known accounts.
 	seeker, banned, otherAdmin uuid.UUID
@@ -62,9 +64,11 @@ func newFixture(t *testing.T) *fixture {
 	f.reports = moderationtest.NewReports()
 	f.stats = moderationtest.NewStats()
 	f.billing = &moderationtest.Billing{}
+	f.targets = moderationtest.NewTargets()
 	f.svc = moderation.New(moderation.Deps{
 		Users: f.users, Organizations: f.orgs, Jobs: f.jobs, Logs: f.logs,
 		Reports: f.reports, Stats: f.stats, Billing: f.billing,
+		JobTargets: f.targets, UserTargets: f.targets,
 		Now:    func() time.Time { return now },
 		Logger: slog.New(slog.NewJSONHandler(io.Discard, nil)),
 	})
