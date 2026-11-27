@@ -3,7 +3,8 @@ import { ApiError } from '#lib/api/errors.js';
 import { createBody, jobInitial, jobSchema } from '#lib/features/jobs-manage/schemas.js';
 import { m } from '#lib/paraglide/messages.js';
 import { affiliationErrorMessage, decisionErrorMessage, evidenceProblemMessage } from './errors';
-import { statusLabel, statusVariant, STATUSES } from './labels';
+import { statusTone } from '#lib/design/status-tone.js';
+import { statusLabel, STATUSES } from './labels';
 import { affiliationBody, affiliationInitial, affiliationSchema, rejectSchema } from './schemas';
 import { checkEvidence, EVIDENCE_MAX_BYTES } from './upload';
 
@@ -102,8 +103,10 @@ describe('error messages (TC-CAMPUS-803)', () => {
 			m.campus_status_verified(),
 			m.campus_status_rejected()
 		]);
-		expect(statusVariant('verified')).toBe('default');
-		expect(statusVariant('rejected')).toBe('destructive');
+		// Badge tones come from the shared map (design doc §A.2, campus-admin-17).
+		expect(statusTone('affiliation', 'verified')).toBe('success');
+		expect(statusTone('affiliation', 'rejected')).toBe('destructive');
+		expect(statusTone('affiliation', 'pending')).toBe('warning');
 	});
 });
 
