@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
@@ -31,6 +31,24 @@ vi.mock('$app/state', async () => {
 	};
 });
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// Like SvelteKit's applyAction: a success or failure result becomes `page.form`, which is how
+// Superforms learns the outcome of a submit.
+vi.mock('$app/forms', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	applyAction: async (result: { type: string; status?: number; data?: unknown }) => {
+		const { fakePage } = await import('#lib/components/shell/app-shell.testing.svelte.js');
+		if (result.type !== 'success' && result.type !== 'failure') return;
+		Object.assign(fakePage, {
+			form: Object.freeze(result.data ?? null),
+			status: result.status ?? 200
+		});
+	}
+}));
+const post = vi.hoisted(() => vi.fn());
+vi.mock('#lib/api/index.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('#lib/api/index.js')>();
+	return { ...actual, api: { ...actual.api, POST: post } };
+});
 
 const { default: Host } = await import('#lib/features/notifications/WithTooltips.testing.svelte');
 const { default: ChangePasswordForm } = await import('./ChangePasswordForm.svelte');
@@ -58,5 +76,53 @@ describe('TC-AUTH-113 change password fields', () => {
 				.toBe('true');
 		}
 		await expect.element(page.getByText(m.auth_password_hint())).not.toBeInTheDocument();
+	});
+});
+
+// TC-AUTH-113 (U7, auth-comms-03): a field error of the server is shown translated under its
+// field; the server's English text never reaches the page.
+describe('TC-AUTH-113 change password server errors', () => {
+	beforeEach(() => post.mockReset());
+
+	it('TC-AUTH-113 new_password/too_weak shows the translated message, not the server text', async () => {
+		const { ApiError } = await import('#lib/api/errors.js');
+		post.mockRejectedValueOnce(
+			new ApiError({
+				status: 422,
+				code: 'VALIDATION_FAILED',
+				message: 'validation failed',
+				errors: [
+					{ field: 'new_password', code: 'too_weak', message: 'password does not meet the policy' }
+				]
+			})
+		);
+		render(Host, { props: { component: ChangePasswordForm, props: {} } });
+		await page.getByLabelText(m.auth_current_password(), { exact: true }).fill('Lama123!x');
+		await page.getByLabelText(m.auth_new_password(), { exact: true }).fill('Abcdefgh1!');
+		await page.getByLabelText(m.auth_confirm_password(), { exact: true }).fill('Abcdefgh1!');
+		await page.getByRole('button', { name: m.auth_change_password_submit() }).click();
+		await expect.poll(() => post.mock.calls.length).toBe(1);
+		await expect.element(page.getByText(m.auth_err_password_weak())).toBeVisible();
+		expect(document.body.textContent).not.toContain('password does not meet the policy');
+	});
+
+	it('TC-AUTH-113 an unknown field code shows a translated message, not the server text', async () => {
+		const { ApiError } = await import('#lib/api/errors.js');
+		post.mockRejectedValueOnce(
+			new ApiError({
+				status: 422,
+				code: 'VALIDATION_FAILED',
+				message: 'validation failed',
+				errors: [{ field: 'current_password', code: 'odd', message: 'current password is odd' }]
+			})
+		);
+		render(Host, { props: { component: ChangePasswordForm, props: {} } });
+		await page.getByLabelText(m.auth_current_password(), { exact: true }).fill('Lama123!x');
+		await page.getByLabelText(m.auth_new_password(), { exact: true }).fill('Abcdefgh1!');
+		await page.getByLabelText(m.auth_confirm_password(), { exact: true }).fill('Abcdefgh1!');
+		await page.getByRole('button', { name: m.auth_change_password_submit() }).click();
+		await expect.poll(() => post.mock.calls.length).toBe(1);
+		await expect.poll(() => document.body.textContent?.includes(m.auth_err_generic())).toBe(true);
+		expect(document.body.textContent).not.toContain('current password is odd');
 	});
 });

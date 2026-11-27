@@ -64,7 +64,9 @@ describe('TC-UX-108 copy lint (glossary-id.md)', () => {
 			{ pattern: /\brekruter\b/i, use: 'perekrut' },
 			{ pattern: /\b(?:e-mail|surel)\b/i, use: 'email' },
 			{ pattern: /\bupload\w*/i, use: 'unggah' },
-			{ pattern: /\bdashboard\b/i, use: 'dasbor' }
+			{ pattern: /\bdashboard\b/i, use: 'dasbor' },
+			// public-23 (U7): the badge reads "Bersponsor", like "Lowongan bersponsor".
+			{ pattern: /\bSponsor\b/, use: 'Bersponsor' }
 		];
 		expect(violations('id', terms)).toEqual([]);
 	});

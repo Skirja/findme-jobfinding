@@ -133,3 +133,17 @@ describe('TC-UX-206 BasicsForm unsaved guard', () => {
 		expect(await leavingAsks()).toBe(true);
 	});
 });
+
+// seeker-23 (U7): the website field is a URL field (URL keyboard, autofill), while GitHub,
+// LinkedIn and X stay text fields, since the contract accepts a handle or a URL for them.
+describe('seeker-23 social link input types', () => {
+	it('seeker-23 website is type=url with URL autofill; github stays text', async () => {
+		render(BasicsForm, { profile });
+		const website = page.getByLabelText(m.profile_field_website(), { exact: true });
+		await expect.element(website).toHaveAttribute('type', 'url');
+		await expect.element(website).toHaveAttribute('inputmode', 'url');
+		await expect.element(website).toHaveAttribute('autocomplete', 'url');
+		const github = page.getByLabelText(m.profile_field_github(), { exact: true });
+		expect((github.element() as HTMLInputElement).type).toBe('text');
+	});
+});

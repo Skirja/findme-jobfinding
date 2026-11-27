@@ -80,3 +80,19 @@ describe('TC-UX-312 registerFieldMessage', () => {
 		expect(registerFieldMessage('nickname', 'required')).toBeNull();
 	});
 });
+
+// TC-UX-312, TC-AUTH-113 (U7, auth-comms-03): `POST /auth/change-password` reports the new
+// password under `new_password` (API §4.x, account_handlers passwordErr), with the same codes
+// as registration; the form shows them translated, never the server's English text.
+describe('TC-UX-312 change-password field errors', () => {
+	it.each([
+		['new_password', 'too_weak', m.auth_err_password_weak()],
+		['new_password', 'too_long', m.auth_v_password_too_long()],
+		['new_password', 'maxLength', m.auth_v_password_too_long()],
+		['new_password', 'minLength', m.auth_v_password_too_short()],
+		['current_password', 'incorrect', m.auth_err_current_password()],
+		['current_password', 'required', m.auth_v_required()]
+	])('TC-UX-312 %s/%s is translated', (field, code, message) => {
+		expect(serverFieldMessage(field, code)).toBe(message);
+	});
+});
