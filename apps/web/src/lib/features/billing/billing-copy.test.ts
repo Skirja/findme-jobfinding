@@ -41,11 +41,9 @@ describe('TC-UX-511 employer copy follows the glossary', () => {
 		expect(m.billing_plan_period({ days: 1 }, en)).toBe('/ 1 day');
 		expect(m.billing_plan_period({ days: 30 }, en)).toBe('/ 30 days');
 		for (const msg of [
-			m.jobs_err_rate_limited,
+			m.state_error_rate_limited,
 			m.apps_err_rate_limited,
-			m.billing_err_rate_limited,
-			m.org_err_rate_limited,
-			m.talent_err_rate_limited
+			m.billing_err_rate_limited
 		]) {
 			expect(msg({ seconds: 1 }, en)).toMatch(/in 1 second\.$/);
 			expect(msg({ seconds: 2 }, en)).toMatch(/in 2 seconds\.$/);

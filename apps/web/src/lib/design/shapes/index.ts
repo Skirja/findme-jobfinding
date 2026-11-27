@@ -8,7 +8,8 @@
  * Cubic lists are flat: the start point, then control0, control1 and end point (six numbers)
  * of every segment, in a 0..1 box, clockwise in y-down coordinates, closed.
  */
-import data from './shapes.json';
+// Only the outlines: a named import keeps the generator note and licence string out of the bundle.
+import { shapes as outlines } from './shapes.json';
 
 export const SHAPE_NAMES = [
 	'Circle',
@@ -33,7 +34,7 @@ export type ShapeName = (typeof SHAPE_NAMES)[number];
 /** Segments both outlines are resampled to before a morph. */
 export const MORPH_SEGMENTS = 64;
 
-const shapes: Record<ShapeName, { cubics: number[] }> = data.shapes;
+const shapes: Record<ShapeName, { cubics: number[] }> = outlines;
 const paths = new Map<ShapeName, string>();
 
 /** The exact outline as an SVG path in a 0..1 box (`clipPathUnits="objectBoundingBox"`). */

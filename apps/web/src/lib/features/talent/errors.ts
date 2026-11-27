@@ -6,8 +6,8 @@ import { MESSAGE_MAX } from './schemas';
 
 function rateLimited(retryAfter: number | null): string {
 	return retryAfter === null
-		? m.talent_err_rate_limited_short()
-		: m.talent_err_rate_limited({ seconds: retryAfter });
+		? m.state_error_rate_limited_short()
+		: m.state_error_rate_limited({ seconds: retryAfter });
 }
 
 /** Whether a talent call failed because the company's plan has no talent pool (FR-363). */

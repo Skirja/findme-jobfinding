@@ -1,6 +1,7 @@
 <script lang="ts">
 	import 'layerchart/shadcn-svelte.css';
-	import { Axis, Html, LineChart } from 'layerchart';
+	import { Axis, Html } from 'layerchart/html';
+	import { LineChart } from 'layerchart/svg';
 	import { formatDate } from '#lib/features/billing/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';

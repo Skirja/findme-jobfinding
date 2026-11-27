@@ -107,7 +107,7 @@ describe('recommendationErrorMessage', () => {
 		expect(recommendationErrorMessage(err('NOT_FOUND', 404))).toBe(m.rec_err_gone());
 		expect(recommendationErrorMessage(err('ROLE_NOT_ALLOWED', 403))).toBe(m.rec_err_role());
 		expect(recommendationErrorMessage(err('RATE_LIMITED', 429, { retryAfter: 5 }))).toBe(
-			m.rec_err_rate_limited({ seconds: 5 })
+			m.state_error_rate_limited({ seconds: 5 })
 		);
 		expect(recommendationErrorMessage(err('NETWORK_ERROR', 0))).toBe(m.rec_err_network());
 		expect(recommendationErrorMessage(new Error('x'))).toBe(m.rec_err_generic());

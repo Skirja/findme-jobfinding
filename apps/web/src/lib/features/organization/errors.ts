@@ -28,8 +28,8 @@ export function orgErrorMessage(err: unknown): string {
 			return m.org_err_role();
 		case 'RATE_LIMITED':
 			return err.retryAfter === null
-				? m.org_err_rate_limited_short()
-				: m.org_err_rate_limited({ seconds: err.retryAfter });
+				? m.state_error_rate_limited_short()
+				: m.state_error_rate_limited({ seconds: err.retryAfter });
 		case 'VALIDATION_FAILED':
 			return m.state_form_error();
 		default:

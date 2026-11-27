@@ -18,8 +18,8 @@ export function recommendationErrorMessage(err: unknown): string {
 				: m.rec_err_busy({ seconds: err.retryAfter });
 		case 'RATE_LIMITED':
 			return err.retryAfter === null
-				? m.rec_err_rate_limited_short()
-				: m.rec_err_rate_limited({ seconds: err.retryAfter });
+				? m.state_error_rate_limited_short()
+				: m.state_error_rate_limited({ seconds: err.retryAfter });
 		case 'NOT_FOUND':
 			return m.rec_err_gone();
 		case 'ROLE_NOT_ALLOWED':

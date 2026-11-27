@@ -3,7 +3,6 @@
 	import { onMount } from 'svelte';
 	import { QueryClientProvider } from '@tanstack/svelte-query';
 	import { ModeWatcher } from 'mode-watcher';
-	import favicon from '#lib/assets/favicon.svg';
 	import { accountCacheGuard, forgetAccount } from '#lib/api/account-cache.js';
 	import { createQueryClient, refetchGuestReads } from '#lib/api/query.js';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
@@ -58,7 +57,7 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 </svelte:head>
 
 <!-- The theme script lives in static/theme-init.js: the CSP blocks inline scripts. -->
