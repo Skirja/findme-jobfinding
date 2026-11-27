@@ -115,15 +115,21 @@
 		};
 	}
 
+	/** A pointer is down on the questions (from press to release). */
+	let pressing = false;
+
 	/**
 	 * Keeps a focused question clear of the sticky bar (WCAG 2.4.11): when focus lands under the
 	 * bar, the page scrolls so the whole question shows below it, or the focused control when the
-	 * question is taller than the room left.
+	 * question is taller than the room left. Focus that a press gives is left alone when the
+	 * pressed control is in view: scrolling between press and release would move the control
+	 * from under the finger, and the release would pick nothing (found at 320 px, TC-UX-701).
 	 */
 	function keepClear(event: FocusEvent) {
 		const target = event.target;
 		if (!bar || !(target instanceof HTMLElement)) return;
 		const below = bar.getBoundingClientRect().bottom + 8;
+		if (pressing && target.getBoundingClientRect().top >= below) return;
 		const question = target.closest<HTMLElement>('[data-question-id]');
 		const room = window.innerHeight - below;
 		const box = (
@@ -316,7 +322,14 @@
 			/>
 		</div>
 
-		<ol class="flex flex-col gap-4" onfocusin={keepClear}>
+		<ol
+			class="flex flex-col gap-4"
+			onpointerdowncapture={() => (pressing = true)}
+			onpointerupcapture={() => (pressing = false)}
+			onpointercancelcapture={() => (pressing = false)}
+			onkeydowncapture={() => (pressing = false)}
+			onfocusin={keepClear}
+		>
 			{#each questions as q, i (q.id)}
 				<li
 					class="scroll-mt-[calc(var(--assess-bar-h,0px)+1rem)] rounded-shape-lg border border-outline-variant p-4"
