@@ -23,7 +23,7 @@ export default defineConfig({
 		{
 			name: 'stack',
 			testDir: 'stack',
-			testIgnore: ['security/**', '**/web-vitals-*.e2e.ts'],
+			testIgnore: ['security/**', '**/web-vitals-*.e2e.ts', '**/u7-overflow-320.e2e.ts'],
 			use: { ...devices['Desktop Chrome'], baseURL: stackURL }
 		},
 		// Core Web Vitals (Q3, ADR-0035) are timing assertions under a 4x CPU slowdown: they
@@ -48,6 +48,15 @@ export default defineConfig({
 			name: 'journeys-mobile',
 			testDir: 'journeys',
 			use: { ...devices['Pixel 7'], baseURL: stackURL }
+		},
+		// U7 (UI-13, design doc §C U7): the phone layout at its narrowest width, 320×640 with touch,
+		// otherwise the mobile device. TC-UX-701 runs the Q1 role journeys there and TC-UX-702
+		// checks every page for horizontal overflow, both against the stack.
+		{
+			name: 'mobile-320',
+			testDir: '.',
+			testMatch: ['journeys/**/*.e2e.ts', 'stack/u7-overflow-320.e2e.ts'],
+			use: { ...devices['Pixel 7'], viewport: { width: 320, height: 640 }, baseURL: stackURL }
 		},
 		// Q2 security gate (ADR-0034) against the same stack: one worker, after the journeys, so
 		// its hundreds of calls from one IP and its seeded sign-ins never race them for the rate

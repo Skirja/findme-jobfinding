@@ -19,7 +19,7 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test:unit": "vitest",
-		"test": "vitest --run",
+		"test": "vitest --run && node --test scripts/bundle-budget.test.mjs",
 		"gen": "openapi-typescript ../../contracts/openapi/dist/findme.yaml -o src/lib/api/schema.d.ts",
 		"shapes:gen": "node --experimental-strip-types scripts/shapes/generate.ts"
 	},
