@@ -7,6 +7,7 @@
 	import { resolve } from '$app/paths';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import { EmptyJobs } from '#lib/components/illustrations/index.js';
 	import { Empty } from '#lib/components/state/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { localized } from '#lib/nav.js';
@@ -164,7 +165,9 @@
 	<section class="flex flex-col gap-3" aria-labelledby="org-jobs">
 		<h2 id="org-jobs" class="text-lg font-semibold">{m.org_public_jobs()}</h2>
 		{#if org.active_jobs.length === 0}
-			<Empty title={m.org_public_jobs_empty()} />
+			<Empty title={m.org_public_jobs_empty()}>
+				{#snippet illustration()}<EmptyJobs />{/snippet}
+			</Empty>
 		{:else}
 			<ul
 				class="flex flex-col divide-y divide-outline-variant overflow-hidden rounded-shape-lg border"

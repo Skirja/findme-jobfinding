@@ -10,10 +10,6 @@ export function submitError<T extends Record<string, unknown>>(
 	return showSubmitError(form, err, { field: fieldMessage, request: profileErrorMessage });
 }
 
-/** Native select styled like the shadcn input. */
-export const selectClass =
-	'h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30';
-
 /** Up to two initials of a name, for avatar fallbacks. */
 export function initialsOf(name: string): string {
 	return name

@@ -13,6 +13,7 @@
 	} from '#lib/components/patterns/index.js';
 	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
+	import { EmptyNotifications } from '#lib/components/illustrations/index.js';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -255,14 +256,16 @@
 
 	<h2 id="notification-results" class="sr-only" tabindex="-1">{m.notif_title()}</h2>
 	{#if list.isPending}
-		<Loading rows={5} />
+		<Loading variant="list" rows={5} />
 	{:else if list.isError}
 		<ErrorState error={list.error} retry={() => list.refetch()} />
 	{:else if items.length === 0}
 		<Empty
 			title={m.notif_empty_title()}
 			description={filtered ? m.notif_empty_filtered() : m.notif_empty_body()}
-		/>
+		>
+			{#snippet illustration()}<EmptyNotifications />{/snippet}
+		</Empty>
 	{:else}
 		<ul class="flex flex-col gap-3" aria-busy={list.isFetching}>
 			{#each items as n (n.id)}

@@ -5,6 +5,7 @@
 	import { profileErrorMessage } from '#lib/features/profile/errors.js';
 	import PreferencesForm from '#lib/features/profile/PreferencesForm.svelte';
 	import SectionCard from '#lib/features/profile/SectionCard.svelte';
+	import ThemePreference from '#lib/features/profile/ThemePreference.svelte';
 	import { createProfileQuery, createUpdateProfile } from '#lib/features/profile/queries.js';
 	import { rememberLocale } from '#lib/i18n.js';
 	import { getLocale, setLocale, type Locale } from '#lib/paraglide/runtime.js';
@@ -69,4 +70,5 @@
 			<PreferencesForm preferences={p.preferences} />
 		</SectionCard>
 	{/if}
+	<ThemePreference />
 </div>

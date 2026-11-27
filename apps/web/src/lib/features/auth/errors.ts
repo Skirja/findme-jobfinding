@@ -24,10 +24,19 @@ export function authErrorMessage(err: unknown): string {
 	}
 }
 
-/** Field errors of the server that the user can act on, translated. */
+/**
+ * Field errors of `POST /auth/change-password` (API §4, auth-comms-03), translated: the service
+ * reports `current_password`/`incorrect` and the new password under `new_password` with the
+ * registration codes (`too_weak`, `too_long`, or the schema's `minLength`/`maxLength`).
+ */
 export function serverFieldMessage(field: string, code: string): string | null {
-	if (field === 'current_password' && code === 'incorrect') return m.auth_err_current_password();
-	if (field === 'password' && code === 'too_weak') return m.auth_err_password_weak();
+	if (field === 'current_password') {
+		if (code === 'incorrect') return m.auth_err_current_password();
+		if (code === 'required') return m.auth_v_required();
+		return null;
+	}
+	if (field === 'new_password' || field === 'password')
+		return registerFieldMessage('password', code);
 	return null;
 }
 

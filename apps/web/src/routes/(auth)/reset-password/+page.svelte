@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { api, isApiError } from '#lib/api/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';

@@ -1,10 +1,11 @@
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import AccountMenu from '#lib/features/auth/AccountMenu.svelte';
 	import MessagesLink from '#lib/features/chat/MessagesLink.svelte';
 	import NotificationBell from '#lib/features/notifications/NotificationBell.svelte';
-	import { localized } from '#lib/nav.js';
+	import { isCurrent, localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import LanguageSwitcher from './LanguageSwitcher.svelte';
 	import ThemeToggle from './ThemeToggle.svelte';
@@ -84,7 +85,8 @@
 						<li>
 							<a
 								href={resolve(localized(link.path))}
-								class="state-layer inline-flex h-10 items-center rounded-shape-full px-3 text-label-lg whitespace-nowrap text-on-surface-variant max-sm:min-h-11"
+								aria-current={isCurrent(page.url.pathname, link.path) ? 'page' : undefined}
+								class="state-layer inline-flex h-10 items-center rounded-shape-full px-3 text-label-lg whitespace-nowrap text-on-surface-variant aria-[current=page]:bg-secondary-container aria-[current=page]:font-bold aria-[current=page]:text-on-secondary-container max-sm:min-h-11"
 							>
 								{link.label()}
 							</a>

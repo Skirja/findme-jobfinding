@@ -4,6 +4,7 @@
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { ErrorState, Loading } from '#lib/components/state/index.js';
 	import { localized } from '#lib/nav.js';
+	import ThemePreference from '#lib/features/profile/ThemePreference.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import PreferencesForm from './PreferencesForm.svelte';
 	import { createPreferencesQuery } from './queries';
@@ -24,7 +25,7 @@
 		<p class="text-sm text-muted-foreground">{m.notif_prefs_description()}</p>
 	</div>
 	{#if prefs.isPending}
-		<Loading rows={5} />
+		<Loading variant="lines" rows={5} />
 	{:else if prefs.isError}
 		<ErrorState error={prefs.error} retry={() => prefs.refetch()} />
 	{:else if prefs.data}
@@ -32,4 +33,5 @@
 			<PreferencesForm preferences={prefs.data} />
 		</div>
 	{/if}
+	<ThemePreference />
 </div>

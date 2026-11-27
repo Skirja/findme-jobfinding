@@ -46,7 +46,7 @@
 		>
 	</div>
 	{#if list.isPending}
-		<Loading rows={3} />
+		<Loading variant="list" rows={3} />
 	{:else if list.isError}
 		<ErrorState title={recommendationErrorMessage(list.error)} retry={() => list.refetch()} />
 	{:else if items.length === 0}

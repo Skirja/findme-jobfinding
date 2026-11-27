@@ -102,7 +102,7 @@
 	</PageHeader>
 
 	{#if profile.isPending}
-		<Loading rows={6} />
+		<Loading variant="detail" rows={6} />
 	{:else if profile.isError}
 		<ErrorState
 			error={profile.error}

@@ -2,7 +2,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { isApiError } from '#lib/api/errors.js';
@@ -13,7 +13,7 @@
 	import * as Form from '#lib/components/ui/form/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { formatLocalDate } from '#lib/features/jobs-manage/labels.js';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { createResumesQuery } from '#lib/features/profile/queries.js';
 	import { resumeUploadHref } from '#lib/features/profile/sections.js';
 	import { submitError } from '#lib/forms/submit.js';
@@ -101,7 +101,7 @@
 	<PageHeader title={m.ai_resume_title()} description={m.ai_resume_subtitle()} />
 
 	{#if resumes.isPending}
-		<Loading rows={2} />
+		<Loading variant="lines" rows={2} />
 	{:else if resumes.isError}
 		<ErrorState error={resumes.error} retry={() => resumes.refetch()} />
 	{:else if resumes.data.length === 0}
@@ -126,9 +126,8 @@
 					<Form.Control>
 						{#snippet children({ props })}
 							<Form.Label>{m.ai_resume_pick()}</Form.Label>
-							<select
+							<NativeSelect
 								{...props}
-								class={selectClass}
 								bind:value={$formData.resume_id}
 								data-testid="analyze-resume"
 							>
@@ -136,7 +135,7 @@
 								{#each resumes.data as r (r.id)}
 									<option value={r.id}>{r.file_name}</option>
 								{/each}
-							</select>
+							</NativeSelect>
 						{/snippet}
 					</Form.Control>
 					<Form.FieldErrors />
@@ -156,11 +155,11 @@
 			{/if}
 			{#if !$submitting || browsing}
 				{#if shown === null && latest.isPending}
-					<Loading rows={6} />
+					<Loading variant="detail" rows={6} />
 				{:else if shown === null}
 					<Empty title={m.ai_result_empty_title()} description={m.ai_result_empty_body()} />
 				{:else if analysis.isPending}
-					<Loading rows={6} />
+					<Loading variant="detail" rows={6} />
 				{:else if analysis.isError}
 					{#if isApiError(analysis.error) && analysis.error.status === 404}
 						<Empty title={m.ai_result_empty_title()} description={m.ai_item_not_found()} />
@@ -176,7 +175,7 @@
 		<aside class="flex flex-col gap-3" aria-labelledby="analysis-history-title">
 			<h2 id="analysis-history-title" class="text-title-lg">{m.ai_history_title()}</h2>
 			{#if history.isPending}
-				<Loading rows={3} />
+				<Loading variant="list" rows={3} />
 			{:else if history.isError}
 				<ErrorState error={history.error} retry={() => history.refetch()} />
 			{:else if history.data.items.length === 0}

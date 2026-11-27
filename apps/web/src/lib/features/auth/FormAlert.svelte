@@ -2,10 +2,19 @@
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
 	import InfoIcon from '@lucide/svelte/icons/info';
+	import type { Snippet } from 'svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 
-	let { message, tone = 'error' }: { message: string | null; tone?: 'error' | 'success' | 'info' } =
-		$props();
+	let {
+		message,
+		tone = 'error',
+		children
+	}: {
+		message: string | null;
+		tone?: 'error' | 'success' | 'info';
+		/** A way out under the message, such as a link (auth-comms-02). */
+		children?: Snippet;
+	} = $props();
 </script>
 
 {#if message}
@@ -17,6 +26,13 @@
 		{:else}
 			<CircleCheckIcon aria-hidden="true" />
 		{/if}
-		<Alert.Description>{message}</Alert.Description>
+		<Alert.Description>
+			{#if children}
+				<p>{message}</p>
+				{@render children()}
+			{:else}
+				{message}
+			{/if}
+		</Alert.Description>
 	</Alert.Root>
 {/if}

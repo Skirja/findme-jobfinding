@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Pager } from '#lib/components/patterns/index.js';
+	import { EmptySearch } from '#lib/components/illustrations/index.js';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { localized } from '#lib/nav.js';
@@ -50,7 +51,7 @@
 						aria-current={active ? 'page' : undefined}
 						data-testid="blog-chip-{chip.category ?? 'all'}"
 						class={[
-							'inline-flex h-9 items-center rounded-full border px-4 text-sm font-medium transition-colors',
+							'inline-flex h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors max-sm:min-h-11',
 							active
 								? 'border-primary bg-primary text-primary-foreground'
 								: 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -66,11 +67,12 @@
 	<section class="flex min-w-0 flex-col gap-6" aria-labelledby="blog-results">
 		<h2 id="blog-results" class="sr-only">{m.blog_list_label()}</h2>
 		{#if results.isPending}
-			<Loading rows={8} />
+			<Loading variant="card" rows={8} />
 		{:else if results.isError && !results.data}
 			<ErrorState error={results.error} retry={() => results.refetch()} />
 		{:else if pastEnd}
 			<Empty title={m.blog_page_out_title()} description={m.blog_page_out_body()}>
+				{#snippet illustration()}<EmptySearch />{/snippet}
 				{#snippet action()}
 					<a href={href({ ...params, page: 1 })} class={buttonVariants({ variant: 'outline' })}>
 						{m.blog_first_page()}
@@ -82,6 +84,7 @@
 				title={params.category ? m.blog_empty_category_title() : m.blog_empty_title()}
 				description={params.category ? m.blog_empty_category_body() : m.blog_empty_body()}
 			>
+				{#snippet illustration()}<EmptySearch />{/snippet}
 				{#snippet action()}
 					{#if params.category}
 						<a
