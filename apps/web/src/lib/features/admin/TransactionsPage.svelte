@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyInbox, EmptySearch } from '#lib/components/illustrations/index.js';
+	import { statusTone } from '#lib/design/status-tone.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -10,19 +12,15 @@
 	import * as Table from '#lib/components/ui/table/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { formatDateTime, formatIDR } from '#lib/features/billing/format.js';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import AdminPager from './AdminPager.svelte';
+	import Pager from '#lib/components/patterns/Pager.svelte';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import BillingNav from './BillingNav.svelte';
 	import { isRoleRefused } from './errors';
-	import {
-		paymentMethodLabel,
-		purposeLabel,
-		transactionStatusLabel,
-		transactionStatusVariant
-	} from './labels';
+	import { paymentMethodLabel, purposeLabel, transactionStatusLabel } from './labels';
 	import {
 		emptyTransactionFilter,
 		isDay,
@@ -79,10 +77,10 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.admin_billing_title()}</h1>
-		<p class="text-muted-foreground">{m.admin_billing_transactions_subtitle()}</p>
-	</div>
+	<PageHeader
+		title={m.admin_billing_title()}
+		description={m.admin_billing_transactions_subtitle()}
+	/>
 	<BillingNav />
 
 	{#if txs.isError && isRoleRefused(txs.error)}
@@ -91,9 +89,8 @@
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 			<div class="flex flex-col gap-2">
 				<Label for="tx-status">{m.admin_billing_status()}</Label>
-				<select
+				<NativeSelect
 					id="tx-status"
-					class={selectClass}
 					value={filter.status ?? ''}
 					onchange={(e) =>
 						apply({
@@ -107,13 +104,12 @@
 					{#each TRANSACTION_STATUSES as s (s)}
 						<option value={s}>{transactionStatusLabel(s)}</option>
 					{/each}
-				</select>
+				</NativeSelect>
 			</div>
 			<div class="flex flex-col gap-2">
 				<Label for="tx-method">{m.admin_billing_method()}</Label>
-				<select
+				<NativeSelect
 					id="tx-method"
-					class={selectClass}
 					value={filter.method ?? ''}
 					onchange={(e) =>
 						apply({
@@ -127,7 +123,7 @@
 					{#each PAYMENT_METHODS as p (p)}
 						<option value={p}>{paymentMethodLabel(p)}</option>
 					{/each}
-				</select>
+				</NativeSelect>
 			</div>
 			<div class="flex flex-col gap-2">
 				<Label for="tx-from">{m.admin_billing_from()}</Label>
@@ -169,11 +165,12 @@
 			{#if invalidRange}
 				<FormAlert message={m.admin_billing_err_range()} />
 			{:else if txs.isPending}
-				<Loading rows={6} />
+				<Loading variant="table" rows={6} />
 			{:else if txs.isError}
 				<ErrorState error={txs.error} retry={() => txs.refetch()} />
 			{:else if pastEnd}
 				<Empty title={m.admin_page_out_title()}>
+					{#snippet illustration()}<EmptySearch />{/snippet}
 					{#snippet action()}
 						<Button
 							variant="outline"
@@ -189,6 +186,7 @@
 					title={m.admin_billing_transactions_empty()}
 					description={filtered ? m.admin_empty_filtered() : undefined}
 				>
+					{#snippet illustration()}<EmptyInbox />{/snippet}
 					{#snippet action()}
 						{#if filtered}
 							<Button variant="outline" onclick={() => apply(emptyTransactionFilter())}>
@@ -208,7 +206,11 @@
 						txs.isPlaceholderData && 'opacity-60'
 					]}
 				>
-					<Table.Root class="block md:table" data-testid="admin-transactions">
+					<Table.Root
+						id="transactions-list"
+						class="block md:table"
+						data-testid="admin-transactions"
+					>
 						<Table.Header class="hidden md:table-header-group">
 							<Table.Row>
 								<Table.Head>{m.admin_billing_col_invoice()}</Table.Head>
@@ -270,7 +272,7 @@
 										</span>{paymentMethodLabel(t.payment_method)}
 									</Table.Cell>
 									<Table.Cell class="p-0 md:px-3 md:py-2">
-										<Badge variant={transactionStatusVariant(t.status)}>
+										<Badge variant={statusTone('transaction', t.status)}>
 											{transactionStatusLabel(t.status)}
 										</Badge>
 									</Table.Cell>
@@ -285,10 +287,12 @@
 						</Table.Body>
 					</Table.Root>
 				</div>
-				<AdminPager
+				<Pager
 					page={filter.page}
 					total={txs.data.meta.total_pages}
-					onpage={(p) => apply({ ...filter, page: p })}
+					label={m.admin_pages()}
+					focusTarget="#transactions-list"
+					onchange={(p) => apply({ ...filter, page: p })}
 				/>
 			{/if}
 		</section>

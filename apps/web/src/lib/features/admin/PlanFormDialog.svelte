@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { toast } from 'svelte-sonner';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';

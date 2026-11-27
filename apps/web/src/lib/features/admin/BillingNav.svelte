@@ -21,8 +21,10 @@
 					href={resolve(localized(l.path))}
 					aria-current={active ? 'page' : undefined}
 					class={[
-						'inline-flex h-8 items-center rounded-full border px-3 text-sm font-medium',
-						active ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'
+						'state-layer inline-flex h-10 items-center rounded-shape-full border px-4 text-label-lg max-sm:min-h-11',
+						active
+							? 'border-transparent bg-secondary-container text-on-secondary-container'
+							: 'border-outline text-on-surface-variant'
 					]}
 				>
 					{l.label()}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EmptyInbox } from '#lib/components/illustrations/index.js';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { toast } from 'svelte-sonner';
 	import { Empty, ErrorState, Forbidden, Loading } from '#lib/components/state/index.js';
@@ -9,6 +10,7 @@
 	import { formatIDR } from '#lib/features/billing/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import BillingNav from './BillingNav.svelte';
 	import { adminErrorMessage, isRoleRefused } from './errors';
 	import { deletePlanOutcome, isProtectedPlan } from './params';
@@ -60,28 +62,28 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-		<div class="flex flex-col gap-1">
-			<h1 class="text-3xl font-extrabold tracking-tight">{m.admin_billing_title()}</h1>
-			<p class="text-muted-foreground">{m.admin_plans_subtitle()}</p>
-		</div>
-		{#if plans.isSuccess}
-			<Button onclick={() => openForm(null)} data-testid="plan-new">
-				<PlusIcon aria-hidden="true" />
-				{m.admin_plan_new()}
-			</Button>
-		{/if}
-	</div>
+	<PageHeader title={m.admin_billing_title()} description={m.admin_plans_subtitle()}>
+		{#snippet actions()}
+			{#if plans.isSuccess}
+				<Button onclick={() => openForm(null)} data-testid="plan-new">
+					<PlusIcon aria-hidden="true" />
+					{m.admin_plan_new()}
+				</Button>
+			{/if}
+		{/snippet}
+	</PageHeader>
 	<BillingNav />
 
 	{#if plans.isPending}
-		<Loading rows={4} />
+		<Loading variant="card" rows={4} />
 	{:else if plans.isError && isRoleRefused(plans.error)}
 		<Forbidden />
 	{:else if plans.isError}
 		<ErrorState error={plans.error} retry={() => plans.refetch()} />
 	{:else if plans.data.length === 0}
-		<Empty title={m.admin_plans_empty()} />
+		<Empty title={m.admin_plans_empty()}>
+			{#snippet illustration()}<EmptyInbox />{/snippet}
+		</Empty>
 	{:else}
 		<ul class="grid grid-cols-1 gap-4 md:grid-cols-2" aria-busy={plans.isFetching}>
 			{#each plans.data as p (p.id)}
@@ -90,7 +92,7 @@
 					<div class="flex flex-wrap items-center gap-2">
 						<h2 class="font-semibold break-words">{p.name}</h2>
 						<span class="font-mono text-xs text-muted-foreground">{p.slug}</span>
-						<Badge variant={p.is_active ? 'secondary' : 'outline'} data-testid="plan-active">
+						<Badge variant={p.is_active ? 'success' : 'neutral'} data-testid="plan-active">
 							{p.is_active ? m.admin_plan_active() : m.admin_plan_inactive()}
 						</Badge>
 					</div>
@@ -146,14 +148,14 @@
 		</Dialog.Header>
 		<FormAlert message={deleteError} />
 		<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-			<Button variant="outline" onclick={() => (deleting = null)}>{m.report_cancel()}</Button>
+			<Button variant="outline" onclick={() => (deleting = null)}>{m.admin_cancel()}</Button>
 			<Button
 				variant="destructive"
 				disabled={remove.isPending}
 				onclick={confirmDelete}
 				data-testid="plan-delete-confirm"
 			>
-				{remove.isPending ? m.admin_saving() : m.admin_plan_delete()}
+				{remove.isPending ? m.common_deleting() : m.admin_plan_delete()}
 			</Button>
 		</div>
 	</Dialog.Content>

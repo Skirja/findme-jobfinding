@@ -175,9 +175,11 @@ export function createPendingOrganizationsQuery(filter: () => OrganizationFilter
 				),
 			placeholderData: keepPage<AdminPage<AdminOrganization>>(key),
 			// Logo and photo URLs are presigned for 5 minutes: read the queue again before they
-			// expire so the review material stays visible.
+			// expire so the review material stays visible. The interval stops in a background tab:
+			// a tab that comes back reads the queue again at once (like the campus evidence).
 			staleTime: REVIEW_URL_REFRESH_MS,
-			refetchInterval: REVIEW_URL_REFRESH_MS
+			refetchInterval: REVIEW_URL_REFRESH_MS,
+			refetchOnWindowFocus: true
 		};
 	});
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyApplications } from '#lib/components/illustrations/index.js';
+	import { statusTone } from '#lib/design/status-tone.js';
 	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -6,7 +8,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import AffiliationForm from './AffiliationForm.svelte';
-	import { statusLabel, statusVariant } from './labels';
+	import { statusLabel } from './labels';
 	import { createMyAffiliationsQuery } from './queries';
 	import { createProfileQuery } from '#lib/features/profile/queries.js';
 	import VerifiedStudentBadge from './VerifiedStudentBadge.svelte';
@@ -44,7 +46,9 @@
 			<Empty
 				title={m.campus_affiliation_empty_title()}
 				description={m.campus_affiliation_empty_body()}
-			/>
+			>
+				{#snippet illustration()}<EmptyApplications />{/snippet}
+			</Empty>
 		{:else}
 			{#if verified.length > 0}
 				<div class="flex flex-wrap gap-2">
@@ -56,7 +60,7 @@
 					<li class="flex flex-col gap-1 p-4" data-testid="my-affiliation">
 						<div class="flex flex-wrap items-center gap-2">
 							<span class="font-semibold break-words">{a.campus_name ?? m.campus_unknown()}</span>
-							<Badge variant={statusVariant(a.status)}>{statusLabel(a.status)}</Badge>
+							<Badge variant={statusTone('affiliation', a.status)}>{statusLabel(a.status)}</Badge>
 						</div>
 						<p class="text-sm text-muted-foreground">
 							{m.campus_student_number()}: {a.student_number}

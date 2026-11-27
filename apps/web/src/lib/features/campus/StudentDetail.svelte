@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { statusTone } from '#lib/design/status-tone.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { formatLocalDate } from '#lib/features/jobs-manage/labels.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { statusLabel, statusVariant } from './labels';
+	import { statusLabel } from './labels';
 	import StudentEvidence from './StudentEvidence.svelte';
 	import type { CampusStudent } from './types';
 
@@ -37,7 +38,7 @@
 			<h2 class="text-headline-sm break-words text-on-surface">{s.full_name}</h2>
 		{/if}
 		<div class="flex flex-wrap items-center gap-2 text-body-sm text-on-surface-variant">
-			<Badge variant={statusVariant(s.status)}>{statusLabel(s.status)}</Badge>
+			<Badge variant={statusTone('affiliation', s.status)}>{statusLabel(s.status)}</Badge>
 			<span>
 				{m.campus_requested_at({ date: formatLocalDate(s.created_at, locale) })}
 				{#if s.verified_at}

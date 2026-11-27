@@ -23,14 +23,6 @@ export function reviewStatusLabel(s: AdminCompanyReviewStatus): string {
 	return STATUS[s]();
 }
 
-export function reviewStatusVariant(
-	s: AdminCompanyReviewStatus
-): 'default' | 'outline' | 'destructive' {
-	if (s === 'approved') return 'default';
-	if (s === 'pending') return 'outline';
-	return 'destructive';
-}
-
 /** "3 of 5 stars", for screen readers. */
 export function starsLabel(count: number): string {
 	return m.review_stars({ count });

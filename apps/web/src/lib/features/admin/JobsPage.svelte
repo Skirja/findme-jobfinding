@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyJobs, EmptySearch } from '#lib/components/illustrations/index.js';
+	import { statusTone } from '#lib/design/status-tone.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -21,7 +23,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { adminErrorMessage, isRoleRefused } from './errors';
 	import JobRemoveDialog from './JobRemoveDialog.svelte';
-	import { moderationLabel, moderationVariant } from './labels';
+	import { moderationLabel } from './labels';
 	import {
 		canApprove,
 		canFlag,
@@ -184,6 +186,7 @@
 				<ErrorState error={jobs.error} retry={() => jobs.refetch()} />
 			{:else if pastEnd}
 				<Empty title={m.admin_page_out_title()}>
+					{#snippet illustration()}<EmptySearch />{/snippet}
 					{#snippet action()}
 						<Button
 							variant="outline"
@@ -199,6 +202,7 @@
 					title={m.admin_jobs_empty_title()}
 					description={filtered ? m.admin_empty_filtered() : undefined}
 				>
+					{#snippet illustration()}<EmptyJobs />{/snippet}
 					{#snippet action()}
 						{#if filtered}
 							<Button variant="outline" onclick={() => apply(emptyJobFilter())}>
@@ -254,14 +258,14 @@
 								</Table.Cell>
 								<Table.Cell class="p-0 md:px-3 md:py-2">
 									<Badge
-										variant={moderationVariant(j.moderation_status)}
+										variant={statusTone('moderation', j.moderation_status)}
 										data-testid="job-moderation"
 									>
 										{moderationLabel(j.moderation_status)}
 									</Badge>
 								</Table.Cell>
 								<Table.Cell class="p-0 md:px-3 md:py-2">
-									<Badge variant="outline">{statusLabel(j.status)}</Badge>
+									<Badge variant={statusTone('job', j.status)}>{statusLabel(j.status)}</Badge>
 								</Table.Cell>
 								<Table.Cell
 									class="p-0 text-body-sm whitespace-normal text-on-surface-variant md:px-3 md:py-2 md:whitespace-nowrap"
@@ -337,10 +341,10 @@
 			</Sheet.Header>
 			<div class="flex flex-col gap-4 px-4 text-body-md">
 				<div class="flex flex-wrap items-center gap-2">
-					<Badge variant={moderationVariant(j.moderation_status)}>
+					<Badge variant={statusTone('moderation', j.moderation_status)}>
 						{moderationLabel(j.moderation_status)}
 					</Badge>
-					<Badge variant="outline">{statusLabel(j.status)}</Badge>
+					<Badge variant={statusTone('job', j.status)}>{statusLabel(j.status)}</Badge>
 				</div>
 				<p class="text-body-sm text-on-surface-variant">
 					{m.admin_job_created({ date: formatDateTime(j.created_at, locale) })}

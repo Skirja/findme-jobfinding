@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { NotFound } from '#lib/components/illustrations/index.js';
+	import { statusTone } from '#lib/design/status-tone.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import { resolve } from '$app/paths';
 	import { Empty, ErrorState, Forbidden, Loading } from '#lib/components/state/index.js';
@@ -10,8 +12,9 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { session } from '#lib/session.svelte.js';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { isNotFound, isRoleRefused } from './errors';
-	import { displayStatus, roleLabel, userStatusLabel, userStatusVariant } from './labels';
+	import { displayStatus, roleLabel, userStatusLabel } from './labels';
 	import { isUuid, logFilterToSearch, emptyLogFilter, queryString, userActions } from './params';
 	import { createUserQuery } from './queries';
 	import UserActionDialog from './UserActionDialog.svelte';
@@ -72,20 +75,23 @@
 	</a>
 
 	{#if !valid || (user.isError && isNotFound(user.error))}
-		<Empty title={m.admin_user_not_found()} />
+		<Empty title={m.admin_user_not_found()}>
+			{#snippet illustration()}<NotFound />{/snippet}
+		</Empty>
 	{:else if user.isPending}
-		<Loading rows={6} />
+		<Loading variant="detail" rows={6} />
 	{:else if user.isError && isRoleRefused(user.error)}
 		<Forbidden asPageHeading />
 	{:else if user.isError}
 		<ErrorState error={user.error} retry={() => user.refetch()} />
 	{:else if status}
 		{@const u = user.data}
-		<div class="flex flex-col gap-2">
-			<h1 class="text-2xl font-extrabold tracking-tight break-all">{u.email}</h1>
-			<div class="flex flex-wrap items-center gap-2">
-				<Badge variant="outline">{roleLabel(u.role)}</Badge>
-				<Badge variant={userStatusVariant(status)} data-testid="user-status">
+		<!-- An email has no spaces: it breaks anywhere instead of overflowing a phone. -->
+		<div class="flex min-w-0 flex-col gap-2 [&_h1]:break-all">
+			<PageHeader title={u.email} />
+			<div class="-mt-4 flex flex-wrap items-center gap-2">
+				<Badge variant="neutral">{roleLabel(u.role)}</Badge>
+				<Badge variant={statusTone('user', status)} data-testid="user-status">
 					{userStatusLabel(status)}
 				</Badge>
 			</div>

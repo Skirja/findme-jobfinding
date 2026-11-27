@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NotFound } from '#lib/components/illustrations/index.js';
 	import { resolve } from '$app/paths';
 	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import {
@@ -41,6 +42,7 @@
 		<ContentEditor content={null} />
 	{:else if malformed || (item.isError && isNotFound(item.error))}
 		<Empty title={m.admin_cms_not_found()}>
+			{#snippet illustration()}<NotFound />{/snippet}
 			{#snippet action()}
 				<a href={resolve(listHref)} class={buttonVariants({ variant: 'outline' })}>
 					{m.admin_cms_back()}

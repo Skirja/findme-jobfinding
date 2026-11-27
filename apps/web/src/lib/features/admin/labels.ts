@@ -5,7 +5,6 @@ import { m } from '#lib/paraglide/messages.js';
 import type {
 	AdminGrowth,
 	AdminPaymentMethod,
-	AdminSubscriptionStatus,
 	AdminTransactionPurpose,
 	AdminTransactionStatus,
 	AnalyticsMetric,
@@ -23,8 +22,6 @@ import type {
 	UserSort,
 	UserStatusFilter
 } from './types';
-
-type Variant = 'default' | 'secondary' | 'outline' | 'destructive';
 
 const ROLE: Record<AdminUserRole, () => string> = {
 	seeker: m.auth_role_seeker,
@@ -53,17 +50,6 @@ export function displayStatus(u: Pick<AdminUser, 'status' | 'deleted_at'>): User
 	return u.deleted_at !== null ? 'deleted' : u.status;
 }
 
-export function userStatusVariant(s: UserStatusFilter): Variant {
-	switch (s) {
-		case 'active':
-			return 'secondary';
-		case 'suspended':
-			return 'outline';
-		default:
-			return 'destructive';
-	}
-}
-
 const SORT: Record<UserSort, () => string> = {
 	'created_at:desc': m.admin_sort_newest,
 	'created_at:asc': m.admin_sort_oldest,
@@ -88,19 +74,6 @@ const MODERATION: Record<AdminModerationStatus, () => string> = {
 
 export function moderationLabel(s: AdminModerationStatus): string {
 	return MODERATION[s]();
-}
-
-export function moderationVariant(s: AdminModerationStatus): Variant {
-	switch (s) {
-		case 'approved':
-			return 'secondary';
-		case 'pending':
-			return 'outline';
-		case 'flagged':
-			return 'default';
-		default:
-			return 'destructive';
-	}
 }
 
 const ACTION: Record<ModerationAction, () => string> = {
@@ -215,17 +188,6 @@ export function reportStatusLabel(s: ReportStatus): string {
 	return REPORT_STATUS[s]();
 }
 
-export function reportStatusVariant(s: ReportStatus): Variant {
-	switch (s) {
-		case 'pending':
-			return 'default';
-		case 'reviewed':
-			return 'outline';
-		default:
-			return 'secondary';
-	}
-}
-
 const REPORT_ACTION: Record<ReportAction, () => string> = {
 	review: m.admin_report_action_review,
 	dismiss: m.admin_report_action_dismiss,
@@ -301,10 +263,6 @@ export function transactionStatusLabel(s: AdminTransactionStatus): string {
 	return TX_STATUS[s]();
 }
 
-export function transactionStatusVariant(s: AdminTransactionStatus): Variant {
-	return s === 'success' ? 'secondary' : s === 'failed' ? 'destructive' : 'outline';
-}
-
 const PAY_METHOD: Record<AdminPaymentMethod, () => string> = {
 	qris: m.admin_pay_method_qris,
 	va: m.admin_pay_method_va,
@@ -318,18 +276,6 @@ export function paymentMethodLabel(p: AdminPaymentMethod): string {
 
 export function purposeLabel(p: AdminTransactionPurpose): string {
 	return p === 'subscription' ? m.admin_tx_purpose_subscription() : m.admin_tx_purpose_posts();
-}
-
-export function subscriptionVariant(s: AdminSubscriptionStatus): Variant {
-	switch (s) {
-		case 'active':
-			return 'secondary';
-		case 'pending':
-		case 'suspended':
-			return 'outline';
-		default:
-			return 'destructive';
-	}
 }
 
 const CONTENT_TYPE: Record<ContentType, () => string> = {
@@ -352,10 +298,6 @@ const CONTENT_STATUS: Record<ContentStatus, () => string> = {
 
 export function contentStatusLabel(s: ContentStatus): string {
 	return CONTENT_STATUS[s]();
-}
-
-export function contentStatusVariant(s: ContentStatus): Variant {
-	return s === 'published' ? 'secondary' : s === 'draft' ? 'outline' : 'default';
 }
 
 /** A growth percentage with its sign ("+12,5%"), or "—" when not available yet. */

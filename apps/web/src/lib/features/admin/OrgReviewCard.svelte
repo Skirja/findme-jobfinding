@@ -46,7 +46,7 @@
 		<div class="flex min-w-0 flex-col gap-1">
 			<h2 class="text-lg font-semibold break-words">{org.name}</h2>
 			<div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-				<Badge variant="outline">{organizationTypeLabel(org.type)}</Badge>
+				<Badge variant="neutral">{organizationTypeLabel(org.type)}</Badge>
 				<span>{m.admin_org_requested({ date: formatDateTime(org.updated_at, locale) })}</span>
 			</div>
 		</div>

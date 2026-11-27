@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EmptyApplications } from '#lib/components/illustrations/index.js';
 	import BriefcaseIcon from '@lucide/svelte/icons/briefcase';
 	import ClipboardCheckIcon from '@lucide/svelte/icons/clipboard-check';
 	import GraduationCapIcon from '@lucide/svelte/icons/graduation-cap';
@@ -125,7 +126,9 @@
 			{:else if stats.isError}
 				<ErrorState error={stats.error} retry={() => stats.refetch()} />
 			{:else if stats.data.verified_students === 0}
-				<Empty title={m.campus_dash_no_students()} description={m.campus_dash_no_students_body()} />
+				<Empty title={m.campus_dash_no_students()} description={m.campus_dash_no_students_body()}>
+					{#snippet illustration()}<EmptyApplications />{/snippet}
+				</Empty>
 			{:else}
 				{@const s = stats.data}
 				<dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="campus-stats">
