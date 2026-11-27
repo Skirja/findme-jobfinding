@@ -9,7 +9,7 @@ Captured 2026-11-25 on the dev stack (`FINDME_UPSTREAM=docker`, all containers h
 | CSS | 11 | 23.2 KB |
 | JS | 329 | 773.7 KB |
 
-Budget for the whole U series (TC-UX-704): CSS ≤ +15 KB gz, JS ≤ +20 KB gz.
+Budget for the whole U series (TC-UX-704): CSS ≤ +15 KB gz, JS ≤ +20 KB gz. *Amended by the owner on 2026-11-27 (ADR-0036 Amendment U7):* CSS ≤ +15 KB gz (≤ 38.2 KB) and JS ≤ +130 KB gz (≤ 903.7 KB), locked. The "+20 KB" in the per-slice notes below is the original budget at the time of each slice.
 
 ## Lighthouse (`node tests/perf/lighthouse/run.mjs`, mobile, simulated slow 4G, 4× CPU)
 

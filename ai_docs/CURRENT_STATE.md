@@ -661,7 +661,7 @@
 - Spring terkalibrasi (fast .136/.393, default .068/.361, slow .040/.287, standard .104/.468); hanya `border-radius` boleh memakai easing spring; reduced motion → fade ≤200 ms.
 - undoToast flush hanya di `beforeNavigate`; `pagehide` membuang aksi tertunda.
 - Splash di `static/splash.css` + JS eksternal (CSP); `--header-h`/`--bottom-bar-h` default 64 px, U2 mengukur dengan ResizeObserver.
-- Anggaran bundle seri U: CSS ≤ +15 KB gz, JS ≤ +20 KB gz vs `ai_docs/design/baseline.md`; U1 memakai +5,4 / +8,4 KB.
+- Anggaran bundle seri U: CSS ≤ +15 KB gz, JS ≤ +20 KB gz vs `ai_docs/design/baseline.md`; U1 memakai +5,4 / +8,4 KB. Diubah owner 2026-11-27 (ADR-0036 Amendment U7): JS ≤ +130 KB gz (≤ 903,7 KB), CSS ≤ +15 KB gz (≤ 38,2 KB), dikunci.
 - U3: hint sesi `findme.session.hint="1"` di localStorage. Isinya bukan token/id/email dan hanya dibaca lewat `window.localStorage`. Frame peran hanya ditahan bila hint ada. GET publik tanpa hint tidak menunggu bootstrap (daftar di `api/client.ts`). Bila sesi ditemukan, `refetchGuestReads` dijalankan (ADR-0037 Amendment U3).
 - U3: splash tamu tertunda 1 s dan bertahan minimal 400 ms setelah terlihat. Di browser ber-hint splash langsung opak.
 - U3: root layout dan route detail lowongan tidak boleh mengimpor zod/Superforms secara statis (guard `shell-imports.test.ts`, `job-detail-imports.test.ts`). Form laporan dan form lamaran dimuat on-demand lewat `lib/lazy.svelte.ts`.
