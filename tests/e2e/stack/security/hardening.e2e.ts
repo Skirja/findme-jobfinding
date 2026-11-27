@@ -129,6 +129,13 @@ test('TC-SEC-212 no cross-origin access is granted to the API', async ({ request
  * client (Node 26) can then wait forever for a body it may no longer send (U7 leftover). Here an
  * early answer wins, and the write error that follows it (EPIPE, ECONNRESET) is ignored once a
  * status is in. A 429 of the gateway's per-IP limit is waited out like `patient` does.
+ *
+ * The body waits for `100 Continue` (`Expect: 100-continue`, as curl sends for a large body):
+ * written in one go, the whole megabyte sat in the socket while the gateway answered 413 and
+ * closed, and through the Docker Desktop port forward about one request in four then saw no
+ * response at all (11 of 40 in a loop, against 40 of 40 with the expectation). The gateway
+ * answers the expectation with 413 at once; a server that ignores it gets the body after 1 s
+ * (RFC 9110 §10.1.1). The status asserted is unchanged.
  */
 async function sendRaw(
 	url: string,
@@ -142,9 +149,13 @@ async function sendRaw(
 				let answered = false;
 				const req = httpRequest(
 					url,
-					{ method, headers: { ...headers, 'Content-Length': String(body.length) } },
+					{
+						method,
+						headers: { ...headers, 'Content-Length': String(body.length), Expect: '100-continue' }
+					},
 					(res) => {
 						answered = true;
+						req.removeAllListeners('continue');
 						res.resume();
 						resolve({
 							status: res.statusCode ?? 0,
@@ -157,7 +168,14 @@ async function sendRaw(
 				req.on('error', (err) => {
 					if (!answered) reject(err);
 				});
-				req.end(body);
+				let sent = false;
+				const send = () => {
+					if (sent || answered) return;
+					sent = true;
+					req.end(body);
+				};
+				req.on('continue', send);
+				setTimeout(send, 1_000);
 			}
 		);
 		if (status !== 429 || attempt >= 8) return status;
