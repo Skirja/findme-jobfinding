@@ -4,7 +4,7 @@
 	import { toast } from 'svelte-sonner';
 	import { resolve } from '$app/paths';
 	import { isApiError } from '#lib/api/errors.js';
-	import { EmptyApplications } from '#lib/components/illustrations/index.js';
+	import { EmptyApplications, EmptyJobs, NotFound } from '#lib/components/illustrations/index.js';
 	import type { FocusTarget } from '#lib/components/patterns/focus.js';
 	import Pager from '#lib/components/patterns/Pager.svelte';
 	import PageHeader from '#lib/components/shell/PageHeader.svelte';
@@ -308,6 +308,7 @@
 		<Loading variant="table" rows={8} />
 	{:else if org.isError && isNoOrganization(org.error)}
 		<Empty title={m.jobs_err_no_organization()}>
+			{#snippet illustration()}<EmptyJobs />{/snippet}
 			{#snippet action()}
 				<a href={resolve(localized(`/${area}/organization`))} class={buttonVariants()}>
 					{m.jobs_create_organization()}
@@ -320,6 +321,7 @@
 		<Forbidden />
 	{:else if notFound}
 		<Empty title={m.apps_job_not_found()}>
+			{#snippet illustration()}<NotFound />{/snippet}
 			{#snippet action()}
 				<a href={resolve(jobsBack.href)} class={buttonVariants({ variant: 'outline' })}>
 					{m.jobs_back()}

@@ -100,7 +100,7 @@
 	<PageHeader title={m.billing_title()} description={m.billing_subtitle()} />
 
 	{#if org.isPending || subscription.isPending}
-		<Loading rows={6} />
+		<Loading variant="detail" rows={6} />
 	{:else if org.isError && isNoOrganization(org.error)}
 		<div
 			class="flex flex-col items-start gap-3 rounded-shape-lg border border-outline-variant px-6 py-8"
@@ -150,7 +150,7 @@
 			</div>
 			<FormAlert message={error} />
 			{#if plans.isPending}
-				<Loading rows={3} />
+				<Loading variant="card" rows={3} />
 			{:else if plans.isError}
 				<ErrorState error={plans.error} retry={() => plans.refetch()} />
 			{:else if plans.data && plans.data.length === 0}

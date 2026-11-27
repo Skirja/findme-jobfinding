@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NotFound } from '#lib/components/illustrations/index.js';
 	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -133,6 +134,7 @@
 	{:else if notFound}
 		<PageHeader title={m.jobs_edit_title()} {back} />
 		<Empty title={m.jobs_err_not_found()}>
+			{#snippet illustration()}<NotFound />{/snippet}
 			{#snippet action()}
 				<a href={resolve(back.href)} class={buttonVariants({ variant: 'outline' })}
 					>{m.jobs_back()}</a

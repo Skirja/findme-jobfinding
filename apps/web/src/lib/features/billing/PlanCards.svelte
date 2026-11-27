@@ -27,7 +27,7 @@
 			<Card.Root class="flex h-full flex-col">
 				<Card.Header>
 					<div class="flex items-center justify-between gap-2">
-						<Card.Title><h3 class="text-xl font-bold">{plan.name}</h3></Card.Title>
+						<Card.Title><h3 class="text-title-md">{plan.name}</h3></Card.Title>
 						{#if plan.slug === currentSlug}
 							<Badge variant="secondary">{m.billing_plan_current()}</Badge>
 						{/if}

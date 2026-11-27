@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EmptyJobs } from '#lib/components/illustrations/index.js';
 	import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
 	import { resolve } from '$app/paths';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
@@ -96,9 +97,10 @@
 	<PageHeader title={m.analytics_title()} description={m.analytics_subtitle()} />
 
 	{#if org.isPending || totals.isPending}
-		<Loading rows={8} />
+		<Loading variant="card" rows={8} />
 	{:else if org.isError && isNoOrganization(org.error)}
 		<Empty title={m.jobs_err_no_organization()}>
+			{#snippet illustration()}<EmptyJobs />{/snippet}
 			{#snippet action()}
 				<a href={resolve(localized('/employer/organization'))} class={buttonVariants()}>
 					{m.jobs_create_organization()}
@@ -205,7 +207,7 @@
 		<section class="flex flex-col gap-3" aria-labelledby="funnel-title">
 			<h2 id="funnel-title" class="text-title-lg">{m.analytics_funnel_title()}</h2>
 			{#if funnel.isPending}
-				<Loading rows={4} />
+				<Loading variant="card" rows={4} />
 			{:else if funnel.isError}
 				<ErrorState error={funnel.error} retry={() => funnel.refetch()} />
 			{:else if funnel.data}
@@ -240,7 +242,7 @@
 					</div>
 				</dl>
 				{#if f.total_applications === 0}
-					<Empty title={m.analytics_funnel_empty()} />
+					<Empty title={m.analytics_funnel_empty()} headingLevel={3} />
 				{:else}
 					<div class="rounded-shape-lg border border-outline-variant p-4">
 						<FunnelChart counts={f.by_status} total={f.total_applications} />
@@ -252,11 +254,11 @@
 		<section class="flex flex-col gap-3" aria-labelledby="listings-title">
 			<h2 id="listings-title" class="text-title-lg">{m.analytics_listings_title()}</h2>
 			{#if listings.isPending}
-				<Loading rows={4} />
+				<Loading variant="card" rows={4} />
 			{:else if listings.isError}
 				<ErrorState error={listings.error} retry={() => listings.refetch()} />
 			{:else if listings.data && listings.data.length === 0}
-				<Empty title={m.analytics_listings_empty()} />
+				<Empty title={m.analytics_listings_empty()} headingLevel={3} />
 			{:else if listings.data}
 				<Table.Root data-testid="analytics-listings">
 					<Table.Header>

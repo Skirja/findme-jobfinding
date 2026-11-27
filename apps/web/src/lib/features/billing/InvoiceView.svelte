@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NotFound } from '#lib/components/illustrations/index.js';
 	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
 	import CircleXIcon from '@lucide/svelte/icons/circle-x';
 	import LoaderIcon from '@lucide/svelte/icons/loader-circle';
@@ -79,7 +80,9 @@
 		{m.billing_back()}
 	</a>
 	{#if invoiceId === '' || notFound}
-		<Empty title={m.billing_invoice_not_found()} description={m.billing_invoice_not_found_body()} />
+		<Empty title={m.billing_invoice_not_found()} description={m.billing_invoice_not_found_body()}>
+			{#snippet illustration()}<NotFound />{/snippet}
+		</Empty>
 	{:else if invoice.isPending}
 		<Loading rows={4} />
 	{:else if invoice.isError}

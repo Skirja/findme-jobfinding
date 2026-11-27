@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NotFound } from '#lib/components/illustrations/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import { resolve } from '$app/paths';
 	import { isApiError } from '#lib/api/errors.js';
@@ -45,6 +46,7 @@
 		<Forbidden asPageHeading />
 	{:else if notFound}
 		<Empty title={m.talent_profile_not_found()} description={m.talent_profile_not_found_body()}>
+			{#snippet illustration()}<NotFound />{/snippet}
 			{#snippet action()}
 				<a href={backHref} class={buttonVariants({ variant: 'outline' })}>{m.talent_back()}</a>
 			{/snippet}

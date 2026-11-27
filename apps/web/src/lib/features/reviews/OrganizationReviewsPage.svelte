@@ -6,6 +6,7 @@
 	import { isApiError } from '#lib/api/index.js';
 	import { Pager } from '#lib/components/patterns/index.js';
 	import Meta from '#lib/components/seo/Meta.svelte';
+	import { EmptySearch, NotFound } from '#lib/components/illustrations/index.js';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { createPublicOrganizationQuery } from '#lib/features/organization/queries.js';
@@ -73,7 +74,7 @@
 
 <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
 	{#if org.isPending}
-		<Loading rows={6} />
+		<Loading variant="detail" rows={6} />
 	{:else if notFound}
 		<div data-testid="reviews-not-found">
 			<Empty
@@ -81,6 +82,7 @@
 				title={m.review_not_found_title()}
 				description={m.review_not_found_body()}
 			>
+				{#snippet illustration()}<NotFound />{/snippet}
 				{#snippet action()}
 					<a href={resolve(localized('/jobs'))} class={buttonVariants({ variant: 'outline' })}>
 						{m.error_page_search_jobs()}
@@ -106,7 +108,7 @@
 		</header>
 
 		{#if reviews.isPending}
-			<Loading rows={6} />
+			<Loading variant="list" rows={6} />
 		{:else if reviews.isError && !reviews.data}
 			<ErrorState error={reviews.error} retry={() => reviews.refetch()} />
 		{:else if reviews.data}
@@ -136,6 +138,7 @@
 				<h2 id="review-list-title" class="text-lg font-semibold">{m.review_list_title()}</h2>
 				{#if pastEnd}
 					<Empty title={m.review_page_out_title()}>
+						{#snippet illustration()}<EmptySearch />{/snippet}
 						{#snippet action()}
 							<a href={href(1)} class={buttonVariants({ variant: 'outline' })}>
 								{m.blog_first_page()}

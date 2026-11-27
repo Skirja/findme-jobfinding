@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { toast } from 'svelte-sonner';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { submitError } from './form';
 	import { inviteRolesFor, memberRoleLabel, roleDescription } from './labels';
@@ -60,11 +60,11 @@
 		<Form.Control>
 			{#snippet children({ props })}
 				<Form.Label>{m.org_field_role()}</Form.Label>
-				<select {...props} class={selectClass} bind:value={$formData.role}>
+				<NativeSelect {...props} bind:value={$formData.role}>
 					{#each roles as r (r)}
 						<option value={r}>{memberRoleLabel(r)}</option>
 					{/each}
-				</select>
+				</NativeSelect>
 			{/snippet}
 		</Form.Control>
 		<Form.Description>
