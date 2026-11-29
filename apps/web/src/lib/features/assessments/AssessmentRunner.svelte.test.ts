@@ -264,6 +264,37 @@ describe('TC-UX-405 sticky timer at 320 px', () => {
 		await expect.element(option).toHaveAttribute('data-state', 'checked');
 		expect(window.scrollY).toBe(before);
 	});
+
+	it('TC-UX-701 a touch tap (focus after the pointer is up) on a visible option still picks it', async () => {
+		// Review U7: a real touch tap fires pointerdown, pointerup, then mousedown, focus and click.
+		// The focus arrives after the pointer is up, and must not scroll the tapped option away.
+		await page.viewport(320, 640);
+		const screen = await startRun();
+		const bar = screen.getByTestId('assess-bar').element() as HTMLElement;
+		const items = screen.getByTestId('assess-question').elements() as HTMLElement[];
+		const target = items[3];
+		window.scrollTo(0, window.scrollY + target.getBoundingClientRect().top - 70);
+		await expect.poll(() => bar.getBoundingClientRect().top).toBe(64);
+		const option = screen.getByTestId('assess-question').nth(3).getByTestId('assess-option').nth(2);
+		const el = option.element() as HTMLElement;
+		expect(target.getBoundingClientRect().top).toBeLessThan(bar.getBoundingClientRect().bottom);
+		expect(el.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			bar.getBoundingClientRect().bottom
+		);
+		const before = window.scrollY;
+		const touch = { bubbles: true, cancelable: true, composed: true, pointerType: 'touch', isPrimary: true };
+
+		el.dispatchEvent(new PointerEvent('pointerdown', touch));
+		el.dispatchEvent(new PointerEvent('pointerup', touch));
+		el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+		el.focus();
+		expect(window.scrollY).toBe(before);
+		el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+		el.click();
+
+		await expect.element(option).toHaveAttribute('data-state', 'checked');
+		expect(window.scrollY).toBe(before);
+	});
 });
 
 describe('TC-UX-405 time warnings', () => {

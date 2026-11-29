@@ -118,6 +118,17 @@ describe('campus-admin-24 dialogs cancel with the admin key', () => {
 		expect(plans).not.toContain('m.report_cancel()');
 		expect(plans).toContain('m.admin_cancel()');
 	});
+
+	it('campus-admin-24 every admin dialog with a submit button also offers Batal', () => {
+		const dialogs = pick(/^(admin|reviews)\/\w+\.svelte$/).filter(
+			([, src]) => /<(Alert)?Dialog\.Content\b/.test(src) && /<Form\.Button\b/.test(src)
+		);
+		expect(dialogs.map(([p]) => name(p))).toContain('admin/PlanFormDialog.svelte');
+		const missing = dialogs
+			.filter(([, src]) => !src.includes('m.admin_cancel()'))
+			.map(([p]) => name(p));
+		expect(missing).toEqual([]);
+	});
 });
 
 describe('U7 empty states of the employer, campus and admin pages carry an illustration', () => {

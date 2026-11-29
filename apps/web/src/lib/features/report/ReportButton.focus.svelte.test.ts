@@ -139,3 +139,37 @@ describe('public-16 report reasons are reachable by keyboard with nothing chosen
 		expect(document.activeElement).toBe(radios()[0]);
 	});
 });
+
+// public-16 (U7 review): once a reason other than the first is chosen, the group still has a
+// single tab stop, the checked reason, and Shift+Tab from details leaves the group in one step.
+describe('public-16 report reasons keep one tab stop after a choice', () => {
+	it('public-16 choosing the third reason leaves exactly one tab stop, the checked one', async () => {
+		render(ReportButton, { props: { target: TARGET } });
+		const action = page.getByTestId('report-open');
+		await action.hover();
+		await formLoaded();
+		await action.click();
+		await expect.element(page.getByTestId('report-dialog')).toBeVisible();
+		await focusInForm();
+		const radios = () => [...document.querySelectorAll<HTMLElement>('[role="radio"]')];
+		await expect
+			.poll(() => radios().filter((r) => r.getAttribute('tabindex') === '0').length)
+			.toBe(1);
+
+		await page.getByTestId('report-reason-fraud').click();
+		await expect
+			.element(page.getByTestId('report-reason-fraud'))
+			.toHaveAttribute('aria-checked', 'true');
+		await expect
+			.poll(() => radios().filter((r) => r.getAttribute('tabindex') === '0').length)
+			.toBe(1);
+		const stops = radios().filter((r) => r.getAttribute('tabindex') === '0');
+		expect(stops[0]).toBe(page.getByTestId('report-reason-fraud').element());
+
+		(page.getByTestId('report-description').element() as HTMLElement).focus();
+		await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+		expect(document.activeElement).toBe(page.getByTestId('report-reason-fraud').element());
+		await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+		expect(document.activeElement?.getAttribute('role')).not.toBe('radio');
+	});
+});

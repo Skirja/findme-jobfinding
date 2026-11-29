@@ -21,7 +21,21 @@ const EXPECTED: Record<string, string[]> = {
 	'recommendations/RecommendationsWidget.svelte': ['list'],
 	'reviews/OrganizationReviewsPage.svelte': ['detail', 'list'],
 	'saved/SavedSearchesPage.svelte': ['list'],
-	'auth/SessionList.svelte': ['list']
+	'auth/SessionList.svelte': ['list'],
+	// U7 review: the remaining page-level loaders of the employer, campus, billing and assessment
+	// pages and of the public detail routes. The job detail keeps "lines" under the preview
+	// header it has already drawn (the description text), then "detail" for the whole page.
+	'talent/TalentSearchPage.svelte': ['card', 'card'],
+	'talent/CandidateProfilePage.svelte': ['detail'],
+	'billing/InvoiceView.svelte': ['detail'],
+	'assessments/AssessmentRunner.svelte': ['list'],
+	'organization/OrganizationPage.svelte': ['detail'],
+	'campus/CampusDashboardPage.svelte': ['card', 'lines', 'lines'],
+	'jobs-manage/JobEditPage.svelte': ['detail'],
+	'cms/ContentEditorPage.svelte': ['detail'],
+	'../../routes/(public)/jobs/[slug]/+page.svelte': ['lines', 'detail'],
+	'../../routes/(public)/blog/[slug]/+page.svelte': ['detail'],
+	'../../routes/seeker/profile/preview/+page.svelte': ['detail']
 };
 
 function variants(file: string): string[] {
