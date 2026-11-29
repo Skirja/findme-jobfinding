@@ -3075,7 +3075,16 @@
 			}
 		}
 	],
-	"admin_plan_posts_unlimited": "Unlimited job posts per {days} days",
+	"admin_plan_posts_unlimited": [
+		{
+			"declarations": ["input days", "local daysPlural = days: plural"],
+			"selectors": ["daysPlural"],
+			"match": {
+				"daysPlural=one": "Unlimited job posts per {days} day",
+				"daysPlural=*": "Unlimited job posts per {days} days"
+			}
+		}
+	],
 	"admin_plan_protected": "The campus partnership plan cannot be changed or deleted.",
 	"admin_plan_created": "Plan {name} created.",
 	"admin_plan_saved": "Plan {name} saved.",
