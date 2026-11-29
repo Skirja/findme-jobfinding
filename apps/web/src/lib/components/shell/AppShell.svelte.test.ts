@@ -605,3 +605,35 @@ describe('public-11 public navigation marks the current section', () => {
 		expect(main.element().querySelectorAll('a[aria-current="page"]').length).toBe(0);
 	});
 });
+
+// TC-UX-204 (U7 follow-up, UI-26): in the role frame the top bar spans the window like the rail
+// does. Its content used to be capped at max-w-6xl and centred, so on a wide window the logo
+// floated over the rail (at ~168 px of 1440) and the actions stopped well short of the edge.
+describe('TC-UX-204 role-frame top bar lines up with the navigation rail', () => {
+	it('TC-UX-204 at 1440 px the logo starts over the rail and the actions end at the window edge', async () => {
+		await browser.viewport(1440, 900);
+		visit('/employer', '/employer');
+		signedIn('employer');
+		const screen = await render(Harness);
+		const rail = screen.getByTestId('nav-rail');
+		await expect.element(rail).toBeVisible();
+		const railBox = rail.element().getBoundingClientRect();
+		const logo = screen.getByRole('link', { name: m.shell_home_label() }).element();
+		const logoBox = logo.getBoundingClientRect();
+		expect(logoBox.left, 'logo is not over the rail').toBeLessThan(railBox.left + 40);
+		const account = header().querySelector<HTMLElement>('[data-account-box]')!;
+		expect(window.innerWidth - account.getBoundingClientRect().right).toBeLessThanOrEqual(32);
+	});
+
+	it('TC-UX-204 the public frame keeps its centred content column', async () => {
+		await browser.viewport(1440, 900);
+		visit('/jobs', '/(public)/jobs');
+		signedOut();
+		const screen = await render(Harness);
+		const logo = screen.getByRole('link', { name: m.shell_home_label() }).element();
+		await expect
+			.element(screen.getByRole('navigation', { name: m.shell_nav_main(), exact: true }))
+			.toBeVisible();
+		expect(logo.getBoundingClientRect().left).toBeGreaterThan(100);
+	});
+});
