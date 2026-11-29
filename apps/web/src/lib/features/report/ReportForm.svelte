@@ -79,13 +79,27 @@
 	/**
 	 * With no reason chosen (public-16), the radio group's roving focus is worked out before the
 	 * group is in the document and leaves every reason out of the tab order. Until the reporter
-	 * picks one, the first reason is the group's tab stop, so Tab reaches the group.
+	 * picks one, the first reason is the group's tab stop, so Tab reaches the group. Once one is
+	 * picked, the checked reason is the only tab stop: the stop set here is taken back, since the
+	 * group does not rewrite a tabindex whose value it thinks has not changed.
 	 */
 	const reasonTabStop: Attachment<HTMLElement> = (node) => {
-		if ($formData.reason !== '') return;
+		const chosen = $formData.reason !== '';
 		queueMicrotask(() => {
-			if (node.querySelector('[role="radio"][tabindex="0"]')) return;
-			node.querySelector('[role="radio"]')?.setAttribute('tabindex', '0');
+			const radios = [...node.querySelectorAll<HTMLElement>('[role="radio"]')];
+			if (chosen) {
+				for (const radio of radios) {
+					if (
+						radio.getAttribute('aria-checked') !== 'true' &&
+						radio.getAttribute('tabindex') === '0'
+					) {
+						radio.setAttribute('tabindex', '-1');
+					}
+				}
+				return;
+			}
+			if (radios.some((radio) => radio.getAttribute('tabindex') === '0')) return;
+			radios[0]?.setAttribute('tabindex', '0');
 		});
 	};
 </script>
