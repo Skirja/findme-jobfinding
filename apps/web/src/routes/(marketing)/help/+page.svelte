@@ -56,7 +56,7 @@
 				<li>
 					<a
 						href="#{faq.id}"
-						class="flex min-h-11 items-center rounded-shape-sm px-2 text-body-md text-primary underline-offset-4 hover:underline"
+						class="flex min-h-11 items-center rounded-shape-sm px-2 py-2 text-body-md text-primary underline-offset-4 hover:underline"
 					>
 						{faq.q()}
 					</a>

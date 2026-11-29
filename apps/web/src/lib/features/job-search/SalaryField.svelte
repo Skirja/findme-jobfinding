@@ -51,13 +51,14 @@
 <div class="flex min-w-0 flex-col gap-1.5">
 	<label for={id} class="text-body-md text-on-surface-variant">{label}</label>
 	<div class="relative">
+		<!-- The IDR symbol Intl writes in that language, as on the job cards (audit publik-21). -->
 		<span
 			class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-body-md text-on-surface-variant"
-			aria-hidden="true">Rp</span
+			aria-hidden="true">{locale === 'en' ? 'IDR' : 'Rp'}</span
 		>
 		<Input
 			{id}
-			class="pl-10"
+			class="pl-12"
 			inputmode="numeric"
 			autocomplete="off"
 			maxlength={24}

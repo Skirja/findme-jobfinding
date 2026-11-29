@@ -13,17 +13,21 @@
 	 */
 	let { post, headingLevel = 2 }: { post: BlogPostSummary; headingLevel?: 2 | 3 } = $props();
 	const locale = getLocale();
+	// The image that failed to load (an unreachable host, a deleted object): the card then
+	// shows no image instead of the browser's broken-image box (audit publik-11).
+	let failed = $state<string | null>(null);
 </script>
 
 <article
 	class="relative flex h-full flex-col overflow-hidden rounded-xl border transition-colors hover:bg-muted/40"
 	data-testid="blog-card"
 >
-	{#if post.og_image}
+	{#if post.og_image && post.og_image !== failed}
 		<img
 			src={post.og_image}
 			alt=""
 			loading="lazy"
+			onerror={() => (failed = post.og_image)}
 			referrerpolicy="no-referrer"
 			class="aspect-[1.91/1] w-full bg-muted object-cover"
 		/>

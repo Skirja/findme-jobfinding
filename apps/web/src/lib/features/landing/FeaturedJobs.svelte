@@ -24,10 +24,23 @@
 
 	/** The scrolling row, while it is on the page. */
 	let list: HTMLUListElement | null = null;
+	// Whether the row is at its start or its end: an arrow with nothing to scroll to in its
+	// direction is disabled (audit publik-01), and both are while loading.
+	let atStart = $state(true);
+	let atEnd = $state(true);
 	const track: Attachment<HTMLUListElement> = (el) => {
 		list = el;
+		const sync = () => {
+			atStart = el.scrollLeft < 1;
+			atEnd = el.scrollLeft + el.clientWidth > el.scrollWidth - 1;
+		};
+		const resized = new ResizeObserver(sync);
+		resized.observe(el);
+		el.onscroll = sync;
 		return () => {
+			resized.disconnect();
 			list = null;
+			atStart = atEnd = true;
 		};
 	};
 
@@ -61,7 +74,7 @@
 					<IconButton
 						label={m.home_featured_previous()}
 						aria-controls="home-featured-list"
-						disabled={!featured.isSuccess}
+						disabled={atStart}
 						onclick={() => browse(-1)}
 					>
 						<ChevronLeftIcon />
@@ -69,7 +82,7 @@
 					<IconButton
 						label={m.home_featured_next()}
 						aria-controls="home-featured-list"
-						disabled={!featured.isSuccess}
+						disabled={atEnd}
 						onclick={() => browse(1)}
 					>
 						<ChevronRightIcon />
@@ -81,7 +94,7 @@
 				<ul
 					{@attach track}
 					id="home-featured-list"
-					class={[ROW, 'snap-x snap-mandatory overflow-x-auto overscroll-x-contain']}
+					class={[ROW, 'snap-x snap-mandatory scroll-px-1 overflow-x-auto overscroll-x-contain']}
 				>
 					{#each featured.data as job (job.id)}
 						<li

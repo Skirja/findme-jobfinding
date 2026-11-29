@@ -39,6 +39,8 @@
 	const updated = $derived(formatArticleDate(post.updated_at, locale));
 	// Compared as shown (the viewer's time zone), so the two lines never show the same day.
 	const edited = $derived(updated !== published);
+	// The image that failed to load: the article then shows none (audit publik-11).
+	let failed = $state<string | null>(null);
 </script>
 
 <article class="mx-auto flex w-full max-w-3xl flex-col gap-6" data-testid="blog-article">
@@ -75,10 +77,11 @@
 			{/if}
 		</p>
 	</header>
-	{#if post.og_image}
+	{#if post.og_image && post.og_image !== failed}
 		<img
 			src={post.og_image}
 			alt=""
+			onerror={() => (failed = post.og_image)}
 			referrerpolicy="no-referrer"
 			class="aspect-[1.91/1] w-full rounded-xl bg-muted object-cover"
 		/>

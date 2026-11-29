@@ -41,7 +41,7 @@
 		<dl class="flex min-w-0 flex-1 flex-col gap-1.5" aria-label={m.review_distribution()}>
 			{#each rows as r (r.stars)}
 				<div class="flex items-center gap-2 text-sm" data-testid="review-distribution-{r.stars}">
-					<dt class="w-14 shrink-0 text-muted-foreground">
+					<dt class="w-20 shrink-0 whitespace-nowrap text-muted-foreground">
 						{m.review_stars_short({ count: r.stars })}
 					</dt>
 					<dd class="flex min-w-0 flex-1 items-center gap-2">
