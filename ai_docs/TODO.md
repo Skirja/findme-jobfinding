@@ -699,9 +699,9 @@ Delivered note (2026-11-27, branch `slice/U6-campus-admin`, rebased on U5 `738c2
 - **Requirements:** remaining audit findings; T7 sweep, T12 (English plurals); Q3 a11y/vitals re-run
 - **Depends on:** U6
 - **Owns:** small fixes across `apps/web/src/lib/features/**` limited to audit findings, `tests/e2e/playwright.config.ts` (`mobile-320` project), `ai_docs/ui-ux-audit-followup.md`
-- [ ] `mobile-320` Playwright project; touch-target, terminology and plural sweep; remaining empty-state illustrations.
-- [ ] Closure table for all 141 findings (fixed / deferred with reason / owner).
-- [ ] Tests `TC-UX-701`…`TC-UX-704`; rerun `TC-NFR-302`, `TC-NFR-310`, `TC-NFR-807`. `TC-UX-704` budget (owner decision 2026-11-27, ADR-0036 Amendment U7, locked): whole-app JS gz ≤ 903.7 KB (baseline + 130 KB) and CSS gz ≤ 38.2 KB (baseline + 15 KB).
+- [x] `mobile-320` Playwright project; touch-target, terminology and plural sweep; remaining empty-state illustrations.
+- [x] Closure table for all 141 findings (fixed / deferred with reason / owner).
+- [x] Tests `TC-UX-701`…`TC-UX-704`; rerun `TC-NFR-302`, `TC-NFR-310`, `TC-NFR-807`. `TC-UX-704` budget (owner decision 2026-11-27, ADR-0036 Amendment U7, locked): whole-app JS gz ≤ 903.7 KB (baseline + 130 KB) and CSS gz ≤ 38.2 KB (baseline + 15 KB).
 
 ---
 
