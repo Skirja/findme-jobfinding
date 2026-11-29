@@ -38,7 +38,7 @@ async function answerCorrectly(page: Page) {
 	}
 }
 
-test('TC-Q1-SEEKER full seeker journey', async ({ page, browser }) => {
+test('TC-Q1-SEEKER full seeker journey', { tag: '@TC-UX-701' }, async ({ page, browser }) => {
 	test.setTimeout(420_000);
 	const tag = stamp();
 	const word = `jalak${tag.slice(-7)}`;

@@ -16,7 +16,7 @@ import {
 // verify students → campus-only internship → statistics. The student is a seeker the journey
 // registers; everything is unique to the run.
 
-test('TC-Q1-CAMPUS full campus journey', async ({ page, browser }) => {
+test('TC-Q1-CAMPUS full campus journey', { tag: '@TC-UX-701' }, async ({ page, browser }) => {
 	test.setTimeout(300_000);
 	const tag = stamp();
 	const word = `kampus${tag.slice(-7)}`;

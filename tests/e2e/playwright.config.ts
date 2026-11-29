@@ -52,6 +52,7 @@ export default defineConfig({
 		// U7 (UI-13, design doc §C U7): the phone layout at its narrowest width, 320×640 with touch,
 		// otherwise the mobile device. TC-UX-701 runs the Q1 role journeys there and TC-UX-702
 		// checks every page for horizontal overflow, both against the stack.
+		// The journeys carry the @TC-UX-701 tag, so `--project=mobile-320 -g TC-UX-701` selects them.
 		{
 			name: 'mobile-320',
 			testDir: '.',

@@ -25,7 +25,7 @@ import {
 // company and reports the job), the plan and the article are created by the journey; the
 // admin is the seeded admin@findme.local.
 
-test("TC-Q1-ADMIN full admin journey", async ({ page, browser }) => {
+test("TC-Q1-ADMIN full admin journey", { tag: "@TC-UX-701" }, async ({ page, browser }) => {
   test.setTimeout(480_000);
   const tag = stamp();
   const word = `rajawali${tag.slice(-7)}`;
