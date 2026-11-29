@@ -24,7 +24,7 @@ VALUES
     ('01990000-0000-7000-8000-000000001904', 'adaptasi-minggu-pertama-kerja', 'Adaptasi di Minggu Pertama Kerja',
      E'Minggu pertama adalah waktu untuk **belajar dan mengamati**. Tidak ada yang mengharapkan Anda langsung sempurna.\n\n## Yang perlu dilakukan\n\n- Catat nama rekan kerja dan peran mereka.\n- Pahami alat kerja tim, misalnya aplikasi chat dan manajemen tugas.\n- Tanyakan ekspektasi atasan untuk tiga bulan pertama.\n\n## Yang sebaiknya dihindari\n\n- Menunda bertanya karena sungkan.\n- Membandingkan cara kerja kantor lama secara berlebihan.\n\nBaca juga [panduan wawancara](/blog/menjawab-ceritakan-tentang-diri-anda) bila Anda masih dalam proses seleksi.',
      'blog', 'published', NULL,
-     '{"category": "workplace", "og_image": "https://images.findme.local/blog/minggu-pertama.png"}',
+     '{"category": "workplace"}',
      '01990000-0000-7000-8000-000000000004', now() - interval '4 days', now() - interval '5 days', now() - interval '3 days'),
     ('01990000-0000-7000-8000-000000001905', 'membangun-personal-branding-di-linkedin', 'Membangun Personal Branding di LinkedIn sejak Kuliah',
      E'Perekrut sering memeriksa profil LinkedIn sebelum memanggil kandidat. Profil yang rapi menambah kepercayaan.\n\n## Langkah dasar\n\n1. Gunakan foto profil yang jelas dan latar polos.\n2. Tulis *headline* yang menjelaskan minat, misalnya "Mahasiswa Akuntansi | Tertarik pada Audit".\n3. Isi bagian **Tentang** dengan cerita singkat.\n4. Tambahkan proyek dan sertifikat.\n\n## Konsisten berbagi\n\nBagikan hal yang Anda pelajari minimal sebulan sekali. Konsistensi lebih penting daripada jumlah unggahan.',

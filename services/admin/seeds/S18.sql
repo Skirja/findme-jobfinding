@@ -76,15 +76,30 @@ ON CONFLICT DO NOTHING;
 -- Daily platform stats for the 45 complete days before today (UTC), so the
 -- analytics charts and the dashboard growth show data (ADR-0030 §4-§6).
 -- The figures are deterministic per day offset n (45 = oldest).
+--
+-- The user figures match the platform users of the auth seeds (5 seekers,
+-- 4 employers, 2 campus users = 11; admins are not counted), so the analytics
+-- total never exceeds the dashboard's live total_users: one user joins every
+-- fourth day from n = 45 to n = 5 (11 joins: seekers first and then
+-- alternating with employers, the two campus users last), and total_users is
+-- the running count. c is that count, i the join's index (0 = first) and j
+-- whether a user joins on day n.
+WITH d AS (
+    SELECT n, LEAST(11, (45 - n) / 4 + 1) AS c, (45 - n) / 4 AS i, (n % 4 = 1 AND n >= 5) AS j
+    FROM generate_series(1, 45) AS n
+)
 INSERT INTO platform_stats (stat_date, total_users, total_seekers, total_employers, total_organizations,
                             total_jobs, total_active_jobs, total_applications, revenue_idr, extra_stats)
 SELECT (now() AT TIME ZONE 'UTC')::date - n,
-       60 + (46 - n) * 6, 45 + (46 - n) * 5, 12 + (46 - n), 8 + (46 - n) / 5,
+       c, (LEAST(c, 9) + 1) / 2, LEAST(c, 9) / 2, 8 + (46 - n) / 5,
        20 + (46 - n) * 2, 14 + (46 - n), 80 + (46 - n) * 9,
        ((n * 3) % 4) * 199000,
        jsonb_build_object(
-           'new_users', 3 + (n * 7) % 9 + n % 2,
-           'new_users_by_role', jsonb_build_object('seeker', 2 + (n * 7) % 9, 'employer', 1 + n % 2),
+           'new_users', j::int,
+           'new_users_by_role', jsonb_build_object(
+               'seeker', (j AND i < 9 AND i % 2 = 0)::int,
+               'employer', (j AND i < 9 AND i % 2 = 1)::int,
+               'campus', (j AND i >= 9)::int),
            'jobs_posted', 1 + (n * 5) % 6,
            'applications_submitted', 5 + (n * 13) % 17,
            'organizations_created', (n % 5 = 0)::int,
@@ -92,5 +107,5 @@ SELECT (now() AT TIME ZONE 'UTC')::date - n,
            'new_subscriptions', (n * 3) % 4,
            'active_subscriptions', jsonb_build_object('total', 4 + (46 - n) / 9, 'by_plan', jsonb_build_object('basic', 3, 'pro', 1 + (46 - n) / 9)),
            'post_credits_sold', n % 3)
-FROM generate_series(1, 45) AS n
+FROM d
 ON CONFLICT (stat_date) DO NOTHING;

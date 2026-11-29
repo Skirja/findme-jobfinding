@@ -5,7 +5,7 @@
 -- A plan no longer offered: the admin plan editor lists it, pricing and
 -- checkout hide it.
 INSERT INTO plans (name, slug, price_idr, duration_days, post_limit, has_analytics, features, is_active)
-VALUES ('Basic (legacy)', 'basic-legacy', 149000, 30, 3, false, '["3 job posts"]'::jsonb, false)
+VALUES ('Basic (legacy)', 'basic-legacy', 149000, 30, 3, false, '["3 lowongan"]'::jsonb, false)
 ON CONFLICT (slug) DO NOTHING;
 
 -- A paid invoice with one failed and one successful transaction for the
