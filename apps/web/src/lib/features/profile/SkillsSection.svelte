@@ -130,17 +130,18 @@
 		{:else}
 			<ul class="flex flex-col divide-y divide-outline-variant">
 				{#each skills.data ?? [] as s (s.id)}
-					<li class="flex flex-wrap items-center gap-2 py-2" data-skill-id={s.id}>
-						<span class="font-medium">{s.name}</span>
-						{#if s.verified}
-							<Badge variant="secondary">
-								<BadgeCheckIcon aria-hidden="true" />
-								{m.profile_skills_verified()}
-							</Badge>
-						{/if}
-						<span class="flex-1"></span>
+					<li class="flex items-center gap-2 py-2" data-skill-id={s.id}>
+						<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+							<span class="min-w-0 font-medium break-words">{s.name}</span>
+							{#if s.verified}
+								<Badge variant="secondary">
+									<BadgeCheckIcon aria-hidden="true" />
+									{m.profile_skills_verified()}
+								</Badge>
+							{/if}
+						</div>
 						<NativeSelect
-							class="w-40"
+							class="w-32 shrink-0 sm:w-40"
 							value={s.level}
 							aria-label={m.profile_skill_level_of({ skill: s.name })}
 							onchange={(e) => {

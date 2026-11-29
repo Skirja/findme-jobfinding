@@ -24,8 +24,9 @@ export function levelLabel(level: string): string {
 }
 
 const EXPERIENCE_LEVELS: Record<string, () => string> = {
-	internship: m.profile_exp_level_internship,
-	entry_level: m.profile_exp_level_entry_level
+	// The wording of the job pages (jobs_level_*), so a level reads the same everywhere (seeker-13).
+	internship: m.jobs_level_internship,
+	entry_level: m.jobs_level_entry
 };
 
 export function experienceLevelLabel(level: string): string {

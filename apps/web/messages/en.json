@@ -735,8 +735,6 @@
 	"profile_prefs_body": "Used for job recommendations.",
 	"profile_field_employment_types": "Employment types",
 	"profile_field_experience_levels": "Experience levels",
-	"profile_exp_level_internship": "Internship",
-	"profile_exp_level_entry_level": "Entry level",
 	"profile_field_salary_min": "Minimum salary (IDR/month)",
 	"profile_field_salary_max": "Maximum salary (IDR/month)",
 	"profile_field_remote": "Remote work",
@@ -2159,6 +2157,7 @@
 	"campus_field_evidence": "Student ID card or other proof",
 	"campus_field_evidence_hint": "JPG, PNG, WebP or PDF, at most {mb} MB. Only your campus staff can see it.",
 	"campus_evidence_required": "Upload your student ID card or another proof.",
+	"campus_evidence_pick": "Choose file",
 	"campus_evidence_bad_type": "Use a JPG, PNG, WebP or PDF file.",
 	"campus_evidence_too_big": "The file is larger than {mb} MB.",
 	"campus_evidence_empty": "The file is empty.",
@@ -3074,6 +3073,7 @@
 			}
 		}
 	],
+	"admin_plan_posts_unlimited": "Unlimited job posts per {days} days",
 	"admin_plan_protected": "The campus partnership plan cannot be changed or deleted.",
 	"admin_plan_created": "Plan {name} created.",
 	"admin_plan_saved": "Plan {name} saved.",

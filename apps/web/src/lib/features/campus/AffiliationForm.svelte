@@ -2,7 +2,7 @@
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { toast } from 'svelte-sonner';
-	import { Button } from '#lib/components/ui/button/index.js';
+	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -148,16 +148,32 @@
 	</div>
 	<div class="flex flex-col gap-2">
 		<Label for="affiliation-evidence">{m.campus_field_evidence()}</Label>
-		<input
-			id="affiliation-evidence"
-			bind:this={fileInput}
-			type="file"
-			accept={EVIDENCE_ACCEPT}
-			class="text-sm file:mr-3 file:min-h-11 file:rounded-md file:border file:bg-muted file:px-3 file:text-sm"
-			aria-invalid={fileError ? 'true' : undefined}
-			aria-describedby="affiliation-evidence-hint"
-			onchange={pickFile}
-		/>
+		<!-- The browser's own file button speaks the browser's language: an outline button with the
+		     app's text opens the picker instead, like the other uploads (seeker-12). -->
+		<div class="flex flex-wrap items-center gap-3">
+			<label
+				class={buttonVariants({
+					variant: 'outline',
+					class:
+						'w-fit cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-solid max-sm:min-h-11'
+				})}
+			>
+				<input
+					id="affiliation-evidence"
+					bind:this={fileInput}
+					type="file"
+					accept={EVIDENCE_ACCEPT}
+					class="sr-only"
+					aria-invalid={fileError ? 'true' : undefined}
+					aria-describedby="affiliation-evidence-hint"
+					onchange={pickFile}
+				/>
+				{m.campus_evidence_pick()}
+			</label>
+			{#if file}
+				<span class="min-w-0 text-sm break-all">{file.name}</span>
+			{/if}
+		</div>
 		<p id="affiliation-evidence-hint" class="text-sm text-muted-foreground">
 			{m.campus_field_evidence_hint({ mb: EVIDENCE_MAX_MB })}
 		</p>

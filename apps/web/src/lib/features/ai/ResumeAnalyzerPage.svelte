@@ -157,7 +157,10 @@
 				{#if shown === null && latest.isPending}
 					<Loading variant="detail" rows={6} />
 				{:else if shown === null}
-					<Empty title={m.ai_result_empty_title()} description={m.ai_result_empty_body()} />
+					<!-- Without a CV the "Belum ada CV" state above is the only empty state (seeker-10). -->
+					{#if resumes.data?.length}
+						<Empty title={m.ai_result_empty_title()} description={m.ai_result_empty_body()} />
+					{/if}
 				{:else if analysis.isPending}
 					<Loading variant="detail" rows={6} />
 				{:else if analysis.isError}

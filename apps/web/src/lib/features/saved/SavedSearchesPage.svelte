@@ -9,6 +9,7 @@
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { formatLocalDate } from '#lib/features/jobs-manage/labels.js';
 	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -81,11 +82,8 @@
 	<title>{m.saved_searches_title()} | FINDME</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.saved_searches_title()}</h1>
-		<p class="text-muted-foreground">{m.saved_searches_subtitle()}</p>
-	</div>
+<div class="mx-auto flex w-full max-w-5xl flex-col gap-4">
+	<PageHeader title={m.saved_searches_title()} description={m.saved_searches_subtitle()} />
 	<SavedTabs current="searches" />
 
 	{#if searches.isPending}

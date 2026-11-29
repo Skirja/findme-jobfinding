@@ -40,9 +40,9 @@
 	<div class="flex items-start gap-3 sm:gap-4">
 		<OrgLogo url={job.organization.logo_url} name={job.organization.name} decorative />
 		<div class="flex min-w-0 flex-1 flex-col gap-1">
-			<div class="flex flex-wrap items-start justify-between gap-2">
+			<div class="flex items-start gap-2">
 				<a
-					class="font-semibold break-words hover:underline"
+					class="mr-auto min-w-0 font-semibold break-words hover:underline"
 					href={resolve(localized(`/jobs/${job.slug}`))}
 					data-testid="rec-title">{job.title}</a
 				>
