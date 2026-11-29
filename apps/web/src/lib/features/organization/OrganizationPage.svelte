@@ -36,12 +36,12 @@
 	<title>{title} | FINDME</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+<div class="flex w-full flex-col gap-6">
 	{#if org.isPending}
 		<h1 class="text-3xl font-extrabold tracking-tight">{title}</h1>
 		<Loading variant="detail" rows={6} />
 	{:else if org.isError && isNoOrganization(org.error)}
-		<Card.Root class="mx-auto w-full max-w-2xl">
+		<Card.Root class="w-full max-w-2xl">
 			<Card.Header>
 				<p class="text-sm text-muted-foreground">{m.org_onboarding_step({ step: 1, total: 2 })}</p>
 				<h1 class="text-2xl font-bold">
@@ -60,7 +60,7 @@
 		<ErrorState error={org.error} retry={() => org.refetch()} />
 	{:else if org.data && logoStep}
 		{@const o = org.data}
-		<Card.Root class="mx-auto w-full max-w-2xl">
+		<Card.Root class="w-full max-w-2xl">
 			<Card.Header>
 				<p class="text-sm text-muted-foreground">{m.org_onboarding_step({ step: 2, total: 2 })}</p>
 				<h1 class="text-2xl font-bold">{m.org_onboarding_logo_title()}</h1>

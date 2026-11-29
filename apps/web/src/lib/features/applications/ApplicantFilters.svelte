@@ -212,7 +212,7 @@
 			<StatusTabs value={status} onChoose={chooseStatus} />
 		{/if}
 		<div
-			class="flex shrink-0 gap-0.5 self-start lg:ml-auto"
+			class="flex shrink-0 gap-0.5 self-start lg:ml-auto lg:self-center"
 			role="group"
 			aria-label={m.apps_view_label()}
 		>

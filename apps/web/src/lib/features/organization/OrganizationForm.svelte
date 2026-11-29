@@ -73,7 +73,7 @@
 </script>
 
 <FormAlert message={formError} />
-<form method="POST" use:enhance class="flex flex-col gap-4" novalidate>
+<form method="POST" use:enhance class="flex w-full max-w-2xl flex-col gap-4" novalidate>
 	<Form.Field {form} name="name">
 		<Form.Control>
 			{#snippet children({ props })}

@@ -105,7 +105,7 @@
 	>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-7xl flex-col gap-4">
+<div class="flex w-full flex-col gap-4">
 	{#if org.isPending || (jobId && job.isPending)}
 		<PageHeader title={jobId ? m.jobs_edit_title() : m.jobs_new_title()} {back} />
 		<Loading variant="detail" rows={8} />

@@ -30,15 +30,26 @@
 	<title>{profile.data?.full_name ?? m.talent_profile_title()} | FINDME</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-	<a
-		href={backHref}
-		class="state-layer -ml-3 inline-flex min-h-10 w-fit items-center gap-2 rounded-shape-full px-3 text-label-lg text-primary max-sm:min-h-11"
-		data-testid="talent-profile-back"
-	>
-		<ArrowLeftIcon class="size-[18px]" aria-hidden="true" />
-		{m.talent_back()}
-	</a>
+<div class="flex w-full flex-col gap-6">
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<a
+			href={backHref}
+			class="state-layer -ml-3 inline-flex min-h-10 w-fit items-center gap-2 rounded-shape-full px-3 text-label-lg text-primary max-sm:min-h-11"
+			data-testid="talent-profile-back"
+		>
+			<ArrowLeftIcon class="size-[18px]" aria-hidden="true" />
+			{m.talent_back()}
+		</a>
+		{#if profile.data}
+			{@const p = profile.data}
+			<Button
+				onclick={() => (inviting = { user_id: p.user_id, full_name: p.full_name })}
+				data-testid="talent-profile-invite"
+			>
+				{m.talent_invite()}
+			</Button>
+		{/if}
+	</div>
 
 	{#if profile.isPending}
 		<Loading variant="detail" rows={6} />
@@ -54,16 +65,7 @@
 	{:else if profile.isError}
 		<ErrorState error={profile.error} retry={() => profile.refetch()} />
 	{:else if profile.data}
-		{@const p = profile.data}
-		<div class="flex justify-end">
-			<Button
-				onclick={() => (inviting = { user_id: p.user_id, full_name: p.full_name })}
-				data-testid="talent-profile-invite"
-			>
-				{m.talent_invite()}
-			</Button>
-		</div>
-		<PublicProfileView profile={p} />
+		<PublicProfileView profile={profile.data} />
 	{/if}
 </div>
 

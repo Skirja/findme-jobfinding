@@ -112,7 +112,7 @@
 	<title>{m.jobs_title()} | FINDME</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-5xl flex-col gap-4">
+<div class="flex w-full flex-col gap-4">
 	<PageHeader title={m.jobs_title()} description={m.jobs_subtitle()}>
 		{#snippet actions()}
 			{#if org.isSuccess}
@@ -213,10 +213,6 @@
 								<div class="flex gap-1">
 									<dt class="text-on-surface-variant">{m.jobs_views()}</dt>
 									<dd class="font-medium tabular-nums">{j.view_count}</dd>
-								</div>
-								<div class="flex gap-1">
-									<dt class="text-on-surface-variant">{m.jobs_applications()}</dt>
-									<dd class="font-medium tabular-nums">{j.application_count}</dd>
 								</div>
 							</dl>
 							<div class="flex items-center gap-2 self-start sm:self-center">

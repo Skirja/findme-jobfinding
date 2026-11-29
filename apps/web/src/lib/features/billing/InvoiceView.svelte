@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { NotFound } from '#lib/components/illustrations/index.js';
+	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
 	import CircleXIcon from '@lucide/svelte/icons/circle-x';
 	import LoaderIcon from '@lucide/svelte/icons/loader-circle';
@@ -72,11 +73,12 @@
 	<title>{result ? m.billing_result_title() : m.billing_invoice_title()} | FINDME</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+<div class="flex w-full flex-col gap-6">
 	<a
 		href={billingHref}
-		class="state-layer -ml-3 inline-flex min-h-10 w-fit items-center rounded-shape-full px-3 text-label-lg text-primary max-sm:min-h-11"
+		class="state-layer -ml-3 inline-flex min-h-10 w-fit items-center gap-2 rounded-shape-full px-3 text-label-lg text-primary max-sm:min-h-11"
 	>
+		<ArrowLeftIcon class="size-[18px]" aria-hidden="true" />
 		{m.billing_back()}
 	</a>
 	{#if invoiceId === '' || notFound}

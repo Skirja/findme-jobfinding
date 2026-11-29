@@ -79,7 +79,9 @@
 			<Table.Head class="text-right">{m.apps_col_actions()}</Table.Head>
 		</Table.Row>
 	</Table.Header>
-	<Table.Body class="flex flex-col gap-3 md:table-row-group">
+	<Table.Body
+		class="flex flex-col gap-3 md:table-row-group [&_tr:last-child]:border md:[&_tr:last-child]:border-0"
+	>
 		<tr class="md:hidden">
 			<td>
 				<label class="flex min-h-11 items-center gap-2 px-1 text-body-md">

@@ -99,7 +99,7 @@
 	{:else}
 		<p class="text-body-sm text-on-surface-variant">{m.talent_no_skills()}</p>
 	{/if}
-	<div class="flex flex-wrap justify-end gap-2">
+	<div class="mt-auto flex flex-wrap justify-end gap-2">
 		<a href={profileHref} class={buttonVariants({ variant: 'outline', size: 'sm' })}>
 			{m.talent_view_profile()}
 		</a>

@@ -50,7 +50,9 @@
 					</ul>
 				</Card.Content>
 				{#if actions}
-					<Card.Footer class="flex flex-wrap gap-2">{@render actions(plan)}</Card.Footer>
+					<Card.Footer class="flex flex-wrap gap-2 not-has-[*]:hidden"
+						>{@render actions(plan)}</Card.Footer
+					>
 				{/if}
 			</Card.Root>
 		</li>

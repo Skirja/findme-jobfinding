@@ -39,7 +39,7 @@
 		<h2 id={headingId} class="text-title-lg text-on-surface">{m.employer_dash_recent_title()}</h2>
 		<a
 			href={resolve(localized('/employer/jobs'))}
-			class={buttonVariants({ variant: 'ghost', size: 'sm' })}
+			class={buttonVariants({ variant: 'ghost', size: 'sm', class: 'ml-auto' })}
 		>
 			{m.employer_dash_recent_all()}
 		</a>

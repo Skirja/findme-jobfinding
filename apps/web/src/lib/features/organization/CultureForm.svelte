@@ -51,7 +51,7 @@
 </script>
 
 <FormAlert message={formError} />
-<form method="POST" use:enhance class="flex flex-col gap-4" novalidate>
+<form method="POST" use:enhance class="flex w-full max-w-2xl flex-col gap-4" novalidate>
 	<div class="grid gap-4 sm:grid-cols-2">
 		<Form.Field {form} name="values">
 			<Form.Control>

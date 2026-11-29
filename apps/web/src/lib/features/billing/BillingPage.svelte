@@ -96,7 +96,7 @@
 	<title>{m.billing_title()} | FINDME</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+<div class="flex w-full flex-col gap-6">
 	<PageHeader title={m.billing_title()} description={m.billing_subtitle()} />
 
 	{#if org.isPending || subscription.isPending}

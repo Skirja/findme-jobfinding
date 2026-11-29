@@ -32,7 +32,7 @@
 	<title>{profile.data?.full_name ?? m.apps_profile_title()} | FINDME</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
+<div class="flex w-full flex-col gap-6">
 	<a
 		href={back}
 		class="state-layer -ml-3 inline-flex min-h-10 w-fit items-center gap-2 rounded-shape-full px-3 text-label-lg text-primary max-sm:min-h-11"
