@@ -1,11 +1,13 @@
 # Current State
 
-**Diperbarui:** 2026-11-27 WIB (sesi 36, U6 campus dan admin)
+**Diperbarui:** 2026-11-29 WIB (sesi 37, U7 polish dan audit ulang)
 
 ## Sedang dikerjakan
-- Seri U (FINDME Expressive, U1–U7, satu PR per slice, berurutan). U1 (#35), U2 (#38), U3 (#39), U4 (#40), U5 (#41) sudah di-merge. U6 selesai di `slice/U6-campus-admin` dan PR dibuka. U7 berikutnya.
+- Seri U (FINDME Expressive, U1–U7): U1–U6 di-merge (#35, #38–#42). U7 selesai di `slice/U7-polish-audit`, PR dibuka. Setelah merge seri U selesai; berikutnya Q4.
 
 ## Terakhir selesai
+- **U7 (sesi 37):** anggaran bundle owner (JS ≤ 903,7 KB, CSS ≤ 38,2 KB) di ADR-0036, proyek `mobile-320`, TC-UX-701..704, pemangkasan JS ke 903,6 KB, sweep audit, tabel penutupan 141 temuan (`ai_docs/ui-ux-audit-followup.md`: 139 fixed, 1 deferred, 1 owner), harness TC-SEC-206 `node:http`. E2E journeys 8/8, mobile-320 10/10, UI 372/372, vitals+security 34/34, stack 95/95. Rincian di `ai_docs/steps_done/37-u7-polish-audit.md`.
+- **Kode tersentuh (U7):** `apps/web/src/lib/features/**`, `components/{shell,state,shape}`, `messages`, `static/favicon.svg`, `scripts/bundle-budget.test.mjs`, `tests/e2e/{playwright.config.ts,support/overflow.ts,stack/u7-*,ui/u7-*,journeys/*}`, `ai_docs/{adr/0036,design/*,ui-ux-audit-followup.md}`.
 - **U6 (sesi 36):** target laporan admin di-resolve server (`target_label/ref/resolution`, H-11), pratinjau moderasi dengan isi lowongan (H-12), `actor_email` tersamar dan filter `admin_email`, campus tablist dan list-detail bukti, tabel admin padat dengan sheet, CMS dengan guard dan split button. E2E stack 95/95, journeys 8/8, UI 370/370. Rincian di `ai_docs/steps_done/36-u6-campus-admin.md`.
 - **Kode tersentuh (U6):** `contracts/{openapi/admin,proto/findme/job/v1,proto/findme/user/v1}`, `services/{admin,job,user}`, `apps/web/src/lib/features/{campus,admin,cms}`, `compose.yaml`, `.env.example`, e2e `stack/u6-campus-admin`, `ui/u6-*`.
 - **U5 (sesi 35):** dasbor employer, ATS list-detail/papan dengan konfirmasi status (H-02, H-08), editor lowongan bertahap dengan split button dan guard (H-09), FAB menu di bottom bar dan NavRail, talent, billing, organisasi; klien API mengirim body sebagai bytes. E2E stack 88/88, journeys 8/8, UI 300/300, vitals+security 34/34. Rincian di `ai_docs/steps_done/35-u5-employer-area.md`.
@@ -718,7 +720,7 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
-- **U3:** radio alasan dialog laporan semuanya `tabindex=-1` saat belum ada yang dipilih (roving focus bits-ui), jadi grup tidak bisa dicapai dengan Tab. Masalah ini sudah ada sejak sebelum U3, dan perbaikannya masuk ke U7. JS gz +48,6 KB vs baseline U0, sudah melewati anggaran +20 KB (TC-UX-704, U7). Detail lowongan LCP 4,8 s masih di atas target absolut 2,5 s. TC-SEC-206 kadang hang di client Playwright/Node 26 (Traefik 413 sebelum upload selesai; curl OK); perbaikan harness di U7.
+- **U7:** ruang JS tinggal 0,1 KB dari batas TC-UX-704 (setiap fitur web baru harus memangkas dulu). `ReasonsPopover` native: fokus tidak otomatis masuk popover. `components/ui/popover/*` tidak dipakai. Label rail "Talent po…" terpotong di 768 px dan design-system-11 (panel ad-hoc) ditunda. Detail lowongan LCP ~5,1 s masih di atas target absolut 2,5 s.
 - **U1/seri U:** header 320 px masih dua baris sampai U2; helper axe "tunggu `document.getAnimations()`" (TDD §7.8) belum diimplementasikan; screenshot baseline/after di `test-results/ux-{baseline,u1}` hanya lokal; skrip screenshot di scratchpad sesi (`shots.mjs`).
 - **Stack lokal sesi 31:**
   - Semua image `findme-*:dev` dibangun dari `slice/Q3-e2e-gate-fixes` (service dari `4c563de`, web dari branch ini di atas U1).
@@ -849,7 +851,7 @@
 
 
 ## Next action
-- Merge PR U6, lalu U7: `mobile-320`, sweep touch-target/istilah/plural, tabel penutupan 141 temuan (`ai_docs/ui-ux-audit-followup.md`), TC-UX-701..704 (anggaran JS total ≤ +130 KB gz vs sebelum seri U, keputusan owner 2026-11-27), perbaikan radio dialog laporan dan harness TC-SEC-206, rerun gate Q3. Di akhir seri, Traefik dikembalikan ke 300/100.
+- Merge PR U7, kembalikan Traefik lokal ke 300/100, lalu Q4 sesuai TODO.
 
 ## Arsip terakhir
 - ai_docs/steps_done/32-u2-app-shell.md
@@ -857,3 +859,4 @@
 - ai_docs/steps_done/34-u4-seeker-area.md
 - ai_docs/steps_done/35-u5-employer-area.md
 - ai_docs/steps_done/36-u6-campus-admin.md
+- ai_docs/steps_done/37-u7-polish-audit.md
