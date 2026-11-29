@@ -100,7 +100,10 @@
 		}
 	});
 
-	onDestroy(() => clearTimeout(timer));
+	onDestroy(() => {
+		clearTimeout(timer);
+		clearTimeout(pressEnd);
+	});
 
 	/** Tracks the sticky bar's height: the questions' scroll margin clears it. */
 	function measureBar(node: HTMLElement) {
@@ -115,8 +118,30 @@
 		};
 	}
 
-	/** A pointer is down on the questions (from press to release). */
+	/**
+	 * A press on the questions is under way: from the pointer going down to the click it gives.
+	 * A touch tap fires its focus after the pointer is up (pointerup, then mousedown, focus,
+	 * click), so the press only ends at the click, or a moment after the release when no click
+	 * follows (the finger moved off the control).
+	 */
 	let pressing = false;
+	let pressEnd: ReturnType<typeof setTimeout> | undefined;
+	const PRESS_CLICK_MS = 500;
+
+	function pressStart() {
+		clearTimeout(pressEnd);
+		pressing = true;
+	}
+
+	function pressRelease() {
+		clearTimeout(pressEnd);
+		pressEnd = setTimeout(() => (pressing = false), PRESS_CLICK_MS);
+	}
+
+	function pressDone() {
+		clearTimeout(pressEnd);
+		pressing = false;
+	}
 
 	/**
 	 * Keeps a focused question clear of the sticky bar (WCAG 2.4.11): when focus lands under the
@@ -261,7 +286,7 @@
 	<p class="sr-only" aria-live="polite" data-testid="assess-live">{announcement}</p>
 
 	{#if list.isPending}
-		<Loading rows={4} />
+		<Loading variant="list" rows={4} />
 	{:else if list.isError}
 		<ErrorState title={assessmentErrorMessage(list.error)} retry={() => list.refetch()} />
 	{:else if !assessment}
@@ -324,10 +349,11 @@
 
 		<ol
 			class="flex flex-col gap-4"
-			onpointerdowncapture={() => (pressing = true)}
-			onpointerupcapture={() => (pressing = false)}
-			onpointercancelcapture={() => (pressing = false)}
-			onkeydowncapture={() => (pressing = false)}
+			onpointerdowncapture={pressStart}
+			onpointerupcapture={pressRelease}
+			onclickcapture={pressDone}
+			onpointercancelcapture={pressDone}
+			onkeydowncapture={pressDone}
 			onfocusin={keepClear}
 		>
 			{#each questions as q, i (q.id)}
