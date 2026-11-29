@@ -108,7 +108,7 @@
 <div class="mx-auto flex w-full max-w-7xl flex-col gap-4">
 	{#if org.isPending || (jobId && job.isPending)}
 		<PageHeader title={jobId ? m.jobs_edit_title() : m.jobs_new_title()} {back} />
-		<Loading rows={8} />
+		<Loading variant="detail" rows={8} />
 	{:else if org.isError && isNoOrganization(org.error)}
 		<PageHeader title={m.jobs_new_title()} {back} />
 		<div

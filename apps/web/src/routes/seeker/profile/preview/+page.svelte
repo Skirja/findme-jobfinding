@@ -41,7 +41,7 @@
 		</a>
 	</div>
 	{#if pending}
-		<Loading rows={6} />
+		<Loading variant="detail" rows={6} />
 	{:else if failed}
 		<ErrorState error={failed.error} retry={() => queries.forEach((q) => q.refetch())} />
 	{:else if profile.data}

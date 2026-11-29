@@ -48,7 +48,7 @@
 	<OrganizationPrompt area="campus" />
 
 	{#if org.isPending}
-		<Loading rows={4} />
+		<Loading variant="card" rows={4} />
 	{:else if org.isError && !isNoOrganization(org.error)}
 		<ErrorState error={org.error} retry={() => org.refetch()} />
 	{:else if hasOrg}
@@ -92,7 +92,7 @@
 				</a>
 			</div>
 			{#if dashboard.isPending}
-				<Loading rows={1} />
+				<Loading variant="lines" rows={1} />
 			{:else if dashboard.isError}
 				<ErrorState error={dashboard.error} retry={() => dashboard.refetch()} />
 			{:else}
@@ -122,7 +122,7 @@
 		<section class="flex flex-col gap-3" aria-labelledby="campus-stats">
 			<h2 id="campus-stats" class="text-lg font-semibold">{m.campus_dash_stats()}</h2>
 			{#if stats.isPending}
-				<Loading rows={3} />
+				<Loading variant="lines" rows={3} />
 			{:else if stats.isError}
 				<ErrorState error={stats.error} retry={() => stats.refetch()} />
 			{:else if stats.data.verified_students === 0}

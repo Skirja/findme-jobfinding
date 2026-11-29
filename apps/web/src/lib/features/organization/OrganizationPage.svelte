@@ -39,7 +39,7 @@
 <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
 	{#if org.isPending}
 		<h1 class="text-3xl font-extrabold tracking-tight">{title}</h1>
-		<Loading rows={6} />
+		<Loading variant="detail" rows={6} />
 	{:else if org.isError && isNoOrganization(org.error)}
 		<Card.Root class="mx-auto w-full max-w-2xl">
 			<Card.Header>

@@ -50,7 +50,7 @@
 			{/snippet}
 		</Empty>
 	{:else if item.isPending}
-		<Loading rows={8} />
+		<Loading variant="detail" rows={8} />
 	{:else if item.isError && isRoleRefused(item.error)}
 		<Forbidden />
 	{:else if item.data}

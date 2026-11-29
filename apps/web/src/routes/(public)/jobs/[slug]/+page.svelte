@@ -127,7 +127,7 @@
 						<span class="font-medium">{preview.organization.name}</span>
 					</div>
 				</header>
-				<Loading rows={8} />
+				<Loading variant="lines" rows={8} />
 			</div>
 		</div>
 	{:else}

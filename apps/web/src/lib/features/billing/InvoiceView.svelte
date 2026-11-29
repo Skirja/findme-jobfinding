@@ -84,7 +84,7 @@
 			{#snippet illustration()}<NotFound />{/snippet}
 		</Empty>
 	{:else if invoice.isPending}
-		<Loading rows={4} />
+		<Loading variant="detail" rows={4} />
 	{:else if invoice.isError}
 		<ErrorState error={invoice.error} retry={() => invoice.refetch()} />
 	{:else if invoice.data}
