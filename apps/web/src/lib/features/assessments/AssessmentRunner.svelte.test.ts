@@ -282,7 +282,13 @@ describe('TC-UX-405 sticky timer at 320 px', () => {
 			bar.getBoundingClientRect().bottom
 		);
 		const before = window.scrollY;
-		const touch = { bubbles: true, cancelable: true, composed: true, pointerType: 'touch', isPrimary: true };
+		const touch = {
+			bubbles: true,
+			cancelable: true,
+			composed: true,
+			pointerType: 'touch',
+			isPrimary: true
+		};
 
 		el.dispatchEvent(new PointerEvent('pointerdown', touch));
 		el.dispatchEvent(new PointerEvent('pointerup', touch));
