@@ -50,7 +50,7 @@
 					<Axis
 						placement="bottom"
 						format={(d: Date) =>
-							d.toLocaleDateString(locale === 'en' ? 'en-US' : 'id-ID', {
+							d.toLocaleDateString(locale, {
 								day: 'numeric',
 								month: 'short'
 							})}

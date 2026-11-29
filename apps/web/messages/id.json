@@ -618,6 +618,8 @@
 	"profile_prefs_body": "Dipakai untuk rekomendasi lowongan.",
 	"profile_field_employment_types": "Jenis pekerjaan",
 	"profile_field_experience_levels": "Level pengalaman",
+	"profile_exp_level_internship": "Magang",
+	"profile_exp_level_entry_level": "Pemula (entry level)",
 	"profile_field_salary_min": "Gaji minimal (Rp/bulan)",
 	"profile_field_salary_max": "Gaji maksimal (Rp/bulan)",
 	"profile_field_remote": "Kerja jarak jauh",

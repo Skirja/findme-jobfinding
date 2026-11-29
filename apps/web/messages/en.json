@@ -735,6 +735,8 @@
 	"profile_prefs_body": "Used for job recommendations.",
 	"profile_field_employment_types": "Employment types",
 	"profile_field_experience_levels": "Experience levels",
+	"profile_exp_level_internship": "Internship",
+	"profile_exp_level_entry_level": "Entry level",
 	"profile_field_salary_min": "Minimum salary (IDR/month)",
 	"profile_field_salary_max": "Maximum salary (IDR/month)",
 	"profile_field_remote": "Remote work",

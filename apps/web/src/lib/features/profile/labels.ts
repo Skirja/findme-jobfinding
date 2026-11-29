@@ -23,10 +23,11 @@ export function levelLabel(level: string): string {
 	return Object.hasOwn(LEVELS, level) ? LEVELS[level]() : level;
 }
 
+// Worded like the job pages' jobs_level_* (seeker-13). Own keys, not jobs_level_*: importing
+// those here grows the bundle by ~0.17 KB gz (TC-UX-704).
 const EXPERIENCE_LEVELS: Record<string, () => string> = {
-	// The wording of the job pages (jobs_level_*), so a level reads the same everywhere (seeker-13).
-	internship: m.jobs_level_internship,
-	entry_level: m.jobs_level_entry
+	internship: m.profile_exp_level_internship,
+	entry_level: m.profile_exp_level_entry_level
 };
 
 export function experienceLevelLabel(level: string): string {
