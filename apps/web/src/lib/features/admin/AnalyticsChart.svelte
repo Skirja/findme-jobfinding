@@ -17,11 +17,13 @@
 	 * background of its own: its contrast (NFR-302) is then decided by its own colors. Text
 	 * inside or over the `<svg>` has no such background (axe reports it as an image node).
 	 * LayerChart trims the label box to the cap height; the padding makes the box cover the
-	 * whole glyphs again, ascenders and descenders included.
+	 * whole glyphs again, ascenders and descenders included. A date label ("1 Nov") keeps to one
+	 * line (`!` beats LayerChart's inline `white-space: pre-wrap`), so it stays inside the bottom
+	 * padding.
 	 */
 	let { analytics }: { analytics: PlatformAnalytics } = $props();
 
-	const tickLabel = 'bg-background px-0.5 py-1 text-foreground';
+	const tickLabel = 'bg-background px-0.5 py-1 whitespace-nowrap! text-foreground';
 
 	const locale = $derived(getLocale());
 	const points = $derived(chartPoints(analytics.series));
