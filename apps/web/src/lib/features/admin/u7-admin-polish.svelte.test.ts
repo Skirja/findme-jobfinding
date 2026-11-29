@@ -250,6 +250,23 @@ describe('TC-UX-701 analytics chart: x-axis dates in the UI language', () => {
 		expect(shown).not.toMatch(/\b1[01]\/\d{1,2}\b/);
 		expect(shown).toMatch(/\b\d{1,2} Nov\b/);
 	});
+
+	// TC-NFR-302: a date label that wraps to two lines grows out of the chart's bottom padding
+	// and overlaps the content below it, so axe cannot tell its background.
+	it('TC-UX-701 every bottom tick label stays on one line, as tall as a left tick label', async () => {
+		await browser.viewport(1280, 900);
+		render(AnalyticsChart, { props: { analytics } });
+		const chart = browser.getByTestId('analytics-chart');
+		await expect.poll(() => chart.element().textContent ?? '').toMatch(/Nov/);
+		const height = (sel: string) =>
+			[...chart.element().querySelectorAll(sel)].map((el) =>
+				Math.round(el.getBoundingClientRect().height)
+			);
+		const left = height('.placement-left .lc-axis-tick-label');
+		const bottom = height('.placement-bottom .lc-axis-tick-label');
+		expect(bottom.length).toBeGreaterThan(0);
+		expect(new Set(bottom)).toEqual(new Set([left[0]]));
+	});
 });
 
 describe('TC-UX-701 user detail back link', () => {
