@@ -58,6 +58,7 @@ const fx = vi.hoisted(() => {
 	return {
 		items: [candidate(1), candidate(2)],
 		empty: { value: false },
+		profile: { value: undefined as unknown },
 		filters: [] as unknown[],
 		refetch: vi.fn()
 	};
@@ -102,8 +103,8 @@ vi.mock('#lib/features/profile/queries.js', async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	createSkillSearch: () => ({ data: [], isPending: false, isError: false }),
 	createSeekerProfileQuery: () => ({
-		data: undefined,
-		isPending: true,
+		data: fx.profile.value,
+		isPending: fx.profile.value === undefined,
 		isError: false,
 		error: null,
 		refetch: vi.fn()
@@ -141,6 +142,7 @@ beforeEach(async () => {
 	fx.filters.length = 0;
 	fx.refetch.mockClear();
 	fx.empty.value = false;
+	fx.profile.value = undefined;
 	sessionStorage.clear();
 	await browser.viewport(1280, 900);
 });
@@ -286,6 +288,30 @@ describe('TC-UX-503 talent pool page state', () => {
 		await expect
 			.element(browser.getByRole('link', { name: m.talent_back() }))
 			.toHaveAttribute('href', '/employer/talent?city=Bandung&page=2');
+	});
+
+	it('TC-UX-701 "Undang melamar" sits in the top row with the back link, not alone', async () => {
+		const id = fx.items[0].user_id;
+		fx.profile.value = {
+			user_id: id,
+			full_name: 'Kandidat 1',
+			headline: null,
+			bio: null,
+			location_city: null,
+			avatar_url: null,
+			verified_campuses: [],
+			skills: [],
+			skill_badges: [],
+			experiences: [],
+			educations: [],
+			portfolios: []
+		};
+		visit(`/employer/talent/${id}`, '/employer/talent/[user_id]');
+		render(Providers, { props: { component: CandidateProfilePage, props: { userId: id } } });
+		const invite = browser.getByTestId('talent-profile-invite');
+		await expect.element(invite).toBeVisible();
+		const back = browser.getByTestId('talent-profile-back').element();
+		expect(invite.element().parentElement).toBe(back.parentElement);
 	});
 
 	it('TC-UX-503 a page past the end offers the first page with the same filters', async () => {

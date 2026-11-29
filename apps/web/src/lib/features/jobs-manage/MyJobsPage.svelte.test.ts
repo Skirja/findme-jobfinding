@@ -263,3 +263,18 @@ describe('TC-UX-503 focus after a job is deleted from the list', () => {
 		await expect.element(screen.getByRole('heading', { name: m.jobs_empty_title() })).toHaveFocus();
 	});
 });
+
+describe('TC-UX-701 (U7 polish, employer-02) one applicant count per job row', () => {
+	it('TC-UX-701 a published job names its applicant count once, in the applicants link', async () => {
+		visit('/employer/jobs', '/employer/jobs');
+		const screen = render(Host, { props: { component: MyJobsPage, props: {} } });
+		await expect.element(screen.getByRole('link', { name: 'Lowongan 1' })).toBeVisible();
+		const row = screen.getByRole('listitem').filter({ hasText: 'Lowongan 1' });
+		await expect.element(row.getByTestId('applicants-link')).toBeVisible();
+		const terms = row
+			.getByRole('term')
+			.elements()
+			.map((el) => el.textContent?.trim());
+		expect(terms).not.toContain(m.jobs_applications());
+	});
+});

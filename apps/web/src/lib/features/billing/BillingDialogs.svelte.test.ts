@@ -544,3 +544,15 @@ describe('TC-PAY-511 (web) the billing dialogs keep keyboard focus', () => {
 		await expect.element(dialog.getByRole('button', { name: m.common_cancel() })).toHaveFocus();
 	});
 });
+
+describe('TC-UX-701 (employer-pro-05) the invoice back link', () => {
+	it('TC-UX-701 "Kembali ke tagihan" leads with the arrow like every other back link', async () => {
+		fx.invoice.value = invoice({ status: 'paid', paid_at: '2026-11-26T09:00:00Z' });
+		showInvoice(false);
+		const back = browser.getByRole('link', { name: m.billing_back() });
+		await expect.element(back).toBeVisible();
+		const icon = back.element().firstElementChild;
+		expect(icon?.tagName.toLowerCase()).toBe('svg');
+		expect(icon?.getAttribute('aria-hidden')).toBe('true');
+	});
+});

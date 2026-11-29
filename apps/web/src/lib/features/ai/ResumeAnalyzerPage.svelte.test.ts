@@ -199,4 +199,13 @@ describe('ResumeAnalyzerPage without a resume', () => {
 		expect(href.searchParams.get('next')).toBe('/en/seeker/ai/resume');
 		expect(href.hash).toBe('#resumes');
 	});
+
+	it('TC-UX-702 shows one empty state, "Belum ada CV", and no "Belum ada analisis" (seeker-10)', async () => {
+		api.resumes = [];
+		api.history = { items: [], meta: { page: 1, per_page: 10, total: 0, total_pages: 0 } };
+		const screen = await render(ResumeAnalyzerPage);
+		await expect.element(screen.getByText(m.ai_resume_no_resumes_title())).toBeVisible();
+		expect(screen.container.textContent).not.toContain(m.ai_result_empty_title());
+		expect(screen.container.textContent).not.toContain(m.ai_result_empty_body());
+	});
 });

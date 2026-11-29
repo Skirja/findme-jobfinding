@@ -75,3 +75,29 @@ describe('TC-UX-305 SalaryField', () => {
 			.toHaveAccessibleDescription(expect.stringContaining(m.search_salary_hint()));
 	});
 });
+
+// TC-UX-305 (audit publik-21): the currency in front of the amount follows the UI language like
+// the "Monthly salary (IDR)" heading and the job cards ("Rp" in id, "IDR" in en), and the
+// amount never runs under it.
+describe('TC-UX-305 SalaryField currency prefix', () => {
+	for (const [locale, prefix] of [
+		['id', 'Rp'],
+		['en', 'IDR']
+	] as const) {
+		it(`TC-UX-305 the prefix reads "${prefix}" in ${locale} and stays clear of the amount`, async () => {
+			const screen = await render(SalaryField, {
+				id: `salary-${locale}`,
+				label: m.search_salary_min(),
+				value: 5_000_000,
+				locale,
+				onvalue: vi.fn()
+			});
+			const input = screen.getByLabelText(m.search_salary_min()).element() as HTMLInputElement;
+			const span = input.parentElement!.querySelector('span[aria-hidden="true"]')!;
+			expect(span.textContent?.trim()).toBe(prefix);
+			const textStart =
+				input.getBoundingClientRect().left + parseFloat(getComputedStyle(input).paddingLeft);
+			expect(span.getBoundingClientRect().right).toBeLessThan(textStart);
+		});
+	}
+});

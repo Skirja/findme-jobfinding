@@ -240,6 +240,14 @@ describe('TC-UX-201 isCurrent: longest matching prefix', () => {
 		expect(isCurrent('/en/messages/abc', '/messages')).toBe(true);
 	});
 
+	it('TC-UX-201 the campus applicant pages belong to "Lowongan magang", not to the dashboard', () => {
+		const current = (path: string) => ids(items('campus').filter((i) => isCurrent(path, i.href)));
+		expect(current('/campus/applicants/0190-job')).toEqual(['jobs']);
+		expect(current('/campus/applicants/0190-job/0190-user')).toEqual(['jobs']);
+		expect(current('/en/campus/applicants/0190-job')).toEqual(['jobs']);
+		expect(current('/campus/applicantsx')).toEqual(['home']);
+	});
+
 	it('TC-UX-201 exactly one item of a role is current on each of its pages', () => {
 		for (const role of ROLES) {
 			for (const item of items(role)) {

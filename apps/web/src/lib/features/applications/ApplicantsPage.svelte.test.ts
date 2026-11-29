@@ -908,3 +908,26 @@ describe('TC-UX-502 the status menu label is never clipped', () => {
 		});
 	}
 });
+
+describe('TC-UX-701 (U7 polish) pipeline list layout', () => {
+	it('TC-UX-701 at lg the Daftar/Papan toggle is centred on the status chip row', async () => {
+		await browser.viewport(1280, 900);
+		open();
+		const chip = browser.getByTestId('status-tabs').getByRole('button').first();
+		await expect.element(chip).toBeVisible();
+		const toggle = browser.getByRole('group', { name: m.apps_view_label() }).getByRole('button');
+		const mid = (r: DOMRect) => r.top + r.height / 2;
+		const a = mid(chip.element().getBoundingClientRect());
+		const b = mid(toggle.first().element().getBoundingClientRect());
+		expect(Math.abs(a - b)).toBeLessThan(1);
+	});
+
+	it('TC-UX-701 on mobile the last applicant card keeps its border', async () => {
+		await browser.viewport(375, 800);
+		open();
+		const rows = browser.getByTestId('applicant-row');
+		await expect.element(rows.last()).toBeVisible();
+		const widths = rows.elements().map((el) => getComputedStyle(el).borderTopWidth);
+		expect(widths).toEqual(widths.map(() => '1px'));
+	});
+});

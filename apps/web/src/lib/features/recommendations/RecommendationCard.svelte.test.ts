@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import '../../../routes/layout.css';
 import type { Recommendation } from './types';
 
 // public-22 (U7): the organization's name is printed on the recommendation card, so its logo is
 // decorative (empty alt) and a screen reader reads the name once, like on the job card.
+// TC-UX-701 (U7, phone widths; audit re-run seeker-08): the "Cocok NN%" badge has one place on
+// every card, at the right of the title's first line, whatever the title's length.
 
 vi.mock('$app/state', async () => {
 	const fixture = await import('#lib/components/shell/app-shell.testing.svelte.js');
@@ -60,5 +64,35 @@ describe('public-22 recommendation card logo', () => {
 		expect(img).not.toBeNull();
 		expect(img!.getAttribute('alt')).toBe('');
 		expect(container.textContent).toContain('PT Contoh');
+	});
+});
+
+describe('TC-UX-701 match badge position', () => {
+	it('TC-UX-701 the badge sits at the top right for a short and a long title alike', async () => {
+		await page.viewport(390, 844);
+		const titles = ['Data Analyst Intern', 'Digital Marketing Specialist Intern (Social Media)'];
+		for (const title of titles) {
+			const host = document.createElement('div');
+			host.style.width = '358px';
+			document.body.append(host);
+			await render(Host, {
+				target: host,
+				props: {
+					component: RecommendationCard,
+					props: { rec: { ...rec, job: { ...rec.job, title } }, onDismiss: () => {} }
+				}
+			});
+			const link = host.querySelector('[data-testid="rec-title"]')!.getBoundingClientRect();
+			const badge = host
+				.querySelector('[data-testid="rec-score"]')!
+				.parentElement!.getBoundingClientRect();
+			const column = host
+				.querySelector('[data-testid="rec-title"]')!
+				.parentElement!.getBoundingClientRect();
+			expect(Math.round(badge.right), title).toBe(Math.round(column.right));
+			expect(Math.abs(badge.top - link.top), title).toBeLessThanOrEqual(4);
+			expect(badge.left, title).toBeGreaterThan(link.left);
+			host.remove();
+		}
 	});
 });

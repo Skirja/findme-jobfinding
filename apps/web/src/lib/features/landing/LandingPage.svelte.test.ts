@@ -273,3 +273,39 @@ describe('TC-UX-301 featured jobs carousel', () => {
 		expect(box.element().getBoundingClientRect().height).toBe(before);
 	});
 });
+
+// TC-UX-301 (audit publik-01/-20): the carousel arrows are enabled only when there is something
+// to scroll to in that direction, so two cards in a wide row leave both arrows disabled, and a
+// long row starts with "previous" disabled and "next" enabled.
+describe('TC-UX-301 featured jobs carousel arrows', () => {
+	const previous = () => page.getByRole('button', { name: m.home_featured_previous() });
+	const next = () => page.getByRole('button', { name: m.home_featured_next() });
+	const featuredJobs = (n: number) =>
+		envelope(
+			Array.from({ length: n }, (_, i) =>
+				job({ slug: `magang-${i}`, title: `Magang ${i}`, is_featured: true })
+			)
+		);
+
+	it('TC-UX-301 both arrows are disabled when every card already fits', async () => {
+		await page.viewport(1440, 900);
+		api.GET.mockResolvedValue(featuredJobs(2));
+		render(Harness);
+		await expect.element(page.getByRole('link', { name: 'Magang 1' })).toBeVisible();
+		await expect.element(previous()).toBeDisabled();
+		await expect.element(next()).toBeDisabled();
+	});
+
+	it('TC-UX-301 a row that overflows enables "next" first, then "previous" once scrolled', async () => {
+		await page.viewport(1024, 900);
+		api.GET.mockResolvedValue(featuredJobs(8));
+		render(Harness);
+		await expect.element(page.getByRole('link', { name: 'Magang 0' })).toBeVisible();
+		await expect.element(previous()).toBeDisabled();
+		await expect.element(next()).toBeEnabled();
+		const list = document.getElementById('home-featured-list')!;
+		list.scrollLeft = list.scrollWidth;
+		await expect.element(previous()).toBeEnabled();
+		await expect.element(next()).toBeDisabled();
+	});
+});
