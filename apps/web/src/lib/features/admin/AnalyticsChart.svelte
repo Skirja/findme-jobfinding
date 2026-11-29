@@ -47,7 +47,15 @@
 						format={(v: number) => formatCount(v, locale)}
 						classes={{ tickLabel }}
 					/>
-					<Axis placement="bottom" classes={{ tickLabel }} />
+					<Axis
+						placement="bottom"
+						format={(d: Date) =>
+							d.toLocaleDateString(locale === 'en' ? 'en-US' : 'id-ID', {
+								day: 'numeric',
+								month: 'short'
+							})}
+						classes={{ tickLabel }}
+					/>
 				</Html>
 			{/snippet}
 		</LineChart>

@@ -98,7 +98,10 @@
 					</div>
 					<p class="text-2xl font-bold tabular-nums">{formatIDR(p.price_idr, locale)}</p>
 					<p class="text-sm text-muted-foreground">
-						{m.billing_feature_posts({ count: p.post_limit, days: p.duration_days })} ·
+						<!-- post_limit 0 is the campus partnership's unlimited posting (ERD §8.1). -->
+						{p.post_limit === 0
+							? m.admin_plan_posts_unlimited({ days: p.duration_days })
+							: m.billing_feature_posts({ count: p.post_limit, days: p.duration_days })} ·
 						{m.admin_plan_active_subs({ count: p.active_subscriptions })}
 					</p>
 					{#if p.features.length > 0}

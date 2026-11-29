@@ -131,11 +131,8 @@
 				</Empty>
 			{:else}
 				{@const s = stats.data}
-				<dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="campus-stats">
-					<div class="rounded-xl border p-4">
-						<dt class="text-sm text-muted-foreground">{m.campus_dash_verified_students()}</dt>
-						<dd class="text-3xl font-bold">{n(s.verified_students)}</dd>
-					</div>
+				<!-- The verified students are counted once, in the affiliation row above. -->
+				<dl class="grid gap-3 sm:grid-cols-3" data-testid="campus-stats">
 					<div class="rounded-xl border p-4">
 						<dt class="text-sm text-muted-foreground">{m.campus_dash_applying()}</dt>
 						<dd class="text-3xl font-bold">{n(s.students_with_applications)}</dd>

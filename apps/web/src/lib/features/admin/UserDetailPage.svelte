@@ -68,7 +68,7 @@
 <div class="flex flex-col gap-6">
 	<a
 		href={resolve(backHref('/admin/users'))}
-		class={[buttonVariants({ variant: 'ghost', size: 'sm' }), 'self-start']}
+		class={[buttonVariants({ variant: 'ghost', size: 'sm' }), '-ml-3 self-start']}
 	>
 		<ArrowLeftIcon aria-hidden="true" />
 		{m.admin_user_back()}

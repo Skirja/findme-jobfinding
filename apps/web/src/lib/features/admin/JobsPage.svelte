@@ -230,7 +230,9 @@
 							<Table.Head class="text-right">{m.admin_job_col_actions()}</Table.Head>
 						</Table.Row>
 					</Table.Header>
-					<Table.Body class="flex flex-col gap-3 md:table-row-group">
+					<Table.Body
+						class="flex flex-col gap-3 md:table-row-group max-md:[&_tr:last-child]:border"
+					>
 						{#each items as j (j.id)}
 							<Table.Row
 								class={[

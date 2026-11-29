@@ -222,7 +222,9 @@
 								<Table.Head>{m.admin_billing_col_created()}</Table.Head>
 							</Table.Row>
 						</Table.Header>
-						<Table.Body class="flex flex-col gap-3 md:table-row-group">
+						<Table.Body
+							class="flex flex-col gap-3 md:table-row-group max-md:[&_tr:last-child]:border"
+						>
 							{#each items as t (t.id)}
 								<Table.Row
 									class="flex flex-col gap-1.5 rounded-shape-lg border border-outline-variant p-3 md:table-row md:rounded-none md:border-x-0 md:p-0"

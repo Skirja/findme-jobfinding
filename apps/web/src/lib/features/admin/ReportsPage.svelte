@@ -227,7 +227,9 @@
 							<Table.Head class="text-right">{m.admin_report_col_actions()}</Table.Head>
 						</Table.Row>
 					</Table.Header>
-					<Table.Body class="flex flex-col gap-3 md:table-row-group">
+					<Table.Body
+						class="flex flex-col gap-3 md:table-row-group max-md:[&_tr:last-child]:border"
+					>
 						{#each items as r (r.id)}
 							{@const label = reportTarget(r).label}
 							<Table.Row

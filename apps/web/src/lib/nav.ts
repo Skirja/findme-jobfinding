@@ -455,10 +455,11 @@ function within(path: string, href: string): boolean {
 /**
  * Whether the nav item at `href` is the current one for `pathname`: the pathname is the item or
  * below it, and no longer nav item matches too (so `/employer` is not current on
- * `/employer/jobs`).
+ * `/employer/jobs`). The campus applicant pages are opened from the campus jobs and have no item
+ * of their own, so they count as pages below `/campus/jobs`.
  */
 export function isCurrent(pathname: string, href: string): boolean {
-	const path = appPath(pathname);
+	const path = appPath(pathname).replace(/^\/campus\/applicants(?=\/|$)/, '/campus/jobs');
 	if (!within(path, href)) return false;
 	return !ALL_HREFS.some(
 		(other) => other.length > href.length && within(other, href) && within(path, other)
