@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
+import { request as httpRequest } from 'node:http';
 import { test as base, expect, type APIResponse } from '@playwright/test';
 import { bearer, errorCode, patient, registerSeeker, retry429, stamp } from './api';
 
@@ -122,13 +123,79 @@ test('TC-SEC-212 no cross-origin access is granted to the API', async ({ request
 	expect(refresh.headers()['access-control-allow-credentials']).toBeUndefined();
 });
 
-test('TC-SEC-206 a JSON body over 1 MiB is refused before it is parsed', async ({ request }) => {
+/**
+ * Sends `body` with node:http and settles on the response status as soon as it arrives. The
+ * gateway answers 413 before the upload ends and closes the connection; Playwright's request
+ * client (Node 26) can then wait forever for a body it may no longer send (U7 leftover). Here an
+ * early answer wins, and the write error that follows it (EPIPE, ECONNRESET) is ignored once a
+ * status is in. A 429 of the gateway's per-IP limit is waited out like `patient` does.
+ *
+ * The body waits for `100 Continue` (`Expect: 100-continue`, as curl sends for a large body):
+ * written in one go, the whole megabyte sat in the socket while the gateway answered 413 and
+ * closed, and through the Docker Desktop port forward about one request in four then saw no
+ * response at all (11 of 40 in a loop, against 40 of 40 with the expectation). The gateway
+ * answers the expectation with 413 at once; a server that ignores it gets the body after 1 s
+ * (RFC 9110 §10.1.1). The status asserted is unchanged.
+ */
+async function sendRaw(
+	url: string,
+	method: string,
+	headers: Record<string, string>,
+	body: Buffer
+): Promise<number> {
+	for (let attempt = 0; ; attempt++) {
+		const { status, retryAfter } = await new Promise<{ status: number; retryAfter: number }>(
+			(resolve, reject) => {
+				let answered = false;
+				const req = httpRequest(
+					url,
+					{
+						method,
+						headers: { ...headers, 'Content-Length': String(body.length), Expect: '100-continue' }
+					},
+					(res) => {
+						answered = true;
+						req.removeAllListeners('continue');
+						res.resume();
+						resolve({
+							status: res.statusCode ?? 0,
+							retryAfter: Number(res.headers['retry-after'] ?? '5')
+						});
+						req.destroy();
+					}
+				);
+				req.setTimeout(30_000, () => req.destroy(new Error('no response within 30 s')));
+				req.on('error', (err) => {
+					if (!answered) reject(err);
+				});
+				let sent = false;
+				const send = () => {
+					if (sent || answered) return;
+					sent = true;
+					req.end(body);
+				};
+				req.on('continue', send);
+				setTimeout(send, 1_000);
+			}
+		);
+		if (status !== 429 || attempt >= 8) return status;
+		const wait = (Number.isFinite(retryAfter) ? retryAfter : 5) * 1000 + 250;
+		await new Promise((r) => setTimeout(r, wait));
+	}
+}
+
+test('TC-SEC-206 a JSON body over 1 MiB is refused before it is parsed', async ({
+	request,
+	baseURL
+}) => {
 	const s = await registerSeeker(request, 'body');
-	const res = await request.patch('/api/v1/users/profile', {
-		headers: { ...bearer(s), 'Content-Type': 'application/json' },
-		data: JSON.stringify({ headline: 'x'.repeat(1024 * 1024 + 10) })
-	});
-	expect(res.status()).toBe(413);
+	const status = await sendRaw(
+		new URL('/api/v1/users/profile', baseURL).href,
+		'PATCH',
+		{ ...bearer(s), 'Content-Type': 'application/json' },
+		Buffer.from(JSON.stringify({ headline: 'x'.repeat(1024 * 1024 + 10) }))
+	);
+	expect(status).toBe(413);
 });
 
 /** Names of the running FINDME containers (compose project `findme`). */

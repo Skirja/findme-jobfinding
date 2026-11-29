@@ -39,7 +39,16 @@
 	"state_error_not_found": "What you are looking for was not found or has been removed.",
 	"state_error_conflict": "This was just changed. Reload and try again.",
 	"state_error_invalid": "This request could not be processed. Check your entries or filters and try again.",
-	"state_error_rate_limited": "Too many requests. Try again in {seconds} seconds.",
+	"state_error_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many requests. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many requests. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"state_error_rate_limited_short": "Too many requests. Wait a moment and try again.",
 	"state_error_server": "Our server is having trouble. Try again in a moment.",
 	"state_error_action": "That action did not go through. Try again.",
@@ -383,7 +392,16 @@
 	"auth_err_invalid_credentials": "Wrong email or password.",
 	"auth_err_account_unavailable": "This account is suspended or no longer available.",
 	"auth_err_email_exists": "This email is already registered. Log in instead.",
-	"auth_err_rate_limited": "Too many attempts. Try again in {seconds} seconds.",
+	"auth_err_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many attempts. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many attempts. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"auth_err_rate_limited_short": "Too many attempts. Wait a moment and try again.",
 	"auth_err_token_invalid": "This link is invalid, expired or already used.",
 	"auth_request_new_link": "Request a new link",
@@ -395,7 +413,8 @@
 	"auth_oauth_err_oauth_denied": "You canceled the login.",
 	"auth_oauth_err_oauth_provider_error": "The provider could not sign you in. Try again or use email.",
 	"auth_oauth_err_account_unavailable": "This account is suspended or no longer available.",
-	"auth_oauth_err_age_confirmation_required": "To create an account, confirm that you are 17 or older, then try again.",
+	"auth_oauth_err_age_confirmation_required": "To create a new account, first confirm that you are 17 or older on the sign-up page, then continue with the same account.",
+	"auth_oauth_age_register_link": "Sign up and confirm your age",
 	"auth_v_required": "This field is required.",
 	"auth_v_email_invalid": "Enter a valid email address.",
 	"auth_v_too_long": "This is too long.",
@@ -453,7 +472,16 @@
 	"auth_session_revoking": "Logging out…",
 	"auth_session_revoked": "The device was logged out.",
 	"auth_sessions_revoke_all": "Log out all other devices",
-	"auth_sessions_revoked_all": "{count} other devices were logged out.",
+	"auth_sessions_revoked_all": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} other device was logged out.",
+				"countPlural=*": "{count} other devices were logged out."
+			}
+		}
+	],
 	"auth_sessions_empty": "No other devices are logged in.",
 	"auth_sessions_confirm_title": "Log out all other devices?",
 	"auth_sessions_confirm_body": "Every other browser and device will have to log in again. This device stays logged in.",
@@ -539,7 +567,16 @@
 			}
 		}
 	],
-	"seeker_dash_momentum_sent_at_least": "{count}+ applications sent",
+	"seeker_dash_momentum_sent_at_least": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "At least {count} application sent",
+				"countPlural=*": "{count}+ applications sent"
+			}
+		}
+	],
 	"seeker_dash_momentum_updates": [
 		{
 			"declarations": ["input count", "local countPlural = count: plural"],
@@ -550,7 +587,16 @@
 			}
 		}
 	],
-	"seeker_dash_momentum_updates_at_least": "{count}+ applications updated by employers",
+	"seeker_dash_momentum_updates_at_least": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "At least {count} application updated by employers",
+				"countPlural=*": "{count}+ applications updated by employers"
+			}
+		}
+	],
 	"seeker_dash_momentum_quiet": "No activity in the last 7 days. Your job recommendations are a good place to start.",
 	"seeker_dash_stat_applications": "Total applications",
 	"seeker_dash_stat_saved": "Saved jobs",
@@ -663,7 +709,16 @@
 	"profile_video_preview_title": "Video preview",
 	"profile_video_preview_hint": "Watch the video first. It's uploaded only when you choose Upload this video.",
 	"profile_video_preview_upload": "Upload this video",
-	"profile_video_left": "{seconds} seconds left",
+	"profile_video_left": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "{seconds} second left",
+				"secondsPlural=*": "{seconds} seconds left"
+			}
+		}
+	],
 	"profile_video_done": "Video CV uploaded.",
 	"profile_video_too_long": "The video can be at most {max} seconds.",
 	"profile_video_unsupported": "This browser cannot record video. Upload a file instead.",
@@ -671,6 +726,11 @@
 	"profile_settings_title": "Preferences",
 	"profile_settings_language_title": "Language",
 	"profile_settings_language_body": "The display language is saved to your profile and used on every device.",
+	"profile_settings_theme_title": "Theme",
+	"profile_settings_theme_body": "The theme is saved on this device. Choose System to follow your device setting.",
+	"profile_settings_theme_light": "Light",
+	"profile_settings_theme_dark": "Dark",
+	"profile_settings_theme_system": "System",
 	"profile_prefs_title": "Job preferences",
 	"profile_prefs_body": "Used for job recommendations.",
 	"profile_field_employment_types": "Employment types",
@@ -695,8 +755,6 @@
 	"profile_err_duplicate": "Already on your profile.",
 	"profile_err_not_retryable": "Only a resume that could not be read can be read again.",
 	"profile_err_not_found": "Not found. Reload the page.",
-	"profile_err_rate_limited": "Too many requests. Try again in {seconds} seconds.",
-	"profile_err_rate_limited_short": "Too many requests. Try again shortly.",
 	"profile_v_required": "This field is required.",
 	"profile_v_too_long": "This is too long.",
 	"profile_v_date": "Pick a date.",
@@ -836,8 +894,26 @@
 	"org_public_jobs_empty": "No open positions right now.",
 	"org_public_jobs_all": "See all jobs",
 	"org_public_website": "Website",
-	"org_public_employees": "{count} employees",
-	"org_public_students": "{count} students",
+	"org_public_employees": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} employee",
+				"countPlural=*": "{count} employees"
+			}
+		}
+	],
+	"org_public_students": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} student",
+				"countPlural=*": "{count} students"
+			}
+		}
+	],
 	"org_public_faculties": "Faculties",
 	"org_public_programs": "Study programs",
 	"org_public_accreditation": "Accreditation {grade}",
@@ -875,17 +951,6 @@
 	"org_err_not_found": "Not found. Reload the page.",
 	"org_err_forbidden": "Your role in this organization cannot do this.",
 	"org_err_role": "This account type cannot join this organization.",
-	"org_err_rate_limited": [
-		{
-			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
-			"selectors": ["secondsPlural"],
-			"match": {
-				"secondsPlural=one": "Too many requests. Try again in {seconds} second.",
-				"secondsPlural=*": "Too many requests. Try again in {seconds} seconds."
-			}
-		}
-	],
-	"org_err_rate_limited_short": "Too many requests. Try again shortly.",
 	"org_v_required": "This field is required.",
 	"org_v_too_long": "This is too long.",
 	"org_v_name": "Enter at least 2 characters.",
@@ -921,7 +986,16 @@
 	"notif_open_named": "Open “{title}”",
 	"notif_mark_read": "Mark as read",
 	"notif_mark_all_read": "Mark all as read",
-	"notif_marked_all": "{count} notifications marked as read.",
+	"notif_marked_all": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} notification was marked as read.",
+				"countPlural=*": "{count} notifications marked as read."
+			}
+		}
+	],
 	"notif_marked_one": "1 notification marked as read.",
 	"notif_marked_none": "No unread notifications.",
 	"notif_delete": "Delete notification",
@@ -961,8 +1035,6 @@
 	"notif_org_rejected_reason": "Reason: {reason}",
 	"notif_err_generic": "Could not process the notification. Try again.",
 	"notif_err_not_found": "The notification does not exist or was deleted.",
-	"notif_err_rate_limited": "Too many requests. Try again in {seconds} seconds.",
-	"notif_err_rate_limited_short": "Too many requests. Try again shortly.",
 	"billing_title": "Billing & plans",
 	"billing_subtitle": "Manage your organization's subscription, job post credits and invoices.",
 	"billing_return_note": "Once your plan or credits are active, go back to your job draft to publish it.",
@@ -1131,9 +1203,6 @@
 	"billing_credit_exhausted": "Used up",
 	"billing_credit_pending": "Awaiting payment",
 	"billing_credit_cancelled": "Canceled",
-	"billing_prev": "Previous",
-	"billing_next": "Next",
-	"billing_page": "Page {page} of {total}",
 	"billing_invoices_title": "Invoices",
 	"billing_invoices_empty": "No invoices yet.",
 	"billing_invoices_pager": "Invoice pages",
@@ -1236,7 +1305,16 @@
 	"pricing_compare_scroll": "Scroll the table sideways to see every plan.",
 	"notif_payment_title": "Payment received",
 	"notif_payment_plan_body": "The {plan} plan is now active.",
-	"notif_payment_credits_body": "{count} job post credits are ready to use.",
+	"notif_payment_credits_body": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} job post credit is ready to use.",
+				"countPlural=*": "{count} job post credits are ready to use."
+			}
+		}
+	],
 	"notif_sub_expiring_title": "Subscription ends soon",
 	"notif_sub_expiring_body": "The {plan} plan is valid until {date}.",
 	"notif_sub_expired_title": "Subscription ended",
@@ -1406,17 +1484,6 @@
 	"jobs_err_no_organization": "Create your organization before posting jobs.",
 	"jobs_err_role": "Your role cannot manage jobs.",
 	"jobs_err_unavailable": "The service is unavailable. Nothing changed; try again shortly.",
-	"jobs_err_rate_limited": [
-		{
-			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
-			"selectors": ["secondsPlural"],
-			"match": {
-				"secondsPlural=one": "Too many requests. Try again in {seconds} second.",
-				"secondsPlural=*": "Too many requests. Try again in {seconds} seconds."
-			}
-		}
-	],
-	"jobs_err_rate_limited_short": "Too many requests. Try again shortly.",
 	"jobs_v_required": "Required.",
 	"jobs_v_too_short": "Too short.",
 	"jobs_v_too_long": "Too long.",
@@ -1915,17 +1982,6 @@
 	"talent_err_candidate_gone": "This candidate or invitation is no longer available.",
 	"talent_err_invalid_state": "This invitation was already answered or has expired.",
 	"talent_err_unavailable": "The service is unavailable. Try again in a moment.",
-	"talent_err_rate_limited": [
-		{
-			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
-			"selectors": ["secondsPlural"],
-			"match": {
-				"secondsPlural=one": "Too many requests. Try again in {seconds} second.",
-				"secondsPlural=*": "Too many requests. Try again in {seconds} seconds."
-			}
-		}
-	],
-	"talent_err_rate_limited_short": "Too many requests. Try again in a moment.",
 	"talent_err_generic": "Something went wrong. Try again.",
 	"talent_profile_title": "Candidate profile",
 	"talent_back": "Back to the talent pool",
@@ -2047,7 +2103,16 @@
 	"saved_sum_onsite": "On-site",
 	"saved_sum_salary_min": "Salary from {amount}",
 	"saved_sum_salary_max": "Salary up to {amount}",
-	"saved_sum_years": "Up to {years} years of experience",
+	"saved_sum_years": [
+		{
+			"declarations": ["input years", "local yearsPlural = years: plural"],
+			"selectors": ["yearsPlural"],
+			"match": {
+				"yearsPlural=one": "Up to {years} year of experience",
+				"yearsPlural=*": "Up to {years} years of experience"
+			}
+		}
+	],
 	"saved_sum_category": "Category",
 	"saved_sum_organization": "One organization",
 	"saved_v_name_required": "Enter a name.",
@@ -2055,8 +2120,6 @@
 	"saved_err_generic": "Something went wrong. Please try again.",
 	"saved_err_job_gone": "This job can no longer be saved.",
 	"saved_err_role": "Only job seekers can save jobs and searches.",
-	"saved_err_rate_limited": "Too many requests. Try again in {seconds} seconds.",
-	"saved_err_rate_limited_short": "Too many requests. Try again shortly.",
 	"saved_err_search_limit": "You already have 20 saved searches. Delete one to save another.",
 	"saved_err_search_gone": "This saved search no longer exists.",
 	"saved_err_filters": "These search filters cannot be saved. Check them and try again.",
@@ -2132,7 +2195,16 @@
 	"campus_err_role": "Your account cannot do this.",
 	"campus_err_unavailable": "The campus service is unavailable. Try again shortly.",
 	"campus_err_validation": "Check the form and try again.",
-	"campus_err_rate_limited": "Too many attempts. Try again in {seconds} seconds.",
+	"campus_err_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many attempts. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many attempts. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"campus_err_rate_limited_short": "Too many attempts. Try again shortly.",
 	"campus_err_decided": "This request was already decided.",
 	"campus_err_not_found": "This request or its file is no longer available.",
@@ -2172,7 +2244,16 @@
 	"campus_dash_internship_dropped": "Dropped out",
 	"campus_dash_not_tracked": "FINDME does not track internships after the offer yet.",
 	"campus_dash_jobs": "Campus-only jobs",
-	"campus_dash_jobs_active": "{count} active jobs for your students.",
+	"campus_dash_jobs_active": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} active job for your students.",
+				"countPlural=*": "{count} active jobs for your students."
+			}
+		}
+	],
 	"campus_dash_new_job": "Post a campus job",
 	"campus_app_submitted": "Submitted",
 	"campus_app_reviewed": "Reviewed",
@@ -2388,11 +2469,18 @@
 	"ai_band_fair": "Fair",
 	"ai_band_low": "Needs work",
 	"ai_err_generic": "The AI request failed. Please try again.",
-	"ai_err_busy": "The AI service is busy. Try again in {seconds} seconds.",
+	"ai_err_busy": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "The AI service is busy. Try again in {seconds} second.",
+				"secondsPlural=*": "The AI service is busy. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"ai_err_busy_short": "The AI service is busy. Try again shortly.",
 	"ai_err_provider": "The AI provider could not answer. Please try again later.",
-	"ai_err_rate_limited": "Too many requests. Try again in {seconds} seconds.",
-	"ai_err_rate_limited_short": "Too many requests. Try again shortly.",
 	"ai_err_resume_gone": "The resume was not found. It may have been deleted.",
 	"ai_err_role": "These AI tools are for job seekers only.",
 	"ai_err_unreadable": "The resume text cannot be read (it may be a scan). Upload a PDF or DOCX with text.",
@@ -2429,10 +2517,17 @@
 	"rec_view_all": "See all recommendations",
 	"rec_widget_empty": "No matching jobs yet. Complete your profile for better recommendations.",
 	"rec_updated": "Updated {date}",
-	"rec_err_busy": "Recommendations are busy. Try again in {seconds} seconds.",
+	"rec_err_busy": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Recommendations are busy. Try again in {seconds} second.",
+				"secondsPlural=*": "Recommendations are busy. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"rec_err_busy_short": "Recommendations are busy. Try again shortly.",
-	"rec_err_rate_limited": "Too many requests. Try again in {seconds} seconds.",
-	"rec_err_rate_limited_short": "Too many requests. Try again shortly.",
 	"rec_err_gone": "This recommendation no longer exists.",
 	"rec_err_role": "Only job seekers get job recommendations.",
 	"rec_err_network": "Can't reach the server. Check your connection.",
@@ -2522,10 +2617,17 @@
 	"assess_err_session": "This test session is no longer open. Start the assessment again to continue.",
 	"assess_err_expired": "Time ran out before your answers arrived, so this attempt was closed without a score.",
 	"assess_err_provider": "The AI could not prepare your questions. No attempt was used; please try again.",
-	"assess_err_busy": "The AI service is busy. No attempt was used; try again in {seconds} seconds.",
+	"assess_err_busy": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "The AI service is busy. No attempt was used; try again in {seconds} second.",
+				"secondsPlural=*": "The AI service is busy. No attempt was used; try again in {seconds} seconds."
+			}
+		}
+	],
 	"assess_err_busy_short": "The AI service is busy. No attempt was used; please try again shortly.",
-	"assess_err_rate_limited": "Too many requests. Try again in {seconds} seconds.",
-	"assess_err_rate_limited_short": "Too many requests. Please try again shortly.",
 	"assess_err_not_found": "This assessment was not found.",
 	"assess_err_invalid": "Some answers are not valid for this test. Reload the page and try again.",
 	"assess_err_role": "Only job seekers can take skill assessments.",
@@ -2595,7 +2697,16 @@
 	"admin_err_generic": "The action failed. Please try again.",
 	"admin_err_not_found": "This item was not found or has been deleted.",
 	"admin_err_invalid_state": "This action does not apply to the current status. Reload and try again.",
-	"admin_err_rate_limited": "Too many actions. Try again in {seconds} seconds.",
+	"admin_err_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many actions. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many actions. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"admin_err_rate_limited_short": "Too many actions. Try again shortly.",
 	"admin_err_unavailable": "The service is unavailable. Nothing changed; try again later.",
 	"admin_v_reason_required": "Enter a reason.",
@@ -2879,7 +2990,16 @@
 	"admin_analytics_col_date": "Date",
 	"admin_analytics_empty_title": "No data in this range",
 	"admin_analytics_empty_body": "Daily stats are collected every hour; days before the first run have no data.",
-	"admin_analytics_gaps": "{count} days have no stats and are shown as gaps.",
+	"admin_analytics_gaps": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} day has no stats and is shown as a gap.",
+				"countPlural=*": "{count} days have no stats and are shown as gaps."
+			}
+		}
+	],
 	"admin_analytics_err_order": "The start date is after the end date.",
 	"admin_analytics_err_future": "The end date cannot be after today.",
 	"admin_analytics_err_long": "Choose a range of at most {max} days.",
@@ -2944,7 +3064,16 @@
 	"admin_plan_flag_active": "Offered on pricing and checkout",
 	"admin_plan_active": "Offered",
 	"admin_plan_inactive": "Not offered",
-	"admin_plan_active_subs": "{count} active subscriptions",
+	"admin_plan_active_subs": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} active subscription",
+				"countPlural=*": "{count} active subscriptions"
+			}
+		}
+	],
 	"admin_plan_protected": "The campus partnership plan cannot be changed or deleted.",
 	"admin_plan_created": "Plan {name} created.",
 	"admin_plan_saved": "Plan {name} saved.",
@@ -3016,7 +3145,16 @@
 	"report_v_description": "At most {max} characters.",
 	"report_err_already": "You already reported this, and it is still being handled.",
 	"report_err_self": "You cannot report yourself.",
-	"report_err_rate_limited": "Too many reports. Try again in {seconds} seconds.",
+	"report_err_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many reports. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many reports. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"report_err_rate_limited_short": "Too many reports. Try again later.",
 	"report_err_generic": "The report could not be sent. Please try again.",
 	"shell_nav_blog": "Blog",
@@ -3145,7 +3283,16 @@
 	"review_kept_copy": "Copy review text",
 	"review_kept_copied": "Review text copied.",
 	"review_kept_copy_failed": "The text could not be copied. Select it and copy it yourself.",
-	"review_err_rate_limited": "Too many reviews. Try again in {seconds} seconds.",
+	"review_err_rate_limited": [
+		{
+			"declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+			"selectors": ["secondsPlural"],
+			"match": {
+				"secondsPlural=one": "Too many reviews. Try again in {seconds} second.",
+				"secondsPlural=*": "Too many reviews. Try again in {seconds} seconds."
+			}
+		}
+	],
 	"review_err_rate_limited_short": "Too many reviews. Try again later.",
 	"review_err_not_found": "This company is no longer available.",
 	"review_err_generic": "The review could not be sent. Try again.",

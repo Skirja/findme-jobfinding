@@ -686,13 +686,13 @@ test.describe("TC-UX-314 job semantics: heading outline, logos and badges", () =
       cards.nth(0).getByText("Unggulan", { exact: true }),
     );
     const sponsored = await fill(
-      cards.nth(1).getByText("Sponsor", { exact: true }),
+      cards.nth(1).getByText("Bersponsor", { exact: true }),
     );
     expect(featured).not.toBe(sponsored);
 
     for (const [job, label, colour] of [
       [JOBS[0], "Unggulan", featured],
-      [JOBS[1], "Sponsor", sponsored],
+      [JOBS[1], "Bersponsor", sponsored],
     ] as const) {
       await page.goto(`/jobs/${job.slug}`);
       await expect(

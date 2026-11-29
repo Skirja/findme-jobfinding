@@ -117,3 +117,17 @@ The full design rationale is in [`ai_docs/design/findme-expressive.md`](../desig
 | A spring/animation library (Motion, Popmotion) | New dependency category; `svelte/motion` covers it once calibrated |
 | Textbook stiffness/damping conversion for `Spring` | Over-damped in Svelte's integrator (fast spatial peaks at 1.040, not 1.095) |
 | Streaks, leaderboards and countdowns for engagement | Dishonest pressure on job seekers; contradicts the "honest progress" principle |
+
+## Amendment U7 (2026-11-27): bundle budget of the U series
+**Status:** Accepted (owner decision 2026-11-27). The limits below are locked: no later slice raises them again.
+
+**Context.** The series budget was CSS ≤ +15 KB gz and JS ≤ +20 KB gz against the pre-U baseline (`ai_docs/design/baseline.md`: CSS 23.2 KB, JS 773.7 KB). The redesign added the shared components (`patterns`, `state`, `shell`), the shape library and its interpolation, the motion helpers and the new seeker, employer, campus and admin screens of U3–U6, which load per route. After U6 the whole app measured JS 909.2 KB gz (+135.5 KB) and CSS 33.5 KB gz (+10.3 KB), so the JS budget of +20 KB could not hold without dropping delivered features. What a visitor pays before the first paint is tracked separately: the script a page loads before its LCP (Lighthouse transfer size per page) is recorded per slice in `baseline.md`, and the Lighthouse gate (no page more than 10 % worse than the pre-U baseline) stays as it is.
+
+**Decision.**
+- Whole-app JS gz ≤ baseline + 130 KB, that is **≤ 903.7 KB**.
+- Whole-app CSS gz ≤ baseline + 15 KB, that is **≤ 38.2 KB**.
+- Measured as in `baseline.md`: `pnpm build` of `apps/web`, then the gzip (zlib default level) of every `.js` and `.css` file under `build/_app`, summed per type, in KB of 1 024 bytes.
+- `TC-UX-704` (`apps/web/scripts/bundle-budget.test.mjs`, part of `pnpm test` of `@findme/web`) builds the app and asserts both limits.
+- U7 trims JS by at least 5.5 KB gz (909.2 → ≤ 903.7 KB) without dropping a feature: dead code, duplicate components (for example `AdminPager` beside `patterns/Pager`), unused shape data, duplicated helpers and large static tables.
+
+**Consequences.** A slice that adds JS must pay for it inside the limit. The per-page script before LCP and the Lighthouse gate remain the user-facing performance checks; the whole-app limit only stops the total from drifting.

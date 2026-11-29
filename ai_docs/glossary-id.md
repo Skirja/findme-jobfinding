@@ -35,6 +35,7 @@
 | Lamaran satu klik dengan CV utama | **Lamar cepat** | Quick apply | Quick apply |
 | Ajakan untuk tamu di lowongan (U3, H-03) | **Daftar untuk melamar**, "Sudah punya akun? Masuk" | Register untuk melamar | Sign up to apply, "Already have an account? Log in" |
 | Lowongan bersponsor atau unggulan di landing (U3, UI-01) | **Lowongan unggulan** | Featured, lowongan pilihan | featured jobs |
+| Badge lowongan bersponsor di kartu dan detail lowongan (U7, public-23) | **Bersponsor**, "Lowongan bersponsor" | Sponsor | Sponsored |
 | Panel ringkasan lowongan di samping hasil pencarian (U3, ≥1280 px) | **Pratinjau lowongan** | preview | job preview |
 | Filter pencarian yang sedang dipakai (U3, public-08) | **Filter aktif**, "Hapus filter {label}" | — | active filters |
 | Tombol tampilkan isi field kata sandi (U3, auth-comms-05) | **Tampilkan sandi** / **Sembunyikan sandi** | Lihat password | Show password / Hide password |

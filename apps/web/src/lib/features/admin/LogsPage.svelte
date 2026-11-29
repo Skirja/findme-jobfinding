@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EmptyInbox, EmptySearch } from '#lib/components/illustrations/index.js';
 	import { tick } from 'svelte';
 	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
 	import { goto } from '$app/navigation';
@@ -207,11 +208,12 @@
 			aria-busy={logs.isFetching}
 		>
 			{#if logs.isPending}
-				<Loading rows={6} />
+				<Loading variant="list" rows={6} />
 			{:else if logs.isError}
 				<ErrorState error={logs.error} retry={() => logs.refetch()} />
 			{:else if pastEnd}
 				<Empty title={m.admin_page_out_title()}>
+					{#snippet illustration()}<EmptySearch />{/snippet}
 					{#snippet action()}
 						<Button
 							variant="outline"
@@ -227,6 +229,7 @@
 					title={m.admin_logs_empty_title()}
 					description={filtered ? m.admin_empty_filtered() : undefined}
 				>
+					{#snippet illustration()}<EmptyInbox />{/snippet}
 					{#snippet action()}
 						{#if filtered}
 							<Button variant="outline" onclick={reset}>{m.admin_filter_reset()}</Button>

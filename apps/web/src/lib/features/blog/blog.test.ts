@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaults } from 'sveltekit-superforms';
-import { zod4 } from 'sveltekit-superforms/adapters';
+import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 import {
 	contentBody,
 	contentForm,

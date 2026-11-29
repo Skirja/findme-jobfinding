@@ -165,7 +165,7 @@
 	<PageHeader title={m.talent_title()} description={m.talent_subtitle()} />
 
 	{#if org.isPending}
-		<Loading rows={6} />
+		<Loading variant="card" rows={6} />
 	{:else if noOrganization}
 		<div
 			class="flex flex-col items-start gap-3 rounded-shape-lg border border-outline-variant px-6 py-8"

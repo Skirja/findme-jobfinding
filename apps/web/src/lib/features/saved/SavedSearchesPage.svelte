@@ -2,12 +2,13 @@
 	import { toast } from 'svelte-sonner';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
+	import { EmptySearch } from '#lib/components/illustrations/index.js';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { formatLocalDate } from '#lib/features/jobs-manage/labels.js';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -88,11 +89,12 @@
 	<SavedTabs current="searches" />
 
 	{#if searches.isPending}
-		<Loading rows={3} />
+		<Loading variant="list" rows={3} />
 	{:else if searches.isError}
 		<ErrorState error={searches.error} retry={() => searches.refetch()} />
 	{:else if searches.data.length === 0}
 		<Empty title={m.saved_searches_empty_title()} description={m.saved_searches_empty_body()}>
+			{#snippet illustration()}<EmptySearch />{/snippet}
 			{#snippet action()}
 				<a href={resolve(localized('/jobs'))} class={buttonVariants()}>{m.apps_find_jobs()}</a>
 			{/snippet}
@@ -122,8 +124,8 @@
 					<div class="flex flex-wrap items-center gap-2">
 						<label class="flex items-center gap-2 text-sm">
 							<span class="sr-only">{m.saved_field_frequency()}</span>
-							<select
-								class={[selectClass, 'w-40']}
+							<NativeSelect
+								class="w-40"
 								value={s.alert_frequency}
 								disabled={busy.has(s.id)}
 								onchange={(e) => setFrequency(s, e.currentTarget)}
@@ -133,7 +135,7 @@
 								{#each FREQUENCIES as f (f)}
 									<option value={f}>{frequencyLabel(f)}</option>
 								{/each}
-							</select>
+							</NativeSelect>
 						</label>
 						<a
 							href={resolve(localized(searchPath(s.filter_params)))}

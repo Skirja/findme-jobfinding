@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { toast } from 'svelte-sonner';
+	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
@@ -208,9 +209,14 @@
 				{/each}
 			</fieldset>
 
-			<Form.Button disabled={$submitting} class="self-end" data-testid="plan-submit">
-				{$submitting ? m.admin_saving() : m.admin_save()}
-			</Form.Button>
+			<Dialog.Footer>
+				<Dialog.Close class={buttonVariants({ variant: 'outline' })} disabled={$submitting}>
+					{m.admin_cancel()}
+				</Dialog.Close>
+				<Form.Button disabled={$submitting} data-testid="plan-submit">
+					{$submitting ? m.admin_saving() : m.admin_save()}
+				</Form.Button>
+			</Dialog.Footer>
 		</form>
 	</Dialog.Content>
 </Dialog.Root>

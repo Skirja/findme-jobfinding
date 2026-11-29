@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyInbox, EmptySearch } from '#lib/components/illustrations/index.js';
+	import { statusTone } from '#lib/design/status-tone.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -18,7 +20,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { isRoleRefused } from './errors';
-	import { reportStatusLabel, reportStatusVariant, reportTypeLabel } from './labels';
+	import { reportStatusLabel, reportTypeLabel } from './labels';
 	import {
 		emptyReportFilter,
 		parseReportFilter,
@@ -181,6 +183,7 @@
 				<ErrorState error={reports.error} retry={() => reports.refetch()} />
 			{:else if pastEnd}
 				<Empty title={m.admin_page_out_title()}>
+					{#snippet illustration()}<EmptySearch />{/snippet}
 					{#snippet action()}
 						<Button
 							variant="outline"
@@ -196,6 +199,7 @@
 					title={m.admin_reports_empty_title()}
 					description={filtered ? m.admin_empty_filtered() : undefined}
 				>
+					{#snippet illustration()}<EmptyInbox />{/snippet}
 					{#snippet action()}
 						{#if filtered}
 							<Button variant="outline" onclick={() => apply(emptyReportFilter())}>
@@ -234,7 +238,7 @@
 								data-testid="admin-report-row"
 							>
 								<Table.Cell class="p-0 md:w-32 md:px-3 md:py-2">
-									<Badge variant={reportStatusVariant(r.status)} data-testid="report-status">
+									<Badge variant={statusTone('report', r.status)} data-testid="report-status">
 										{reportStatusLabel(r.status)}
 									</Badge>
 								</Table.Cell>
@@ -352,7 +356,7 @@
 				<div class="flex flex-col gap-1">
 					<dt class="text-label-lg text-on-surface-variant">{m.admin_report_col_status()}</dt>
 					<dd>
-						<Badge variant={reportStatusVariant(detail.status)}>
+						<Badge variant={statusTone('report', detail.status)}>
 							{reportStatusLabel(detail.status)}
 						</Badge>
 					</dd>

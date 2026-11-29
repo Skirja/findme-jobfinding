@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import BadgeCheckIcon from '@lucide/svelte/icons/badge-check';
-	import { selectClass } from '#lib/components/patterns/index.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -52,8 +52,7 @@
 	{#if skills.length > 0}
 		<label class="flex flex-col gap-1 text-sm sm:w-72">
 			<span class="text-muted-foreground">{m.assess_filter_skill()}</span>
-			<select
-				class={selectClass}
+			<NativeSelect
 				value={skillId ?? ''}
 				onchange={(e) => setSkill(e.currentTarget.value || null)}
 				data-testid="assess-skill-filter"
@@ -62,12 +61,12 @@
 				{#each skills as s (s.id)}
 					<option value={s.id}>{s.name}</option>
 				{/each}
-			</select>
+			</NativeSelect>
 		</label>
 	{/if}
 
 	{#if list.isPending}
-		<Loading rows={4} />
+		<Loading variant="list" rows={4} />
 	{:else if list.isError}
 		<ErrorState title={assessmentErrorMessage(list.error)} retry={() => list.refetch()} />
 	{:else if list.data.length === 0}

@@ -5,8 +5,8 @@ import { NAME_MAX } from './limits';
 
 function rateLimited(retryAfter: number | null): string {
 	return retryAfter === null
-		? m.saved_err_rate_limited_short()
-		: m.saved_err_rate_limited({ seconds: retryAfter });
+		? m.state_error_rate_limited_short()
+		: m.state_error_rate_limited({ seconds: retryAfter });
 }
 
 /** A message for a failed save or unsave (FR-351, FR-352). */

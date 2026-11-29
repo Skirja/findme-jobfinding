@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptySearch } from '#lib/components/illustrations/index.js';
+	import { statusTone } from '#lib/design/status-tone.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -8,20 +10,15 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { formatDateTime } from '#lib/features/billing/format.js';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { localized } from '#lib/nav.js';
 	import { rememberListPage } from '#lib/url-state.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import AdminPager from './AdminPager.svelte';
+	import Pager from '#lib/components/patterns/Pager.svelte';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { isRoleRefused } from './errors';
-	import {
-		displayStatus,
-		roleLabel,
-		sortLabel,
-		userStatusLabel,
-		userStatusVariant
-	} from './labels';
+	import { displayStatus, roleLabel, sortLabel, userStatusLabel } from './labels';
 	import {
 		cleanQ,
 		emptyUserFilter,
@@ -83,10 +80,7 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.admin_users_title()}</h1>
-		<p class="text-muted-foreground">{m.admin_users_subtitle()}</p>
-	</div>
+	<PageHeader title={m.admin_users_title()} description={m.admin_users_subtitle()} />
 
 	{#if users.isError && isRoleRefused(users.error)}
 		<Forbidden />
@@ -109,9 +103,8 @@
 			<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
 				<div class="flex flex-col gap-2">
 					<Label for="users-role">{m.admin_users_role()}</Label>
-					<select
+					<NativeSelect
 						id="users-role"
-						class={selectClass}
 						value={filter.role ?? ''}
 						onchange={(e) =>
 							refilter({ role: (e.currentTarget.value || null) as AdminUserRole | null })}
@@ -121,13 +114,12 @@
 						{#each ROLES as r (r)}
 							<option value={r}>{roleLabel(r)}</option>
 						{/each}
-					</select>
+					</NativeSelect>
 				</div>
 				<div class="flex flex-col gap-2">
 					<Label for="users-status">{m.admin_users_status()}</Label>
-					<select
+					<NativeSelect
 						id="users-status"
-						class={selectClass}
 						value={filter.status ?? ''}
 						onchange={(e) =>
 							refilter({ status: (e.currentTarget.value || null) as UserStatusFilter | null })}
@@ -137,13 +129,12 @@
 						{#each USER_STATUSES as s (s)}
 							<option value={s}>{userStatusLabel(s)}</option>
 						{/each}
-					</select>
+					</NativeSelect>
 				</div>
 				<div class="flex flex-col gap-2">
 					<Label for="users-sort">{m.admin_users_sort()}</Label>
-					<select
+					<NativeSelect
 						id="users-sort"
-						class={selectClass}
 						value={filter.sort}
 						onchange={(e) => refilter({ sort: e.currentTarget.value as UserSort })}
 						data-testid="users-sort"
@@ -151,18 +142,19 @@
 						{#each USER_SORTS as s (s)}
 							<option value={s}>{sortLabel(s)}</option>
 						{/each}
-					</select>
+					</NativeSelect>
 				</div>
 			</div>
 		</div>
 
 		<section class="flex min-w-0 flex-col gap-4" aria-live="polite" aria-busy={users.isFetching}>
 			{#if users.isPending}
-				<Loading rows={6} />
+				<Loading variant="table" rows={6} />
 			{:else if users.isError}
 				<ErrorState error={users.error} retry={() => users.refetch()} />
 			{:else if pastEnd}
 				<Empty title={m.admin_page_out_title()}>
+					{#snippet illustration()}<EmptySearch />{/snippet}
 					{#snippet action()}
 						<Button
 							variant="outline"
@@ -178,6 +170,7 @@
 					title={m.admin_users_empty_title()}
 					description={isUserFiltered(filter) ? m.admin_empty_filtered() : undefined}
 				>
+					{#snippet illustration()}<EmptySearch />{/snippet}
 					{#snippet action()}
 						{#if isUserFiltered(filter)}
 							<Button variant="outline" onclick={reset}>{m.admin_filter_reset()}</Button>
@@ -189,6 +182,7 @@
 					{m.admin_total({ count: users.data.meta.total })}
 				</p>
 				<ul
+					id="users-list"
 					class={[
 						'flex flex-col divide-y rounded-xl border',
 						users.isPlaceholderData && 'opacity-60'
@@ -217,7 +211,7 @@
 							</a>
 							<span class="text-sm">{roleLabel(u.role)}</span>
 							<span
-								><Badge variant={userStatusVariant(status)}>{userStatusLabel(status)}</Badge></span
+								><Badge variant={statusTone('user', status)}>{userStatusLabel(status)}</Badge></span
 							>
 							<span class="text-sm text-muted-foreground">
 								<span class="md:sr-only">{m.admin_users_col_last_login()}: </span>
@@ -226,10 +220,12 @@
 						</li>
 					{/each}
 				</ul>
-				<AdminPager
+				<Pager
 					page={filter.page}
 					total={users.data.meta.total_pages}
-					onpage={(p) => apply({ ...filter, page: p })}
+					label={m.admin_pages()}
+					focusTarget="#users-list"
+					onchange={(p) => apply({ ...filter, page: p })}
 				/>
 			{/if}
 		</section>

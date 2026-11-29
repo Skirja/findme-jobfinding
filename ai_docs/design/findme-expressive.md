@@ -872,7 +872,7 @@ Semua slice mengikuti AGENTS §3 (kontrak → tes merah → kode → i18n → ve
   - TC-UX-701: journeys di 320px.
   - TC-UX-702: tidak ada overflow horizontal di 320px untuk semua rute (`scrollWidth ≤ innerWidth`).
   - TC-UX-703: plural en dengan n=1.
-  - TC-UX-704: anggaran bundle CSS/JS (≤ +15KB CSS gz, ≤ +20KB JS gz terhadap baseline U0).
+  - TC-UX-704: anggaran bundle CSS/JS terhadap baseline U0 (`ai_docs/design/baseline.md`). Semula ≤ +15KB CSS gz dan ≤ +20KB JS gz. **Keputusan owner 2026-11-27 (ADR-0036 Amendment U7):** JS gz seluruh app ≤ baseline + 130 KB (773,7 → 903,7 KB) dan CSS gz ≤ baseline + 15 KB (23,2 → 38,2 KB), dikunci dan tidak boleh naik lagi. Script per halaman sebelum LCP dilacak terpisah di `baseline.md`. Setelah U6 JS 909,2 KB, sehingga U7 memangkas ≥ 5,5 KB tanpa membuang fitur (kode mati, komponen ganda seperti `AdminPager` vs `patterns/Pager`, data shape yang tidak dipakai, helper ganda, tabel statis besar).
   - Rerun TC-NFR-302/310/807.
 - **Selesai bila:** semua proyek e2e hijau dua kali berturut-turut, dan laporan audit ulang tanpa High atau Medium terbuka (kecuali yang menunggu owner).
 - **Risiko:** sweep yang terlalu luas menjadi scope creep, sehingga hanya temuan yang ada di audit atau tabel penutupan yang dikerjakan.

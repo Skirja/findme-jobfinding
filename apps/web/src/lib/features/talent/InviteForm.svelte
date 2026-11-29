@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { statusLabel } from '#lib/features/jobs-manage/labels.js';
 	import type { MyJob } from '#lib/features/jobs-manage/types.js';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { submitError } from './errors';
 	import { createInvite, type InviteResult } from './queries';
@@ -84,12 +84,7 @@
 		<Form.Control>
 			{#snippet children({ props })}
 				<Form.Label>{m.talent_field_job()}</Form.Label>
-				<select
-					{...props}
-					class={selectClass}
-					bind:value={$formData.job_id}
-					data-testid="invite-job"
-				>
+				<NativeSelect {...props} bind:value={$formData.job_id} data-testid="invite-job">
 					<option value="">{m.talent_field_job_placeholder()}</option>
 					{#each groups as g (g.place)}
 						<optgroup label={g.place}>
@@ -98,7 +93,7 @@
 							{/each}
 						</optgroup>
 					{/each}
-				</select>
+				</NativeSelect>
 			{/snippet}
 		</Form.Control>
 		<Form.FieldErrors />

@@ -1,14 +1,16 @@
 <script lang="ts">
+	import { EmptyInbox, EmptySearch } from '#lib/components/illustrations/index.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Empty, ErrorState, Forbidden, Loading } from '#lib/components/state/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import AdminPager from './AdminPager.svelte';
+	import Pager from '#lib/components/patterns/Pager.svelte';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { isRoleRefused } from './errors';
 	import { organizationTypeLabel } from './labels';
 	import OrgDecisionDialog from './OrgDecisionDialog.svelte';
@@ -49,19 +51,15 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.admin_orgs_title()}</h1>
-		<p class="text-muted-foreground">{m.admin_orgs_subtitle()}</p>
-	</div>
+	<PageHeader title={m.admin_orgs_title()} description={m.admin_orgs_subtitle()} />
 
 	{#if queue.isError && isRoleRefused(queue.error)}
 		<Forbidden />
 	{:else}
 		<div class="flex flex-col gap-2 sm:max-w-xs">
 			<Label for="orgs-type">{m.admin_orgs_type()}</Label>
-			<select
+			<NativeSelect
 				id="orgs-type"
-				class={selectClass}
 				value={filter.type ?? ''}
 				onchange={(e) =>
 					apply({
@@ -74,16 +72,17 @@
 				{#each ORGANIZATION_TYPES as t (t)}
 					<option value={t}>{organizationTypeLabel(t)}</option>
 				{/each}
-			</select>
+			</NativeSelect>
 		</div>
 
 		<section class="flex min-w-0 flex-col gap-4" aria-live="polite" aria-busy={queue.isFetching}>
 			{#if queue.isPending}
-				<Loading rows={6} />
+				<Loading variant="card" rows={6} />
 			{:else if queue.isError}
 				<ErrorState error={queue.error} retry={() => queue.refetch()} />
 			{:else if pastEnd}
 				<Empty title={m.admin_page_out_title()}>
+					{#snippet illustration()}<EmptySearch />{/snippet}
 					{#snippet action()}
 						<Button
 							variant="outline"
@@ -96,6 +95,7 @@
 				</Empty>
 			{:else if items.length === 0}
 				<Empty title={m.admin_orgs_empty_title()} description={m.admin_orgs_empty_body()}>
+					{#snippet illustration()}<EmptyInbox />{/snippet}
 					{#snippet action()}
 						{#if filter.type}
 							<Button variant="outline" onclick={() => apply(emptyOrganizationFilter())}>
@@ -109,6 +109,7 @@
 					{m.admin_total({ count: queue.data.meta.total })}
 				</p>
 				<ul
+					id="orgs-list"
 					class={['grid grid-cols-1 gap-4 lg:grid-cols-2', queue.isPlaceholderData && 'opacity-60']}
 				>
 					{#each items as org (org.id)}
@@ -117,10 +118,12 @@
 						</li>
 					{/each}
 				</ul>
-				<AdminPager
+				<Pager
 					page={filter.page}
 					total={queue.data.meta.total_pages}
-					onpage={(p) => apply({ ...filter, page: p })}
+					label={m.admin_pages()}
+					focusTarget="#orgs-list"
+					onchange={(p) => apply({ ...filter, page: p })}
 				/>
 			{/if}
 		</section>

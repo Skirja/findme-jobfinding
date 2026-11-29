@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EmptySearch } from '#lib/components/illustrations/index.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -6,11 +7,12 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import AnalyticsChart from './AnalyticsChart.svelte';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { isRoleRefused } from './errors';
 	import { formatMetricValue, metricLabel } from './labels';
 	import {
@@ -69,10 +71,7 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.admin_analytics_title()}</h1>
-		<p class="text-muted-foreground">{m.admin_analytics_subtitle()}</p>
-	</div>
+	<PageHeader title={m.admin_analytics_title()} description={m.admin_analytics_subtitle()} />
 
 	{#if analytics.isError && isRoleRefused(analytics.error)}
 		<Forbidden />
@@ -80,9 +79,8 @@
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
 			<div class="flex flex-col gap-2">
 				<Label for="analytics-metric">{m.admin_analytics_metric()}</Label>
-				<select
+				<NativeSelect
 					id="analytics-metric"
-					class={selectClass}
 					value={filter.metric}
 					onchange={(e) => apply({ ...filter, metric: e.currentTarget.value as AnalyticsMetric })}
 					data-testid="analytics-metric"
@@ -90,7 +88,7 @@
 					{#each METRICS as metric (metric)}
 						<option value={metric}>{metricLabel(metric)}</option>
 					{/each}
-				</select>
+				</NativeSelect>
 			</div>
 			<div class="flex flex-col gap-2">
 				<Label for="analytics-start">{m.admin_analytics_start()}</Label>
@@ -127,7 +125,7 @@
 			{#if rangeMessage}
 				<FormAlert message={rangeMessage} />
 			{:else if analytics.isPending}
-				<Loading rows={6} />
+				<Loading variant="card" rows={6} />
 			{:else if analytics.isError}
 				<ErrorState error={analytics.error} retry={() => analytics.refetch()} />
 			{:else}
@@ -144,7 +142,9 @@
 					<Empty
 						title={m.admin_analytics_empty_title()}
 						description={m.admin_analytics_empty_body()}
-					/>
+					>
+						{#snippet illustration()}<EmptySearch />{/snippet}
+					</Empty>
 				{:else}
 					<AnalyticsChart analytics={a} />
 					{#if missingDays > 0}

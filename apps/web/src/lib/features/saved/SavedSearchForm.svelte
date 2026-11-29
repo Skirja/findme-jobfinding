@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { submitError } from '#lib/forms/submit.js';
 	import { isApiError } from '#lib/api/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -87,16 +87,15 @@
 		<Form.Control>
 			{#snippet children({ props })}
 				<Form.Label>{m.saved_field_frequency()}</Form.Label>
-				<select
+				<NativeSelect
 					{...props}
-					class={selectClass}
 					bind:value={$formData.alert_frequency}
 					data-testid="saved-search-frequency"
 				>
 					{#each FREQUENCIES as f (f)}
 						<option value={f}>{frequencyLabel(f)}</option>
 					{/each}
-				</select>
+				</NativeSelect>
 			{/snippet}
 		</Form.Control>
 		<Form.Description>{m.saved_field_frequency_hint()}</Form.Description>

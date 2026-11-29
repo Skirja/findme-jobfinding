@@ -292,7 +292,7 @@ describe('assessmentErrorMessage', () => {
 		);
 		expect(assessmentErrorMessage(err('SERVICE_UNAVAILABLE', 503))).toBe(m.assess_err_busy_short());
 		expect(assessmentErrorMessage(err('RATE_LIMITED', 429, { retryAfter: 5 }))).toBe(
-			m.assess_err_rate_limited({ seconds: 5 })
+			m.state_error_rate_limited({ seconds: 5 })
 		);
 		expect(assessmentErrorMessage(err('NOT_FOUND', 404))).toBe(m.assess_err_not_found());
 		expect(assessmentErrorMessage(err('VALIDATION_FAILED', 422))).toBe(m.assess_err_invalid());

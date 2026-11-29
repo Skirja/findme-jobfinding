@@ -21,8 +21,8 @@ export function profileErrorMessage(err: unknown): string {
 			return m.state_forbidden_body();
 		case 'RATE_LIMITED':
 			return err.retryAfter === null
-				? m.profile_err_rate_limited_short()
-				: m.profile_err_rate_limited({ seconds: err.retryAfter });
+				? m.state_error_rate_limited_short()
+				: m.state_error_rate_limited({ seconds: err.retryAfter });
 		case 'VALIDATION_FAILED':
 			return m.state_form_error();
 		default:

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyInbox, EmptySearch } from '#lib/components/illustrations/index.js';
+	import { statusTone } from '#lib/design/status-tone.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -13,14 +15,14 @@
 		lastValidDay,
 		subscriptionStatusLabel
 	} from '#lib/features/billing/format.js';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import AdminPager from './AdminPager.svelte';
+	import Pager from '#lib/components/patterns/Pager.svelte';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import BillingNav from './BillingNav.svelte';
 	import { isRoleRefused } from './errors';
-	import { subscriptionVariant } from './labels';
 	import {
 		emptySubscriptionFilter,
 		parseSubscriptionFilter,
@@ -62,10 +64,10 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.admin_billing_title()}</h1>
-		<p class="text-muted-foreground">{m.admin_billing_subscriptions_subtitle()}</p>
-	</div>
+	<PageHeader
+		title={m.admin_billing_title()}
+		description={m.admin_billing_subscriptions_subtitle()}
+	/>
 	<BillingNav />
 
 	{#if subs.isError && isRoleRefused(subs.error)}
@@ -74,9 +76,8 @@
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:w-2/3">
 			<div class="flex flex-col gap-2">
 				<Label for="subs-status">{m.admin_billing_status()}</Label>
-				<select
+				<NativeSelect
 					id="subs-status"
-					class={selectClass}
 					value={filter.status ?? ''}
 					onchange={(e) =>
 						apply({
@@ -90,13 +91,12 @@
 					{#each SUBSCRIPTION_STATUSES as s (s)}
 						<option value={s}>{subscriptionStatusLabel(s)}</option>
 					{/each}
-				</select>
+				</NativeSelect>
 			</div>
 			<div class="flex flex-col gap-2">
 				<Label for="subs-plan">{m.admin_billing_plan()}</Label>
-				<select
+				<NativeSelect
 					id="subs-plan"
-					class={selectClass}
 					value={filter.planId}
 					onchange={(e) => apply({ ...filter, planId: e.currentTarget.value, page: 1 })}
 					data-testid="subs-plan"
@@ -105,7 +105,7 @@
 					{#each plans.data ?? [] as p (p.id)}
 						<option value={p.id}>{p.name}</option>
 					{/each}
-				</select>
+				</NativeSelect>
 			</div>
 		</div>
 		{#if orgName}
@@ -123,11 +123,12 @@
 
 		<section class="flex min-w-0 flex-col gap-4" aria-live="polite" aria-busy={subs.isFetching}>
 			{#if subs.isPending}
-				<Loading rows={6} />
+				<Loading variant="table" rows={6} />
 			{:else if subs.isError}
 				<ErrorState error={subs.error} retry={() => subs.refetch()} />
 			{:else if pastEnd}
 				<Empty title={m.admin_page_out_title()}>
+					{#snippet illustration()}<EmptySearch />{/snippet}
 					{#snippet action()}
 						<Button
 							variant="outline"
@@ -143,6 +144,7 @@
 					title={m.admin_billing_subscriptions_empty()}
 					description={filtered ? m.admin_empty_filtered() : undefined}
 				>
+					{#snippet illustration()}<EmptyInbox />{/snippet}
 					{#snippet action()}
 						{#if filtered}
 							<Button variant="outline" onclick={() => apply(emptySubscriptionFilter())}>
@@ -162,7 +164,11 @@
 						subs.isPlaceholderData && 'opacity-60'
 					]}
 				>
-					<Table.Root class="block md:table" data-testid="admin-subscriptions">
+					<Table.Root
+						id="subscriptions-list"
+						class="block md:table"
+						data-testid="admin-subscriptions"
+					>
 						<Table.Header class="hidden md:table-header-group">
 							<Table.Row>
 								<Table.Head>{m.admin_billing_col_organization()}</Table.Head>
@@ -204,7 +210,7 @@
 										</span>{s.plan_name}
 									</Table.Cell>
 									<Table.Cell class="p-0 md:px-3 md:py-2">
-										<Badge variant={subscriptionVariant(s.status)}>
+										<Badge variant={statusTone('subscription', s.status)}>
 											{subscriptionStatusLabel(s.status)}
 										</Badge>
 									</Table.Cell>
@@ -233,10 +239,12 @@
 						</Table.Body>
 					</Table.Root>
 				</div>
-				<AdminPager
+				<Pager
 					page={filter.page}
 					total={subs.data.meta.total_pages}
-					onpage={(p) => apply({ ...filter, page: p })}
+					label={m.admin_pages()}
+					focusTarget="#subscriptions-list"
+					onchange={(p) => apply({ ...filter, page: p })}
 				/>
 			{/if}
 		</section>

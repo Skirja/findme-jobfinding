@@ -74,7 +74,7 @@
 </script>
 
 {#if sessions.isPending}
-	<Loading rows={3} />
+	<Loading variant="list" rows={3} />
 {:else if sessions.isError}
 	<ErrorState error={sessions.error} retry={() => sessions.refetch()} headingLevel={3} />
 {:else}

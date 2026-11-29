@@ -1,6 +1,6 @@
 <script lang="ts">
 	import 'layerchart/shadcn-svelte.css';
-	import { BarChart, Bars, Labels } from 'layerchart';
+	import { BarChart, Bars, Labels } from 'layerchart/svg';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { STATUSES, statusLabel } from './status';

@@ -239,6 +239,68 @@ describe('TC-UX-405 sticky timer at 320 px', () => {
 			bar.getBoundingClientRect().bottom
 		);
 	});
+
+	it('TC-UX-701 a tap on a visible option of a question whose top is under the bar picks it', async () => {
+		// Found by the 320 px journeys (TC-UX-701): the focus that a tap gives scrolled the page
+		// between press and release, so the release landed on another element and no answer was
+		// picked. The tapped option is visible, so nothing moves and the answer is chosen.
+		await page.viewport(320, 640);
+		const screen = await startRun();
+		const bar = screen.getByTestId('assess-bar').element() as HTMLElement;
+		const items = screen.getByTestId('assess-question').elements() as HTMLElement[];
+		const target = items[3];
+		window.scrollTo(0, window.scrollY + target.getBoundingClientRect().top - 70);
+		await expect.poll(() => bar.getBoundingClientRect().top).toBe(64);
+		const option = screen.getByTestId('assess-question').nth(3).getByTestId('assess-option').nth(2);
+		const el = option.element() as HTMLElement;
+		expect(target.getBoundingClientRect().top).toBeLessThan(bar.getBoundingClientRect().bottom);
+		expect(el.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			bar.getBoundingClientRect().bottom
+		);
+		const before = window.scrollY;
+
+		await option.click();
+
+		await expect.element(option).toHaveAttribute('data-state', 'checked');
+		expect(window.scrollY).toBe(before);
+	});
+
+	it('TC-UX-701 a touch tap (focus after the pointer is up) on a visible option still picks it', async () => {
+		// Review U7: a real touch tap fires pointerdown, pointerup, then mousedown, focus and click.
+		// The focus arrives after the pointer is up, and must not scroll the tapped option away.
+		await page.viewport(320, 640);
+		const screen = await startRun();
+		const bar = screen.getByTestId('assess-bar').element() as HTMLElement;
+		const items = screen.getByTestId('assess-question').elements() as HTMLElement[];
+		const target = items[3];
+		window.scrollTo(0, window.scrollY + target.getBoundingClientRect().top - 70);
+		await expect.poll(() => bar.getBoundingClientRect().top).toBe(64);
+		const option = screen.getByTestId('assess-question').nth(3).getByTestId('assess-option').nth(2);
+		const el = option.element() as HTMLElement;
+		expect(target.getBoundingClientRect().top).toBeLessThan(bar.getBoundingClientRect().bottom);
+		expect(el.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			bar.getBoundingClientRect().bottom
+		);
+		const before = window.scrollY;
+		const touch = {
+			bubbles: true,
+			cancelable: true,
+			composed: true,
+			pointerType: 'touch',
+			isPrimary: true
+		};
+
+		el.dispatchEvent(new PointerEvent('pointerdown', touch));
+		el.dispatchEvent(new PointerEvent('pointerup', touch));
+		el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+		el.focus();
+		expect(window.scrollY).toBe(before);
+		el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+		el.click();
+
+		await expect.element(option).toHaveAttribute('data-state', 'checked');
+		expect(window.scrollY).toBe(before);
+	});
 });
 
 describe('TC-UX-405 time warnings', () => {

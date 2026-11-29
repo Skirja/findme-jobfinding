@@ -26,7 +26,7 @@
  * Changes from the original: ported from Kotlin to TypeScript, double precision instead of
  * Float, only the polygon construction and normalisation are kept (morphing is done at runtime
  * by resampling, see src/lib/design/shapes/index.ts), every outline is emitted clockwise (in
- * y-down screen coordinates) and rounded to three decimals. See the NOTICE file at the
+ * y-down screen coordinates) and rounded to three decimals, stored as integer thousandths. See the NOTICE file at the
  * repository root.
  *
  * Run with `pnpm shapes:gen`; it writes src/lib/design/shapes/shapes.json, which is committed.
@@ -613,9 +613,11 @@ const DEFINITIONS: Record<string, () => Polygon> = {
 
 // Output -------------------------------------------------------------------------------------
 
-const PRECISION = 1000;
+// Stored as integers in thousandths: the file (and the bundle) is smaller without the "0."
+// prefixes, and the runtime divides by PRECISION to get the same three-decimal values back.
+export const PRECISION = 1000;
 const fixed = (v: number) => {
-	const r = Math.round(v * PRECISION) / PRECISION;
+	const r = Math.round(v * PRECISION);
 	return Object.is(r, -0) ? 0 : r;
 };
 
@@ -638,7 +640,10 @@ function flatten(cubics: Cubic[]): number[] {
 	return out;
 }
 
-/** Only the flat cubic list is stored; the runtime builds the SVG path from it (`toPath`). */
+/**
+ * Only the flat cubic list is stored, in thousandths of the 0..1 box; the runtime divides it
+ * back and builds the SVG path from it (`toPath`).
+ */
 export type ShapeData = { cubics: number[] };
 export type ShapesFile = {
 	generator: string;

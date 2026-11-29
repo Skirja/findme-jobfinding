@@ -37,7 +37,7 @@
 </svelte:head>
 
 {#if post.isPending}
-	<div class="mx-auto w-full max-w-3xl"><Loading rows={10} /></div>
+	<div class="mx-auto w-full max-w-3xl"><Loading variant="detail" rows={10} /></div>
 {:else if notFound}
 	<div class="mx-auto w-full max-w-3xl" data-testid="blog-not-found">
 		<Empty title={m.blog_not_found_title()} description={m.blog_not_found_body()}>

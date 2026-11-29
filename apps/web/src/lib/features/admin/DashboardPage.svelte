@@ -6,6 +6,7 @@
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { isRoleRefused } from './errors';
 	import { formatCount, formatGrowth, growthFigures } from './labels';
 	import { revenueTransactionsHref, todayUTC } from './params';
@@ -65,10 +66,7 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.admin_dashboard_title()}</h1>
-		<p class="text-muted-foreground">{m.admin_dashboard_subtitle()}</p>
-	</div>
+	<PageHeader title={m.admin_dashboard_title()} description={m.admin_dashboard_subtitle()} />
 
 	{#if dashboard.isPending}
 		<div

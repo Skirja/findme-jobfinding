@@ -43,7 +43,7 @@
 	</a>
 
 	{#if profile.isPending}
-		<Loading rows={6} />
+		<Loading variant="detail" rows={6} />
 	{:else if forbidden}
 		<Forbidden asPageHeading />
 	{:else if notFound}

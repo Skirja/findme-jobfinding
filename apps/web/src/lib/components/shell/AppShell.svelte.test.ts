@@ -577,3 +577,31 @@ describe('TC-UX-201 account menu per role', () => {
 		});
 	}
 });
+
+// public-11 (U7): the public "Main" navigation marks the section of the current page, like the
+// navigation rail does (aria-current="page" plus the active-indicator colours).
+describe('public-11 public navigation marks the current section', () => {
+	it('public-11 on /jobs and a job detail, "Lowongan" is the current link and no other is', async () => {
+		await browser.viewport(DESKTOP.width, DESKTOP.height);
+		for (const path of ['/jobs', '/jobs/0192a3b4-0000-7000-8000-000000000001']) {
+			visit(path, '/(public)/jobs');
+			signedOut();
+			const screen = await render(Harness);
+			const main = screen.getByRole('navigation', { name: m.shell_nav_main(), exact: true });
+			await expect.element(main).toBeVisible();
+			const current = [...main.element().querySelectorAll('a[aria-current="page"]')];
+			expect(current.map((a) => a.textContent?.trim())).toEqual([m.shell_nav_jobs()]);
+			screen.unmount();
+		}
+	});
+
+	it('public-11 on the landing page no public link is current', async () => {
+		await browser.viewport(DESKTOP.width, DESKTOP.height);
+		visit('/', '/(marketing)');
+		signedOut();
+		const screen = await render(Harness);
+		const main = screen.getByRole('navigation', { name: m.shell_nav_main(), exact: true });
+		await expect.element(main).toBeVisible();
+		expect(main.element().querySelectorAll('a[aria-current="page"]').length).toBe(0);
+	});
+});

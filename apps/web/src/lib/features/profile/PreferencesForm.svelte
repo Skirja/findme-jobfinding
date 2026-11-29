@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { toast } from 'svelte-sonner';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
@@ -9,7 +9,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { selectClass, submitError } from './form';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
+	import { submitError } from './form';
 	import { employmentLabel, experienceLevelLabel } from './labels';
 	import { createUpdateProfile } from './queries';
 	import {
@@ -135,11 +136,11 @@
 			<Form.Control>
 				{#snippet children({ props })}
 					<Form.Label>{m.profile_field_remote()}</Form.Label>
-					<select {...props} class={selectClass} bind:value={$formData.remote}>
+					<NativeSelect {...props} bind:value={$formData.remote}>
 						<option value="any">{m.profile_remote_any()}</option>
 						<option value="yes">{m.profile_remote_yes()}</option>
 						<option value="no">{m.profile_remote_no()}</option>
-					</select>
+					</NativeSelect>
 				{/snippet}
 			</Form.Control>
 			<Form.FieldErrors />

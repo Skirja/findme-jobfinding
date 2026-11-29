@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { statusTone } from '#lib/design/status-tone.js';
 	import { tick, untrack } from 'svelte';
 	import { fromAction } from 'svelte/attachments';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { toast } from 'svelte-sonner';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -15,11 +16,7 @@
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { contentDeleteError, s18SubmitError } from '#lib/features/admin/errors.js';
-	import {
-		contentStatusLabel,
-		contentStatusVariant,
-		contentTypeLabel
-	} from '#lib/features/admin/labels.js';
+	import { contentStatusLabel, contentTypeLabel } from '#lib/features/admin/labels.js';
 	import { CONTENT_TYPES } from '#lib/features/admin/params.js';
 	import { createContentDelete, createContentSave } from '#lib/features/admin/queries.js';
 	import {
@@ -37,7 +34,7 @@
 	import { formatDateTime } from '#lib/features/billing/format.js';
 	import { blogCategoryLabel } from '#lib/features/blog/labels.js';
 	import { BLOG_CATEGORIES } from '#lib/features/blog/params.js';
-	import { selectClass } from '#lib/features/profile/form.js';
+	import NativeSelect from '#lib/components/patterns/NativeSelect.svelte';
 	import { localized } from '#lib/nav.js';
 	import { backHref } from '#lib/url-state.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -171,7 +168,7 @@
 	{#if content}
 		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 			<div class="flex flex-wrap items-center gap-2 text-body-md text-on-surface-variant">
-				<Badge variant={contentStatusVariant(content.status)} data-testid="cms-current-status">
+				<Badge variant={statusTone('content', content.status)} data-testid="cms-current-status">
 					{contentStatusLabel(content.status)}
 				</Badge>
 				<span>{contentTypeLabel(content.type)}</span>
@@ -220,16 +217,11 @@
 				<Form.Control>
 					{#snippet children({ props })}
 						<Form.Label>{m.admin_content_type()}</Form.Label>
-						<select
-							{...props}
-							class={selectClass}
-							bind:value={$formData.type}
-							data-testid="cms-field-type"
-						>
+						<NativeSelect {...props} bind:value={$formData.type} data-testid="cms-field-type">
 							{#each CONTENT_TYPES as t (t)}
 								<option value={t}>{contentTypeLabel(t)}</option>
 							{/each}
-						</select>
+						</NativeSelect>
 					{/snippet}
 				</Form.Control>
 				<Form.FieldErrors />
@@ -239,9 +231,8 @@
 					<Form.Control>
 						{#snippet children({ props })}
 							<Form.Label>{m.admin_cms_category()}</Form.Label>
-							<select
+							<NativeSelect
 								{...props}
-								class={selectClass}
 								bind:value={$formData.category}
 								data-testid="cms-field-category"
 							>
@@ -249,7 +240,7 @@
 								{#each BLOG_CATEGORIES as c (c)}
 									<option value={c}>{blogCategoryLabel(c)}</option>
 								{/each}
-							</select>
+							</NativeSelect>
 						{/snippet}
 					</Form.Control>
 					<Form.Description>{m.admin_cms_category_hint()}</Form.Description>

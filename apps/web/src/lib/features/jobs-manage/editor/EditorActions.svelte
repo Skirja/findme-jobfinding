@@ -3,7 +3,7 @@
 	import SendIcon from '@lucide/svelte/icons/send';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { clearStickyBar } from './attachments';
+	import { clearStickyBar, liftToasts } from './attachments';
 
 	export type EditorMode = 'new' | 'draft' | 'active';
 	export type SaveIntent = 'save' | 'publish';
@@ -16,6 +16,7 @@
 	 * (H-09); an untouched new job gets "Simpan draf" (which reports what is missing), a saved,
 	 * unchanged draft "Terbitkan", and an active job saves its changes. The main button of the
 	 * moment carries `data-editor-primary`, where focus returns after the publish confirmation.
+	 * While it is shown, toasts rise above it (`liftToasts`).
 	 */
 	let {
 		class: className,
@@ -45,6 +46,7 @@
 
 <div
 	{@attach clearStickyBar}
+	{@attach liftToasts}
 	class={[
 		className,
 		'sticky bottom-[calc(var(--bottom-bar-h)+var(--fab-clearance,0px))] z-10 -mx-4 flex flex-col border-t border-outline-variant bg-surface-container px-4 py-3 shadow-e2 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:rounded-shape-lg sm:border'

@@ -3,6 +3,7 @@
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import { resolve } from '$app/paths';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
+	import { EmptyInbox } from '#lib/components/illustrations/index.js';
 	import { Empty, ErrorState, Loading } from '#lib/components/state/index.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -80,11 +81,12 @@
 	</div>
 
 	{#if list.isPending}
-		<Loading rows={4} />
+		<Loading variant="list" rows={4} />
 	{:else if list.isError}
 		<ErrorState error={list.error} retry={() => list.refetch()} />
 	{:else if items.length === 0}
 		<Empty title={m.chat_empty_title()} description={emptyBody}>
+			{#snippet illustration()}<EmptyInbox />{/snippet}
 			{#snippet action()}
 				{#if status === 'active' && session.role === 'employer'}
 					<a href={resolve(localized('/employer/applicants'))} class={buttonVariants()}>

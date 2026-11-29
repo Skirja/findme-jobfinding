@@ -17,8 +17,3 @@ export function statusLabel(s: AffiliationStatus): string {
 			return m.campus_status_rejected();
 	}
 }
-
-export function statusVariant(s: AffiliationStatus): 'default' | 'secondary' | 'destructive' {
-	if (s === 'verified') return 'default';
-	return s === 'rejected' ? 'destructive' : 'secondary';
-}

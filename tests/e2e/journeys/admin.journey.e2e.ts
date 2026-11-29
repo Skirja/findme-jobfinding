@@ -25,7 +25,7 @@ import {
 // company and reports the job), the plan and the article are created by the journey; the
 // admin is the seeded admin@findme.local.
 
-test('TC-Q1-ADMIN full admin journey', async ({ page, browser }) => {
+test('TC-Q1-ADMIN full admin journey', { tag: '@TC-UX-701' }, async ({ page, browser }) => {
 	test.setTimeout(480_000);
 	const tag = stamp();
 	const word = `rajawali${tag.slice(-7)}`;
@@ -189,6 +189,11 @@ test('TC-Q1-ADMIN full admin journey', async ({ page, browser }) => {
 	await action.getByTestId('action-duration').fill('3');
 	await action.getByTestId('action-submit').click();
 	await expect(page.getByText('Akun ditangguhkan.')).toBeVisible();
+	// A finger leaves no hover behind. At 320 px the toast opens under the pointer that pressed
+	// the dialog button, and a toast under a resting mouse never times out (it pauses on hover),
+	// so it would keep covering "Pulihkan" at the end of the page. The pointer moves off, as a
+	// tap would, and the toast closes on its own.
+	await page.mouse.move(0, 0);
 	await expect(page.getByTestId('user-status')).toHaveText('Ditangguhkan');
 	const blocked = await newPage(browser);
 	await blocked.goto('/login');

@@ -1,9 +1,14 @@
 <script lang="ts">
+	import { statusTone } from '#lib/design/status-tone.js';
 	import { onDestroy, tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { toast } from 'svelte-sonner';
-	import { EmptySearch } from '#lib/components/illustrations/index.js';
+	import {
+		EmptyApplications,
+		EmptyInbox,
+		EmptySearch
+	} from '#lib/components/illustrations/index.js';
 	import IconButton from '#lib/components/patterns/IconButton.svelte';
 	import Pager from '#lib/components/patterns/Pager.svelte';
 	import PageHeader from '#lib/components/shell/PageHeader.svelte';
@@ -22,7 +27,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { urlState } from '#lib/url-state.svelte.js';
 	import { decisionErrorMessage } from './errors';
-	import { statusLabel, statusVariant } from './labels';
+	import { statusLabel } from './labels';
 	import { campusStudentsParams, STUDENT_TABS, type StudentTab } from './params';
 	import {
 		createCampusDashboardQuery,
@@ -279,9 +284,13 @@
 				{/snippet}
 			</Empty>
 		{:else if status === 'pending'}
-			<Empty title={m.campus_queue_empty_title()} description={m.campus_queue_empty_body()} />
+			<Empty title={m.campus_queue_empty_title()} description={m.campus_queue_empty_body()}>
+				{#snippet illustration()}<EmptyInbox />{/snippet}
+			</Empty>
 		{:else}
-			<Empty title={m.campus_students_empty_title()} description={m.campus_students_empty_body()} />
+			<Empty title={m.campus_students_empty_title()} description={m.campus_students_empty_body()}>
+				{#snippet illustration()}<EmptyApplications />{/snippet}
+			</Empty>
 		{/if}
 	{:else}
 		<ul
@@ -303,7 +312,7 @@
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<div class="flex flex-wrap items-center gap-2">
 							<span class="font-semibold break-words">{s.full_name}</span>
-							<Badge variant={statusVariant(s.status)}>{statusLabel(s.status)}</Badge>
+							<Badge variant={statusTone('affiliation', s.status)}>{statusLabel(s.status)}</Badge>
 						</div>
 						<p class="text-body-sm break-words text-on-surface-variant">
 							{m.campus_student_number()}: {s.student_number}

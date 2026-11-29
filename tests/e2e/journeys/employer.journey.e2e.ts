@@ -23,7 +23,7 @@ import {
 // talent pool invite → analytics → chat. The applicant is a seeker the journey registers; the
 // talent pool candidate is the seeded siti@findme.local (S16 seed, opted in).
 
-test('TC-Q1-EMPLOYER full employer journey', async ({ page, browser }) => {
+test('TC-Q1-EMPLOYER full employer journey', { tag: '@TC-UX-701' }, async ({ page, browser }) => {
 	test.setTimeout(420_000);
 	const tag = stamp();
 	const word = `elang${tag.slice(-7)}`;

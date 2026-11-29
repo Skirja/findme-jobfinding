@@ -2,7 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { resolve } from '$app/paths';
 	import { isApiError } from '#lib/api/errors.js';
 	import Pager from '#lib/components/patterns/Pager.svelte';
@@ -136,14 +136,14 @@
 			{/if}
 			{#if !$submitting || browsing}
 				{#if shown === null && latest.isPending}
-					<Loading rows={6} />
+					<Loading variant="detail" rows={6} />
 				{:else if shown === null}
 					<Empty
 						title={m.ai_career_result_empty_title()}
 						description={m.ai_career_result_empty_body()}
 					/>
 				{:else if current.isPending}
-					<Loading rows={6} />
+					<Loading variant="detail" rows={6} />
 				{:else if current.isError}
 					{#if isApiError(current.error) && current.error.status === 404}
 						<Empty title={m.ai_career_result_empty_title()} description={m.ai_item_not_found()} />
@@ -159,7 +159,7 @@
 		<aside class="flex flex-col gap-3" aria-labelledby="career-history-title">
 			<h2 id="career-history-title" class="text-title-lg">{m.ai_history_title()}</h2>
 			{#if history.isPending}
-				<Loading rows={3} />
+				<Loading variant="list" rows={3} />
 			{:else if history.isError}
 				<ErrorState error={history.error} retry={() => history.refetch()} />
 			{:else if history.data.items.length === 0}

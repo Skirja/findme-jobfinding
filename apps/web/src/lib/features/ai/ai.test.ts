@@ -49,7 +49,7 @@ describe('aiErrorMessage', () => {
 		expect(aiErrorMessage(err('SERVICE_UNAVAILABLE', 503))).toBe(m.ai_err_busy_short());
 		expect(aiErrorMessage(err('AI_SERVICE_ERROR', 502))).toBe(m.ai_err_provider());
 		expect(aiErrorMessage(err('RATE_LIMITED', 429, { retryAfter: 12 }))).toBe(
-			m.ai_err_rate_limited({ seconds: 12 })
+			m.state_error_rate_limited({ seconds: 12 })
 		);
 		expect(aiErrorMessage(err('NOT_FOUND', 404))).toBe(m.ai_err_resume_gone());
 		expect(

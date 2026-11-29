@@ -107,7 +107,7 @@ describe('aiGenerateErrorMessage', () => {
 	it('words the role, rate limit, busy and provider failures', () => {
 		expect(aiGenerateErrorMessage(err('ROLE_NOT_ALLOWED', 403))).toBe(m.jobs_ai_err_role());
 		expect(aiGenerateErrorMessage(err('RATE_LIMITED', 429, { retryAfter: 12 }))).toBe(
-			m.ai_err_rate_limited({ seconds: 12 })
+			m.state_error_rate_limited({ seconds: 12 })
 		);
 		expect(aiGenerateErrorMessage(err('SERVICE_UNAVAILABLE', 503, { retryAfter: 30 }))).toBe(
 			m.ai_err_busy({ seconds: 30 })

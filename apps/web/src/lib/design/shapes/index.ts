@@ -6,9 +6,11 @@
  * `shapes.json` and morphs between outlines. It never builds a `RoundedPolygon`.
  *
  * Cubic lists are flat: the start point, then control0, control1 and end point (six numbers)
- * of every segment, in a 0..1 box, clockwise in y-down coordinates, closed.
+ * of every segment, in a 0..1 box, clockwise in y-down coordinates, closed. `shapes.json`
+ * stores them as integer thousandths; `shapeCubics` divides them back.
  */
-import data from './shapes.json';
+// Only the outlines: a named import keeps the generator note and licence string out of the bundle.
+import { shapes as outlines } from './shapes.json';
 
 export const SHAPE_NAMES = [
 	'Circle',
@@ -33,14 +35,16 @@ export type ShapeName = (typeof SHAPE_NAMES)[number];
 /** Segments both outlines are resampled to before a morph. */
 export const MORPH_SEGMENTS = 64;
 
-const shapes: Record<ShapeName, { cubics: number[] }> = data.shapes;
+// shapes.json stores thousandths (integers); divide once per shape on first use.
+const stored: Record<ShapeName, { cubics: number[] }> = outlines;
+const cubics = new Map<ShapeName, number[]>();
 const paths = new Map<ShapeName, string>();
 
 /** The exact outline as an SVG path in a 0..1 box (`clipPathUnits="objectBoundingBox"`). */
 export function shapePath(name: ShapeName): string {
 	let d = paths.get(name);
 	if (d === undefined) {
-		d = toPath(shapes[name].cubics);
+		d = toPath(shapeCubics(name));
 		paths.set(name, d);
 	}
 	return d;
@@ -48,7 +52,12 @@ export function shapePath(name: ShapeName): string {
 
 /** The exact outline as a flat cubic list. */
 export function shapeCubics(name: ShapeName): number[] {
-	return shapes[name].cubics;
+	let flat = cubics.get(name);
+	if (flat === undefined) {
+		flat = stored[name].cubics.map((v) => v / 1000);
+		cubics.set(name, flat);
+	}
+	return flat;
 }
 
 type Segment = [number, number, number, number, number, number, number, number];

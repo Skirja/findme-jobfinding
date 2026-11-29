@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { toast } from 'svelte-sonner';
 	import { isApiError } from '#lib/api/errors.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -75,24 +75,53 @@
 		if (!dialog || !dialog.contains(active) || node.contains(active)) return;
 		node.querySelector<HTMLElement>('button:not([disabled]), textarea')?.focus();
 	};
+
+	/**
+	 * With no reason chosen (public-16), the radio group's roving focus is worked out before the
+	 * group is in the document and leaves every reason out of the tab order. Until the reporter
+	 * picks one, the first reason is the group's tab stop, so Tab reaches the group. Once one is
+	 * picked, the checked reason is the only tab stop: the stop set here is taken back, since the
+	 * group does not rewrite a tabindex whose value it thinks has not changed.
+	 */
+	const reasonTabStop: Attachment<HTMLElement> = (node) => {
+		const chosen = $formData.reason !== '';
+		queueMicrotask(() => {
+			const radios = [...node.querySelectorAll<HTMLElement>('[role="radio"]')];
+			if (chosen) {
+				for (const radio of radios) {
+					if (
+						radio.getAttribute('aria-checked') !== 'true' &&
+						radio.getAttribute('tabindex') === '0'
+					) {
+						radio.setAttribute('tabindex', '-1');
+					}
+				}
+				return;
+			}
+			if (radios.some((radio) => radio.getAttribute('tabindex') === '0')) return;
+			radios[0]?.setAttribute('tabindex', '0');
+		});
+	};
 </script>
 
 <FormAlert message={formError} />
 <form method="POST" use:enhance class="flex flex-col gap-4" novalidate {@attach focusFirstControl}>
 	<Form.Fieldset {form} name="reason">
 		<Form.Legend>{m.report_reason()}</Form.Legend>
-		<RadioGroup.Root bind:value={$formData.reason} aria-label={m.report_reason()} class="gap-2">
-			{#each REASONS as r (r)}
-				<div class="flex items-center gap-3 rounded-lg border px-3 py-2">
-					<Form.Control>
-						{#snippet children({ props })}
-							<RadioGroup.Item value={r} {...props} data-testid="report-reason-{r}" />
-							<Form.Label class="font-normal">{reasonLabel(r)}</Form.Label>
-						{/snippet}
-					</Form.Control>
-				</div>
-			{/each}
-		</RadioGroup.Root>
+		<div {@attach reasonTabStop}>
+			<RadioGroup.Root bind:value={$formData.reason} aria-label={m.report_reason()} class="gap-2">
+				{#each REASONS as r (r)}
+					<div class="flex items-center gap-3 rounded-lg border px-3 py-2">
+						<Form.Control>
+							{#snippet children({ props })}
+								<RadioGroup.Item value={r} {...props} data-testid="report-reason-{r}" />
+								<Form.Label class="font-normal">{reasonLabel(r)}</Form.Label>
+							{/snippet}
+						</Form.Control>
+					</div>
+				{/each}
+			</RadioGroup.Root>
+		</div>
 		<Form.FieldErrors />
 	</Form.Fieldset>
 

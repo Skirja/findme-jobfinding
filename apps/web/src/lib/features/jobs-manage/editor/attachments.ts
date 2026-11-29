@@ -39,3 +39,23 @@ export const clearStickyBar: Attachment<HTMLElement> = (node) => {
 		root.style.removeProperty('scroll-padding-bottom');
 	};
 };
+
+/**
+ * The toaster sits at the bottom right, where a save bar is stuck: while the bar is shown it
+ * gets the bar's height and the FAB clearance under it as `--cta-bar-h`, so the toast of a save
+ * never covers the save buttons (the job editor, the CMS editor and a job's sticky CTA bar).
+ */
+export const liftToasts: Attachment<HTMLElement> = (bar) => {
+	const root = document.documentElement;
+	const write = () => {
+		const height = Math.ceil(bar.getBoundingClientRect().height);
+		root.style.setProperty('--cta-bar-h', `calc(var(--fab-clearance, 0px) + ${height}px)`);
+	};
+	write();
+	const observer = new ResizeObserver(write);
+	observer.observe(bar);
+	return () => {
+		observer.disconnect();
+		root.style.removeProperty('--cta-bar-h');
+	};
+};

@@ -9,7 +9,7 @@ Captured 2026-11-25 on the dev stack (`FINDME_UPSTREAM=docker`, all containers h
 | CSS | 11 | 23.2 KB |
 | JS | 329 | 773.7 KB |
 
-Budget for the whole U series (TC-UX-704): CSS ≤ +15 KB gz, JS ≤ +20 KB gz.
+Budget for the whole U series (TC-UX-704): CSS ≤ +15 KB gz, JS ≤ +20 KB gz. *Amended by the owner on 2026-11-27 (ADR-0036 Amendment U7):* CSS ≤ +15 KB gz (≤ 38.2 KB) and JS ≤ +130 KB gz (≤ 903.7 KB), locked. The "+20 KB" in the per-slice notes below is the original budget at the time of each slice.
 
 ## Lighthouse (`node tests/perf/lighthouse/run.mjs`, mobile, simulated slow 4G, 4× CPU)
 
@@ -139,3 +139,24 @@ Gate (no page more than 10 % worse than the pre-U baseline: `/` ≤ 4 134 ms, `/
 - The public pages load the same scripts as on `main`: within 0.9 KB and one chunk (`/jobs`, 128 against 127 scripts). U6's code is the campus and admin area, which loads per route. `/jobs` TBT is about 90 ms higher than on `main` today (median 550 against 460 ms) but inside U5's own measurement (587 / 619 ms).
 - Whole-app JS is +12.4 KB gz against U5 (+135.2 KB against the pre-U baseline) and CSS +0.1 KB, still beyond the series budget of +20 KB JS (TC-UX-704, checked in U7). The growth is the campus students list-detail, the admin detail sheets and moderation preview, and the CMS editor (parent picker, save bar), which load per page.
 - After the review refix, all images were rebuilt from the branch at `7983d90` and Lighthouse ran one pair after `pnpm db:reset` and `FLUSHALL`. All three pages pass the gate on both runs. Whole-app JS is +0.3 KB gz and CSS +0.2 KB against `3db05ea` (the admin rows and sheets, the CMS save bar and the campus detail, which load per route), and the scripts of the public pages are unchanged.
+
+## After U7 (2026-11-29, branch `slice/U7-polish-audit`)
+
+Same stack, method and seed as U6. The `web` image is built from the branch at `469ab57`; no service code changed in U7. Lighthouse ran twice in a row after `pnpm db:reset` and `FLUSHALL`. Bundle sizes are measured as TC-UX-704 does (`scripts/bundle-budget.test.mjs`: `vite build`, then the gzip of every `.js` and `.css` file under `build/_app`).
+
+| Measure | U6 after the refix `7983d90` | U7 `469ab57` (2 runs) |
+|---|---|---|
+| CSS gz (all files) | 33.5 KB (14 files) | 33.8 KB (16 files) |
+| JS gz (all files) | 909.2 KB (384 files) | 903.4 KB (390 files) |
+| `/` LCP | 1 205 / 1 205 ms | 1 206 / 1 205 ms |
+| `/` TBT / perf | 476 / 232 ms, 88 / 96 | 239 / 281 ms, 95 / 94 |
+| `/jobs` LCP | 1 333 / 1 205 ms | 1 205 / 1 205 ms |
+| `/jobs` TBT / perf | 426 / 412 ms, 89 / 90 | 441 / 452 ms, 89 / 88 |
+| `/jobs/<slug>` LCP | 5 154 / 5 157 ms | 1 899 / 1 205 ms |
+| `/jobs/<slug>` TBT / perf | 263 / 334 ms, 76 / 73 | 305 / 245 ms, 91 / 95 |
+| CLS (all pages) | ≤ 0.001 | ≤ 0.001 |
+| Accessibility (Lighthouse) | 100 | 100 |
+
+- Gate (no page more than 10 % worse than the pre-U baseline: `/` ≤ 4 134 ms, `/jobs` ≤ 1 375 ms, detail ≤ 5 262 ms): all three pages pass on both runs. The job detail's 1 205–1 899 ms is the low mode of the Lantern bimodality recorded since U3, not a change in what the page loads.
+- TC-UX-704 (owner decision 2026-11-27, ADR-0036 Amendment U7, locked): JS 903.4 KB gz against the limit of 903.7 KB (baseline 773.7 + 130), CSS 33.8 KB against 38.2 KB (baseline 23.2 + 15). JS is 5.8 KB below U6 although U7 adds the English plural variants, the theme preference and the remaining empty-state illustrations. The trim, without dropping a feature: `AdminPager` replaced by `patterns/Pager`, the old `selectClass` replaced by `NativeSelect`, the zod 4 adapter imported from `sveltekit-superforms/adapters/zod4` instead of the barrel, LayerChart components imported from its `svg` and `html` subpaths, the favicon served from `static/` instead of a data URI, the reasons popover on the native popover API, the nine feature copies of the rate-limit message folded into the shared `state_error_rate_limited(_short)`, and the shape outlines imported by name and stored in `shapes.json` as integer thousandths. The margin is 0.3 KB, so the next slice that adds JS has to remove as much first.
+- After the review refix, the `web` image was rebuilt from the branch at `75b44f1` and Lighthouse ran once after `pnpm db:reset` and `FLUSHALL`: `/` LCP 1 204 ms (TBT 361 ms, perf 92), `/jobs` 1 204 ms (TBT 364 ms, perf 91), detail 5 152 ms (TBT 243 ms, perf 76), CLS ≤ 0.001 and accessibility 100 on all three. All three pages pass the 10 % gate; the detail is in the high mode of the Lantern bimodality, 110 ms under its gate, and the runner's own 2.5 s LCP check reports FAIL on it as in U3–U6. TC-UX-704 at `75b44f1`: JS 903.6 KB gz (limit 903.7 KB, margin 0.1 KB) and CSS 33.7 KB (limit 38.2 KB); the refix added 0.2 KB JS (the report tab-stop re-run and the touch-tap press state).

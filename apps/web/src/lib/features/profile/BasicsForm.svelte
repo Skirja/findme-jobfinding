@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { toast } from 'svelte-sonner';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -157,7 +157,14 @@
 				<Form.Control>
 					{#snippet children({ props })}
 						<Form.Label>{label}</Form.Label>
-						<Input {...props} bind:value={$formData[name]} />
+						<!-- A handle or a URL for the networks; the website is a URL (seeker-23). -->
+						<Input
+							{...props}
+							type={name === 'website' ? 'url' : 'text'}
+							inputmode={name === 'website' ? 'url' : undefined}
+							autocomplete={name === 'website' ? 'url' : undefined}
+							bind:value={$formData[name]}
+						/>
 					{/snippet}
 				</Form.Control>
 				<Form.FieldErrors />

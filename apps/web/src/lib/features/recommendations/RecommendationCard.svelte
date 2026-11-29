@@ -38,7 +38,7 @@
 
 <article class="flex flex-col gap-3 p-4" data-testid="rec-card" data-rec-id={rec.id}>
 	<div class="flex items-start gap-3 sm:gap-4">
-		<OrgLogo url={job.organization.logo_url} name={job.organization.name} />
+		<OrgLogo url={job.organization.logo_url} name={job.organization.name} decorative />
 		<div class="flex min-w-0 flex-1 flex-col gap-1">
 			<div class="flex flex-wrap items-start justify-between gap-2">
 				<a

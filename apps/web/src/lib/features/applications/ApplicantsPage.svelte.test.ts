@@ -873,3 +873,38 @@ describe('TC-UX-503 compact filters', () => {
 		expect(new URL(lastHref(), 'http://localhost').searchParams.get('badge')).toBe(SKILL);
 	});
 });
+
+// U7 leftover from U5: "Pindahkan ke…" was reported cut off at 768 and 1280 px. The "…" is part
+// of the label (a menu follows); the label itself must never be clipped. The page is measured at
+// the width the shell leaves it: the 88px rail and the main's padding at 768, the expanded rail
+// and the list column of the list-detail layout at 1280.
+describe('TC-UX-502 the status menu label is never clipped', () => {
+	for (const [viewport, main] of [
+		[768, 632],
+		[1024, 888],
+		[1280, 952]
+	] as const) {
+		it(`TC-UX-502 at ${viewport}px every "Pindahkan ke…" shows its whole label`, async () => {
+			await browser.viewport(viewport, 900);
+			document.body.style.width = `${main}px`;
+			try {
+				open();
+				await expect.element(row(rina).getByTestId('status-menu')).toBeVisible();
+				const triggers = [...document.querySelectorAll<HTMLElement>('[data-testid="status-menu"]')];
+				expect(triggers.length).toBeGreaterThan(0);
+				for (const t of triggers) {
+					expect(t.textContent?.trim()).toBe(m.apps_move_to());
+					// Whole pixels: a sub-pixel width rounds the client width down by one.
+					expect(t.scrollWidth).toBeLessThanOrEqual(t.clientWidth + 1);
+					const cell = t.closest('td');
+					if (!cell) throw new Error('no cell');
+					expect(t.getBoundingClientRect().right).toBeLessThanOrEqual(
+						cell.getBoundingClientRect().right + 0.5
+					);
+				}
+			} finally {
+				document.body.style.removeProperty('width');
+			}
+		});
+	}
+});

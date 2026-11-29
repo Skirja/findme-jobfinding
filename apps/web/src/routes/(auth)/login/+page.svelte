@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { defaults, superForm } from 'sveltekit-superforms';
-	import { zod4 } from 'sveltekit-superforms/adapters';
+	import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 	import { api } from '#lib/api/index.js';
 	import * as Form from '#lib/components/ui/form/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -24,7 +24,8 @@
 		authLink(localized('/register'), { next, role: page.url.searchParams.get('role') })
 	);
 	let formError = $state<string | null>(null);
-	const oauthError = $derived(oauthErrorMessage(page.url.searchParams.get('error')));
+	const oauthCode = $derived(page.url.searchParams.get('error'));
+	const oauthError = $derived(oauthErrorMessage(oauthCode));
 
 	const form = superForm(defaults(zod4(loginSchema)), {
 		SPA: true,
@@ -53,7 +54,18 @@
 </script>
 
 <AuthCard title={m.auth_login_title()} description={m.auth_login_subtitle()}>
-	<FormAlert message={oauthError} />
+	<FormAlert message={oauthError}>
+		<!-- A new OAuth account confirms its age on the sign-up page (auth-comms-02). -->
+		{#if oauthCode === 'age_confirmation_required'}
+			<a
+				href={resolve(registerHref as LocalizedPath)}
+				class="font-medium text-primary underline underline-offset-4"
+				data-testid="oauth-age-register"
+			>
+				{m.auth_oauth_age_register_link()}
+			</a>
+		{/if}
+	</FormAlert>
 	<FormAlert message={formError} />
 	<form method="POST" use:enhance class="flex flex-col gap-4" novalidate>
 		<Form.Field {form} name="email">

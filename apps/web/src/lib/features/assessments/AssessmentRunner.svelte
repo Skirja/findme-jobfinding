@@ -100,7 +100,10 @@
 		}
 	});
 
-	onDestroy(() => clearTimeout(timer));
+	onDestroy(() => {
+		clearTimeout(timer);
+		clearTimeout(pressEnd);
+	});
 
 	/** Tracks the sticky bar's height: the questions' scroll margin clears it. */
 	function measureBar(node: HTMLElement) {
@@ -116,14 +119,42 @@
 	}
 
 	/**
+	 * A press on the questions is under way: from the pointer going down to the click it gives.
+	 * A touch tap fires its focus after the pointer is up (pointerup, then mousedown, focus,
+	 * click), so the press only ends at the click, or a moment after the release when no click
+	 * follows (the finger moved off the control).
+	 */
+	let pressing = false;
+	let pressEnd: ReturnType<typeof setTimeout> | undefined;
+	const PRESS_CLICK_MS = 500;
+
+	function pressStart() {
+		clearTimeout(pressEnd);
+		pressing = true;
+	}
+
+	function pressRelease() {
+		clearTimeout(pressEnd);
+		pressEnd = setTimeout(() => (pressing = false), PRESS_CLICK_MS);
+	}
+
+	function pressDone() {
+		clearTimeout(pressEnd);
+		pressing = false;
+	}
+
+	/**
 	 * Keeps a focused question clear of the sticky bar (WCAG 2.4.11): when focus lands under the
 	 * bar, the page scrolls so the whole question shows below it, or the focused control when the
-	 * question is taller than the room left.
+	 * question is taller than the room left. Focus that a press gives is left alone when the
+	 * pressed control is in view: scrolling between press and release would move the control
+	 * from under the finger, and the release would pick nothing (found at 320 px, TC-UX-701).
 	 */
 	function keepClear(event: FocusEvent) {
 		const target = event.target;
 		if (!bar || !(target instanceof HTMLElement)) return;
 		const below = bar.getBoundingClientRect().bottom + 8;
+		if (pressing && target.getBoundingClientRect().top >= below) return;
 		const question = target.closest<HTMLElement>('[data-question-id]');
 		const room = window.innerHeight - below;
 		const box = (
@@ -255,7 +286,7 @@
 	<p class="sr-only" aria-live="polite" data-testid="assess-live">{announcement}</p>
 
 	{#if list.isPending}
-		<Loading rows={4} />
+		<Loading variant="list" rows={4} />
 	{:else if list.isError}
 		<ErrorState title={assessmentErrorMessage(list.error)} retry={() => list.refetch()} />
 	{:else if !assessment}
@@ -316,7 +347,15 @@
 			/>
 		</div>
 
-		<ol class="flex flex-col gap-4" onfocusin={keepClear}>
+		<ol
+			class="flex flex-col gap-4"
+			onpointerdowncapture={pressStart}
+			onpointerupcapture={pressRelease}
+			onclickcapture={pressDone}
+			onpointercancelcapture={pressDone}
+			onkeydowncapture={pressDone}
+			onfocusin={keepClear}
+		>
 			{#each questions as q, i (q.id)}
 				<li
 					class="scroll-mt-[calc(var(--assess-bar-h,0px)+1rem)] rounded-shape-lg border border-outline-variant p-4"

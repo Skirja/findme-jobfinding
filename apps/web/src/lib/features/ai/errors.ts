@@ -15,8 +15,8 @@ export function aiErrorMessage(err: unknown): string {
 			return m.ai_err_provider();
 		case 'RATE_LIMITED':
 			return err.retryAfter === null
-				? m.ai_err_rate_limited_short()
-				: m.ai_err_rate_limited({ seconds: err.retryAfter });
+				? m.state_error_rate_limited_short()
+				: m.state_error_rate_limited({ seconds: err.retryAfter });
 		case 'NOT_FOUND':
 			return m.ai_err_resume_gone();
 		case 'ROLE_NOT_ALLOWED':

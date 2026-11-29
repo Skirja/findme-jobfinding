@@ -23,8 +23,8 @@ export function jobErrorMessage(err: unknown): string {
 			return m.jobs_err_unavailable();
 		case 'RATE_LIMITED':
 			return err.retryAfter === null
-				? m.jobs_err_rate_limited_short()
-				: m.jobs_err_rate_limited({ seconds: err.retryAfter });
+				? m.state_error_rate_limited_short()
+				: m.state_error_rate_limited({ seconds: err.retryAfter });
 		case 'VALIDATION_FAILED':
 			return m.state_form_error();
 		default:

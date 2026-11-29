@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyInbox, EmptySearch } from '#lib/components/illustrations/index.js';
+	import { statusTone } from '#lib/design/status-tone.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -6,14 +8,15 @@
 	import { Empty, ErrorState, Forbidden, Loading } from '#lib/components/state/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import AdminPager from '#lib/features/admin/AdminPager.svelte';
+	import Pager from '#lib/components/patterns/Pager.svelte';
+	import PageHeader from '#lib/components/shell/PageHeader.svelte';
 	import { adminErrorMessage, isRoleRefused } from '#lib/features/admin/errors.js';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { formatDateTime } from '#lib/features/billing/format.js';
 	import { localized } from '#lib/nav.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { ratingCategoryLabel, reviewStatusLabel, reviewStatusVariant } from './labels';
+	import { ratingCategoryLabel, reviewStatusLabel } from './labels';
 	import {
 		adminReviewSearch,
 		canApproveReview,
@@ -80,10 +83,7 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-	<div class="flex flex-col gap-1">
-		<h1 class="text-3xl font-extrabold tracking-tight">{m.review_admin_title()}</h1>
-		<p class="text-muted-foreground">{m.review_admin_subtitle()}</p>
-	</div>
+	<PageHeader title={m.review_admin_title()} description={m.review_admin_subtitle()} />
 
 	{#if reviews.isError && isRoleRefused(reviews.error)}
 		<Forbidden />
@@ -99,7 +99,7 @@
 								aria-current={active ? 'page' : undefined}
 								data-testid="review-tab-{s}"
 								class={[
-									'inline-flex h-8 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap',
+									'inline-flex h-8 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap max-sm:min-h-11',
 									active
 										? 'bg-background text-foreground shadow-sm'
 										: 'text-muted-foreground hover:text-foreground'
@@ -127,11 +127,12 @@
 
 		<section class="flex min-w-0 flex-col gap-4" aria-live="polite" aria-busy={reviews.isFetching}>
 			{#if reviews.isPending}
-				<Loading rows={6} />
+				<Loading variant="list" rows={6} />
 			{:else if reviews.isError}
 				<ErrorState error={reviews.error} retry={() => reviews.refetch()} />
 			{:else if pastEnd}
 				<Empty title={m.admin_page_out_title()}>
+					{#snippet illustration()}<EmptySearch />{/snippet}
 					{#snippet action()}
 						<Button
 							variant="outline"
@@ -146,12 +147,17 @@
 				<Empty
 					title={m.review_admin_empty_title({ status: reviewStatusLabel(filter.status) })}
 					description={filter.organizationId ? m.admin_empty_filtered() : undefined}
-				/>
+				>
+					{#snippet illustration()}<EmptyInbox />{/snippet}
+				</Empty>
 			{:else}
 				<p class="text-sm text-muted-foreground">
 					{m.admin_total({ count: reviews.data.meta.total })}
 				</p>
-				<ul class={['flex flex-col gap-3', reviews.isPlaceholderData && 'opacity-60']}>
+				<ul
+					id="reviews-list"
+					class={['flex flex-col gap-3', reviews.isPlaceholderData && 'opacity-60']}
+				>
 					{#each items as r (r.id)}
 						<li
 							class="flex min-w-0 flex-col gap-3 rounded-xl border p-4"
@@ -163,7 +169,7 @@
 									{#if r.title}
 										<h2 class="font-semibold break-words">{r.title}</h2>
 									{/if}
-									<Badge variant={reviewStatusVariant(r.status)} data-testid="review-status">
+									<Badge variant={statusTone('review', r.status)} data-testid="review-status">
 										{reviewStatusLabel(r.status)}
 									</Badge>
 								</div>
@@ -228,7 +234,7 @@
 											onclick={() => approve(r)}
 											data-testid="review-approve"
 										>
-											{approving === r.id ? m.admin_saving() : m.review_admin_approve()}
+											{approving === r.id ? m.admin_job_approving() : m.review_admin_approve()}
 										</Button>
 									{/if}
 								</div>
@@ -236,10 +242,12 @@
 						</li>
 					{/each}
 				</ul>
-				<AdminPager
+				<Pager
 					page={filter.page}
 					total={reviews.data.meta.total_pages}
-					onpage={(p) => apply({ ...filter, page: p })}
+					label={m.admin_pages()}
+					focusTarget="#reviews-list"
+					onchange={(p) => apply({ ...filter, page: p })}
 				/>
 			{/if}
 		</section>
