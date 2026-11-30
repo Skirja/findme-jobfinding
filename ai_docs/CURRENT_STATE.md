@@ -1,11 +1,19 @@
 # Current State
 
-**Diperbarui:** 2026-11-29 WIB (sesi 37, U7 polish dan audit ulang)
+**Diperbarui:** 2026-11-30 WIB (sesi 38, posisi logo di atas rail dan pemindaian visual)
 
 ## Sedang dikerjakan
-- Seri U (FINDME Expressive, U1–U7): U1–U6 di-merge (#35, #38–#42). U7 selesai di `slice/U7-polish-audit`, PR dibuka. Setelah merge seri U selesai; berikutnya Q4.
+- Seri U (FINDME Expressive, U1–U7) selesai dan di-merge (#35, #38–#43). Fix logo top bar di-merge (#44).
+- 31 perbaikan visual dari pemindaian screenshot: partial. Branch `slice/U7-role-header-align` belum di-merge karena TC-UX-704 merah (JS 903,93 / 903,7 KB).
+- Berikutnya: Q4.
 
 ## Terakhir selesai
+- **Sesi 38:**
+  - fix logo top bar frame peran, TC-UX-204 (PR #44, `4ab4b46`);
+  - galeri screenshot semua halaman;
+  - 31 perbaikan visual di branch (belum di-merge).
+  - Rincian di `ai_docs/steps_done/38-u7-logo-rail-visual-sweep.md`.
+- **Kode tersentuh (sesi 38):** `apps/web/src/lib/components/shell/{TopAppBar.svelte,AppShell.svelte.test.ts}`.
 - **U7 (sesi 37):** anggaran bundle owner (JS ≤ 903,7 KB, CSS ≤ 38,2 KB) di ADR-0036, proyek `mobile-320`, TC-UX-701..704, pemangkasan JS ke 903,6 KB, sweep audit, tabel penutupan 141 temuan (`ai_docs/ui-ux-audit-followup.md`: 139 fixed, 1 deferred, 1 owner), harness TC-SEC-206 `node:http`. E2E journeys 8/8, mobile-320 10/10, UI 372/372, vitals+security 34/34, stack 95/95. Rincian di `ai_docs/steps_done/37-u7-polish-audit.md`.
 - **Kode tersentuh (U7):** `apps/web/src/lib/features/**`, `components/{shell,state,shape}`, `messages`, `static/favicon.svg`, `scripts/bundle-budget.test.mjs`, `tests/e2e/{playwright.config.ts,support/overflow.ts,stack/u7-*,ui/u7-*,journeys/*}`, `ai_docs/{adr/0036,design/*,ui-ux-audit-followup.md}`.
 - **U6 (sesi 36):** target laporan admin di-resolve server (`target_label/ref/resolution`, H-11), pratinjau moderasi dengan isi lowongan (H-12), `actor_email` tersamar dan filter `admin_email`, campus tablist dan list-detail bukti, tabel admin padat dengan sheet, CMS dengan guard dan split button. E2E stack 95/95, journeys 8/8, UI 370/370. Rincian di `ai_docs/steps_done/36-u6-campus-admin.md`.
@@ -671,6 +679,10 @@
 - U3: register menuju "Cek email kamu" dengan tombol "Lanjutkan" yang membawa `next`. Helper e2e register mengklik "Lanjutkan".
 
 ## Temuan / blocker terbuka
+- **Perbaikan visual sesi 38:** branch `slice/U7-role-header-align` (14 commit) butuh pemangkasan JS ≥ 0,25 KB yang tidak mengubah perilaku sebelum bisa di-merge. Owner menghentikan pemangkasan untuk sementara.
+- **Keputusan owner yang tertunda:**
+  - #30: celah tombol tema–lonceng di frame campus/admin (saran: aturan CSS saja).
+  - #24: poin paket Campus Partnership berbahasa Inggris (perlu migrasi payment baru).
 - **Perbaikan e2e Q3 (sesi 31):** PR `slice/Q3-e2e-gate-fixes` menunggu review dan merge. Kegagalan a11y-q3 campus/admin dan TC-SEC-210/205/211 yang ditemukan di U1 sudah ditangani (lihat arsip 31). TC-ORG-221 (gagal sekali di run U1) tidak terulang dalam 6 full run.
 - **`FunnelChart.svelte`** (analytics employer) masih memakai sumbu SVG. Axe akan melaporkan kontras incomplete begitu audit merender funnel; audit sekarang tidak merendernya.
 - **Q3:** status partial; tidak ada checkbox Q3 di TODO yang dicentang.
@@ -720,6 +732,7 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Vitest browser lokal:** port default 63315 ditolak (`EACCES`) di mesin ini. Jalankan dengan config sementara yang mengatur `browser.api.port` (misalnya 51733).
 - **U7:** ruang JS tinggal 0,1 KB dari batas TC-UX-704 (setiap fitur web baru harus memangkas dulu). `ReasonsPopover` native: fokus tidak otomatis masuk popover. `components/ui/popover/*` tidak dipakai. Label rail "Talent po…" terpotong di 768 px dan design-system-11 (panel ad-hoc) ditunda. Detail lowongan LCP ~5,1 s masih di atas target absolut 2,5 s.
 - **U1/seri U:** header 320 px masih dua baris sampai U2; helper axe "tunggu `document.getAnimations()`" (TDD §7.8) belum diimplementasikan; screenshot baseline/after di `test-results/ux-{baseline,u1}` hanya lokal; skrip screenshot di scratchpad sesi (`shots.mjs`).
 - **Stack lokal sesi 31:**
@@ -851,12 +864,7 @@
 
 
 ## Next action
-- Merge PR U7, kembalikan Traefik lokal ke 300/100, lalu Q4 sesuai TODO.
+- Q4 sesuai TODO. Opsional: pangkas bundle lalu merge `slice/U7-role-header-align`. Kembalikan Traefik lokal ke 300/100.
 
 ## Arsip terakhir
-- ai_docs/steps_done/32-u2-app-shell.md
-- ai_docs/steps_done/33-u3-public-funnel.md
-- ai_docs/steps_done/34-u4-seeker-area.md
-- ai_docs/steps_done/35-u5-employer-area.md
-- ai_docs/steps_done/36-u6-campus-admin.md
-- ai_docs/steps_done/37-u7-polish-audit.md
+- ai_docs/steps_done/38-u7-logo-rail-visual-sweep.md
