@@ -62,8 +62,10 @@
 >
 	<div
 		class={[
-			'mx-auto grid max-w-6xl grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 px-4 md:px-6',
-			publicNav && 'lg:grid-cols-[auto_minmax(0,1fr)_auto]'
+			'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 px-4 md:px-6',
+			// The public frame centres its content column; the role frame spans the window like
+			// the rail under it, so the logo sits over the rail and the actions reach the edge.
+			publicNav && 'mx-auto max-w-6xl lg:grid-cols-[auto_minmax(0,1fr)_auto]'
 		]}
 	>
 		<a
