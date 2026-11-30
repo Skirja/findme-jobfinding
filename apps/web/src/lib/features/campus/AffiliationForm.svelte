@@ -155,7 +155,7 @@
 				class={buttonVariants({
 					variant: 'outline',
 					class:
-						'w-fit cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-solid max-sm:min-h-11'
+						'w-fit cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring max-sm:min-h-11'
 				})}
 			>
 				<input
