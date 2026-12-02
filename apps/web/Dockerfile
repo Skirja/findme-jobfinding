@@ -35,7 +35,10 @@ RUN test -n "$FINDME_WEB_ORIGIN" || { echo 'build arg FINDME_WEB_ORIGIN is requi
 	pnpm --filter @findme/web build
 
 FROM caddy:2-alpine
-RUN adduser -D -H -u 10001 web && mkdir -p /data /config && chown -R web:web /data /config
+# The caddy tag can lag the Alpine package repository. Upgrade the base packages in the image
+# so it does not ship the OpenSSL and BusyBox advisories the security gate fails on (ADR-0034).
+RUN apk upgrade --no-cache && \
+	adduser -D -H -u 10001 web && mkdir -p /data /config && chown -R web:web /data /config
 COPY apps/web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /repo/apps/web/build /srv
 USER web
