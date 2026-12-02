@@ -1,13 +1,20 @@
 # Current State
 
-**Diperbarui:** 2026-11-30 WIB (sesi 38, posisi logo di atas rail dan pemindaian visual)
+**Diperbarui:** 2026-12-02 WIB (sesi 39, merge sweep visual U7 + pemangkasan bundle)
 
 ## Sedang dikerjakan
-- Seri U (FINDME Expressive, U1–U7) selesai dan di-merge (#35, #38–#43). Fix logo top bar di-merge (#44).
-- 31 perbaikan visual dari pemindaian screenshot: partial. Branch `slice/U7-role-header-align` belum di-merge karena TC-UX-704 merah (JS 903,93 / 903,7 KB).
-- Berikutnya: Q4.
+- Seri U (FINDME Expressive, U1–U7) selesai dan di-merge (#35, #38–#44).
+- 31 perbaikan visual dari pemindaian screenshot **sudah di-merge** ke `main` (sesi 39) setelah dipangkas: TC-UX-704 hijau, JS 903,42 / 903,7 KB.
+- Berikutnya: Q3 yang tersisa (3 checkbox) dan Q4. TODO tidak diubah di sesi 39.
 
 ## Terakhir selesai
+- **Sesi 39:**
+  - `slice/U7-role-header-align` di-rebase ke `main` lalu fast-forward: 12 commit sweep (test merah, fix per area, seed, PageHeader, trim);
+  - commit `perf(web): U7 compress the visual sweep back under the TC-UX-704 budget` (18 file: blok kondisional jadi ternary, helper URL admin/pencarian dipakai bersama);
+  - TC-UX-704: JS 903,42 KB (batas 903,7), CSS 33,78 KB (batas 38,2);
+  - verifikasi: svelte-check 0 error, Vitest 878/878, eslint + prettier bersih, Playwright `TC-UX-702` 6/6 di 320 px (publik, seeker, employer, talent, campus, admin);
+  - browser: landing, `/jobs`, detail lowongan, login, dasbor/profil/lamaran/tersimpan/pesan/notifikasi seeker, dasbor+analitik+reports+jobs+users admin, dasbor+billing+applicants+organisasi employer, percakapan chat — tanpa error konsol kecuali 401 refresh tamu yang diketahui;
+  - rincian di `ai_docs/steps_done/39-u7-merge-bundle-trim.md`.
 - **Sesi 38:**
   - fix logo top bar frame peran, TC-UX-204 (PR #44, `4ab4b46`);
   - galeri screenshot semua halaman;
@@ -679,7 +686,7 @@
 - U3: register menuju "Cek email kamu" dengan tombol "Lanjutkan" yang membawa `next`. Helper e2e register mengklik "Lanjutkan".
 
 ## Temuan / blocker terbuka
-- **Perbaikan visual sesi 38:** branch `slice/U7-role-header-align` (14 commit) butuh pemangkasan JS ≥ 0,25 KB yang tidak mengubah perilaku sebelum bisa di-merge. Owner menghentikan pemangkasan untuk sementara.
+- **Perbaikan visual sesi 38:** sudah di-merge di sesi 39 (`slice/U7-role-header-align` + trim, JS 903,42 KB). Tiga worktree percobaan pemangkasan (`wf_879502fb-168-1..3`) masih menyimpan perubahan belum di-commit; isi wf-3 sudah masuk `main`, wf-1 (refactor params admin) dan wf-2 belum dipakai.
 - **Keputusan owner yang tertunda:**
   - #30: celah tombol tema–lonceng di frame campus/admin (saran: aturan CSS saja).
   - #24: poin paket Campus Partnership berbahasa Inggris (perlu migrasi payment baru).
@@ -733,7 +740,7 @@
 
 ## Batasan yang diketahui
 - **Vitest browser lokal:** port default 63315 ditolak (`EACCES`) di mesin ini. Jalankan dengan config sementara yang mengatur `browser.api.port` (misalnya 51733).
-- **U7:** ruang JS tinggal 0,1 KB dari batas TC-UX-704 (setiap fitur web baru harus memangkas dulu). `ReasonsPopover` native: fokus tidak otomatis masuk popover. `components/ui/popover/*` tidak dipakai. Label rail "Talent po…" terpotong di 768 px dan design-system-11 (panel ad-hoc) ditunda. Detail lowongan LCP ~5,1 s masih di atas target absolut 2,5 s.
+- **U7:** ruang JS tinggal 0,3 KB dari batas TC-UX-704 (setiap fitur web baru harus memangkas dulu). `ReasonsPopover` native: fokus tidak otomatis masuk popover. `components/ui/popover/*` tidak dipakai. Label rail "Talent po…" terpotong di 768 px dan design-system-11 (panel ad-hoc) ditunda. Detail lowongan LCP ~5,1 s masih di atas target absolut 2,5 s.
 - **U1/seri U:** header 320 px masih dua baris sampai U2; helper axe "tunggu `document.getAnimations()`" (TDD §7.8) belum diimplementasikan; screenshot baseline/after di `test-results/ux-{baseline,u1}` hanya lokal; skrip screenshot di scratchpad sesi (`shots.mjs`).
 - **Stack lokal sesi 31:**
   - Semua image `findme-*:dev` dibangun dari `slice/Q3-e2e-gate-fixes` (service dari `4c563de`, web dari branch ini di atas U1).
