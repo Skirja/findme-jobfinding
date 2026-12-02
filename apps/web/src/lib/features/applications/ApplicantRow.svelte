@@ -171,9 +171,9 @@
 				{:else}
 					<span class="text-body-sm text-on-surface-variant">
 						{a.user.location_city ?? m.apps_city_unknown()}
-						{#if a.user.profile_completeness !== null}
-							· {m.apps_completeness({ value: a.user.profile_completeness })}
-						{/if}
+						{a.user.profile_completeness !== null
+							? `· ${m.apps_completeness({ value: a.user.profile_completeness })}`
+							: ''}
 					</span>
 					{#if !scoreColumns}
 						{@render atsAndStatus()}

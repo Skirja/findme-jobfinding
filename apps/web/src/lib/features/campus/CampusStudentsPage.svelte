@@ -316,15 +316,13 @@
 						</div>
 						<p class="text-body-sm break-words text-on-surface-variant">
 							{m.campus_student_number()}: {s.student_number}
-							{#if s.academic_email}
-								· {s.academic_email}
-							{/if}
+							{s.academic_email ? `· ${s.academic_email}` : ''}
 						</p>
 						<p class="text-body-sm text-on-surface-variant">
 							{m.campus_requested_at({ date: formatLocalDate(s.created_at, locale) })}
-							{#if s.verified_at}
-								· {m.campus_decided_at({ date: formatLocalDate(s.verified_at, locale) })}
-							{/if}
+							{s.verified_at
+								? `· ${m.campus_decided_at({ date: formatLocalDate(s.verified_at, locale) })}`
+								: ''}
 						</p>
 						{#if s.rejection_reason}
 							<p class="text-body-sm break-words">{m.campus_reason()}: {s.rejection_reason}</p>

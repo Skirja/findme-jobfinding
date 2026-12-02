@@ -90,20 +90,20 @@
 	const messages = $derived((history.data?.pages.flatMap((p) => p.items) ?? []).slice().reverse());
 	const days = $derived(groupByDay(messages));
 
+	/** A clock: reading it subscribes to a tick every `ms`. */
+	const clock = (ms: number) =>
+		createSubscriber((update) => {
+			const timer = setInterval(update, ms);
+			return () => clearInterval(timer);
+		});
 	// The typing indicator expires on its own: reading the clock subscribes to a 1 s tick.
-	const tick1s = createSubscriber((update) => {
-		const timer = setInterval(update, 1000);
-		return () => clearInterval(timer);
-	});
+	const tick1s = clock(1000);
 	const typing = $derived.by(() => {
 		tick1s();
 		return live.isTyping(id, Date.now());
 	});
 	// "Terakhir dilihat 5 menit yang lalu" and the day labels move on while the page stays open.
-	const tick30s = createSubscriber((update) => {
-		const timer = setInterval(update, 30_000);
-		return () => clearInterval(timer);
-	});
+	const tick30s = clock(30_000);
 	const now = $derived.by(() => {
 		tick30s();
 		return new Date();
@@ -408,7 +408,7 @@
 				</h2>
 				<p class="truncate text-body-sm text-on-surface-variant">
 					<span data-testid="chat-peer-presence">{peerStatus}</span>
-					{#if other.organization}· {other.organization}{/if}
+					{other.organization ? `· ${other.organization}` : ''}
 					{#if c.job}
 						·
 						{#if c.job.slug}
@@ -632,17 +632,14 @@
 						]}
 					>
 						<span role={attachError ? 'alert' : undefined}>
-							{#if uploading !== null}
-								{m.chat_uploading({ percent: Math.round(uploading * 100) })}
-							{:else if attachError}
-								{attachError}
-							{:else if tooLong}
-								{m.chat_too_long({ max: MAX_CONTENT })}
-							{:else if coarse.current}
-								{m.chat_input_hint_coarse()}
-							{:else}
-								{m.chat_input_hint()}
-							{/if}
+							{uploading !== null
+								? m.chat_uploading({ percent: Math.round(uploading * 100) })
+								: attachError ||
+									(tooLong
+										? m.chat_too_long({ max: MAX_CONTENT })
+										: coarse.current
+											? m.chat_input_hint_coarse()
+											: m.chat_input_hint())}
 						</span>
 						<span class="shrink-0 tabular-nums" data-testid="chat-counter">
 							{length}/{MAX_CONTENT}

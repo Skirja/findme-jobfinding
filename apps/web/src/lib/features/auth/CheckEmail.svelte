@@ -93,13 +93,11 @@
 	<div class="flex flex-col gap-3 border-t border-border pt-5">
 		<p class="text-body-sm text-on-surface-variant">{m.auth_check_email_hint()}</p>
 		<Button variant="outline" disabled={sending || remaining > 0} onclick={onResend}>
-			{#if sending}
-				{m.auth_submitting()}
-			{:else if remaining > 0}
-				{m.auth_check_email_resend_in({ seconds: remaining })}
-			{:else}
-				{m.auth_check_email_resend()}
-			{/if}
+			{sending
+				? m.auth_submitting()
+				: remaining > 0
+					? m.auth_check_email_resend_in({ seconds: remaining })
+					: m.auth_check_email_resend()}
 		</Button>
 		<p role="status" class="min-h-5 text-body-sm text-success">
 			{resent ? m.auth_check_email_resent() : ''}

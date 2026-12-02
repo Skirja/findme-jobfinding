@@ -204,9 +204,9 @@
 									· {j.posted_at
 										? m.jobs_posted_on({ date: formatLocalDate(j.posted_at, locale) })
 										: m.jobs_not_posted()}
-									{#if j.application_deadline}
-										· {m.jobs_deadline_on({ date: formatDate(j.application_deadline, locale) })}
-									{/if}
+									{j.application_deadline
+										? `· ${m.jobs_deadline_on({ date: formatDate(j.application_deadline, locale) })}`
+										: ''}
 								</p>
 							</div>
 							<dl class="flex gap-4 text-body-md">

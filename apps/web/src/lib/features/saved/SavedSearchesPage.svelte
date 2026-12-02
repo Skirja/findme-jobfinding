@@ -201,7 +201,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{m.saved_delete_title()}</Dialog.Title>
 			<Dialog.Description>
-				{#if deleting}{m.saved_delete_body({ name: deleting.name })}{/if}
+				{deleting ? m.saved_delete_body({ name: deleting.name }) : ''}
 			</Dialog.Description>
 		</Dialog.Header>
 		<FormAlert message={deleteError} />

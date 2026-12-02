@@ -31,6 +31,8 @@
 	} = $props();
 
 	const locale = getLocale();
+	/** Before the place and the salary: the no-break space keeps the dot off a line start. */
+	const SEP = '\u00a0· ';
 	const job = $derived(rec.job);
 	const place = $derived(placeLabel(job.location_city, job.location_province, job.is_remote));
 	const salary = $derived(salaryRange(job.salary_min, job.salary_max, 'IDR', locale));
@@ -58,8 +60,9 @@
 				{/if}
 			</p>
 			<p class="text-sm text-muted-foreground">
-				{typeAndLevel(job.employment_type, job.experience_level)}{#if place}&nbsp;· {place}{/if}{#if salary}&nbsp;·
-					{salary}{/if}
+				{typeAndLevel(job.employment_type, job.experience_level)}{place ? SEP + place : ''}{salary
+					? SEP + salary
+					: ''}
 			</p>
 		</div>
 	</div>

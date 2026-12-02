@@ -189,7 +189,7 @@
 								</div>
 								<p class="text-body-md text-on-surface-variant">
 									{a.job.organization.name}
-									{#if a.job.status !== 'active'}· {m.apps_job_no_longer_open()}{/if}
+									{a.job.status !== 'active' ? `· ${m.apps_job_no_longer_open()}` : ''}
 								</p>
 								<p class="text-body-sm text-on-surface-variant">
 									{m.apps_applied_on({ date: formatLocalDate(a.applied_at, locale) })} ·

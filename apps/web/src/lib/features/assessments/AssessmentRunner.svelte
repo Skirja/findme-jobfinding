@@ -444,9 +444,9 @@
 			</section>
 			<p class="text-body-md text-on-surface-variant" data-testid="assess-attempts">
 				{m.assess_attempts({ used: assessment.attempts_used, max: assessment.max_attempts })}
-				{#if assessment.best_score !== null}
-					· {m.assess_best_score({ score: assessment.best_score })}
-				{/if}
+				{assessment.best_score !== null
+					? `· ${m.assess_best_score({ score: assessment.best_score })}`
+					: ''}
 			</p>
 			{#if phase === 'passed'}
 				<p>{m.assess_intro_passed()}</p>
@@ -463,17 +463,15 @@
 				onclick={() => void begin()}
 				data-testid="assess-start"
 			>
-				{#if starting}
-					{m.assess_starting()}
-				{:else if phase === 'passed'}
-					{m.assess_passed()}
-				{:else if phase === 'exhausted'}
-					{m.assess_exhausted()}
-				{:else if phase === 'resume'}
-					{m.assess_resume()}
-				{:else}
-					{m.assess_start()}
-				{/if}
+				{starting
+					? m.assess_starting()
+					: phase === 'passed'
+						? m.assess_passed()
+						: phase === 'exhausted'
+							? m.assess_exhausted()
+							: phase === 'resume'
+								? m.assess_resume()
+								: m.assess_start()}
 			</Button>
 		</div>
 	{/if}

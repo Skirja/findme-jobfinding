@@ -64,15 +64,13 @@
 						</div>
 						<p class="text-sm text-muted-foreground">
 							{m.campus_student_number()}: {a.student_number}
-							{#if a.academic_email}
-								· {a.academic_email}
-							{/if}
+							{a.academic_email ? `· ${a.academic_email}` : ''}
 						</p>
 						<p class="text-xs text-muted-foreground">
 							{m.campus_requested_at({ date: formatLocalDate(a.created_at, locale) })}
-							{#if a.verified_at}
-								· {m.campus_decided_at({ date: formatLocalDate(a.verified_at, locale) })}
-							{/if}
+							{a.verified_at
+								? `· ${m.campus_decided_at({ date: formatLocalDate(a.verified_at, locale) })}`
+								: ''}
 						</p>
 						{#if a.status === 'pending'}
 							<p class="text-sm">{m.campus_pending_note()}</p>

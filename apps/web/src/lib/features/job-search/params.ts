@@ -116,21 +116,12 @@ export function normalizeSort(f: Filters): Filters {
 /** The URL query of the filters; defaults are left out so links stay short. */
 export function filtersToSearch(f: Filters): URLSearchParams {
 	const sp = new URLSearchParams();
-	if (f.q) sp.set('q', f.q);
-	for (const t of f.employment_type) sp.append('employment_type', t);
-	for (const l of f.experience_level) sp.append('experience_level', l);
-	if (f.location_city) sp.set('location_city', f.location_city);
-	if (f.location_province) sp.set('location_province', f.location_province);
-	if (f.is_remote) sp.set('is_remote', f.is_remote);
-	if (f.salary_min !== null) sp.set('salary_min', String(f.salary_min));
-	if (f.salary_max !== null) sp.set('salary_max', String(f.salary_max));
-	if (f.category_id) sp.set('category_id', f.category_id);
-	if (f.organization_id) sp.set('organization_id', f.organization_id);
-	if (f.experience_years_min !== null) {
-		sp.set('experience_years_min', String(f.experience_years_min));
+	// In the order of the contract's parameters; a value equal to its default is left out.
+	for (const [key, empty] of Object.entries(emptyFilters()) as [keyof Filters, unknown][]) {
+		const v = f[key];
+		if (Array.isArray(v)) for (const x of v) sp.append(key, x);
+		else if (key === 'page' ? f.page > 1 : v !== empty) sp.set(key, String(v));
 	}
-	if (f.sort !== 'posted_at:desc') sp.set('sort', f.sort);
-	if (f.page > 1) sp.set('page', String(f.page));
 	return sp;
 }
 

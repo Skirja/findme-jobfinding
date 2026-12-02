@@ -159,10 +159,6 @@
 		</Form.Field>
 	</div>
 	<Form.Button disabled={$submitting} class="self-start">
-		{#if $submitting}
-			{m.org_saving()}
-		{:else}
-			{organization ? m.org_save() : m.org_create_submit()}
-		{/if}
+		{$submitting ? m.org_saving() : organization ? m.org_save() : m.org_create_submit()}
 	</Form.Button>
 </form>

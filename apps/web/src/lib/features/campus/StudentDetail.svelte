@@ -41,9 +41,9 @@
 			<Badge variant={statusTone('affiliation', s.status)}>{statusLabel(s.status)}</Badge>
 			<span>
 				{m.campus_requested_at({ date: formatLocalDate(s.created_at, locale) })}
-				{#if s.verified_at}
-					· {m.campus_decided_at({ date: formatLocalDate(s.verified_at, locale) })}
-				{/if}
+				{s.verified_at
+					? `· ${m.campus_decided_at({ date: formatLocalDate(s.verified_at, locale) })}`
+					: ''}
 			</span>
 		</div>
 	</div>

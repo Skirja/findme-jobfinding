@@ -183,13 +183,7 @@
 				{m.jobs_cancel()}
 			</Dialog.Close>
 			<Button disabled={pending || !canPublish || refused} onclick={confirm}>
-				{#if pending}
-					{m.jobs_publishing()}
-				{:else if retry}
-					{m.jobs_retry()}
-				{:else}
-					{m.jobs_publish_confirm()}
-				{/if}
+				{pending ? m.jobs_publishing() : retry ? m.jobs_retry() : m.jobs_publish_confirm()}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

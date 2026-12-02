@@ -58,7 +58,7 @@
 					<span class="text-title-md break-words text-on-surface">{a.job.organization.name}</span>
 					<span class="text-body-sm text-on-surface-variant">
 						{m.apps_applied_on({ date: formatLocalDate(a.applied_at, locale) })}
-						{#if a.job.status !== 'active'}· {m.apps_job_no_longer_open()}{/if}
+						{a.job.status !== 'active' ? `· ${m.apps_job_no_longer_open()}` : ''}
 					</span>
 				</div>
 				<StatusBadge status={a.status} />

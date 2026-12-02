@@ -33,6 +33,8 @@
 	const saved = createSavedJobsQuery(() => view.values.page);
 	const toggle = createToggleSaved();
 	const locale = getLocale();
+	/** Before the place and the salary: the no-break space keeps the dot off a line start. */
+	const SEP = '\u00a0· ';
 	const totalPages = $derived(saved.data?.meta.total_pages ?? 0);
 	/** Jobs removed in this visit, hidden while they can still be taken back. */
 	const removed = new SvelteSet<string>();
@@ -120,7 +122,7 @@
 							{/if}
 						</div>
 						<p class="text-body-md text-on-surface-variant">
-							{job.organization.name}{#if place}&nbsp;· {place}{/if}{#if salary}&nbsp;· {salary}{/if}
+							{job.organization.name}{place ? SEP + place : ''}{salary ? SEP + salary : ''}
 						</p>
 						<p class="text-body-sm text-on-surface-variant">
 							{m.saved_saved_on({ date: formatLocalDate(job.saved_at, locale) })}

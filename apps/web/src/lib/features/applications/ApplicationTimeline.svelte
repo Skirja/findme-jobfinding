@@ -81,13 +81,14 @@
 					{statusLabel(step.status)}
 				</span>
 				<span class="text-body-sm text-on-surface-variant">
-					{#if current}
-						{m.apps_timeline_current()}{step.date ? ` · ${formatLocalDate(step.date, locale)}` : ''}
-					{:else if step.state === 'done'}
-						{step.date ? formatLocalDate(step.date, locale) : m.apps_timeline_done()}
-					{:else}
-						{m.apps_timeline_upcoming()}
-					{/if}
+					{current
+						? m.apps_timeline_current() +
+							(step.date ? ` · ${formatLocalDate(step.date, locale)}` : '')
+						: step.state === 'done'
+							? step.date
+								? formatLocalDate(step.date, locale)
+								: m.apps_timeline_done()
+							: m.apps_timeline_upcoming()}
 				</span>
 				{#if current}
 					<div

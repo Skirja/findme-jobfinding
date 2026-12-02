@@ -1,4 +1,4 @@
-import { emptyFilters, filtersToSearch, type Filters } from '#lib/features/job-search/params.js';
+import { emptyFilters, searchHref, type Filters } from '#lib/features/job-search/params.js';
 import type { AlertFrequency, SavedSearchFilter } from './types';
 
 /** The alert frequencies of a saved search (FR-354), in the order the UI offers them. */
@@ -44,8 +44,7 @@ export function fromSavedFilter(s: SavedSearchFilter): Filters {
 
 /** The `/jobs` path (query included) of a saved search. */
 export function searchPath(s: SavedSearchFilter): string {
-	const qs = filtersToSearch(fromSavedFilter(s)).toString();
-	return qs ? `/jobs?${qs}` : '/jobs';
+	return searchHref(fromSavedFilter(s));
 }
 
 /** A default name for "save this search": the keyword, else the city, else "". */
