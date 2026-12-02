@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	commonv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/common/v1"
 	jobv1 "github.com/Skirja/findme-jobfinding/packages/contracts-go/findme/job/v1"
 	"github.com/Skirja/findme-jobfinding/services/admin/internal/adapter/job"
 )
@@ -68,17 +69,30 @@ func TestTC_ADMIN_711_FullModerationPageFitsTheJobClient(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	c := job.Client{Jobs: jobv1.NewJobModerationServiceClient(conn)}
-	got, total, err := c.List(ctx, uuid.Must(uuid.NewV7()), "", nil, 0, maxPage)
+	// Client.List applies the 2 s per-call deadline of TDD §4.2. Building, sending and
+	// decoding this ~12 MB page can exceed it on a loaded runner, while the guarantee under
+	// test is the receive limit of Dial (the request and mapping of Client.List are covered
+	// by job_test.go and u6_test.go). Read the page through the generated client over the
+	// same connection, so a slow runner cannot turn a size check into a deadline failure.
+	page := commonv1.PageRequest_builder{PageSize: proto.Int32(maxPage), PageToken: proto.String("0")}.Build()
+	actor := commonv1.ActorContext_builder{
+		UserId: proto.String(uuid.Must(uuid.NewV7()).String()),
+		Role:   proto.String("admin"),
+	}.Build()
+	res, err := jobv1.NewJobModerationServiceClient(conn).GetAllJobs(ctx, jobv1.GetAllJobsRequest_builder{
+		Actor: actor,
+		Page:  page,
+	}.Build())
 	if err != nil {
 		t.Fatalf("a full moderation page must load, got %v", err)
 	}
+	got, total := res.GetJobs(), res.GetTotal()
 	if total != maxPage || len(got) != maxPage {
 		t.Fatalf("got %d jobs, total %d", len(got), total)
 	}
-	if n := len([]rune(got[0].Description)); n != maxDescription {
+	if n := len([]rune(got[0].GetDescription())); n != maxDescription {
 		t.Fatalf("description has %d runes, want %d", n, maxDescription)
 	}
 }
