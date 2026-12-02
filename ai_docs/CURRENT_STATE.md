@@ -1,11 +1,11 @@
 # Current State
 
-**Diperbarui:** 2026-12-02 WIB (sesi 39, merge sweep visual U7 + pemangkasan bundle)
+**Diperbarui:** 2026-12-02 WIB (sesi 39, merge sweep U7, pemangkasan bundle, CI hijau)
 
 ## Sedang dikerjakan
 - Seri U (FINDME Expressive, U1–U7) selesai dan di-merge (#35, #38–#44).
 - 31 perbaikan visual dari pemindaian screenshot **sudah di-merge** ke `main` (sesi 39) setelah dipangkas: TC-UX-704 hijau, JS 903,42 / 903,7 KB.
-- `main` lokal **13 commit di atas `origin/main`** dan belum di-push; dev native dan container sudah dimatikan di akhir sesi.
+- `main` sudah di-push dan **CI `46849111302` sukses**; dev native dan container dimatikan di akhir sesi.
 - Berikutnya: Q3 yang tersisa (3 checkbox) dan Q4. TODO tidak diubah di sesi 39.
 
 ## Terakhir selesai
@@ -13,7 +13,8 @@
   - `slice/U7-role-header-align` di-rebase ke `main` lalu fast-forward: 12 commit sweep (test merah, fix per area, seed, PageHeader, trim);
   - commit `perf(web): U7 compress the visual sweep back under the TC-UX-704 budget` (18 file: blok kondisional jadi ternary, helper URL admin/pencarian dipakai bersama);
   - TC-UX-704: JS 903,42 KB (batas 903,7), CSS 33,78 KB (batas 38,2);
-  - verifikasi: svelte-check 0 error, Vitest 878/878, eslint + prettier bersih, Playwright `TC-UX-702` 6/6 di 320 px (publik, seeker, employer, talent, campus, admin);
+  - perbaikan CI: `TC-ADMIN-711` tidak lagi terikat deadline 2 detik untuk halaman 12 MB, image web menjalankan `apk upgrade` (Trivy 0 finding), test help mem-mock `$app/state` agar `Meta.svelte` punya origin valid;
+  - verifikasi: svelte-check 0 error, Vitest 1636/1636 (server 878 + browser 758), eslint + prettier bersih, Playwright `TC-UX-702` 6/6 di 320 px (publik, seeker, employer, talent, campus, admin), `go test -race ./...` admin dan golangci-lint bersih;
   - browser: landing, `/jobs`, detail lowongan, login, dasbor/profil/lamaran/tersimpan/pesan/notifikasi seeker, dasbor+analitik+reports+jobs+users admin, dasbor+billing+applicants+organisasi employer, percakapan chat — tanpa error konsol kecuali 401 refresh tamu yang diketahui;
   - rincian di `ai_docs/steps_done/39-u7-merge-bundle-trim.md`.
 - **Sesi 38:**
@@ -692,6 +693,7 @@
   - #30: celah tombol tema–lonceng di frame campus/admin (saran: aturan CSS saja).
   - #24: poin paket Campus Partnership berbahasa Inggris (perlu migrasi payment baru).
 - **Perbaikan e2e Q3 (sesi 31):** isinya sudah masuk `main` lewat PR #36; `origin/slice/Q3-e2e-gate-fixes` hanya salinan lama (file di `main` lebih baru), tidak perlu di-merge.
+- **CI terjadwal 30 Nov (`46408377198`):** gagal dalam 4 detik dan log-nya tidak tersedia; dugaan `buf breaking` tanpa `github.event.before` pada event `schedule`, belum dipastikan. Run push biasa tidak terpengaruh.
 - **`FunnelChart.svelte`** (analytics employer) masih memakai sumbu SVG. Axe akan melaporkan kontras incomplete begitu audit merender funnel; audit sekarang tidak merendernya.
 - **Q3:** status partial; tidak ada checkbox Q3 di TODO yang dicentang.
   - NFR-102: burst 200 pelamar apply p95 517–596 ms (> 500 ms, dibatasi Garage dev); ukur ulang di D1.
@@ -877,7 +879,7 @@
 
 
 ## Next action
-- Review lalu push `main` (13 commit) ke `origin/main` supaya CI jalan; sesudah itu lanjut Q4. TODO Q3/Q4/D1/D2 belum disentuh.
+- Q4 (owner UAT) sesuai TODO, atau lanjutkan sisa Q3 setelah owner memutuskan. Push dan CI sesi 39 sudah selesai.
 
 ## Arsip terakhir
 - ai_docs/steps_done/39-u7-merge-bundle-trim.md
