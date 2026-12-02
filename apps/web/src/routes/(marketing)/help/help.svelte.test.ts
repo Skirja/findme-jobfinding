@@ -1,9 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../../layout.css';
 import { m } from '#lib/paraglide/messages.js';
 import HelpHarness from './HelpHarness.testing.svelte';
+
+// The page renders Meta.svelte, which builds absolute URLs from `page.url.origin`. In the
+// Vitest browser iframe that origin is not always a valid base, so the test pins it like the
+// other page tests do.
+vi.mock('$app/state', async () => {
+	const fixture = await import('#lib/components/shell/app-shell.testing.svelte.js');
+	return { page: fixture.fakePage };
+});
 
 // TC-UX-701 (audit publik-04, 320 px): the links of the list of questions keep the same
 // breathing room whether a question fits on one line or wraps, so two wrapped questions never
