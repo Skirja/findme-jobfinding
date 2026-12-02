@@ -1,35 +1,53 @@
-# Sesi 39 — merge sweep visual U7 dan pemangkasan bundle
+# Sesi 39 — Merge sweep visual U7 dan pemangkasan bundle
 
 **Tanggal:** 2026-12-02 WIB
-**Cakupan:** `slice/U7-role-header-align`, TC-UX-704. TODO Q3/Q4/D1/D2 tidak dikerjakan.
+**Status:** partial — merge dan verifikasi selesai; push ke `origin/main` belum.
 
 ## Yang dikerjakan
 
-- `slice/U7-role-header-align` di-rebase ke `main` (12 commit; commit top bar yang identik dengan #44 gugur saat rebase) lalu di-fast-forward ke `main`.
-- Commit `perf(web): U7 compress the visual sweep back under the TC-UX-704 budget` di atas sweep:
-  - blok `{#if}` di template sweep menjadi ternary (ApplicationTimeline, AssessmentRunner, ConversationView, CheckEmail, dan file sweep lain);
-  - helper `search()`/`listQuery()` dipakai bersama di `features/admin/params.ts`;
-  - `filtersToSearch` mengiterasi `emptyFilters()` dan `searchPath` memakai `searchHref`.
-- TC-UX-704: **JS 903,42 KB** gz (batas 903,7), **CSS 33,78 KB** gz (batas 38,2). Sebelum trim 903,93 KB.
+- `slice/U7-role-header-align` di-rebase ke `main` lalu di-fast-forward: 12 commit sweep visual (test merah, fix per area, seed, PageHeader, trim). Commit top bar gugur saat rebase karena isinya sudah ada di `main` lewat #44.
+- Commit `de372a3 perf(web): U7 compress the visual sweep back under the TC-UX-704 budget` (18 file):
+  - blok `{#if}` di template sweep menjadi ternary;
+  - `search()`/`listQuery()` dipakai bersama di `features/admin/params.ts`;
+  - `filtersToSearch` mengiterasi `emptyFilters()`, `searchPath` memakai `searchHref`.
+- TC-UX-704 hijau: **JS 903,42 KB** gz (batas 903,7; sebelumnya 903,93), **CSS 33,78 KB** gz (batas 38,2).
+- `origin/slice/Q3-e2e-gate-fixes` tidak di-merge: isinya sudah masuk `main` lewat PR #36 dan versi `main` lebih baru.
+- Dev native dan container dimatikan di akhir sesi.
+
+## Perubahan
+
+- Ditambah: `ai_docs/steps_done/39-u7-merge-bundle-trim.md`.
+- Diubah: 84 file pada `main` vs `d4522d7` (37+ file fitur web sweep, `messages/{id,en}.json`, seed admin/ai/payment, tests e2e, PageHeader, helper params), `ai_docs/CURRENT_STATE.md`.
+- Dihapus: tidak ada (worktree `u7-merge` dihapus setelah dipakai).
+
+## Keputusan
+
+- Batas TC-UX-704 tidak diubah (keputusan owner terkunci); sweep dipangkas, bukan batasnya.
+- Blok kondisional diganti ternary dan helper URL digabung: tanpa perubahan perilaku, lulus 878 unit test.
+- Worktree `wf-879502fb-168-1` (refactor params admin) dan `-2` (pure annotation motion, dedupe Sonner/NavRail) tidak dipakai: `-2` menaikkan ukuran gzip saat dicoba, `-1` refactor besar tanpa kebutuhan. Keduanya dibiarkan utuh.
+- `slice/Q3-e2e-gate-fixes` dianggap usang; tidak dihapus.
 
 ## Verifikasi
 
-- `pnpm --filter @findme/web typecheck`: svelte-check 0 error, 0 warning.
-- Vitest web: 878/878 lulus. Satu-satunya error run adalah `EACCES 127.0.0.1:63315` dari browser-mode Vitest (batasan mesin yang sudah tercatat).
-- `prettier --check .` dan `eslint .` bersih.
-- `node --test scripts/bundle-budget.test.mjs`: lulus.
-- Playwright `--project=mobile-320 -g TC-UX-702`: 6/6 lulus (publik, seeker, employer, talent + invoice, campus, admin) terhadap stack native.
-- Browser manual terhadap gateway `:8080`: landing, `/jobs`, detail lowongan, login, dasbor/profil/lamaran/tersimpan/pesan/notifikasi seeker, dasbor/analitik/reports/jobs/users admin, dasbor/billing/applicants/organisasi employer, percakapan chat. Tanpa error konsol selain 401 `POST /auth/refresh` untuk tamu (diketahui).
+- `pnpm --filter @findme/web typecheck` → svelte-check 0 error, 0 warning.
+- Vitest web (`vitest --run`) → 878/878 lulus; satu error run `EACCES 127.0.0.1:63315` dari browser-mode (batasan mesin).
+- `pnpm --filter @findme/web lint` → prettier bersih, `eslint .` tanpa temuan.
+- `node --test scripts/bundle-budget.test.mjs` → lulus (JS 903,42 KB).
+- Playwright `--project=mobile-320 -g TC-UX-702` → 6/6 lulus (publik, seeker, employer, talent + invoice, campus, admin), 10,7 menit.
+- Dites manual (browser, gateway `:8080`, stack native): landing, `/jobs`, detail lowongan, login, dasbor/profil/lamaran/tersimpan/pesan/notifikasi seeker, dasbor/analitik/reports/jobs/users admin, dasbor/billing/applicants/organisasi employer, daftar dan percakapan chat. Tidak ada error konsol selain `401 POST /auth/refresh` untuk tamu (diketahui).
+- Tidak dijalankan: `pnpm gen` (gagal karena `go` tidak boleh menulis `%TEMP%`), suite e2e penuh/journeys, `pnpm lint` repo penuh, integrasi Go.
 
-## Catatan lingkungan (bukan kode)
+## Review
 
-- `pnpm` gagal membuka `pnpm-store-operation-locks/all-stores.lock` ("Access is denied") sehingga `pnpm dev`/`pnpm gen` tidak bisa dipakai; service dijalankan langsung (`go tool air`, `node vite`).
-- `buf generate` gagal karena `go` yang dipanggil plugin tidak boleh membuat work dir di `%TEMP%`; generated code tidak berubah sehingga dilewati.
-- Dev pertama kali 504 karena cache `apps/web/node_modules/.vite` menunjuk path `tailwind-variants` lama; menghapus cache dan restart Vite memperbaiki.
-- `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN` kosong di `.env`; service payment dijalankan dengan token dev `dev-xendit-callback-token` (sesuai keputusan stub).
+Direview: tidak ada review formal (`/code-review`) di sesi ini; hanya verifikasi otomatis + browser di atas. Kode final adalah kode yang diverifikasi; tidak ada perubahan setelah verifikasi selain dokumentasi.
 
-## Sisa
+## Batasan saat ini
 
-- `origin/slice/Q3-e2e-gate-fixes` sudah tergantikan PR #36; isi file di `main` lebih baru, jadi tidak di-merge.
-- Worktree `wf_879502fb-168-1` (refactor params admin) dan `-2` (pure annotation motion + dedupe sonner/nav) belum dipakai; `-3` sudah masuk `main`.
-- `main` di lokal 12 commit di atas `origin/main`; belum di-push.
+- `main` lokal 13 commit di atas `origin/main`, belum di-push; CI belum jalan.
+- `pnpm` gagal membuka store lock di mesin ini; `buf generate` gagal menulis work dir `go`; cache `.vite` harus dihapus setelah update paket; `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN` kosong di `.env` (payment dijalankan dengan token dev stub).
+- Ruang JS U7 tinggal 0,3 KB dari batas; setiap fitur web baru harus memangkas dulu.
+- Q3 (3 checkbox), Q4, D1, D2, dan DoD proyek belum dikerjakan; TODO tidak disentuh.
+
+## Next action
+
+Push `main` (13 commit) ke `origin/main` setelah owner menyetujui, lalu pantau CI; lanjut Q4.

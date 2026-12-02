@@ -5,6 +5,7 @@
 ## Sedang dikerjakan
 - Seri U (FINDME Expressive, U1–U7) selesai dan di-merge (#35, #38–#44).
 - 31 perbaikan visual dari pemindaian screenshot **sudah di-merge** ke `main` (sesi 39) setelah dipangkas: TC-UX-704 hijau, JS 903,42 / 903,7 KB.
+- `main` lokal **13 commit di atas `origin/main`** dan belum di-push; dev native dan container sudah dimatikan di akhir sesi.
 - Berikutnya: Q3 yang tersisa (3 checkbox) dan Q4. TODO tidak diubah di sesi 39.
 
 ## Terakhir selesai
@@ -690,7 +691,7 @@
 - **Keputusan owner yang tertunda:**
   - #30: celah tombol tema–lonceng di frame campus/admin (saran: aturan CSS saja).
   - #24: poin paket Campus Partnership berbahasa Inggris (perlu migrasi payment baru).
-- **Perbaikan e2e Q3 (sesi 31):** PR `slice/Q3-e2e-gate-fixes` menunggu review dan merge. Kegagalan a11y-q3 campus/admin dan TC-SEC-210/205/211 yang ditemukan di U1 sudah ditangani (lihat arsip 31). TC-ORG-221 (gagal sekali di run U1) tidak terulang dalam 6 full run.
+- **Perbaikan e2e Q3 (sesi 31):** isinya sudah masuk `main` lewat PR #36; `origin/slice/Q3-e2e-gate-fixes` hanya salinan lama (file di `main` lebih baru), tidak perlu di-merge.
 - **`FunnelChart.svelte`** (analytics employer) masih memakai sumbu SVG. Axe akan melaporkan kontras incomplete begitu audit merender funnel; audit sekarang tidak merendernya.
 - **Q3:** status partial; tidak ada checkbox Q3 di TODO yang dicentang.
   - NFR-102: burst 200 pelamar apply p95 517–596 ms (> 500 ms, dibatasi Garage dev); ukur ulang di D1.
@@ -739,6 +740,11 @@
   - job retensi resume/video yang di-soft-delete (ERD §15.3).
 
 ## Batasan yang diketahui
+- **Mesin lokal sesi 39 (Windows):**
+  - `pnpm` menolak membuka `%LOCALAPPDATA%\pnpm-store-operation-locks\all-stores.lock` ("Access is denied") → `pnpm dev`, `pnpm gen`, dan `pnpm --filter` bisa gagal; service dijalankan langsung dengan `go tool air` dan `node node_modules/vite/bin/vite.js dev`.
+  - `buf generate` gagal karena `go` yang dipanggil plugin tidak boleh membuat work dir di `%TEMP%` (`mkdir …: Access is denied`); generated code tidak berubah sehingga `gen` dilewati saat sesi 39.
+  - Cache `apps/web/node_modules/.vite` yang menunjuk path `tailwind-variants` lama membuat Vite dev menjawab 504; hapus cache lalu restart Vite.
+  - `FINDME_PAYMENT_XENDIT_CALLBACK_TOKEN` kosong di `.env`; payment harus dijalankan dengan token dev `dev-xendit-callback-token`.
 - **Vitest browser lokal:** port default 63315 ditolak (`EACCES`) di mesin ini. Jalankan dengan config sementara yang mengatur `browser.api.port` (misalnya 51733).
 - **U7:** ruang JS tinggal 0,3 KB dari batas TC-UX-704 (setiap fitur web baru harus memangkas dulu). `ReasonsPopover` native: fokus tidak otomatis masuk popover. `components/ui/popover/*` tidak dipakai. Label rail "Talent po…" terpotong di 768 px dan design-system-11 (panel ad-hoc) ditunda. Detail lowongan LCP ~5,1 s masih di atas target absolut 2,5 s.
 - **U1/seri U:** header 320 px masih dua baris sampai U2; helper axe "tunggu `document.getAnimations()`" (TDD §7.8) belum diimplementasikan; screenshot baseline/after di `test-results/ux-{baseline,u1}` hanya lokal; skrip screenshot di scratchpad sesi (`shots.mjs`).
@@ -871,7 +877,7 @@
 
 
 ## Next action
-- Q4 sesuai TODO. Opsional: pangkas bundle lalu merge `slice/U7-role-header-align`. Kembalikan Traefik lokal ke 300/100.
+- Review lalu push `main` (13 commit) ke `origin/main` supaya CI jalan; sesudah itu lanjut Q4. TODO Q3/Q4/D1/D2 belum disentuh.
 
 ## Arsip terakhir
-- ai_docs/steps_done/38-u7-logo-rail-visual-sweep.md
+- ai_docs/steps_done/39-u7-merge-bundle-trim.md
